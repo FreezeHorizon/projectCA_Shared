@@ -349,12 +349,14 @@ func _check_and_emit_all_players_ready():
 		_start_game_countdown_on_server()
 
 
+var _loaded_peers: Dictionary = {}
 var _countdown_timer: Timer = null
 func _start_game_countdown_on_server(duration: int = 3):
 	if not multiplayer.is_server(): return
 	
-	if is_instance_valid(_countdown_timer) and not _countdown_timer.is_stopped():
-		_countdown_timer.stop() 
+	if is_instance_valid(_countdown_timer):
+		_countdown_timer.stop()
+		_countdown_timer.queue_free() 
 	
 	_countdown_timer = Timer.new()
 	_countdown_timer.wait_time = 1.0
@@ -376,8 +378,11 @@ func _start_game_countdown_on_server(duration: int = 3):
 		
 		if _current_game_countdown_value <= 0:
 			_countdown_timer.stop()
+			_countdown_timer.queue_free()
+			_countdown_timer = null
 			
-			# 1. Reset the loading counter
+			# 1. Reset the loading tracker
+			_loaded_peers.clear()
 			players_loaded_count = 0
 			
 			# 2. Tell everyone (including self) to load the scene
@@ -409,9 +414,12 @@ func notify_server_level_loaded():
 		print("ConnectionManager: Game already started. Ignoring load signal.")
 		return
 	var sender_id = multiplayer.get_remote_sender_id()
+	if _loaded_peers.has(sender_id):
+		return
+	_loaded_peers[sender_id] = true
 	print("ConnectionManager: Peer ", sender_id, " finished loading game scene.")
 	
-	players_loaded_count += 1
+	players_loaded_count = _loaded_peers.size()
 	
 	# Check if everyone is here
 	# (Assuming 2 players for now)

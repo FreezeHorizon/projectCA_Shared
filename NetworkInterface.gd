@@ -289,7 +289,12 @@ func server_process_mulligan(returned_names: Array): # Rename this for clarity
 @rpc("any_peer", "call_remote", "reliable")
 func server_process_extra_draw():
 	if not multiplayer.is_server(): return
-	battle_manager.execute_extra_draw() # You already have this function
+	var sender_id = multiplayer.get_remote_sender_id()
+	var player_num = ConnectionManager.get_player_num_for_peer_id(sender_id)
+	if player_num == -1 or player_num != battle_manager.current_player_id:
+		printerr("Server: Rejected extra draw from peer ", sender_id, " (Player ", player_num, "), active: ", battle_manager.current_player_id)
+		return
+	battle_manager.execute_extra_draw()
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_process_end_turn():

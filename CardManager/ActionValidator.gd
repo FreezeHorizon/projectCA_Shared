@@ -102,7 +102,7 @@ func validate_move(player: Player, card: BaseCard, target_slot: Node2D) -> bool:
 		return false
 
 	# 4. Check Movement Range (Using the Map)
-	var card_id = card.get_instance_id()
+	var card_id = card.name
 	if not board_state_manager.movement_map.has(card_id) or \
 	   not board_state_manager.movement_map[card_id].has(target_slot.name):
 		print("  Move Denied: Target slot is out of range.")

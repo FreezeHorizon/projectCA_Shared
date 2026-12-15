@@ -1,0 +1,477 @@
+Emperor Cards (there should be a UI button beside the player hand with the texture of the emperor of the player's choosing)
+so how the emperor's skill is activated is most of the time they are targeted skills, and can be activated during the player's turn, and uses up the attack action.
+
+Lets start with with the Veda's deties faction
+
+1. Card Name: Emperor of Veda's Deities
+Type: Emperor , Unit
+Character Name: Gagan Rajput
+Skill Description: Equip self with a 1/0 Katar.
+Trigger: PlayerActivation
+Target: Self, FaceUp (emperor is always face up, but ill add the conditions anyway)
+Action: EquipSelf, EquipArtifact, Artifact(Katar)
+
+2. Card Name: Katar
+Type: Artifact
+Skill Description: Gain +1/+0.
+Effect: Attached Card Gains , Attached value(+1/+0) for 3 turns
+
+3. Card Name: Ganesa
+Character Name: Mukul
+Type: Hero
+Skill Description: Battlecry: Deal 1 damage to an allied FaceUp Hero.
+Trigger: OnEnter (Battlecry)
+Target: Ally, Hero, FaceUp, OnBoard
+Effect: Damage, ValueOperationSubtraction(-1) 
+(or should this just be Value then in the parameters we just pass, the operations like '*', '/', '+','-')
+like (Damage,Operation(Subtraction),Value(1))
+
+4. Card Name: Scorch
+Type: Spell
+Trigger: OnActivate
+Condition: ApCost, PlayerActivation, FromHand
+Target: Hero , FaceUp, OnBoard, All
+Effect: Damage, Operation(Subtraction),Value(1)
+
+5. Card Name: Nivatakavaca
+Character Name: Bhanudas
+Type: Hero, Unit
+Trigger: FaceUp, OnBoard
+Skill Description: When injured, Nivatakavaca can't be targeted by spells or skills.
+Condition: Injured
+Effect: Continuous, ValidSpellTargetFromPlay(False), (can still be damaged by AoE/Non-Targeted Spells/Skills)
+
+6. Card Name: Bhuta
+Character Name: Alagan
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Allied emperor can't be damaged this turn.
+Target: Ally, FaceUp, Emperor
+Condition:
+Effect: Continuous,TurnDuration(1), WhenDamaged(0)
+
+7. Card Name: Jade Sphere
+Type: Artifact
+Trigger: OnAttack
+Skill Description: Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks.
+Target: Emperor, Unit, FaceUp, Ally (how do i make sure i only target my own emperor?)
+Condition: UnitType(Emperor), ApCostPaid
+Effect: Retaliation, ValueSet(0)
+
+8. Card Name:Alambusa
+Character Name:Kopal
+Type:Hero, Unit
+Trigger: OnDamaged
+Skill Description: When injured, gain +2 ATK.
+Target: Self (this is applied even when face down, but of course since it was damaged as its faces up, the effect triggers)
+(but if make it face down again, it should reset the values)
+Condition: Hp < CurrentMaxHp
+Effect: Continuous, 1 time effect, TemporaryModifier, Additive, Value(2)
+(Even when the card is healed, the effect of +2 remains, as long as conditions are met
+
+9. Card Name: Ahi
+Character Name: Alka
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Give each injured allied hero +1/+1.
+Target: Ally, Hero, FaceUp, All
+Condition: Hp < CurrentMaxHp
+Effect: TemporaryModifier, Additive,Health,Attack,Value(1)
+
+10. Card Name: Vajra
+Character Name:N/A
+Type: Artifact
+Trigger: OnHit
+Skill Description: Can only be equipped to the emperor. Attacks deal an additional 2 damage.
+Target: Ally,Emperor
+Condition: OnHit
+Effect: TemporaryModifier,Attack, Value(2),OnHit,Damage,Value(2)
+
+11. Card Name: Tunda
+Character Name: Pinak
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Give the allied emperor 'Sacred Shield'.
+Target: Ally, Emperor
+Condition: OnActivate
+Effect: ApplyStatus(SacredShield)
+(Sacred Shield is a status/buff that gives a unit damage immunity for one damage instance)
+
+12. Card Name: Mystical Bell
+Character Name: N/A
+Type: Artifact
+Trigger: OnAttack, DefedningUnitDeath
+Skill Description: May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1.
+Target: Ally
+Condition: Emperor
+Effect: OnEquip, TemporaryModifier, AttachedValue(+2/2), selfAttachedValue(-1/0)
+
+
+13.Card Name: Dasa
+Character Name: Varsha
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Deal 1 damage to all other Face up heroes.
+Condition: FaceUp, Hero, NotSelf
+Target: Not Self, All , FaceUp, Hero
+Effect: Damage, Value(1)
+
+
+14. Card Name: Dvivida
+Character Name: Mohini
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Switch a FaceUp hero's HP and ATK values.
+Condition: FaceUp, Hero
+Target: Single, FaceUP, Hero, Any
+Effect: ModifyStats,HpValue(Atk),AtkValue(Hp)
+
+15. Card Name: Asceticism
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Draw a card for every injured allied hero.
+Target: Ally, Hero, FaceUp
+Condition: FaceUp,Hp < CurrentMaxCardHp (doesnt include the artifacts if there is any attached)
+(and if card was given +1/1, he still remains damaged, since we also increased the current max hp by 1)
+Effect: Draw(X), X = amount of damaged ally hero
+
+16. Card Name: Moksha
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Destroy a damaged hero.
+Target: Hero, FaceUp, Any
+Condition: Hp < CurrentMaxCardHp 
+Effect: Kill Selected Unit
+
+17. Card Name: Piety Test
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Deal 2 damage to a FaceUp hero. If the target is injured, deal 5 damage instead.
+Target: FaceUp, Hero, Any
+Condition: FaceUp, (If Injured)
+Effect: Damage, Value(X = (Injured)? 2:5)
+
+18. Card Name: Calamity
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Deal damage to an enemy hero equivalent to how much HP the allied emperor has lost.
+Target: Enemy, Hero, FaceUp, Single
+Condition: FaceUp
+Effect: Damage, Value(EmperorCurrentMaxHp - EmperorCurrentHp)
+(excludes artifacts, if possible i would like to be able to apply the artifact in the calculation in the future)
+(if i plan on balancing the cards)
+
+19. Card Name: Evil Fury
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Deal 1 damage to all FaceUp heroes. If the allied emperor has 10 or less HP, deal 3 damage instead.
+Target: All, Any, FaceUp, Hero
+Condition: FaceUp
+Effect: Damage, Value(X = (EmperorCurrentHp <= 10) ? 3:1)
+
+
+20. Card Name: Smelting Oven
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Draw 2 artifacts.
+Target: Any,Self
+Condition: N/A
+Effect: Draw, CardDrawType(Artifact), Count(2), Random, NotFromDeck, Faction(Self)
+
+
+21. Card Name: Alaksmi
+Character Name: Alisha
+Type: Hero, Unit
+Trigger: Continuous
+Skill Description: Taunt. When damaged, deal 1 damage to the allied emperor.
+Target: Ally, Emperor
+Condition: Self is FaceUp, OnHitDamaged
+Effect: SelfEffect(Taunt),Damage, Value(1)
+
+Taunt effect makes it so that card is the only valid card to be attacked by a unit if they are adjacent to said taunt card
+this respects range aswell, so if they have 2 tile range, and is adjacent to a taunt card,
+they are taunted
+
+22. Card Name: Raka
+Character Name: Sushma
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Deal 1 damage to an enemy FaceUp unit. Deal 1 additional damage for every injured ally on the board.
+Target: Enemy, FaceUp, unit
+Condition: FaceUp, Enemy
+Effect: Damage, Value(1 + Total Hero that is CurrentHp<CurrentMaxHp)
+
+23. Card Name: Sinhika
+Character Name: Uma
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Allied emperor gains +3 ATK this turn.
+Target: Ally, FaceUp, Emperor
+Condition: Emperor
+Effect: ModifyStats, Attack, Value(3),Duration(1)
+
+24. Card Name: Trijata
+Character Name: Bandana
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: If the allied emperor's HP is 10 or less, gain +3/+3 and 😜Taunt.	
+Target: Self
+Condition: EmperorCurrentHp <= 10
+Effect: ModifyStats, AtkValue(3),HpValue(3), ApplyStatus(Taunt)
+
+Card Name: Kaumodaki
+Character Name:N/A
+Type:Artifact
+Trigger:OnActivate,OnHit
+Skill Description: Can only be equipped to the emperor. Gain +2/+1. Attacks also deal damage to adjacent enemy units.
+Target:Adjacent
+Condition:Adjacent, Any(faceup or facedown), This does not trigger a retaliation
+Effect: GainArtifactStats(HpValue(2),AtkValue(1))
+
+Card Name: Andhaka
+Character Name: Sajiv
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Gain +1/+1 for each injured allied hero.
+Target: Self
+Condition: Ally, Hero , CurrentHp < CurrentMaxHp
+Effect: ModifyStats(AtkValue(TotalInjuredAlly),HpValue(TotalInjuredAlly))
+
+Card Name: Hariti
+Character Name: Kaivalya
+Type: Hero, Unit
+Trigger: Continuous, OnHitDamaged
+Skill Description: When injured, Hariti has +1 ATK and Taunt.
+Target: Self
+Condition: OnHit, Damaged
+Effect: ApplyStatus(Taunt), ModifyStats(AtkValue(1))
+
+Card Name: Kala
+Character Name: Lavani
+Type: Hero, Unit
+Trigger: Continuous, OnHitDamaged, WhileCardOnBoard
+Skill Description: Taunt Can't counterattack. When attacked, deal damage equivalent to Kala's remaining HP to the attacker.
+Target: Attacking Unit
+Condition:
+Effect: NoRetaliation Action, ApplyStatus(Taunt), OnHit, Damage, Value(CurrentHp)
+
+Card Name: Pani
+Character Name: Lalitha
+Type: Hero,Unit
+Trigger: Continuous
+Skill Description: Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy FaceUp units.
+Target: Enemy, FaceUp, Non-Emperor, Unit
+Condition: OnHit
+Effect: Damage, Value(CurrentHp)
+
+Card Name: Vala
+Character Name: Nishita
+Type: Hero, Unit
+Trigger: OnHit, Continuous, WhileCardOnBoard
+Skill Description: 50% chance to ignore damage dealt against the allied emperor.
+Target: Emperor, Ally
+Condition: CoinFlip
+Effect: Ignore Damage
+
+Card Name: Indrajit
+Character Name: Angee
+Type: Hero, Unit
+Trigger: Continuous, WhileCardOnBoard
+Skill Description: The allied emperor's HP cannot drop below 1.
+Target: Emperor
+Condition: OnHitDamaged, OnHit
+Effect: WhenEmperor, Damage, Lethal, DamageStillRegisters, EmperorCurrentHpSet(1)
+
+Card Name: Preta
+Character Name: Kali
+Type: Hero, Unit
+Trigger: OnHitDamaged
+Skill Description: Takes damage for allied emperor. If Preta takes excess lethal damage, it is not transferred to the allied emperor.
+Target: Self, Ally ,Emperor
+Condition: OnHitDamaged, Lethal, OnHit
+Effect: TransferDamage(self)
+
+Card Name: Asura
+Character Name: Gouri
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Transform the allied emperor into a 3/10 King Ashura.
+Target: Ally, Emperor
+Condition: 
+Effect: EmperorSet as Card(Ashura),(reset state)
+
+Card Name: King Ashura
+Character Name: Jardin
+Type: Emperor, Unit
+Trigger: OnEndTurn
+Skill Description: At the end of your turn, deal 3 damage to a surrounding enemy FaceUp unit.
+Target: Random, FaceUp, Enemy, Unit
+Condition: FaceUp, Unit, WithinRange(1Tile), DiagonalsApply
+Effect: Damage, Value(3), 
+
+Card Name: Dhanuka
+Character Name: Simran
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Give 1 other FaceUp hero Taunt.
+Target: Any
+Condition: FaceUp, Hero
+Effect: ApplyStatus(Taunt)
+
+Card Name: Pious Prayer
+Character Name:N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Heal allied emperor by the same amount as a FaceUp hero's ATK.
+Target: Emperor
+Condition: FaceUp, Hero, AtkValue
+Effect: Heal(Hero,AtkValue)
+
+Card Name: Diti
+Character Name: Guwahati
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Taunt. Battlecry: Add a random hero with Taunt to your hand.
+Target: AnyFaction
+Condition: HasStatus(Innate), Taunt
+Effect: Draw(AnyFaction)
+
+Card Name: Jarrah
+Character Name: Pendill
+Type: Hero,Unit
+Trigger: OnDeath
+Skill Description: Deathrattle: Draw a hero with Taunt from your deck.
+Target: Deck
+Condition: HasStatus(Innate), Taunt
+Effect: Draw(CardFromDeck(Filter))
+
+Card Name: Iron Body
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give all allied FaceUp heroes Taunt.
+Target: FaceUp, Ally, Hero
+Condition: FaceUp, Ally, Hero
+Effect: ApplyStatus(Taunt)
+
+Card Name: Danava
+Character Name: Weias
+Type: Hero, Unit
+Trigger: OnEnter, Continuous, Duration(1) ?(until your next turn)
+Skill Description: Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount.
+Target: Emperor, AttackingUnit
+Condition: OnHitDamaged, FromUnit, OnHitDamaged(SourceUnitEffect)
+Effect: Damage, Value(DamageTaken)
+
+Card Name: Manibhadra
+Character Name: Rahu
+Type: Hero,Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Give the allied emperor +1 ATK.
+Target: Emperor
+Condition: FaceUp
+Effect: ModifyStats(EmperorCurrentAtk), Value(1)
+
+Card Name: Shiva
+Character Name: Garraf
+Type: Hero,Unit
+Trigger: OnEnter, Continuous
+Skill Description: Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy heroes attack Shiva.
+Target: Self, All FaceUp, Enemy, Hero
+Condition: FaceUp, Hero, Enemy, CurrentAtk > AttackingUnit
+Effect: DamageImmunity, Force Attack Action, Target (self)
+
+Card Name: Heart Devourer
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Allied emperor gains +4 ATK for this turn.
+Target: Emperor
+Condition: 
+Effect: ModifyStats(CurrentAtk), Value(4), Duration(0)
+
+
+0 would stand for this turn, 1 would stand for until next turn
+or would something like 1-3 be better
+cause what if an artifact lasts usually 3 turns so i would write it as Duration(2)?
+
+
+Card Name: Best Defense
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Remove a FaceUp hero's Taunt and give them +2/+2.
+Target: FaceUp, Hero, Any
+Condition: FaceUp, Hero, Status(Taunt)
+Effect: RemoveStatus(Taunt), ModifyStats(AtkValue(2),HpValue(2))
+(if card with no taunt is in board, no stats modifier applies)
+
+
+Card Name: Wrath of God
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Destroy a FaceUp hero with an ATK equal to or less than that of the allied emperor.
+Target: Hero, FaceUp
+Condition: FaceUp, Hero, TargetHeroAtk <= EmperorCurrentAtk
+Effect: Destroy(target)
+
+Card Name: Prickly Robe
+Character Name: N/A
+Type: Artifact
+Trigger: OnHit
+Skill Description: Can only be equipped to the emperor, gain +1/+4. When the emperor is attacked during your turn, deal 2 damage to the enemy emperor.
+Target: Enemy, Emperor
+Condition: OnHit
+Effect: GainArtifactStats(AtkValue(1),HpValue(4)), OnHit,Damage,Value(2)
+
+Card Name: Kubera
+Character Name: Pusha
+Type: Hero, Unit
+Trigger: Continuous, OnHitDamaged
+Skill Description: After an allied FaceUp hero is damaged, they will recover 1 HP.
+Target: Ally, FaceUp, Hero
+Condition: FaceUp
+Effect: Heal(1)
+
+Card Name: Bali
+Character Name: Shumen
+Type: Hero,Unit
+Trigger: OnEnter
+Skill Description: Battlecry: During the current turn, the allied emperor will take damage for allied FaceUp heroes that cost 3 AP or less.
+Target: Emperor, FaceUp, Ally, Hero
+Condition: CardBaseCost <= 3
+Effect: Duration(0),TransferDamage(Emperor)
+
+Card Name: Daitya
+Character Name: Sanjha
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Deal 1 damage to a FaceUp hero and 1 damage to Sanjha. Repeat until one hero dies.
+Target: Selected, FaceUp, Hero
+Condition: FaceUp, Hero, SelectedHp or CurrentHp != 0
+Effect:
+
+Card Name: Kuvalayapida
+Character Name: Lama
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Cause adjacent enemy FaceUp heroes to attack themselves.
+Target: Adjacent, FaceUp, Enemy
+Condition: Adjacent
+Effect: TargetForceAction(attack), Target(TargetSelf)
+
+Card Name: Carvaka
+Character Name: Habeet
+Type: Hero, Unit
+Trigger: Continuous, OnEnter
+Skill Description: Taunt; Battlecry: Cause a FaceUp hero to attack themself.
+Target: FaceUp, Hero, Any
+Condition: FaceUp
+Effect:TargetForceAction(attack), Target(TargetSelf)

@@ -1,0 +1,73 @@
+# Lost Paradise (Hebrew/Christian Mythology) — Card & Status Rework Design Doc
+
+## Faction Mechanics
+- Core theme: Negative Status Effects (original: random; reworked: player-configured 4-status queue in Deck Editor).
+- Current 4 Negative Status Effects:
+  1. **Blind / Blindness**: Can move, cannot attack.
+  2. **Grounded**: Cannot move, can attack.
+  3. **Paralyzed**: Cannot move, cannot attack, cannot use Emperor skill.
+  4. **Sleeping / Slumber**: Cannot move, cannot attack, cannot use Emperor skill; awakens when hit (can move & attack again). Visually stays un-grayed if actions are still available.
+- **Reworked Status Queue**: Player picks an ordered queue of 4 status effects in Deck Editor. Both players see the *current* status displayed, and must remember the upcoming order. Applying a status increments the queue counter.
+- **Temporary Buffs** (removed when flipped face-down):
+  - `BonusMovementRange`, `BonusAttackRange`, `Invisibility` (can be attacked without retaliating; cannot be targeted by spells or unit attacks — only AoE / random / forced flip-down), `SacredShield`, `Taunt`.
+
+## Cards
+1. **Emperor of Lost Paradise** (Patricia) — Emperor: Give a FaceUp unit a Status Effect (+ increment order in rework).
+2. **Fog Raven** (Wagner) — Hero: Continuous: Is not affected by Status Effects (`NegativeEffectImmune`).
+3. **Curse** — Spell: Give a FaceUp hero a Status Effect (+ increment order in rework).
+4. **Soul Smasher** — Spell: Deal 2 damage to a FaceUp hero (4 if target has a Status Effect).
+5. **Evil Murmur** — Spell: Give all FaceUp heroes on the board a Status Effect.
+6. **Asmodeus** (Nikki) — Hero: Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect (still applies if no allied hero).
+7. **Beelzebub** (Bianca) — Hero: Battlecry: Deal 1 damage to all other FaceUp units (2 if target has a Status Effect).
+8. **Dumuzid** (Fox) — Hero: When gaining a Status Effect: Paralysis -> +2 move range; Slumber -> +2 attack range; Grounded -> Invisibility; Blind -> Sacred Shield.
+9. **Mirror Familiars** (Rosemary) — Hero: Taunt.
+10. **Cursed Mirror** — Spell: Summon "Mirror Familiars" (0/1, Taunt) to all empty spaces adjacent to allied Emperor.
+11. **Mutating Poison** — Spell: Transform a FaceUp hero into a 1/1 Frog.
+12. **Frog** (Peter) — Hero (token): Vanilla 1/1.
+13. **Satan** (Hugo) — Hero: Continuous: When about to receive a Status Effect, teleport to a random empty space and summon a 6/6 Demon in its place to receive the Status Effect instead (fallback: same slot, no spawn).
+14. **Demon** (Damon) — Hero (token): Vanilla 6/6.
+15. **Curse: Paralysis** — Spell: Give 1 FaceUp hero Paralysis.
+16. **Curse: Slumber** — Spell: Give 1 FaceUp hero Slumber.
+17. **Curse: Grounded** — Spell: Give 1 FaceUp hero Grounded.
+18. **Curse: Blind** — Spell: Give 1 FaceUp hero Blind.
+19. **Bunny Mastema** (Snow Rabbit Expat-Layla) — Hero (alternate Mastema): Battlecry: Select 1 FaceUp Hero; if ATK > 2 deal 2 damage, else grant +1/+1.
+20. **Ashmodai** (Abigail) — Hero: Continuous: When given a Status Effect, gain +1/+1.
+21. **Insane Contract** — Artifact: Gain +3/+3. At end of turn, gain a Status Effect and lose Insane Contract's effect.
+22. **Soul Freeze** — Spell: Deal 1 damage to all FaceUp heroes (+2 additional to targets with Status Effects).
+23. **Hallucination** — Spell: Put a copy of a FaceUp hero with a Status Effect into your hand.
+24. **Odd Cube** — Spell: Allied FaceUp heroes are not affected by Status Effects this turn.
+25. **Mastema** (Layla) — Hero: Battlecry: Destroy a random enemy FaceUp hero with ATK <= 2 (rework candidate: select).
+26. **Shadow Contract** — Spell: Remove Status Effects from all allied FaceUp heroes.
+27. **Gospel** — Spell: Draw 2 cards.
+28. **Daagon** (Sean) — Hero: Battlecry: Deal 1 + (units in play with Status Effects) damage to an enemy FaceUp hero.
+29. **Leviathan** (Cecilia) — Hero: End of Turn: Give a random enemy FaceUp hero a Status Effect.
+30. **Fair Trade** — Spell: Deal 3 damage to an enemy FaceUp hero. Heal allied Emperor by 3 HP.
+31. **Azrael** (Oscar) — Hero: Taunt. Is not affected by Status Effects.
+32. **Belphegor** (Wade) — Hero: End of Turn: Restore 1 HP to allied Emperor.
+33. **Abadon** (Adele) — Hero: Battlecry: Remove Status Effects from surrounding allied FaceUp heroes (1 tile incl. diagonals) and give them +1/+1.
+34. **Mammon** (Cash) — Hero: Deathrattle: Give all FaceUp heroes on the board a Status Effect.
+35. **Adrammelech** (Tyler) — Hero: Battlecry: Convert debuffs on all allied FaceUp units into buffs (Paralysis->2 move, Slumber->2 attack, Grounded->Invisibility, Blind->Sacred Shield).
+36. **Mad Nightmare** — Spell: Deal 4 damage to a FaceUp hero. If the target has a Status Effect, destroy it instead.
+37. **Belial** (Jasper) — Hero (5 AP, 1/1): Battlecry: Transform an allied FaceUp hero with a Status Effect into a 6/6 Demon.
+38. **Samael** (Victor) — Hero: Movement distance 2. Battlecry: Gain a Status Effect.
+39. **Purge** — Spell: Deal 5 damage randomly split between all enemy heroes. All damaged targets get a Status Effect.
+40. **Grim Reaper** — Spell: Destroy an enemy hero.
+41. **Sacrificial Heal** — Spell: Deal 5 damage to an Emperor. At the start of your turn, heal the targeted Emperor by 10 HP.
+42. **Blood Offering** — Spell: Destroy all heroes without a Status Effect.
+43. **Lucifer** — Hero: Sacred Shield. At end of turn, gain +1/+1.
+44. **Dice** (Mimi) — Hero: Battlecry: Deal 1 damage to all enemy heroes. Heal allied Emperor by total damage dealt.
+45. **Astaroth** (Frida) — Hero: At end of turn, remove all allied heroes' Status Effects.
+46. **Forbidden Fruit** — Spell: If enemy unit, deal 4 damage; if ally unit, restore 4 HP.
+47. **Sion** (Polly) — Hero: Taunt. When given a Status Effect, restore 3 HP to allied Emperor.
+48. **Degenerate** — Spell: Transform 1 allied hero into a 6/6 Demon.
+49. **Pipedream Reverb** — Spell: Give all allied heroes a Status Effect (removed at end of turn).
+50. **Moloch** (Meryl) — Hero: Sacred Shield. When Moloch loses Sacred Shield, give a random enemy unit a Status Effect.
+51. **Double-Edged Sword** — Spell: Destroy a hero. For that hero's owner, reduce the cost of the next Spell played by the destroyed hero's cost.
+52. **Chemosh** (Lennon) — Hero: Battlecry: Remove 1 unit's Status Effect and add the corresponding Curse spell to your hand.
+53. **Remmon** (Bell) — Hero: Battlecry: If an allied Demon is on the board, remove all allied units' Status Effects; for each removed, give a random enemy unit a Status Effect.
+54. **Abdiel** (Josephine) — Hero: Sacred Shield. When an allied hero loses Sacred Shield, they can take one action.
+55. **Nisroch** (Roxanne) — Hero: When given a Status Effect, add 1 Demon to your deck.
+56. **Vicious Wish** — Spell: Add 3 Lost Paradise Spell cards to your hand and reduce their cost by 1.
+57. **Ariel** (Helio) — Hero: Deathrattle: Summon a Demon from your deck.
+58. **Mulciber** (Woodrow) — Hero (8 AP, 6/8): Taunt. When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the excess damage.
+59. *(Skins in LP_Database_EN: Snowy Salutation, Sumptuous Summer, Girl Next Door)*

@@ -255,6 +255,61 @@ const CARDS = { #Attack,Health,#ApCost,#Type #AtlasRegion #Faction
 		"moveRange": 1,
 		"attackRange": 1
 	},
+	"Bunny Mastema": {
+		"attack": 1,
+		"health": 1,
+		"apCost": 2,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.LP,
+		"faction": LP,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Curse: Paralysis": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": SPELL,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.LP,
+		"faction": LP,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Curse: Slumber": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": SPELL,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.LP,
+		"faction": LP,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Curse: Grounded": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": SPELL,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.LP,
+		"faction": LP,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Curse: Blind": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": SPELL,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.LP,
+		"faction": LP,
+		"moveRange": 1,
+		"attackRange": 1
+	},
 	"Shadow Contract": {
 		"attack": 0,
 		"health": 0,
