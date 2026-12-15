@@ -44,7 +44,7 @@ var has_move_action_available: bool = true
 var has_attack_action_available: bool = true
 var has_flip_action_available: bool = true
 var has_flipped_up_this_turn: bool = false
-var _pending_hp_target: int = -1
+var pending_hp_target: int = -1
 
 # 'performed_action_type' might become less central, or track the *last* major board action.
 # Let's keep it for now as it can inform visuals or other logic.
@@ -164,25 +164,25 @@ func get_attack_animation_direction(target_slot: Node2D) -> String:
 		return "Attacks/AttackDown" if diff.y > 0 else "Attacks/AttackUp"
 
 func prime_health_update(server_final_hp: int):
-	_pending_hp_target = server_final_hp
+	pending_hp_target = server_final_hp
 
 func take_combat_damage():
 	# 1. Emit signal so CombatUtil knows impact happened
 	emit_signal("attack_impact_moment")
 
-	if _pending_hp_target != -1:
+	if pending_hp_target != -1:
 		# 2. Calculate Delta for Visuals (Particles)
-		var damage_taken = current_health - _pending_hp_target
-		var is_dying = _pending_hp_target <= 0
+		var damage_taken = current_health - pending_hp_target
+		var is_dying = pending_hp_target <= 0
 		# 3. Update State (Absolute Authority)
-		update_health_display(_pending_hp_target, is_dying)
+		update_health_display(pending_hp_target, is_dying)
 		
 		# 4. Show Particle (If damage was taken)
 		if damage_taken > 0:
 			_spawn_damage_particle(damage_taken)
 		
 		# Reset
-		_pending_hp_target = -1
+		pending_hp_target = -1
 
 func set_as_emperor(is_emp: bool = true) -> void:
 	is_emperor_card = is_emp
