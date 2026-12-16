@@ -83,19 +83,28 @@ func _init() -> void:
 
 
 func _run_all() -> void:
-	_test_card_data_deep_clone_and_artifact_defaults()
-	_test_dynamic_board_selector_non_4x4()
-	_test_whiff_safe_ganesa_battlecry()
-	_test_veda_emperor_artifact_shield_and_flip_down()
-	_test_lp_status_queue_and_fog_raven_immunity()
-	_test_conditional_and_dynamic_values_soul_smasher_calamity_dasa()
-	_test_damage_pipeline_sacred_shield_preta_indrajit()
-	_test_fifo_effect_queue_mammon_deathrattle()
+	_run_test("card_data_deep_clone_and_artifact_defaults", _test_card_data_deep_clone_and_artifact_defaults)
+	_run_test("dynamic_board_selector_non_4x4", _test_dynamic_board_selector_non_4x4)
+	_run_test("whiff_safe_ganesa_battlecry", _test_whiff_safe_ganesa_battlecry)
+	_run_test("veda_emperor_artifact_shield_and_flip_down", _test_veda_emperor_artifact_shield_and_flip_down)
+	_run_test("lp_status_queue_and_fog_raven_immunity", _test_lp_status_queue_and_fog_raven_immunity)
+	_run_test("conditional_and_dynamic_values_soul_smasher_calamity_dasa", _test_conditional_and_dynamic_values_soul_smasher_calamity_dasa)
+	_run_test("damage_pipeline_sacred_shield_preta_indrajit", _test_damage_pipeline_sacred_shield_preta_indrajit)
+	_run_test("fifo_effect_queue_mammon_deathrattle", _test_fifo_effect_queue_mammon_deathrattle)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for f in _failures:
 		printerr("FAIL: ", f)
 	quit(1 if not _failures.is_empty() else 0)
+
+
+func _run_test(test_name: String, fn: Callable) -> void:
+	var before := _failures.size()
+	fn.call()
+	if _failures.size() == before:
+		print("  [PASS] ", test_name)
+	else:
+		print("  [FAIL] ", test_name)
 
 
 func _assert(cond: bool, msg: String) -> void:
