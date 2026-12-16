@@ -228,6 +228,11 @@ func can_unit_retaliate(attacker: BaseCard, defender: BaseCard) -> bool:
 		return false
 	if is_instance_valid(attacker) and has_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION):
 		return false
+	if is_instance_valid(attacker) and attacker.card_is_in_slot != null and defender.card_is_in_slot != null:
+		var temp_context := EffectContext.new()
+		var dist := temp_context.get_manhattan_distance(attacker.card_is_in_slot, defender.card_is_in_slot)
+		if dist > defender.current_attack_range:
+			return false
 	return true
 
 

@@ -690,6 +690,11 @@ func _test_taunt_retaliation_and_artifact_replace() -> void:
 		not effect_manager.status_system.can_unit_retaliate(attacker, taunt_enemy),
 		"IGNORE_RETALIATION on attacker should prevent defender retaliation"
 	)
+	effect_manager.status_system.remove_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION)
+	_assert(
+		not effect_manager.status_system.can_unit_retaliate(attacker, backline_enemy),
+		"Defender with attack_range 1 should not retaliate at distance 2"
+	)
 
 	var first_artifact := ArtifactData.new()
 	first_artifact.artifact_name = "First"
