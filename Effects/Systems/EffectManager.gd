@@ -14,6 +14,8 @@ var _registered_units: Array[BaseCard] = []
 var _effect_queue: Array = []
 var _is_resolving: bool = false
 var _depth_counter: int = 0
+var _last_hero_battlecry_by_player: Dictionary = {}
+var summon_handler: Callable = Callable()
 
 
 func _init() -> void:
@@ -107,7 +109,54 @@ func trigger_card_effects(
 	_enqueue_card_data_effects(source_card, source_card.card_data, trigger, effect_context)
 	if source_card.equipped_artifact != null:
 		_enqueue_artifact_effects(source_card, source_card.equipped_artifact, trigger, effect_context)
+	if trigger == GameConstants.EffectTrigger.ON_ENTER and source_card.card_type_enum == GameConstants.CardType.HERO:
+		_record_hero_battlecry(source_card)
 	_drain_queue()
+
+
+func summon_unit_on_slot(template_data: CardData, slot_node: Variant, owner_player_id: int) -> BaseCard:
+	if template_data == null or slot_node == null or not summon_handler.is_valid():
+		return null
+	var spawned: BaseCard = summon_handler.call(template_data, slot_node, owner_player_id)
+	return spawned
+
+
+func replay_last_hero_battlecry(source_card: BaseCard, owner_player_id: int, selected_target: Variant = null) -> void:
+	var recorded_data: CardData = _last_hero_battlecry_by_player.get(owner_player_id, null)
+	if recorded_data == null:
+		return
+	var effect_context := _build_context(source_card, GameConstants.EffectTrigger.ON_ENTER, selected_target)
+	effect_context.owner_player_id = owner_player_id
+	_enqueue_card_data_effects(source_card, recorded_data, GameConstants.EffectTrigger.ON_ENTER, effect_context)
+	_drain_queue()
+
+
+func replay_emperor_skill(owner_player_id: int, targets: Array) -> void:
+	var temp_ctx := _build_context(null, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
+	temp_ctx.owner_player_id = owner_player_id
+	var emperor := temp_ctx.get_emperor_for_player(owner_player_id)
+	if not is_instance_valid(emperor) or emperor.card_data == null:
+		return
+	if targets.is_empty():
+		var effect_context := _build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
+		_enqueue_card_data_effects(emperor, emperor.card_data, GameConstants.EffectTrigger.PLAYER_ACTIVATION, effect_context)
+	else:
+		for target in targets:
+			var effect_context := _build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION, target)
+			_enqueue_card_data_effects(emperor, emperor.card_data, GameConstants.EffectTrigger.PLAYER_ACTIVATION, effect_context)
+	_drain_queue()
+
+
+func _record_hero_battlecry(hero_card: BaseCard) -> void:
+	if hero_card.card_data == null:
+		return
+	for card_effect in hero_card.card_data.effects:
+		if card_effect != null and card_effect.trigger == GameConstants.EffectTrigger.ON_ENTER:
+			for act in card_effect.actions:
+				if act is ReplayEffectAction:
+					return
+			_last_hero_battlecry_by_player[hero_card.get_owner_player_id()] = hero_card.card_data.clone_for_match()
+			return
 
 
 func trigger_spell_activation(spell_data: CardData, owner_player_id: int, selected_target: Variant = null) -> void:

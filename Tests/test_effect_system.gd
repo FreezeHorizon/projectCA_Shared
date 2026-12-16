@@ -101,6 +101,7 @@ func _run_all() -> void:
 	_run_test("innate_statuses_apply_and_clear_on_flip_down", _test_innate_statuses_apply_and_clear_on_flip_down)
 	_run_test("taunt_retaliation_and_artifact_replace", _test_taunt_retaliation_and_artifact_replace)
 	_run_test("multi_target_selector_count", _test_multi_target_selector_count)
+	_run_test("summon_transform_force_attack_refresh_and_replay", _test_summon_transform_force_attack_refresh_and_replay)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -738,3 +739,106 @@ func _test_multi_target_selector_count() -> void:
 
 	test_board.cleanup()
 	_cleanup_units([enemy_1, enemy_2, enemy_3])
+
+
+func _test_summon_transform_force_attack_refresh_and_replay() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var spawned_units: Array = []
+	effect_manager.summon_handler = func(template_data: CardData, slot_node: Variant, owner_pid: int) -> BaseCard:
+		var token := MockCard.new(template_data.id, owner_pid == 1, template_data.attack, template_data.health)
+		token.initialize_from_card_data(template_data)
+		test_board.place(token, slot_node.data.grid_position.x, slot_node.data.grid_position.y)
+		effect_manager.register_unit(token)
+		effect_manager.apply_innate_statuses(token)
+		spawned_units.append(token)
+		return token
+
+	var emperor := MockCard.new("EmpLP", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var ally_hero := MockCard.new("Ally", true, 2, 4)
+	var enemy_hero := MockCard.new("Enemy", false, 3, 5)
+	test_board.place(emperor, 1, 1)
+	test_board.place(ally_hero, 0, 0)
+	test_board.place(enemy_hero, 3, 3)
+	effect_manager.register_unit(emperor)
+	effect_manager.register_unit(ally_hero)
+	effect_manager.register_unit(enemy_hero)
+
+	# 1. Summon adjacent to Emperor
+	var summon_act := SummonUnitAction.new()
+	summon_act.adjacent_to_allied_emperor = true
+	summon_act.summon_count = 1
+	summon_act.token_innate_statuses = [GameConstants.StatusType.TAUNT]
+	var summon_ctx := effect_manager._build_context(emperor, GameConstants.EffectTrigger.ON_ACTIVATE)
+	summon_act.execute(summon_ctx, [])
+	_assert(
+		spawned_units.size() == 1
+		and effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.TAUNT),
+		"SummonUnitAction should spawn token adjacent to Emperor with TAUNT"
+	)
+
+	# 2. Transform ally into 6/6 Demon
+	var transform_act := TransformCardAction.new()
+	transform_act.new_name = "Demon"
+	transform_act.new_attack = 6
+	transform_act.new_health = 6
+	transform_act.new_traits = ["Demon"]
+	transform_act.execute(summon_ctx, [ally_hero])
+	_assert(
+		ally_hero.current_attack == 6 and ally_hero.current_health == 6 and ally_hero.card_data.has_trait("Demon"),
+		"TransformCardAction should transform ally into 6/6 Demon"
+	)
+
+	# 3. ForceAttackAction (self-attack)
+	var force_self := ForceAttackAction.new()
+	force_self.attack_self = true
+	force_self.execute(summon_ctx, [enemy_hero])
+	_assert(
+		enemy_hero.current_health == 2,
+		"ForceAttackAction (attack_self) should deal enemy's 3 ATK to itself (5 -> 2 HP)"
+	)
+
+	# 4. RefreshActionsAction
+	ally_hero.has_move_action_available = false
+	ally_hero.has_attack_action_available = false
+	var refresh_act := RefreshActionsAction.new()
+	refresh_act.execute(summon_ctx, [ally_hero])
+	_assert(
+		ally_hero.has_move_action_available and ally_hero.has_attack_action_available,
+		"RefreshActionsAction should restore Move and Attack actions"
+	)
+
+	# 5. ReplayEffectAction (LAST_HERO_BATTLECRY)
+	var pinger_data := CardData.new()
+	pinger_data.id = "Pinger"
+	pinger_data.card_type = GameConstants.CardType.HERO
+	var ping_sel := BoardTargetSelector.new()
+	ping_sel.selection_mode = GameConstants.TargetSelection.SELECTED
+	var ping_val := FixedValue.new()
+	ping_val.amount = 1
+	var ping_dmg := DamageAction.new()
+	ping_dmg.amount = ping_val
+	var ping_eff := CardEffect.new()
+	ping_eff.trigger = GameConstants.EffectTrigger.ON_ENTER
+	ping_eff.target_selector = ping_sel
+	ping_eff.actions.append(ping_dmg)
+	pinger_data.effects.append(ping_eff)
+
+	var pinger_unit := MockCard.new("Pinger", true, 1, 2)
+	pinger_unit.initialize_from_card_data(pinger_data)
+	test_board.place(pinger_unit, 2, 2)
+	effect_manager.trigger_card_effects(pinger_unit, GameConstants.EffectTrigger.ON_ENTER, enemy_hero)
+	_assert(enemy_hero.current_health == 1, "Initial Pinger Battlecry should deal 1 dmg (2 -> 1 HP)")
+
+	var replay_act := ReplayEffectAction.new()
+	replay_act.replay_mode = ReplayEffectAction.ReplayMode.LAST_HERO_BATTLECRY
+	var replay_ctx := effect_manager._build_context(ally_hero, GameConstants.EffectTrigger.ON_ENTER, enemy_hero)
+	replay_act.execute(replay_ctx, [enemy_hero])
+	_assert(enemy_hero.current_health == 0, "ReplayEffectAction should replay Pinger Battlecry (1 -> 0 HP)")
+
+	test_board.cleanup()
+	var cleanup_list: Array = [emperor, ally_hero, enemy_hero, pinger_unit]
+	cleanup_list.append_array(spawned_units)
+	_cleanup_units(cleanup_list)

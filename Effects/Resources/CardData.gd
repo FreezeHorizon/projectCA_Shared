@@ -11,6 +11,14 @@ extends Resource
 @export var card_type: GameConstants.CardType = GameConstants.CardType.HERO
 @export var ploy_subtype: GameConstants.PloySubtype = GameConstants.PloySubtype.NONE
 @export var faction: GameConstants.Faction = GameConstants.Faction.NEUTRAL
+@export var traits: Array[String] = []
+
+
+func has_trait(trait_name: String) -> bool:
+	for existing_trait in traits:
+		if existing_trait.to_lower() == trait_name.to_lower():
+			return true
+	return false
 
 @export_group("Stats")
 @export var ap_cost: int = 0

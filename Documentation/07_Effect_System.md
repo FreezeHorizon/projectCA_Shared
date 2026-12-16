@@ -31,7 +31,7 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 
 ### Core Containers
 - **`CardData.gd`** (`@tool class_name CardData extends Resource`):
-  - Exports: `id`, `display_name`, `character_name`, `card_type`, `ploy_subtype`, `faction`, `ap_cost`, `attack`, `health`, `move_range`, `attack_range`, `can_retaliate`, `atlas_path`, `atlas_region`, `description`, `innate_statuses: Array[GameConstants.StatusType]`, `effects: Array[CardEffect]`, `artifact_data: ArtifactData`, plus `@export_tool_button("Validate Card")` (`validate_card_button`).
+  - Exports: `id`, `display_name`, `character_name`, `card_type`, `ploy_subtype`, `faction`, `traits: Array[String]`, `ap_cost`, `attack`, `health`, `move_range`, `attack_range`, `can_retaliate`, `atlas_path`, `atlas_region`, `description`, `innate_statuses: Array[GameConstants.StatusType]`, `effects: Array[CardEffect]`, `artifact_data: ArtifactData`, plus `@export_tool_button("Validate Card")` (`validate_card_button`).
   - Methods: `validate_schema()`, `clone_for_match()`, `to_legacy_dict()`.
 - **`ArtifactData.gd`** (`class_name ArtifactData extends Resource`):
   - Exports: `artifact_name`, `bonus_attack`, `bonus_health`, `duration_mode` (default `CUSTOM_TURNS`), `custom_turns = 3`, `allowed_target_type`, `effects: Array[CardEffect]`.
@@ -55,7 +55,7 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 - **Selectors (`Selectors/`):** `BoardTargetSelector` (`team`, `target_type`, `state_filter`, `required_status`, `exclude_self`, `is_targeted_spell_or_skill`, `max_range`, `include_diagonals`).
 - **Conditions (`Conditions/`):** `ConditionInjured`, `ConditionHasStatus`, `ConditionEmperorHp`, `ConditionStatCompare`.
 - **Values (`Values/`):** `FixedValue`, `DynamicValue`, `ConditionalValue`.
-- **Actions (`Actions/`):** `DamageAction`, `HealAction`, `ModifyStatsAction`, `ApplyStatusAction` (supports `use_lp_queue` / `advance_lp_queue`), `RemoveStatusAction`, `EquipArtifactAction`, `ConditionalAction`, `DestroyAction`, `SwapStatsAction`.
+- **Actions (`Actions/`):** `DamageAction`, `HealAction`, `ModifyStatsAction`, `ApplyStatusAction` (supports `use_lp_queue` / `advance_lp_queue`), `RemoveStatusAction`, `EquipArtifactAction`, `ConditionalAction`, `DestroyAction`, `SwapStatsAction`, `SummonUnitAction`, `TransformCardAction`, `ForceAttackAction`, `RefreshActionsAction`, `ReplayEffectAction`.
 
 ---
 
@@ -76,4 +76,4 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
   ```powershell
   Godot_v4.8-stable_mono_win64_console.exe --headless --path "<project_root>" --script res://Shared/Tests/test_effect_system.gd
   ```
-- Covers 11 test suites (printing per-test `[PASS]`/`[FAIL]` lines): `CardData` `duplicate_deep()` & `ArtifactData` 3-turn default, non-4×4 (`6x4`) dynamic `BoardTargetSelector`, whiff-safe `Ganesa` Battlecry, Veda Emperor + `ArtifactData` shield + flip-down removal, LP 4-status queue + `Fog Raven` immunity + `SLEEPING` wake-on-hit, `Soul Smasher`/`Calamity`/`Dasa` values & AoE, `SacredShield` + `Preta` redirection + `Indrajit` min-HP clamp, FIFO `EffectQueue` chaining (`Mammon` Deathrattle), `CardCatalog` `.tres` save/load roundtrip, `innate_statuses` apply-on-enter & clear-on-flip-down, and `TAUNT` range/adjacency + `IGNORE_RETALIATION` + artifact replacement.
+- Covers 13 test suites (printing per-test `[PASS]`/`[FAIL]` lines): `CardData` `duplicate_deep()` & `ArtifactData` 3-turn default, non-4×4 (`6x4`) dynamic `BoardTargetSelector`, whiff-safe `Ganesa` Battlecry, Veda Emperor + `ArtifactData` shield + flip-down removal, LP 4-status queue + `Fog Raven` immunity + `SLEEPING` wake-on-hit, `Soul Smasher`/`Calamity`/`Dasa` values & AoE, `SacredShield` + `Preta` redirection + `Indrajit` min-HP clamp, FIFO `EffectQueue` chaining (`Mammon` Deathrattle), `CardCatalog` `.tres` save/load roundtrip, `innate_statuses` apply-on-enter & clear-on-flip-down, `TAUNT` range/adjacency + `IGNORE_RETALIATION` + artifact replacement, `target_count` multi-target selection, and `Summon`/`Transform`/`ForceAttack`/`RefreshActions`/`ReplayEffect` actions.

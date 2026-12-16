@@ -7,6 +7,7 @@ extends TargetSelector
 @export var target_type: GameConstants.TargetType = GameConstants.TargetType.ANY_UNIT
 @export var state_filter: GameConstants.TargetState = GameConstants.TargetState.ANY
 @export var required_status: GameConstants.StatusType = GameConstants.StatusType.NONE
+@export var required_trait: String = ""
 @export var exclude_self: bool = false
 @export var is_targeted_spell_or_skill: bool = false
 @export var max_range: int = -1
@@ -42,6 +43,8 @@ func get_candidates(effect_context: EffectContext) -> Array:
 		if not _matches_range(effect_context, unit):
 			continue
 		if not _matches_state(effect_context, unit):
+			continue
+		if not required_trait.is_empty() and (unit.card_data == null or not unit.card_data.has_trait(required_trait)):
 			continue
 		if is_targeted_spell_or_skill and effect_context.status_system != null:
 			if not effect_context.status_system.is_spell_targetable(unit):
