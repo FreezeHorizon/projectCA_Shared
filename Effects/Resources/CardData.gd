@@ -26,6 +26,7 @@ extends Resource
 @export_multiline var description: String = ""
 
 @export_group("Effects & Artifact")
+@export var innate_statuses: Array[GameConstants.StatusType] = []
 @export var effects: Array[CardEffect] = []
 @export var artifact_data: ArtifactData = null
 

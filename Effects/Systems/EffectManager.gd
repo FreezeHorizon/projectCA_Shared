@@ -27,6 +27,14 @@ func register_unit(unit: BaseCard) -> void:
 		_registered_units.append(unit)
 
 
+func apply_innate_statuses(unit: BaseCard) -> void:
+	if not is_instance_valid(unit) or unit.card_data == null or unit.is_face_down:
+		return
+	for status_type in unit.card_data.innate_statuses:
+		if status_type != GameConstants.StatusType.NONE:
+			status_system.apply_status(unit, status_type, GameConstants.EffectDuration.PERMANENT)
+
+
 func unregister_unit(unit: BaseCard) -> void:
 	_registered_units.erase(unit)
 	status_system.clear_unit(unit)
@@ -90,6 +98,8 @@ func trigger_card_effects(
 	if not is_instance_valid(source_card) or source_card.card_data == null:
 		return
 	register_unit(source_card)
+	if (trigger == GameConstants.EffectTrigger.ON_ENTER or trigger == GameConstants.EffectTrigger.ON_FLIP_UP) and not source_card.is_face_down:
+		apply_innate_statuses(source_card)
 	var effect_context := _build_context(source_card, trigger, selected_target, extra_context)
 	_enqueue_card_data_effects(source_card, source_card.card_data, trigger, effect_context)
 	if source_card.equipped_artifact != null:

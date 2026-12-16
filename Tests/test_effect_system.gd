@@ -98,6 +98,7 @@ func _run_all() -> void:
 	_run_test("damage_pipeline_shield_redirection_and_clamp", _test_damage_pipeline_shield_redirection_and_clamp)
 	_run_test("fifo_effect_queue_deathrattle_chain", _test_fifo_effect_queue_deathrattle_chain)
 	_run_test("card_catalog_starter_tres_roundtrip", _test_card_catalog_starter_tres_roundtrip)
+	_run_test("innate_statuses_apply_and_clear_on_flip_down", _test_innate_statuses_apply_and_clear_on_flip_down)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -618,3 +619,37 @@ func _test_card_catalog_starter_tres_roundtrip() -> void:
 			card_item.validate_schema().is_empty(),
 			"Starter CardData '%s' should pass validate_schema()" % card_item.id
 		)
+
+
+func _test_innate_statuses_apply_and_clear_on_flip_down() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var guardian_data := CardData.new()
+	guardian_data.id = "InnateGuardian"
+	guardian_data.attack = 2
+	guardian_data.health = 5
+	guardian_data.innate_statuses = [GameConstants.StatusType.TAUNT, GameConstants.StatusType.SACRED_SHIELD]
+
+	var guardian_unit := MockCard.new("InnateGuardian", true, 2, 5)
+	guardian_unit.initialize_from_card_data(guardian_data)
+	test_board.place(guardian_unit, 1, 1)
+
+	effect_manager.trigger_card_effects(guardian_unit, GameConstants.EffectTrigger.ON_ENTER)
+	_assert(
+		effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.TAUNT)
+		and effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.SACRED_SHIELD),
+		"ON_ENTER face-up should apply innate_statuses (TAUNT, SACRED_SHIELD)"
+	)
+
+	effect_manager.on_flip_down(guardian_unit)
+	_assert(
+		not effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.TAUNT)
+		and not effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.SACRED_SHIELD),
+		"Flipping face-down should clear innate statuses"
+	)
+
+	test_board.cleanup()
+	_cleanup_units([guardian_unit])
