@@ -1,0 +1,58 @@
+# 06 — Ideas, Design Notes & Roadmap
+
+Living document for tracking architecture ideas, Phase 1+ feature designs, future scaling options, and low-priority cleanup backlog items.
+
+---
+
+## 1. Phase 1: Resource-Based "Lego Brick" Effect System (Active Priority)
+
+- **Core Principle:** Keep `BaseCard` unified as a single `Node2D` runtime shell; compose cards out of standalone `Resource` (`.tres`) bricks using `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)` at runtime.
+- **Lego Brick Hierarchy (`Shared/Effects/Resources/`):**
+  - `CardData` (base stats, faction, type, `Array[CardEffect]`, optional `ArtifactData`)
+  - `ArtifactData` (bonus ATK, HP shield layer that absorbs damage first, turn duration `-1` / `0` / `N`, allowed target filter, `Array[CardEffect]`)
+  - `CardEffect` (`EffectTrigger`, `requires_face_up`, `duration_turns`, `Array[EffectCondition]`, `TargetSelector`, `Array[EffectAction]`)
+  - `@abstract TargetSelector` (`get_targets(ctx) -> Array`) — queries `game_board.board_slots` / slot adjacency dynamically (never hardcodes `0..3`)
+  - `@abstract EffectCondition` (`is_met(ctx, target) -> bool`)
+  - `@abstract ValueProvider` (`get_value(ctx, target) -> int` — fixed, `MISSING_HP`, `COUNT_INJURED`, `STAT_VALUE`, etc.)
+  - `@abstract EffectAction` (`execute(ctx, targets) -> void`)
+- **Server Systems:** `EffectContext`, `EffectManager`, `DamageSystem` (immunity -> dodge -> `SacredShield` -> redirection -> Artifact shield -> unit HP), `StatusSystem` (buffs + LP's 4-status queue).
+
+---
+
+## 2. Live Card Editor & Sandbox Tester
+
+- **Goal:** Build, preview, and test custom Veda & LP cards immediately without launching 1 Server + 2 Client instances every time.
+- **Features:**
+  - Pick or assemble `CardData` (Trigger + Condition + TargetSelector + ValueProvider + Action).
+  - Live Card visual preview using Godot 4.8 `Label` / `RichTextLabel` auto-shrink for long names/effect descriptions, and `FuzzySearch` for browsing cards.
+  - Local 4x4 sandbox board with dummy ally/enemy units & Emperors to test Battlecry, Flip/Ambush, Deathrattle, Artifacts, Spells, and End-Turn triggers.
+  - Optional Godot 4.8 `EditorDock` (`add_dock()`) integration later.
+
+---
+
+## 3. Faction Mechanics Notes
+
+- **Lost Paradise (Status Queue Rework):**
+  - Player configures an ordered queue of 4 negative statuses in the Deck Editor (`Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
+  - Both players see the *current* active status icon/badge, and must remember the remaining order. Applying a status advances the queue index.
+  - Dedicated Emperor Skill UI button beside `PlayerHand` displaying the chosen Emperor texture.
+- **Veda's Deities:**
+  - Self-damage & injured-unit scaling (`MISSING_HP`, `COUNT_INJURED`), `SacredShield`, `Taunt`, damage redirection (`Preta`, `Bali`), `Artifact` HP shield layers, and Emperor transformation (`Asura` -> `King Ashura`).
+
+---
+
+## 4. VPS & Multi-Match Scaling (Future)
+
+- **Current state:** 1 headless Godot process (`Server.tscn`) = 1 match on port `7777` (`ConnectionManager` + `BattleManager` are single-match).
+- **Recommended VPS path (Solo Dev):** Keep 1 Godot server process = 1 match, and put a lightweight lobby/matchmaker service on the VPS that spawns headless Godot server processes on dynamic ports (`7777`, `7778`, ...) and passes `ip:port` to matched clients. Zero rewrite of `ConnectionManager` or `BattleManager`.
+- **Alternative (High Concurrency):** Refactor `ConnectionManager`, `NetworkInterface`, and `BattleManager` into instanced `MatchRoom` subtrees with per-room `SceneMultiplayer`.
+
+---
+
+## 5. Known Technical Debt / Cleanup Backlog (Low Risk, Do Later)
+
+- Remove/archive legacy unused scripts: `Server/Script_GameBoard/{Deck,EnemyDeck}.gd`, `Server/ServerDeck.gd`, `ClientMain.gd`, `Tools/CardResourceMaker.gd`, `Tools/CardResource.tres`, `units/*.tres` (once `CardData` `.tres` pipeline replaces `CardDatabase.gd`).
+- Fix `CardDatabase.gd` unused `atlas_path` typos (`ArsGoetiaUnitAtlas.tres`, `Neutral2UnitAtlas.tres`, `PharoahUnitAtlas.tres`, `SkinListAtlasMenu.tres`, `SpellAtlas1.tres`).
+- Fix `BaseCard._die()` `emit_signal("died")` argument count (or remove unused arg from `signal died`), `CardManager._ready()` missing `left_mouse_button_clicked()` handler, `CardSelectionManager` calling `precompute_unit_options()` instead of `_calculate_options_for_unit()`, `HostLobby.gd` connecting nonexistent `ConnectionManager.start_game_now`, `ConnectionManager.disconnect_from_game()` full state reset, and `ConnectionManager._on_mp_api_connection_failed()` `get_tree().multiplayer_peer` line.
+- Replay `ClientEventHandler.pending_draws` if a draw arrives before `initial_hand_received`.
+- Align `.gitmodules` casing (`ProjectCA_Shared` vs `projectCA_Shared`) if cloning on case-sensitive Linux CI.

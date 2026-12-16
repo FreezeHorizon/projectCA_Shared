@@ -11,6 +11,7 @@ This `Shared/Documentation/` folder documents the full ProjectCA codebase (`proj
 3. **[03_Server_Implementation.md](03_Server_Implementation.md)** — `project.godot`, `Server.tscn`, `ServerMain`, `BattleManager`, `TurnManager`, `CardManagerServer`, `GameBoardServer`, `ServerCard`, `ServerCardSlot`, and legacy/unused server scripts.
 4. **[04_Client_Implementation.md](04_Client_Implementation.md)** — `project.godot`, `MainMenu.tscn`, `Main.tscn`, `GameBoard.tscn`, `Card.tscn`, `ClientEventHandler`, `GameBoardClient`, `CardSlot`, `ClientDeck`, `ClientEnemyDeck`, `CardPreview`, `InputManager`, `PlayerHand`, `EnemyHand`, `MulliganManager`, `PlacementChoice`, `TurnInfoDisplay`, `UI/`, and `Tools/`.
 5. **[05_EndToEnd_Gameplay_Loops.md](05_EndToEnd_Gameplay_Loops.md)** — Complete step-by-step call & RPC traces from boot to victory/defeat.
+6. **[06_Ideas_And_Roadmap.md](06_Ideas_And_Roadmap.md)** — Living document for architecture ideas, Phase 1 Effect System design notes, scaling plans, and backlog improvements.
 
 ---
 
