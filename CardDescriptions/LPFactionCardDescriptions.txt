@@ -1,73 +1,577 @@
-# Lost Paradise (Hebrew/Christian Mythology) — Card & Status Rework Design Doc
 
-## Faction Mechanics
-- Core theme: Negative Status Effects (original: random; reworked: player-configured 4-status queue in Deck Editor).
-- Current 4 Negative Status Effects:
-  1. **Blind / Blindness**: Can move, cannot attack.
-  2. **Grounded**: Cannot move, can attack.
-  3. **Paralyzed**: Cannot move, cannot attack, cannot use Emperor skill.
-  4. **Sleeping / Slumber**: Cannot move, cannot attack, cannot use Emperor skill; awakens when hit (can move & attack again). Visually stays un-grayed if actions are still available.
-- **Reworked Status Queue**: Player picks an ordered queue of 4 status effects in Deck Editor. Both players see the *current* status displayed, and must remember the upcoming order. Applying a status increments the queue counter.
-- **Temporary Buffs** (removed when flipped face-down):
-  - `BonusMovementRange`, `BonusAttackRange`, `Invisibility` (can be attacked without retaliating; cannot be targeted by spells or unit attacks — only AoE / random / forced flip-down), `SacredShield`, `Taunt`.
+This Faction Is Lost Paradise, Based on Hebrew/Christian Mythology
 
-## Cards
-1. **Emperor of Lost Paradise** (Patricia) — Emperor: Give a FaceUp unit a Status Effect (+ increment order in rework).
-2. **Fog Raven** (Wagner) — Hero: Continuous: Is not affected by Status Effects (`NegativeEffectImmune`).
-3. **Curse** — Spell: Give a FaceUp hero a Status Effect (+ increment order in rework).
-4. **Soul Smasher** — Spell: Deal 2 damage to a FaceUp hero (4 if target has a Status Effect).
-5. **Evil Murmur** — Spell: Give all FaceUp heroes on the board a Status Effect.
-6. **Asmodeus** (Nikki) — Hero: Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect (still applies if no allied hero).
-7. **Beelzebub** (Bianca) — Hero: Battlecry: Deal 1 damage to all other FaceUp units (2 if target has a Status Effect).
-8. **Dumuzid** (Fox) — Hero: When gaining a Status Effect: Paralysis -> +2 move range; Slumber -> +2 attack range; Grounded -> Invisibility; Blind -> Sacred Shield.
-9. **Mirror Familiars** (Rosemary) — Hero: Taunt.
-10. **Cursed Mirror** — Spell: Summon "Mirror Familiars" (0/1, Taunt) to all empty spaces adjacent to allied Emperor.
-11. **Mutating Poison** — Spell: Transform a FaceUp hero into a 1/1 Frog.
-12. **Frog** (Peter) — Hero (token): Vanilla 1/1.
-13. **Satan** (Hugo) — Hero: Continuous: When about to receive a Status Effect, teleport to a random empty space and summon a 6/6 Demon in its place to receive the Status Effect instead (fallback: same slot, no spawn).
-14. **Demon** (Damon) — Hero (token): Vanilla 6/6.
-15. **Curse: Paralysis** — Spell: Give 1 FaceUp hero Paralysis.
-16. **Curse: Slumber** — Spell: Give 1 FaceUp hero Slumber.
-17. **Curse: Grounded** — Spell: Give 1 FaceUp hero Grounded.
-18. **Curse: Blind** — Spell: Give 1 FaceUp hero Blind.
-19. **Bunny Mastema** (Snow Rabbit Expat-Layla) — Hero (alternate Mastema): Battlecry: Select 1 FaceUp Hero; if ATK > 2 deal 2 damage, else grant +1/+1.
-20. **Ashmodai** (Abigail) — Hero: Continuous: When given a Status Effect, gain +1/+1.
-21. **Insane Contract** — Artifact: Gain +3/+3. At end of turn, gain a Status Effect and lose Insane Contract's effect.
-22. **Soul Freeze** — Spell: Deal 1 damage to all FaceUp heroes (+2 additional to targets with Status Effects).
-23. **Hallucination** — Spell: Put a copy of a FaceUp hero with a Status Effect into your hand.
-24. **Odd Cube** — Spell: Allied FaceUp heroes are not affected by Status Effects this turn.
-25. **Mastema** (Layla) — Hero: Battlecry: Destroy a random enemy FaceUp hero with ATK <= 2 (rework candidate: select).
-26. **Shadow Contract** — Spell: Remove Status Effects from all allied FaceUp heroes.
-27. **Gospel** — Spell: Draw 2 cards.
-28. **Daagon** (Sean) — Hero: Battlecry: Deal 1 + (units in play with Status Effects) damage to an enemy FaceUp hero.
-29. **Leviathan** (Cecilia) — Hero: End of Turn: Give a random enemy FaceUp hero a Status Effect.
-30. **Fair Trade** — Spell: Deal 3 damage to an enemy FaceUp hero. Heal allied Emperor by 3 HP.
-31. **Azrael** (Oscar) — Hero: Taunt. Is not affected by Status Effects.
-32. **Belphegor** (Wade) — Hero: End of Turn: Restore 1 HP to allied Emperor.
-33. **Abadon** (Adele) — Hero: Battlecry: Remove Status Effects from surrounding allied FaceUp heroes (1 tile incl. diagonals) and give them +1/+1.
-34. **Mammon** (Cash) — Hero: Deathrattle: Give all FaceUp heroes on the board a Status Effect.
-35. **Adrammelech** (Tyler) — Hero: Battlecry: Convert debuffs on all allied FaceUp units into buffs (Paralysis->2 move, Slumber->2 attack, Grounded->Invisibility, Blind->Sacred Shield).
-36. **Mad Nightmare** — Spell: Deal 4 damage to a FaceUp hero. If the target has a Status Effect, destroy it instead.
-37. **Belial** (Jasper) — Hero (5 AP, 1/1): Battlecry: Transform an allied FaceUp hero with a Status Effect into a 6/6 Demon.
-38. **Samael** (Victor) — Hero: Movement distance 2. Battlecry: Gain a Status Effect.
-39. **Purge** — Spell: Deal 5 damage randomly split between all enemy heroes. All damaged targets get a Status Effect.
-40. **Grim Reaper** — Spell: Destroy an enemy hero.
-41. **Sacrificial Heal** — Spell: Deal 5 damage to an Emperor. At the start of your turn, heal the targeted Emperor by 10 HP.
-42. **Blood Offering** — Spell: Destroy all heroes without a Status Effect.
-43. **Lucifer** — Hero: Sacred Shield. At end of turn, gain +1/+1.
-44. **Dice** (Mimi) — Hero: Battlecry: Deal 1 damage to all enemy heroes. Heal allied Emperor by total damage dealt.
-45. **Astaroth** (Frida) — Hero: At end of turn, remove all allied heroes' Status Effects.
-46. **Forbidden Fruit** — Spell: If enemy unit, deal 4 damage; if ally unit, restore 4 HP.
-47. **Sion** (Polly) — Hero: Taunt. When given a Status Effect, restore 3 HP to allied Emperor.
-48. **Degenerate** — Spell: Transform 1 allied hero into a 6/6 Demon.
-49. **Pipedream Reverb** — Spell: Give all allied heroes a Status Effect (removed at end of turn).
-50. **Moloch** (Meryl) — Hero: Sacred Shield. When Moloch loses Sacred Shield, give a random enemy unit a Status Effect.
-51. **Double-Edged Sword** — Spell: Destroy a hero. For that hero's owner, reduce the cost of the next Spell played by the destroyed hero's cost.
-52. **Chemosh** (Lennon) — Hero: Battlecry: Remove 1 unit's Status Effect and add the corresponding Curse spell to your hand.
-53. **Remmon** (Bell) — Hero: Battlecry: If an allied Demon is on the board, remove all allied units' Status Effects; for each removed, give a random enemy unit a Status Effect.
-54. **Abdiel** (Josephine) — Hero: Sacred Shield. When an allied hero loses Sacred Shield, they can take one action.
-55. **Nisroch** (Roxanne) — Hero: When given a Status Effect, add 1 Demon to your deck.
-56. **Vicious Wish** — Spell: Add 3 Lost Paradise Spell cards to your hand and reduce their cost by 1.
-57. **Ariel** (Helio) — Hero: Deathrattle: Summon a Demon from your deck.
-58. **Mulciber** (Woodrow) — Hero (8 AP, 6/8): Taunt. When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the excess damage.
-59. *(Skins in LP_Database_EN: Snowy Salutation, Sumptuous Summer, Girl Next Door)*
+now unlike veda's deities
+lost paradise is quite unique
+
+I have 2 versions, the original, and reworked version
+so this faction revolves around utilizing negative status effects to great extent
+
+now the orignal Emperor skill applies a random negative status effect to a target
+however my reworked version, is utilizing a "queue"
+so on creating decks if Lost paradise is the selected faction, theres a window for Lost Paradise in particular
+(havent coded in the deck editor yet, but thats the gist)
+so in this deck editor, theres also a status effect Order or queue, the player can select
+now there is currently 4 negative status effects
+
+Blind or Blindness: A card can move, but cannot attack
+Grounded: A card cannot move, but can attack
+Paralyzed: A card cannot move, and cannot attack, if this is the emperor, the emperor cannot use the emperor skill either
+(i think the emperor skill is treated as an attack?, since if an emperor has lets say deal 1 damage to a unit, skill, technically the source of this damage is the emperor, but since its a skill, there shouldn't be any reflection damage, unless its stated otherwise?)
+and lastly
+Sleep or Sleeping: A card cannot move, cannot attack, and cannot use the emperor skill just like paralyzed, but unlike paralyzed, when this card is hit, it awakes, and can now move and attack,
+visually if the card actions was reset and a card was applied this status effect, they would still appear not grayed out
+because they technically still have the move and attack actions, just cannot use it due to the status effect.
+
+now if i do add more status effects, they will have to pick only 4, and thats their order of status effects.
+now if the emperor applies a status effect, it will apply said status effect, and increment the order.
+
+visually the players only sees the current one displayed.
+both players sees whats the current selected status
+but in their heads they need to remember the order
+
+1. Card Name: Emperor of Lost Paradise
+Character Name: Patricia
+Type: Emperor, Unit
+Trigger: 
+Skill Description: Skill Description: Give a FaceUp unit a Status Effect. 
+(this is a Curse status effect, or NegativeStatusEffect)
+Target: FaceUp, Unit, Any
+Condition: FaceUp, Unit
+Effect: ApplyStatus(NegativeStatusEffect)
+(if using reworked, Include, IncrementNegativeStatusOrder(1)
+
+2. Card Name: Fog Raven
+Character Name: Wagner
+Type: Hero,Unit
+Trigger: Continuous
+Skill Description: Is not affected by Status Effects.
+(this is a Curse status effect)
+Target: Self
+Condition: FaceUp
+Effect: ApplyStatus(NegativeEffectImmune)
+
+3. Card Name: Curse
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give a FaceUp hero a Status Effect. (if using rework, Increment Status Counter)
+Target: Selected, Single
+Condition: Hero, FaceUp
+Effect: ApplyStatus(NegativeStatusEffect),
+(if using reworked, Include, IncrementNegativeStatusOrder(1)
+
+
+4. Card Name: Soul Smasher
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description:Deal 2 damage to a FaceUp hero. If the target has a Status Effect, deal 4 damage instead.
+Target: Any, Hero
+Condition: Hero, FaceUp, HasNegativeStatus
+Effect: Damage, Value(Damage = HasNegativeStatus ? 4:2)
+
+5. Card Name: Evil Murmur
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give all FaceUp heroes on the board a Status Effect.
+Target: Any, All
+Condition: Hero, FaceUp
+Effect: ApplyStatus(NegativeStatusEffect)
+(if using reworked, Include, IncrementNegativeStatusOrder(1))
+(if i dont want to increment i can just apply the current status right)
+
+6. Card Name: Asmodeus
+Character Name: Nikki
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect.
+Target: Selected, 2Units
+Condition: Hero, FaceUp, NotSelf
+Effect: ApplyStatus(CurrentNegativeStatusEffect), RemoveStatus(NegativeStatusEffect)
+(if using reworked, Include, IncrementNegativeStatusOrder(1))
+(if i dont want to increment i can just apply the current status)
+(the effect should still apply even if theres no allied hero)
+
+7. Card Name: Beelzebub
+Character Name: Bianca
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Deal 1 damage to all other FaceUp units. If the target has a Status Effect, deal 2 damage instead.
+Target: All, Units, Once
+Condition: FaceUp, Unit, HasNegativeStatus
+Effect: Damage, Value(X = HasNegativeStatus ? 2:1)
+
+8. Card Name: Dumuzid
+Character Name: Fox
+Type: 
+Trigger: 
+Skill Description: When gaining a Status Effect, Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces, Grounded becomes Invisibility, and Blind becomes Sacred Shield.
+Target: Self
+Condition: StatusApplied(Self, NegativeStatusEffect)
+Effect: GainBuff(NegativeStatusEffect)
+
+We need to define now buffs
+now these buffs are usually the same
+and are removed when flipped down, aka temporary
+
+BonusMovementRange
+BonusAttackRange
+
+Invisibility
+SacredShield
+
+now invisibility, you can attack a card, and it will not retalitate
+aswell as you cannot target this card with a spell, or hit it with a unit.
+the only way of killing this, is with most likely a non-targeted ability or skill or effect
+like an AoE spell, or multi target random spell, or a card that forces all cards to be flipped down (now since its flipped down we can now hit it), or more
+
+these are buffs, i could add more in the future
+
+Card Name: Mirror Familiars
+Character Name: Rosemary
+Type: Hero,Unit
+Trigger: Innate, Continuous
+Skill Description: Taunt
+Target: Self
+Condition: FaceUp
+Effect: ApplyStatus(Buff(Taunt))
+
+Card Name: Cursed Mirror
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description:Summon a "Mirror Familiars" (0/1) with 😜Taunt to all spaces adjacent to the allied emperor.
+Target: Emperor
+Condition: Adjacent,NotOccupied
+Effect: SummonHero("Mirror Familliars"), ApplyStats(AtkValue(0),HpValue(1)),ApplyStatus(Buff(Taunt))
+
+Card Name: Mutating Poison
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Transform a FaceUp hero into a 1/1 Frog.
+Target: Hero,Single
+Condition: FaceUp
+Effect: TransformInto("Frog"),ApplyStats(AtkValue(1),HpValue(1))
+
+Card Name: Frog
+Character Name: Peter 
+Type: Hero,Unit
+Trigger: N/A
+Skill Description: N/A
+Target: N/A
+Condition: N/A
+Effect: N/A
+
+Card Name: Satan
+Character Name: Hugo
+Type: Hero, Unit
+Trigger: Continuous
+Skill Description: Whenever this card will receive a Status Effect, Teleport it to a random space, then summon a 6/6 Demon in its place to get the Status Effect instead.
+Target: Random,
+Condition: Empty, (fallback is same slot, and no demon spawn), StatusApplied(self)
+Effect: SummonHero("Demon"), ApplyStats(AtkValue(6),HpValue(6)),ApplyTransferStatus(Self,Summon)
+
+Card Name: Demon
+Character Name: Damon 
+Type: Hero,Unit
+Trigger: N/A
+Skill Description: N/A
+Target: N/A
+Condition: N/A
+Effect: N/A
+
+Card Name: Curse: Paralysis
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give 1 FaceUp hero Paralysis.
+Target: Selected, Single
+Condition: FaceUp,Hero
+Effect: ApplyStatus(Paralysis)
+
+Card Name: Curse: Slumber
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give 1 FaceUp hero Slumber.
+Target: Selected, Single
+Condition: FaceUp,Hero
+Effect: ApplyStatus(Sleeping)
+
+Card Name: Curse: Grounded
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give 1 FaceUp hero Grounded.
+Target: Selected, Single
+Condition: FaceUp,Hero
+Effect: ApplyStatus(Grounded)
+
+Card Name: Curse: Blind	
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Give 1 FaceUp hero Blind.
+Target: Selected, Single
+Condition: FaceUp,Hero
+Effect: ApplyStatus(Blindness)
+
+Card Name: Bunny Mastema
+Character Name: Snow Rabbit Expat-Layla
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Select 1 FaceUp Hero, if the target's ATK is more than 2, deal 2 damage to the target. If not, grant +1/+1 to the target
+Target: Selected,Single
+Condition: FaceUp, Hero, AtkValue
+Effect: (TargetAtkValue > 2) ? (Damage,Value(2)) : (ModifyStats(AtkValue(1),HpValue(1)))
+
+Card Name: Ashmodai
+Character Name: Abigail
+Type: Hero,Unit
+Trigger: Continuous
+Skill Description: When given a Status Effect, gain +1/+1.
+Target: Self
+Condition: StatusApplied(Self, NegativeStatusEffect)
+Effect: ModifyStats(AtkValue(1),HpValue(1))
+
+Card Name: Insane Contract
+Character Name: 
+Type: Artifact
+Trigger: OnEquip,End of Turn
+Skill Description: Gain +3/+3. At the end of your turn, gain a Status Effect and Insane Contract loses its effect.
+Target: Self, Artifact(Equipped)
+Condition: Artifact(Equipped), Turn End, FaceUp, Unit
+Effect: GainArtifactStatLayer(AtkValue(3),HpValue(3)), ApplyStatus(NegativeStatusEffect)
+(or CurrentNegativeStatusEffect if using reworked)
+
+
+Card Name: Soul Freeze
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Deal 1 damage to all FaceUp heroes. Deal 2 additional damage to targets with Status Effects
+Target: All
+Condition: FaceUp, Hero, HasNegativeStatus
+Effect: Damage = HasNegativeStatus ? Value(2) or Value(1)
+
+Card Name: Hallucination
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Put a copy of a FaceUp hero with a Status Effect into your hand.
+Target: Single, Selected
+Condition: FaceUp, HasNegativeStatus
+Effect: Copy(Target)
+(im not sure if i should include the current stats, give me both options i guess)
+
+
+Card Name: Odd Cube
+Character Name: N/A 
+Type: Spell
+Trigger: OnActivate, Continuous
+Skill Description: Allied FaceUp heroes will not be affected by Status Effects this turn.
+Target: Ally
+Condition: FaceUp, Hero
+Effect: ApplyStatus(NegativeEffectImmune), Duration(0)
+
+Card Name: Mastema
+Character Name: Layla
+Type: Hero,Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Destroy a random enemy FaceUp hero with an ATK of 2 or less.
+(i should rework this, to destroy an enemy face up hero, aka select)
+Target: Single, Random , (Select)
+Condition: FaceUp, Hero, TargetAtkValue <= Value(2)
+Effect: Kill(Target)
+
+Card Name: Shadow Contract
+Character Name: N/A 
+Type: Spell
+Trigger: OnActivate
+Skill Description:Remove Status Effects from all allied FaceUp heroes.
+Target: Ally, All
+Condition: FaceUp,Hero
+Effect: RemoveStatus(All)
+
+Card Name: Gospel
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description: Draw 2 cards.
+Target: Deck
+Condition: hasCardsRemaining
+Effect: Draw, Repeat(2)
+
+Card Name: Daagon
+Character Name: Sean
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description:Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero.
+Target: Selected, Single
+Condition: FaceUp, Hero, Count(NegativeStatusEffect), Enemy
+Effect: Damage, Value(1 + Count(NegativeStatusEffect, Enemy))
+
+Card Name:Leviathan 
+Character Name: Cecilia
+Type: Hero, Unit
+Trigger: End of Turn
+Skill Description:At the end of your turn, give a random enemy FaceUp hero a Status Effect.
+Target: Random, Enemy
+Condition: FaceUp , Enemy
+Effect: ApplyStatus(CurrentNegativeStatusEffect)
+
+Card Name: Fair Trade
+Character Name: N/A
+Type: Spell
+Trigger: OnActivate
+Skill Description:Deal 3 damage to an enemy FaceUp hero. Heal the allied emperor by 3 HP.
+Target: Selected, Emperor
+Condition: AllyEmperor, Enemy, FaceUp Hero
+Effect: Damage(Value(3)), Heal(Target(AllyEmperor), Value(3))
+
+Card Name: Azrael
+Character Name: Oscar
+Type: Hero, Unit
+Trigger: Continuous, Innate
+Skill Description: Taunt. Is not affected by Status Effects.
+Target: Self
+Condition: FaceUp
+Effect: ApplyStatus(Buff(Taunt)),NegativeEffectImmune
+
+Card Name: Belphegor
+Character Name: Wade
+Type: Hero, Unit
+Trigger: End of Turn
+Skill Description:At the end of your turn, restore 1 HP to the allied emperor.
+Target: Ally,Emperor
+Condition: Ally, Emperor, FaceUp
+Effect: Heal(Target(AllyEmperor,Heal(Value(1)))
+
+Card Name: Abadon
+Character Name: Adele
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description:Battlecry: Remove Status Effects from all surrounding allied FaceUp heroes and give them +1/+1.	
+Target: All, Around
+Condition: Range(1 Tile), Include Diagonal, FaceUp, Hero, HasNegativeStatus 
+Effect: RemoveStatus(NegativeStatusEffect)
+
+Card Name: Mammon
+Character Name: Cash
+Type: Hero,Unit
+Trigger: OnDeath
+Skill Description:Deathrattle: Give all FaceUp heroes on the board a Status Effect.
+Target: All
+Condition: FaceUp, Hero
+Effect: ApplyStatus(NegativeStatusEffect)
+(if using rework apply CurrentNegativeStatusEffect)
+
+Card Name: Adrammelech
+Character Name: Tyler
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description: Battlecry: Turn the following debuffs on all allied FaceUp units into buffs:Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces,Grounded becomes 👻Invisibility, and Blind becomes 🛡Sacred Shield)
+Target: All, Ally 
+Condition: Ally, FaceUp, Hero, HasNegativeStatus
+Effect: RemoveStatus(NegativeEffect), ApplyStatus(Buff(BuffType,NegativeStatusEffect))
+
+Card Name: Belial
+Character Name: Jasper
+Type: Hero, Unit
+Trigger: OnEnter
+Skill Description:Battlecry: Transform an allied 🃏hero with a Status Effect into a 6/6 Demon
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Samael
+Character Name: Victor
+Type: 
+Trigger: 
+Skill Description:Movement distance of 2 spaces. Battlecry: Gain a Status Effect.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Purge
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Deal 5 damage randomly split between all enemy 🃏heroes. All damaged targets get a Status Effect.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Grim Reaper
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Destroy an enemy 🃏hero.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Sacrificial Heal
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Deal 5 damage to an emperor. At the start of your turn, heal the targeted emperor by 10HP.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Blood Offering
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Destroy all 🃏heroes that do not have a Status Effect.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Lucifer
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:🛡️Sacred Shield. At the end of your turn, gain +1/+1.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Dice
+Character Name: Mimi
+Type: 
+Trigger: 
+Skill Description:Battlecry: Deal 1 damage to all enemy 🃏heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Astaroth
+Character Name: Frida
+Type: 
+Trigger: 
+Skill Description:At the end of your turn, remove all allied 🃏heroes' Status Effects.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Forbidden Fruit
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:When the enemy target is a 🃏unit, deal 4 damage. When the target is an ally🃏unit, restore 4 HP
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Sion
+Character Name: Polly
+Type: 
+Trigger: 
+Skill Description:😜Taunt. When given a Status Effect, restore 3 HP to the allied emperor.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Degenerate
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Transform 1 allied 🃏hero into a 6/6 Demon
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Pipedream Reverb
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Give all allied 🃏heroes a Status Effect. Will be removed at the end of your turn.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Moloch
+Character Name: Meryl
+Type: 
+Trigger: 
+Skill Description:🛡️Sacred Shield; When Moloch loses 🛡️Sacred Shield, give a random enemy 🃏unit a Status Effect.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Double-Edged Sword
+Character Name: 
+Type: 
+Trigger: 
+Skill Description:Destroy a 🃏hero. For the player whose hero is destroyed, reduce the cost of the next Spell card played by the cost of the destroyed hero.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Chemosh
+Character Name: Lennon
+Type: 
+Trigger: 
+Skill Description:Battlecry: Remove 1 🃏unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Remmon
+Character Name: Bell
+Type: 
+Trigger: 
+Skill Description:Battlecry: If there's an allied 🃏Demon on the board, remove all allied units' Status Effects. For each Status Effect removed, give a random enemy 🃏unit a Status Effect.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Abdiel
+Character Name: Josephine
+Type: 
+Trigger: 
+Skill Description:🛡️Sacred Shield; When an allied 🃏hero loses Sacred Shield, they can take one action.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Nisroch
+Character Name: Roxanne
+Type: 
+Trigger: 
+Skill Description:When this card is given a Status Effect, add 1 Demon to your deck.	
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Vicious Wish
+Character Name: Add 3 Lost Paradise Spell cards to your hand, and reduce their cost by 1.
+Type: 
+Trigger: 
+Skill Description:
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Ariel
+Character Name: Helio
+Type: 
+Trigger: 
+Skill Description:Deathrattle: Summon Demon from your deck.
+Target: 
+Condition: 
+Effect: 
+
+Card Name: Mulciber
+Character Name: Woodrow
+Type: 
+Trigger: 
+Skill Description:😜Taunt; When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the amount of excess damage.
+Target: 
+Condition: 
+Effect: 
