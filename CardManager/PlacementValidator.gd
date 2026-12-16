@@ -2,13 +2,13 @@ class_name PlacementValidator
 extends Node
 
 var card_manager: Node2D
-var game_board_reference: Node2D
+var game_board_reference: Node
 var battle_manager: Node
 # Initialize with references to key systems
 func _ready() -> void:
 	battle_manager = get_node_or_null("../../BattleManager")
 	
-func initialize(manager: Node2D, board: Node2D) -> void:
+func initialize(manager: Node2D, board: Node) -> void:
 	card_manager = manager
 	game_board_reference = board
 

@@ -48,6 +48,9 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData) -> bool:
 	if artifact_template.allowed_target_type == GameConstants.TargetType.EMPEROR and not unit.is_emperor_card:
 		return false
 
+	if unit.equipped_artifact != null:
+		remove_equipped_artifact(unit)
+
 	var artifact_clone := artifact_template.clone_for_match()
 	unit.equipped_artifact = artifact_clone
 	unit.current_attack = max(0, unit.current_attack + artifact_clone.bonus_attack)

@@ -221,5 +221,52 @@ func is_attack_targetable(unit: BaseCard) -> bool:
 	return true
 
 
+func can_unit_retaliate(attacker: BaseCard, defender: BaseCard) -> bool:
+	if not is_instance_valid(defender) or not defender.can_retaliate:
+		return false
+	if has_status(defender, GameConstants.StatusType.INVISIBILITY):
+		return false
+	if is_instance_valid(attacker) and has_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION):
+		return false
+	return true
+
+
+func get_valid_attack_targets(attacker: BaseCard, game_board: Variant) -> Array:
+	if not is_instance_valid(attacker) or attacker.is_face_down:
+		return []
+	if attacker.card_type_enum == GameConstants.CardType.PLOY:
+		return []
+	if not can_unit_attack(attacker):
+		return []
+	if attacker.card_is_in_slot == null or game_board == null:
+		return []
+
+	var temp_context := EffectContext.new()
+	temp_context.game_board = game_board
+	var attacker_owner := attacker.get_owner_player_id()
+	var in_range_enemies: Array = []
+	var taunt_enemies: Array = []
+
+	for unit in temp_context.get_all_board_units():
+		if not is_instance_valid(unit) or unit.current_health <= 0:
+			continue
+		if unit.get_owner_player_id() == attacker_owner:
+			continue
+		if not is_attack_targetable(unit):
+			continue
+		if unit.card_is_in_slot == null:
+			continue
+		var distance := temp_context.get_manhattan_distance(attacker.card_is_in_slot, unit.card_is_in_slot)
+		if distance <= 0 or distance > attacker.current_attack_range:
+			continue
+		in_range_enemies.append(unit)
+		if not unit.is_face_down and has_status(unit, GameConstants.StatusType.TAUNT):
+			taunt_enemies.append(unit)
+
+	if not taunt_enemies.is_empty():
+		return taunt_enemies
+	return in_range_enemies
+
+
 func wake_on_damage(unit: BaseCard, effect_context: EffectContext = null) -> bool:
 	return remove_status(unit, GameConstants.StatusType.SLEEPING, effect_context)

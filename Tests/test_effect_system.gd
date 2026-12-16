@@ -99,6 +99,7 @@ func _run_all() -> void:
 	_run_test("fifo_effect_queue_deathrattle_chain", _test_fifo_effect_queue_deathrattle_chain)
 	_run_test("card_catalog_starter_tres_roundtrip", _test_card_catalog_starter_tres_roundtrip)
 	_run_test("innate_statuses_apply_and_clear_on_flip_down", _test_innate_statuses_apply_and_clear_on_flip_down)
+	_run_test("taunt_retaliation_and_artifact_replace", _test_taunt_retaliation_and_artifact_replace)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -653,3 +654,56 @@ func _test_innate_statuses_apply_and_clear_on_flip_down() -> void:
 
 	test_board.cleanup()
 	_cleanup_units([guardian_unit])
+
+
+func _test_taunt_retaliation_and_artifact_replace() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var attacker := MockCard.new("Attacker", true, 3, 5)
+	attacker.current_attack_range = 2
+	var taunt_enemy := MockCard.new("TauntWall", false, 1, 4)
+	var backline_enemy := MockCard.new("Backline", false, 2, 3)
+	var out_of_range_enemy := MockCard.new("FarEnemy", false, 2, 3)
+
+	test_board.place(attacker, 1, 1)
+	test_board.place(taunt_enemy, 1, 2) # Distance 1 (adjacent)
+	test_board.place(backline_enemy, 2, 2) # Distance 2 (in range, non-taunt)
+	test_board.place(out_of_range_enemy, 3, 3) # Distance 4 (out of range)
+
+	effect_manager.register_unit(attacker)
+	effect_manager.register_unit(taunt_enemy)
+	effect_manager.register_unit(backline_enemy)
+	effect_manager.register_unit(out_of_range_enemy)
+	effect_manager.status_system.apply_status(taunt_enemy, GameConstants.StatusType.TAUNT)
+
+	var valid_targets := effect_manager.status_system.get_valid_attack_targets(attacker, test_board)
+	_assert(
+		valid_targets.size() == 1 and valid_targets[0] == taunt_enemy,
+		"Taunt should restrict in-range attacks to Taunt enemy only"
+	)
+
+	effect_manager.status_system.apply_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION)
+	_assert(
+		not effect_manager.status_system.can_unit_retaliate(attacker, taunt_enemy),
+		"IGNORE_RETALIATION on attacker should prevent defender retaliation"
+	)
+
+	var first_artifact := ArtifactData.new()
+	first_artifact.artifact_name = "First"
+	first_artifact.bonus_attack = 2
+	var second_artifact := ArtifactData.new()
+	second_artifact.artifact_name = "Second"
+	second_artifact.bonus_attack = 1
+
+	effect_manager.equip_artifact(attacker, first_artifact)
+	effect_manager.equip_artifact(attacker, second_artifact)
+	_assert(
+		attacker.equipped_artifact.artifact_name == "Second" and attacker.current_attack == 4,
+		"Equipping a new artifact should remove the old artifact's bonus ATK"
+	)
+
+	test_board.cleanup()
+	_cleanup_units([attacker, taunt_enemy, backline_enemy, out_of_range_enemy])
