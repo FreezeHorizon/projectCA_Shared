@@ -5,6 +5,7 @@ extends Resource
 ## Abstract base class for selecting effect targets dynamically from game_board.board_slots.
 
 @export var selection_mode: GameConstants.TargetSelection = GameConstants.TargetSelection.SELF
+@export var target_count: int = 1
 
 
 @abstract
@@ -26,12 +27,14 @@ func resolve_targets(effect_context: EffectContext) -> Array:
 				for t in effect_context.selected_targets:
 					if candidates.has(t):
 						valid_selected.append(t)
-				return valid_selected
+				return valid_selected.slice(0, maxi(1, target_count))
 			return []
 		GameConstants.TargetSelection.RANDOM:
 			if candidates.is_empty():
 				return []
-			return [candidates[randi() % candidates.size()]]
+			var pool := candidates.duplicate()
+			pool.shuffle()
+			return pool.slice(0, mini(pool.size(), maxi(1, target_count)))
 		GameConstants.TargetSelection.TRIGGER_SOURCE:
 			if is_instance_valid(effect_context.attacker) and candidates.has(effect_context.attacker):
 				return [effect_context.attacker]

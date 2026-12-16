@@ -100,6 +100,7 @@ func _run_all() -> void:
 	_run_test("card_catalog_starter_tres_roundtrip", _test_card_catalog_starter_tres_roundtrip)
 	_run_test("innate_statuses_apply_and_clear_on_flip_down", _test_innate_statuses_apply_and_clear_on_flip_down)
 	_run_test("taunt_retaliation_and_artifact_replace", _test_taunt_retaliation_and_artifact_replace)
+	_run_test("multi_target_selector_count", _test_multi_target_selector_count)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -712,3 +713,28 @@ func _test_taunt_retaliation_and_artifact_replace() -> void:
 
 	test_board.cleanup()
 	_cleanup_units([attacker, taunt_enemy, backline_enemy, out_of_range_enemy])
+
+
+func _test_multi_target_selector_count() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var enemy_1 := MockCard.new("E1", false, 1, 3)
+	var enemy_2 := MockCard.new("E2", false, 1, 3)
+	var enemy_3 := MockCard.new("E3", false, 1, 3)
+	test_board.place(enemy_1, 0, 0)
+	test_board.place(enemy_2, 0, 1)
+	test_board.place(enemy_3, 0, 2)
+
+	var effect_context := EffectContext.new()
+	effect_context.game_board = test_board
+	effect_context.owner_player_id = 1
+
+	var random_two := BoardTargetSelector.new()
+	random_two.team = GameConstants.TargetTeam.ENEMY
+	random_two.selection_mode = GameConstants.TargetSelection.RANDOM
+	random_two.target_count = 2
+	var picked := random_two.resolve_targets(effect_context)
+	_assert(picked.size() == 2, "RANDOM with target_count=2 should return 2 distinct enemies")
+
+	test_board.cleanup()
+	_cleanup_units([enemy_1, enemy_2, enemy_3])
