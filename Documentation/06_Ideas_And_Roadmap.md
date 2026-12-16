@@ -7,15 +7,31 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 ## 1. Phase 1: Resource-Based "Lego Brick" Effect System (Active Priority)
 
 - **Core Principle:** Keep `BaseCard` unified as a single `Node2D` runtime shell; compose cards out of standalone `Resource` (`.tres`) bricks using `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)` at runtime.
+- **3 Stat Layers:**
+  1. **Template (`CardData` `.tres`):** Printed card stats (never mutated directly).
+  2. **Instance Base (`BaseCard.base_attack`, `base_health`):** Match-level base stats for a card instance.
+  3. **Current (`BaseCard.current_attack`, `current_health`):** Temporary buffs/damage while face-up; resets to `base_*` when flipped face-down.
 - **Lego Brick Hierarchy (`Shared/Effects/Resources/`):**
   - `CardData` (base stats, faction, type, `Array[CardEffect]`, optional `ArtifactData`)
-  - `ArtifactData` (bonus ATK, HP shield layer that absorbs damage first, turn duration `-1` / `0` / `N`, allowed target filter, `Array[CardEffect]`)
-  - `CardEffect` (`EffectTrigger`, `requires_face_up`, `duration_turns`, `Array[EffectCondition]`, `TargetSelector`, `Array[EffectAction]`)
+  - `ArtifactData` (bonus ATK, HP shield layer that absorbs damage first, turn duration, allowed target filter, `Array[CardEffect]`; flipping a unit face-down removes/resets its `equipped_artifact`)
+  - `CardEffect` (`EffectTrigger`, `requires_face_up`, `duration_mode` / `duration_turns`, `Array[EffectCondition]`, `TargetSelector`, `Array[EffectAction]`)
   - `@abstract TargetSelector` (`get_targets(ctx) -> Array`) — queries `game_board.board_slots` / slot adjacency dynamically (never hardcodes `0..3`)
   - `@abstract EffectCondition` (`is_met(ctx, target) -> bool`)
-  - `@abstract ValueProvider` (`get_value(ctx, target) -> int` — fixed, `MISSING_HP`, `COUNT_INJURED`, `STAT_VALUE`, etc.)
+  - `@abstract ValueProvider` (`get_value(ctx, target) -> int` — fixed, `MISSING_HP`, `COUNT_INJURED`, `STAT_VALUE`, `CONDITIONAL`)
   - `@abstract EffectAction` (`execute(ctx, targets) -> void`)
-- **Server Systems:** `EffectContext`, `EffectManager`, `DamageSystem` (immunity -> dodge -> `SacredShield` -> redirection -> Artifact shield -> unit HP), `StatusSystem` (buffs + LP's 4-status queue).
+- **Naming & Conventions:**
+  - **Snare Trigger:** `ON_SLOT_OCCUPIED` (fires when a unit moves onto *or* is placed/summoned onto the Snare's slot).
+  - **Durations (`EffectDuration`):** Named presets (`PERMANENT = -1`, `UNTIL_END_OF_TURN = 0`, `UNTIL_NEXT_TURN = 1`, or `N > 1` custom turn count in Inspector).
+  - **Whiff-Safe Battlecry Targeting:** If a `PLAYER_SELECTED` Battlecry has 0 valid candidates on the board, skip targeting and play the unit normally.
+- **Server Systems (`Shared/Effects/Systems/`):**
+  - `EffectContext` (`RefCounted`)
+  - `EffectManager` with a **FIFO `EffectQueue`** (deterministic resolution order + recursion depth guard)
+  - `DamageSystem` unified middleware pipeline (`Immunity / Dodge / SacredShield` -> `Redirection` -> `Artifact Absorption` -> `HP Clamp / Apply` -> `Post-Damage Triggers`)
+  - `StatusSystem` (buffs + LP's 4-status queue)
+- **Phased Rollout:**
+  - **Step 1:** Pure logic + headless GDScript unit tests (`Tests/`) covering core effect archetypes (Battlecry, Deathrattle, Status, Artifact shield, Damage pipeline, Spell).
+  - **Step 2:** Live Card Editor & Sandbox (`Scenes/CardSandbox.tscn`), including progressive atlas coordinate mapping for cards.
+  - **Step 3:** Wire into `BattleManager`, `NetworkInterface`, and `ClientEventHandler` (and eventually clean up/replace temporary `GameConstants.gd` / `CardDatabase.gd` stubs).
 
 ---
 
