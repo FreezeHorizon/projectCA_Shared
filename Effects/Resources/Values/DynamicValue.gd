@@ -8,19 +8,19 @@ extends ValueProvider
 @export var use_allied_emperor: bool = true
 
 
-func get_value(ctx: EffectContext, target: Variant = null) -> int:
+func get_value(effect_context: EffectContext, target: Variant = null) -> int:
 	var raw := 0
 	var card := target as BaseCard
 	match value_source:
 		GameConstants.ValueSource.FIXED:
 			raw = 0
 		GameConstants.ValueSource.MISSING_HP:
-			var subject := ctx.get_emperor_for_player(ctx.owner_player_id) if use_allied_emperor else (card if is_instance_valid(card) else ctx.source_card)
+			var subject := effect_context.get_emperor_for_player(effect_context.owner_player_id) if use_allied_emperor else (card if is_instance_valid(card) else effect_context.source_card)
 			if is_instance_valid(subject):
 				raw = max(0, subject.base_health - subject.current_health)
 		GameConstants.ValueSource.COUNT_INJURED, GameConstants.ValueSource.COUNT_STATUS:
 			if count_selector != null:
-				raw = count_selector.get_candidates(ctx).size()
+				raw = count_selector.get_candidates(effect_context).size()
 		GameConstants.ValueSource.TARGET_ATK:
 			if is_instance_valid(card):
 				raw = card.current_attack
@@ -28,12 +28,12 @@ func get_value(ctx: EffectContext, target: Variant = null) -> int:
 			if is_instance_valid(card):
 				raw = card.current_health
 		GameConstants.ValueSource.SOURCE_HP:
-			if is_instance_valid(ctx.source_card):
-				raw = ctx.source_card.current_health
+			if is_instance_valid(effect_context.source_card):
+				raw = effect_context.source_card.current_health
 		GameConstants.ValueSource.EMPEROR_ATK:
-			var emp := ctx.get_emperor_for_player(ctx.owner_player_id)
-			if is_instance_valid(emp):
-				raw = emp.current_attack
+			var emperor_unit := effect_context.get_emperor_for_player(effect_context.owner_player_id)
+			if is_instance_valid(emperor_unit):
+				raw = emperor_unit.current_attack
 		GameConstants.ValueSource.DAMAGE_TAKEN:
-			raw = ctx.damage_amount
+			raw = effect_context.damage_amount
 	return base_offset + (raw * multiplier)

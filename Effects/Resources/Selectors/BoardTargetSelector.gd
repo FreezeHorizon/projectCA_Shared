@@ -13,49 +13,49 @@ extends TargetSelector
 @export var include_diagonals: bool = false
 
 
-func get_candidates(ctx: EffectContext) -> Array:
+func get_candidates(effect_context: EffectContext) -> Array:
 	if selection_mode == GameConstants.TargetSelection.SELF:
-		if is_instance_valid(ctx.source_card) and _matches_card(ctx, ctx.source_card):
-			return [ctx.source_card]
+		if is_instance_valid(effect_context.source_card) and _matches_card(effect_context, effect_context.source_card):
+			return [effect_context.source_card]
 		return []
 
 	if selection_mode == GameConstants.TargetSelection.TRIGGER_SOURCE:
-		var trig: BaseCard = ctx.attacker if is_instance_valid(ctx.attacker) else ctx.trigger_unit
-		if is_instance_valid(trig) and _matches_card(ctx, trig):
-			return [trig]
+		var trigger_card: BaseCard = effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
+		if is_instance_valid(trigger_card) and _matches_card(effect_context, trigger_card):
+			return [trigger_card]
 		return []
 
 	var results: Array = []
-	var source_owner := ctx.owner_player_id
-	if source_owner == 0 and is_instance_valid(ctx.source_card):
-		source_owner = ctx.get_owner_for_card(ctx.source_card)
+	var source_owner := effect_context.owner_player_id
+	if source_owner == 0 and is_instance_valid(effect_context.source_card):
+		source_owner = effect_context.get_owner_for_card(effect_context.source_card)
 
-	for unit in ctx.get_all_board_units():
+	for unit in effect_context.get_all_board_units():
 		if not is_instance_valid(unit) or unit.current_health <= 0:
 			continue
-		if exclude_self and unit == ctx.source_card:
+		if exclude_self and unit == effect_context.source_card:
 			continue
-		if not _matches_team(ctx, unit, source_owner):
+		if not _matches_team(effect_context, unit, source_owner):
 			continue
 		if not _matches_type(unit):
 			continue
-		if not _matches_range(ctx, unit):
+		if not _matches_range(effect_context, unit):
 			continue
-		if not _matches_state(ctx, unit):
+		if not _matches_state(effect_context, unit):
 			continue
-		if is_targeted_spell_or_skill and ctx.status_system != null:
-			if not ctx.status_system.is_spell_targetable(unit):
+		if is_targeted_spell_or_skill and effect_context.status_system != null:
+			if not effect_context.status_system.is_spell_targetable(unit):
 				continue
 		results.append(unit)
 
 	return results
 
 
-func _matches_team(ctx: EffectContext, unit: BaseCard, source_owner: int) -> bool:
-	var unit_owner := ctx.get_owner_for_card(unit)
+func _matches_team(effect_context: EffectContext, unit: BaseCard, source_owner: int) -> bool:
+	var unit_owner := effect_context.get_owner_for_card(unit)
 	match team:
 		GameConstants.TargetTeam.SELF:
-			return unit == ctx.source_card
+			return unit == effect_context.source_card
 		GameConstants.TargetTeam.ALLY:
 			return unit_owner == source_owner
 		GameConstants.TargetTeam.ENEMY:
@@ -78,7 +78,7 @@ func _matches_type(unit: BaseCard) -> bool:
 			return true
 
 
-func _matches_range(ctx: EffectContext, unit: BaseCard) -> bool:
+func _matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
 	var effective_range := max_range
 	if selection_mode == GameConstants.TargetSelection.ADJACENT:
 		effective_range = 1
@@ -87,15 +87,15 @@ func _matches_range(ctx: EffectContext, unit: BaseCard) -> bool:
 
 	if effective_range < 0:
 		return true
-	if not is_instance_valid(ctx.source_card) or ctx.source_card.card_is_in_slot == null or unit.card_is_in_slot == null:
+	if not is_instance_valid(effect_context.source_card) or effect_context.source_card.card_is_in_slot == null or unit.card_is_in_slot == null:
 		return false
 
 	var use_diag := include_diagonals or selection_mode == GameConstants.TargetSelection.AROUND_1_TILE
-	var dist := ctx.get_chebyshev_distance(ctx.source_card.card_is_in_slot, unit.card_is_in_slot) if use_diag else ctx.get_manhattan_distance(ctx.source_card.card_is_in_slot, unit.card_is_in_slot)
+	var dist := effect_context.get_chebyshev_distance(effect_context.source_card.card_is_in_slot, unit.card_is_in_slot) if use_diag else effect_context.get_manhattan_distance(effect_context.source_card.card_is_in_slot, unit.card_is_in_slot)
 	return dist > 0 and dist <= effective_range
 
 
-func _matches_state(ctx: EffectContext, unit: BaseCard) -> bool:
+func _matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:
 	match state_filter:
 		GameConstants.TargetState.FACE_UP:
 			return not unit.is_face_down
@@ -104,16 +104,16 @@ func _matches_state(ctx: EffectContext, unit: BaseCard) -> bool:
 		GameConstants.TargetState.INJURED:
 			return (not unit.is_face_down) and unit.current_health < unit.base_health
 		GameConstants.TargetState.HAS_NEGATIVE_STATUS:
-			return ctx.status_system != null and ctx.status_system.has_negative_status(unit)
+			return effect_context.status_system != null and effect_context.status_system.has_negative_status(unit)
 		GameConstants.TargetState.NO_NEGATIVE_STATUS:
-			return ctx.status_system == null or not ctx.status_system.has_negative_status(unit)
+			return effect_context.status_system == null or not effect_context.status_system.has_negative_status(unit)
 		GameConstants.TargetState.HAS_STATUS:
 			if required_status == GameConstants.StatusType.NONE:
-				return ctx.status_system != null and ctx.status_system.has_any_status(unit)
-			return ctx.status_system != null and ctx.status_system.has_status(unit, required_status)
+				return effect_context.status_system != null and effect_context.status_system.has_any_status(unit)
+			return effect_context.status_system != null and effect_context.status_system.has_status(unit, required_status)
 		_:
 			return true
 
 
-func _matches_card(ctx: EffectContext, unit: BaseCard) -> bool:
-	return _matches_type(unit) and _matches_state(ctx, unit)
+func _matches_card(effect_context: EffectContext, unit: BaseCard) -> bool:
+	return _matches_type(unit) and _matches_state(effect_context, unit)

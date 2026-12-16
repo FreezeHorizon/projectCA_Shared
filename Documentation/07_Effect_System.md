@@ -42,14 +42,14 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 ### `@abstract` Base Bricks
 - **`TargetSelector.gd`** (`@abstract class_name TargetSelector extends Resource`):
   - `@export var selection_mode: GameConstants.TargetSelection`
-  - `@abstract func get_candidates(ctx: EffectContext) -> Array`
-  - `resolve_targets(ctx)` / `requires_player_selection()`
+  - `@abstract func get_candidates(effect_context: EffectContext) -> Array`
+  - `resolve_targets(effect_context)` / `requires_player_selection()`
 - **`EffectCondition.gd`** (`@abstract class_name EffectCondition extends Resource`):
-  - `@abstract func is_met(ctx: EffectContext, target: Variant = null) -> bool`
+  - `@abstract func is_met(effect_context: EffectContext, target: Variant = null) -> bool`
 - **`ValueProvider.gd`** (`@abstract class_name ValueProvider extends Resource`):
-  - `@abstract func get_value(ctx: EffectContext, target: Variant = null) -> int`
+  - `@abstract func get_value(effect_context: EffectContext, target: Variant = null) -> int`
 - **`EffectAction.gd`** (`@abstract class_name EffectAction extends Resource`):
-  - `@abstract func execute(ctx: EffectContext, targets: Array) -> void`
+  - `@abstract func execute(effect_context: EffectContext, targets: Array) -> void`
 
 ### Concrete Bricks
 - **Selectors (`Selectors/`):** `BoardTargetSelector` (`team`, `target_type`, `state_filter`, `required_status`, `exclude_self`, `is_targeted_spell_or_skill`, `max_range`, `include_diagonals`).

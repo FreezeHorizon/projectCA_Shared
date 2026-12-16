@@ -36,12 +36,12 @@ func clear_min_hp_clamp(unit: BaseCard) -> void:
 	_min_hp_clamps.erase(unit)
 
 
-func apply_combat_damage(attacker: BaseCard, defender: BaseCard, amount: int, ctx: EffectContext = null) -> DamageEvent:
-	return _resolve_damage(attacker, defender, amount, true, false, ctx)
+func apply_combat_damage(attacker: BaseCard, defender: BaseCard, amount: int, effect_context: EffectContext = null) -> DamageEvent:
+	return _resolve_damage(attacker, defender, amount, true, false, effect_context)
 
 
-func apply_effect_damage(source: BaseCard, target: BaseCard, amount: int, ctx: EffectContext = null, is_reflected: bool = false) -> DamageEvent:
-	return _resolve_damage(source, target, amount, false, is_reflected, ctx)
+func apply_effect_damage(source: BaseCard, target: BaseCard, amount: int, effect_context: EffectContext = null, is_reflected: bool = false) -> DamageEvent:
+	return _resolve_damage(source, target, amount, false, is_reflected, effect_context)
 
 
 func _resolve_damage(
@@ -50,32 +50,32 @@ func _resolve_damage(
 	amount: int,
 	is_combat: bool,
 	is_reflected: bool,
-	ctx: EffectContext
+	effect_context: EffectContext
 ) -> DamageEvent:
-	var evt := DamageEvent.new()
-	evt.source_card = source
-	evt.target_card = target
-	evt.original_target = target
-	evt.amount = max(0, amount)
-	evt.is_combat = is_combat
-	evt.is_reflected = is_reflected
+	var damage_event := DamageEvent.new()
+	damage_event.source_card = source
+	damage_event.target_card = target
+	damage_event.original_target = target
+	damage_event.amount = max(0, amount)
+	damage_event.is_combat = is_combat
+	damage_event.is_reflected = is_reflected
 
-	if not is_instance_valid(target) or evt.amount <= 0 or target.current_health <= 0:
-		evt.prevented = true
-		evt.prevent_reason = "INVALID_OR_ZERO"
-		return evt
+	if not is_instance_valid(target) or damage_event.amount <= 0 or target.current_health <= 0:
+		damage_event.prevented = true
+		damage_event.prevent_reason = "INVALID_OR_ZERO"
+		return damage_event
 
 	# 1. Pre-Damage Immunity & Sacred Shield
 	if status_system != null:
 		if status_system.has_status(target, GameConstants.StatusType.DAMAGE_IMMUNITY):
-			evt.prevented = true
-			evt.prevent_reason = "DAMAGE_IMMUNITY"
-			return evt
+			damage_event.prevented = true
+			damage_event.prevent_reason = "DAMAGE_IMMUNITY"
+			return damage_event
 		if status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
-			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, ctx)
-			evt.prevented = true
-			evt.prevent_reason = "SACRED_SHIELD"
-			return evt
+			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
+			damage_event.prevented = true
+			damage_event.prevent_reason = "SACRED_SHIELD"
+			return damage_event
 
 	# 2. Damage Redirection (e.g., Preta / Bali)
 	var actual_target: BaseCard = target
@@ -84,17 +84,17 @@ func _resolve_damage(
 		var protected: BaseCard = rule["protected"]
 		if protected == target and is_instance_valid(protector) and protector.current_health > 0:
 			actual_target = protector
-			evt.redirected_to = protector
+			damage_event.redirected_to = protector
 			break
-	evt.target_card = actual_target
+	damage_event.target_card = actual_target
 
 	# 3. Artifact Shield Absorption (absorbs before unit HP; does not detach at 0 HP)
-	var remaining := evt.amount
+	var remaining := damage_event.amount
 	if actual_target.equipped_artifact != null and actual_target.equipped_artifact.bonus_health > 0:
 		var absorbed: int = min(remaining, actual_target.equipped_artifact.bonus_health)
 		actual_target.equipped_artifact.bonus_health -= absorbed
 		remaining -= absorbed
-		evt.absorbed_by_artifact = absorbed
+		damage_event.absorbed_by_artifact = absorbed
 
 	# 4. Apply HP Damage (respecting min HP clamp such as Indrajit)
 	if remaining > 0:
@@ -102,23 +102,23 @@ func _resolve_damage(
 		var min_hp: int = _min_hp_clamps.get(actual_target, 0)
 		var raw_next := pre_hp - remaining
 		var clamped_next: int = max(min_hp, raw_next)
-		evt.excess_damage = max(0, -raw_next)
-		evt.hp_damage_dealt = max(0, pre_hp - clamped_next)
+		damage_event.excess_damage = max(0, -raw_next)
+		damage_event.hp_damage_dealt = max(0, pre_hp - clamped_next)
 		actual_target.current_health = clamped_next
 		actual_target._update_health_visual()
 		actual_target.emit_signal("health_changed", clamped_next, pre_hp, actual_target)
 		if actual_target.current_health <= 0:
-			evt.target_died = true
+			damage_event.target_died = true
 
 	# 5. Wake Sleeping on hit & Post-Damage Triggers
-	if status_system != null and (evt.hp_damage_dealt > 0 or evt.absorbed_by_artifact > 0):
-		if status_system.wake_on_damage(actual_target, ctx):
-			evt.woke_from_sleep = true
+	if status_system != null and (damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0):
+		if status_system.wake_on_damage(actual_target, effect_context):
+			damage_event.woke_from_sleep = true
 
-	if effect_manager != null and ctx != null:
-		if evt.hp_damage_dealt > 0 or evt.absorbed_by_artifact > 0:
-			effect_manager.notify_unit_damaged(actual_target, source, evt.hp_damage_dealt, ctx)
-		if evt.target_died:
-			effect_manager.handle_unit_lethal(actual_target, ctx)
+	if effect_manager != null and effect_context != null:
+		if damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0:
+			effect_manager.notify_unit_damaged(actual_target, source, damage_event.hp_damage_dealt, effect_context)
+		if damage_event.target_died:
+			effect_manager.handle_unit_lethal(actual_target, effect_context)
 
-	return evt
+	return damage_event

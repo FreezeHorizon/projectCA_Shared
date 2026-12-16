@@ -5,14 +5,14 @@ extends EffectAction
 @export var remove_all_negative: bool = false
 
 
-func execute(ctx: EffectContext, targets: Array) -> void:
-	if ctx.status_system == null:
+func execute(effect_context: EffectContext, targets: Array) -> void:
+	if effect_context.status_system == null:
 		return
 	for target in targets:
 		var unit := target as BaseCard
 		if not is_instance_valid(unit):
 			continue
 		if remove_all_negative:
-			ctx.status_system.remove_all_negative_statuses(unit, ctx)
+			effect_context.status_system.remove_all_negative_statuses(unit, effect_context)
 		elif status_type != GameConstants.StatusType.NONE:
-			ctx.status_system.remove_status(unit, status_type, ctx)
+			effect_context.status_system.remove_status(unit, status_type, effect_context)

@@ -8,22 +8,22 @@ extends Resource
 
 
 @abstract
-func get_candidates(ctx: EffectContext) -> Array
+func get_candidates(effect_context: EffectContext) -> Array
 
 
-func resolve_targets(ctx: EffectContext) -> Array:
-	var candidates: Array = get_candidates(ctx)
+func resolve_targets(effect_context: EffectContext) -> Array:
+	var candidates: Array = get_candidates(effect_context)
 	match selection_mode:
 		GameConstants.TargetSelection.SELF:
-			if is_instance_valid(ctx.source_card) and candidates.has(ctx.source_card):
-				return [ctx.source_card]
-			return [ctx.source_card] if is_instance_valid(ctx.source_card) and candidates.is_empty() else candidates.slice(0, 1)
+			if is_instance_valid(effect_context.source_card) and candidates.has(effect_context.source_card):
+				return [effect_context.source_card]
+			return [effect_context.source_card] if is_instance_valid(effect_context.source_card) and candidates.is_empty() else candidates.slice(0, 1)
 		GameConstants.TargetSelection.SELECTED:
-			if ctx.selected_target != null and candidates.has(ctx.selected_target):
-				return [ctx.selected_target]
-			if not ctx.selected_targets.is_empty():
+			if effect_context.selected_target != null and candidates.has(effect_context.selected_target):
+				return [effect_context.selected_target]
+			if not effect_context.selected_targets.is_empty():
 				var valid_selected: Array = []
-				for t in ctx.selected_targets:
+				for t in effect_context.selected_targets:
 					if candidates.has(t):
 						valid_selected.append(t)
 				return valid_selected
@@ -33,10 +33,10 @@ func resolve_targets(ctx: EffectContext) -> Array:
 				return []
 			return [candidates[randi() % candidates.size()]]
 		GameConstants.TargetSelection.TRIGGER_SOURCE:
-			if is_instance_valid(ctx.attacker) and candidates.has(ctx.attacker):
-				return [ctx.attacker]
-			if is_instance_valid(ctx.trigger_unit) and candidates.has(ctx.trigger_unit):
-				return [ctx.trigger_unit]
+			if is_instance_valid(effect_context.attacker) and candidates.has(effect_context.attacker):
+				return [effect_context.attacker]
+			if is_instance_valid(effect_context.trigger_unit) and candidates.has(effect_context.trigger_unit):
+				return [effect_context.trigger_unit]
 			return []
 		_:
 			return candidates

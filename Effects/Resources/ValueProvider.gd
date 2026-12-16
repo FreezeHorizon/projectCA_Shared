@@ -6,4 +6,4 @@ extends Resource
 
 
 @abstract
-func get_value(ctx: EffectContext, target: Variant = null) -> int
+func get_value(effect_context: EffectContext, target: Variant = null) -> int

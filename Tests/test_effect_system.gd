@@ -4,20 +4,26 @@ extends SceneTree
 ## Run: godot --headless --path "C:\Users\Jacky\Desktop\projectCA - Client" --script res://Shared/Tests/test_effect_system.gd
 
 class MockCard extends BaseCard:
-	func _init(p_id: String = "TestCard", p_is_p1: bool = true, p_atk: int = 2, p_hp: int = 4, p_type: GameConstants.CardType = GameConstants.CardType.HERO) -> void:
-		var sm := Node.new()
-		sm.name = "CardStateMachine"
-		add_child(sm)
-		db_key = p_id
-		card_name = p_id
-		name = ("P_%d_%s" % [1 if p_is_p1 else 2, p_id])
-		is_player_card = p_is_p1
-		base_attack = p_atk
-		base_health = p_hp
-		current_attack = p_atk
-		current_health = p_hp
-		card_type_enum = p_type
-		is_emperor_card = (p_type == GameConstants.CardType.EMPEROR)
+	func _init(
+		card_id: String = "TestCard",
+		belongs_to_player_one: bool = true,
+		initial_attack: int = 2,
+		initial_health: int = 4,
+		initial_type: GameConstants.CardType = GameConstants.CardType.HERO
+	) -> void:
+		var state_machine_node := Node.new()
+		state_machine_node.name = "CardStateMachine"
+		add_child(state_machine_node)
+		db_key = card_id
+		card_name = card_id
+		name = ("P_%d_%s" % [1 if belongs_to_player_one else 2, card_id])
+		is_player_card = belongs_to_player_one
+		base_attack = initial_attack
+		base_health = initial_health
+		current_attack = initial_attack
+		current_health = initial_health
+		card_type_enum = initial_type
+		is_emperor_card = (initial_type == GameConstants.CardType.EMPEROR)
 
 	func _update_visuals_from_data() -> void:
 		pass
@@ -36,42 +42,42 @@ class MockSlot extends Node2D:
 	var data: CardSlotData
 	var is_occupied: bool:
 		get: return data.is_occupied
-		set(v): data.is_occupied = v
+		set(value): data.is_occupied = value
 	var card_in_slot: BaseCard:
 		get: return data.card_in_slot
-		set(v): data.card_in_slot = v
+		set(value): data.card_in_slot = value
 	var snare_in_slot: BaseCard:
 		get: return data.snare_in_slot
-		set(v): data.snare_in_slot = v
+		set(value): data.snare_in_slot = value
 
-	func _init(slot_name: StringName, pos: Vector2i) -> void:
-		data = CardSlotData.new(slot_name, pos)
+	func _init(slot_name: StringName, grid_position: Vector2i) -> void:
+		data = CardSlotData.new(slot_name, grid_position)
 		name = slot_name
 
 
 class MockBoard extends RefCounted:
 	var board_slots: Array = []
 
-	func _init(cols: int = 4, rows: int = 4) -> void:
-		for x in range(cols):
-			var col_arr: Array = []
-			for y in range(rows):
-				var sname := StringName("%s%d" % [char(65 + y), x + 1])
-				col_arr.append(MockSlot.new(sname, Vector2i(x, y)))
-			board_slots.append(col_arr)
+	func _init(column_count: int = 4, row_count: int = 4) -> void:
+		for col_index in range(column_count):
+			var column_slots: Array = []
+			for row_index in range(row_count):
+				var slot_name := StringName("%s%d" % [char(65 + row_index), col_index + 1])
+				column_slots.append(MockSlot.new(slot_name, Vector2i(col_index, row_index)))
+			board_slots.append(column_slots)
 
-	func place(unit: BaseCard, x: int, y: int) -> MockSlot:
-		var slot: MockSlot = board_slots[x][y]
-		slot.is_occupied = true
-		slot.card_in_slot = unit
-		unit.card_is_in_slot = slot
-		return slot
+	func place(unit: BaseCard, col_index: int, row_index: int) -> MockSlot:
+		var target_slot: MockSlot = board_slots[col_index][row_index]
+		target_slot.is_occupied = true
+		target_slot.card_in_slot = unit
+		unit.card_is_in_slot = target_slot
+		return target_slot
 
 	func cleanup() -> void:
-		for col in board_slots:
-			for slot in col:
-				if is_instance_valid(slot):
-					slot.free()
+		for column_slots in board_slots:
+			for board_slot in column_slots:
+				if is_instance_valid(board_slot):
+					board_slot.free()
 
 
 var _failures: Array[String] = []
@@ -93,390 +99,395 @@ func _run_all() -> void:
 	_run_test("fifo_effect_queue_mammon_deathrattle", _test_fifo_effect_queue_mammon_deathrattle)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
-	for f in _failures:
-		printerr("FAIL: ", f)
+	for failure_message in _failures:
+		printerr("FAIL: ", failure_message)
 	quit(1 if not _failures.is_empty() else 0)
 
 
-func _run_test(test_name: String, fn: Callable) -> void:
-	var before := _failures.size()
-	fn.call()
-	if _failures.size() == before:
+func _run_test(test_name: String, test_callable: Callable) -> void:
+	var failures_before := _failures.size()
+	test_callable.call()
+	if _failures.size() == failures_before:
 		print("  [PASS] ", test_name)
 	else:
 		print("  [FAIL] ", test_name)
 
 
-func _assert(cond: bool, msg: String) -> void:
-	if not cond:
-		_failures.append(msg)
+func _assert(condition: bool, failure_message: String) -> void:
+	if not condition:
+		_failures.append(failure_message)
 
 
 func _cleanup_units(units: Array) -> void:
-	for u in units:
-		if is_instance_valid(u):
-			u.free()
+	for unit in units:
+		if is_instance_valid(unit):
+			unit.free()
 
 
 func _test_card_data_deep_clone_and_artifact_defaults() -> void:
 	_tests_run += 1
-	var katar := ArtifactData.new()
-	katar.artifact_name = "Katar"
-	katar.bonus_attack = 1
-	katar.bonus_health = 3
+	var katar_artifact := ArtifactData.new()
+	katar_artifact.artifact_name = "Katar"
+	katar_artifact.bonus_attack = 1
+	katar_artifact.bonus_health = 3
 
-	_assert(katar.get_effective_duration() == 3, "ArtifactData should default to 3 turns")
+	_assert(katar_artifact.get_effective_duration() == 3, "ArtifactData should default to 3 turns")
 
-	var cd := CardData.new()
-	cd.id = "HeroTest"
-	cd.attack = 2
-	cd.health = 5
-	cd.artifact_data = katar
+	var template_card_data := CardData.new()
+	template_card_data.id = "HeroTest"
+	template_card_data.attack = 2
+	template_card_data.health = 5
+	template_card_data.artifact_data = katar_artifact
 
-	var cloned := cd.clone_for_match()
-	cloned.artifact_data.bonus_attack = 99
-	_assert(katar.bonus_attack == 1, "clone_for_match must deep-copy subresources without mutating template")
-	_assert(cd.validate_schema().is_empty(), "Valid CardData should have 0 schema errors")
+	var cloned_card_data := template_card_data.clone_for_match()
+	cloned_card_data.artifact_data.bonus_attack = 99
+	_assert(katar_artifact.bonus_attack == 1, "clone_for_match must deep-copy subresources without mutating template")
+	_assert(template_card_data.validate_schema().is_empty(), "Valid CardData should have 0 schema errors")
 
 
 func _test_dynamic_board_selector_non_4x4() -> void:
 	_tests_run += 1
 	# 6x4 board proves TargetSelector never hardcodes 0..3 bounds
-	var board := MockBoard.new(6, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(6, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	var src := MockCard.new("Source", true, 2, 4)
+	var source_unit := MockCard.new("Source", true, 2, 4)
 	var far_enemy := MockCard.new("FarEnemy", false, 2, 4)
-	var near_enemy := MockCard.new("NearEnemy", false, 2, 4)
-	board.place(src, 5, 3) # Outside 0..3!
-	board.place(far_enemy, 0, 0)
-	board.place(near_enemy, 4, 3)
+	var adjacent_enemy := MockCard.new("NearEnemy", false, 2, 4)
+	test_board.place(source_unit, 5, 3) # Outside 0..3!
+	test_board.place(far_enemy, 0, 0)
+	test_board.place(adjacent_enemy, 4, 3)
 
-	var sel := BoardTargetSelector.new()
-	sel.team = GameConstants.TargetTeam.ENEMY
-	sel.selection_mode = GameConstants.TargetSelection.ADJACENT
+	var adjacent_selector := BoardTargetSelector.new()
+	adjacent_selector.team = GameConstants.TargetTeam.ENEMY
+	adjacent_selector.selection_mode = GameConstants.TargetSelection.ADJACENT
 
-	var ctx := EffectContext.new()
-	ctx.game_board = board
-	ctx.source_card = src
-	ctx.owner_player_id = 1
-	ctx.status_system = em.status_system
+	var effect_context := EffectContext.new()
+	effect_context.game_board = test_board
+	effect_context.source_card = source_unit
+	effect_context.owner_player_id = 1
+	effect_context.status_system = effect_manager.status_system
 
-	var targets := sel.resolve_targets(ctx)
-	_assert(targets.size() == 1 and targets[0] == near_enemy, "Dynamic board query should find neighbor at (4,3) from (5,3) on 6x4 grid")
+	var resolved_targets := adjacent_selector.resolve_targets(effect_context)
+	_assert(resolved_targets.size() == 1 and resolved_targets[0] == adjacent_enemy, "Dynamic board query should find neighbor at (4,3) from (5,3) on 6x4 grid")
 
-	board.cleanup()
-	_cleanup_units([src, far_enemy, near_enemy])
+	test_board.cleanup()
+	_cleanup_units([source_unit, far_enemy, adjacent_enemy])
 
 
 func _test_whiff_safe_ganesa_battlecry() -> void:
 	_tests_run += 1
-	var board := MockBoard.new(4, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	var ganesa_data := CardData.new()
-	ganesa_data.id = "Ganesa"
-	ganesa_data.attack = 1
-	ganesa_data.health = 3
+	var ganesa_card_data := CardData.new()
+	ganesa_card_data.id = "Ganesa"
+	ganesa_card_data.attack = 1
+	ganesa_card_data.health = 3
 
-	var sel := BoardTargetSelector.new()
-	sel.team = GameConstants.TargetTeam.ALLY
-	sel.target_type = GameConstants.TargetType.HERO
-	sel.state_filter = GameConstants.TargetState.FACE_UP
-	sel.selection_mode = GameConstants.TargetSelection.SELECTED
-	sel.exclude_self = true
+	var ally_hero_selector := BoardTargetSelector.new()
+	ally_hero_selector.team = GameConstants.TargetTeam.ALLY
+	ally_hero_selector.target_type = GameConstants.TargetType.HERO
+	ally_hero_selector.state_filter = GameConstants.TargetState.FACE_UP
+	ally_hero_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	ally_hero_selector.exclude_self = true
 
-	var dmg := DamageAction.new()
-	var fv := FixedValue.new()
-	fv.amount = 1
-	dmg.amount = fv
+	var one_damage_value := FixedValue.new()
+	one_damage_value.amount = 1
 
-	var eff := CardEffect.new()
-	eff.trigger = GameConstants.EffectTrigger.ON_ENTER
-	eff.target_selector = sel
-	eff.actions.append(dmg)
-	ganesa_data.effects.append(eff)
+	var damage_action := DamageAction.new()
+	damage_action.amount = one_damage_value
 
-	var ganesa := MockCard.new("Ganesa", true)
-	ganesa.initialize_from_card_data(ganesa_data)
-	board.place(ganesa, 1, 1)
-	em.register_unit(ganesa)
+	var battlecry_effect := CardEffect.new()
+	battlecry_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	battlecry_effect.target_selector = ally_hero_selector
+	battlecry_effect.actions.append(damage_action)
+	ganesa_card_data.effects.append(battlecry_effect)
 
-	var ctx := EffectContext.new()
-	ctx.game_board = board
-	ctx.source_card = ganesa
-	ctx.owner_player_id = 1
-	ctx.status_system = em.status_system
+	var ganesa_unit := MockCard.new("Ganesa", true)
+	ganesa_unit.initialize_from_card_data(ganesa_card_data)
+	test_board.place(ganesa_unit, 1, 1)
+	effect_manager.register_unit(ganesa_unit)
 
-	_assert(not em.needs_target_selection(ganesa.card_data, GameConstants.EffectTrigger.ON_ENTER, ctx), "Ganesa should skip targeting when no other allied hero exists")
+	var effect_context := EffectContext.new()
+	effect_context.game_board = test_board
+	effect_context.source_card = ganesa_unit
+	effect_context.owner_player_id = 1
+	effect_context.status_system = effect_manager.status_system
 
-	var ally := MockCard.new("AllyHero", true, 2, 3)
-	board.place(ally, 1, 2)
-	em.register_unit(ally)
-	_assert(em.needs_target_selection(ganesa.card_data, GameConstants.EffectTrigger.ON_ENTER, ctx), "Ganesa should require target when allied hero is on board")
+	_assert(not effect_manager.needs_target_selection(ganesa_unit.card_data, GameConstants.EffectTrigger.ON_ENTER, effect_context), "Ganesa should skip targeting when no other allied hero exists")
 
-	em.trigger_card_effects(ganesa, GameConstants.EffectTrigger.ON_ENTER, ally)
-	_assert(ally.current_health == 2, "Ganesa battlecry should deal 1 damage to selected allied hero")
+	var allied_hero := MockCard.new("AllyHero", true, 2, 3)
+	test_board.place(allied_hero, 1, 2)
+	effect_manager.register_unit(allied_hero)
+	_assert(effect_manager.needs_target_selection(ganesa_unit.card_data, GameConstants.EffectTrigger.ON_ENTER, effect_context), "Ganesa should require target when allied hero is on board")
 
-	board.cleanup()
-	_cleanup_units([ganesa, ally])
+	effect_manager.trigger_card_effects(ganesa_unit, GameConstants.EffectTrigger.ON_ENTER, allied_hero)
+	_assert(allied_hero.current_health == 2, "Ganesa battlecry should deal 1 damage to selected allied hero")
+
+	test_board.cleanup()
+	_cleanup_units([ganesa_unit, allied_hero])
 
 
 func _test_veda_emperor_artifact_shield_and_flip_down() -> void:
 	_tests_run += 1
-	var board := MockBoard.new(4, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	var emp := MockCard.new("VedaEmperor", true, 0, 20, GameConstants.CardType.EMPEROR)
-	var shield_art := ArtifactData.new()
-	shield_art.artifact_name = "Jade Sphere"
-	shield_art.bonus_attack = 1
-	shield_art.bonus_health = 3
-	shield_art.allowed_target_type = GameConstants.TargetType.EMPEROR
+	var emperor_unit := MockCard.new("VedaEmperor", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var jade_sphere_artifact := ArtifactData.new()
+	jade_sphere_artifact.artifact_name = "Jade Sphere"
+	jade_sphere_artifact.bonus_attack = 1
+	jade_sphere_artifact.bonus_health = 3
+	jade_sphere_artifact.allowed_target_type = GameConstants.TargetType.EMPEROR
 
-	board.place(emp, 0, 0)
-	em.register_unit(emp)
-	_assert(em.equip_artifact(emp, shield_art), "Emperor should equip Emperor-only artifact")
-	_assert(emp.current_attack == 1, "Equipped artifact should add bonus attack")
+	test_board.place(emperor_unit, 0, 0)
+	effect_manager.register_unit(emperor_unit)
+	_assert(effect_manager.equip_artifact(emperor_unit, jade_sphere_artifact), "Emperor should equip Emperor-only artifact")
+	_assert(emperor_unit.current_attack == 1, "Equipped artifact should add bonus attack")
 
-	var evt := em.damage_system.apply_effect_damage(null, emp, 5)
-	_assert(evt.absorbed_by_artifact == 3 and evt.hp_damage_dealt == 2, "Artifact shield should absorb 3 dmg before unit HP takes 2")
-	_assert(emp.current_health == 18, "Emperor HP should be 18 after 5 dmg with 3 artifact shield")
+	var damage_event := effect_manager.damage_system.apply_effect_damage(null, emperor_unit, 5)
+	_assert(damage_event.absorbed_by_artifact == 3 and damage_event.hp_damage_dealt == 2, "Artifact shield should absorb 3 dmg before unit HP takes 2")
+	_assert(emperor_unit.current_health == 18, "Emperor HP should be 18 after 5 dmg with 3 artifact shield")
 
 	# Flip down removes equipped artifact and resets stats to base
-	em.on_flip_down(emp)
-	_assert(emp.equipped_artifact == null, "Flipping face-down should clear equipped_artifact")
-	_assert(emp.current_attack == 0 and emp.current_health == 20, "Flipping face-down should reset current stats to base")
+	effect_manager.on_flip_down(emperor_unit)
+	_assert(emperor_unit.equipped_artifact == null, "Flipping face-down should clear equipped_artifact")
+	_assert(emperor_unit.current_attack == 0 and emperor_unit.current_health == 20, "Flipping face-down should reset current stats to base")
 
-	board.cleanup()
-	_cleanup_units([emp])
+	test_board.cleanup()
+	_cleanup_units([emperor_unit])
 
 
 func _test_lp_status_queue_and_fog_raven_immunity() -> void:
 	_tests_run += 1
-	var board := MockBoard.new(4, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	em.status_system.set_lp_queue(1, [
+	effect_manager.status_system.set_lp_queue(1, [
 		GameConstants.StatusType.BLINDNESS,
 		GameConstants.StatusType.GROUNDED,
 		GameConstants.StatusType.PARALYZED,
 		GameConstants.StatusType.SLEEPING,
 	])
 
-	var emp := MockCard.new("LPEmperor", true, 0, 20, GameConstants.CardType.EMPEROR)
-	var target := MockCard.new("TargetHero", false, 3, 5)
-	var fog_raven := MockCard.new("FogRaven", false, 2, 1)
-	board.place(emp, 0, 0)
-	board.place(target, 2, 2)
-	board.place(fog_raven, 2, 3)
-	em.status_system.apply_status(fog_raven, GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE)
+	var emperor_unit := MockCard.new("LPEmperor", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var target_hero := MockCard.new("TargetHero", false, 3, 5)
+	var fog_raven_unit := MockCard.new("FogRaven", false, 2, 1)
+	test_board.place(emperor_unit, 0, 0)
+	test_board.place(target_hero, 2, 2)
+	test_board.place(fog_raven_unit, 2, 3)
+	effect_manager.status_system.apply_status(fog_raven_unit, GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE)
 
-	var apply_act := ApplyStatusAction.new()
-	apply_act.use_lp_queue = true
-	apply_act.advance_lp_queue = true
+	var apply_status_action := ApplyStatusAction.new()
+	apply_status_action.use_lp_queue = true
+	apply_status_action.advance_lp_queue = true
 
-	var ctx := EffectContext.new()
-	ctx.game_board = board
-	ctx.source_card = emp
-	ctx.owner_player_id = 1
-	ctx.status_system = em.status_system
+	var effect_context := EffectContext.new()
+	effect_context.game_board = test_board
+	effect_context.source_card = emperor_unit
+	effect_context.owner_player_id = 1
+	effect_context.status_system = effect_manager.status_system
 
 	# 1st status: BLINDNESS
-	apply_act.execute(ctx, [target])
-	_assert(em.status_system.has_status(target, GameConstants.StatusType.BLINDNESS), "1st queued status should be BLINDNESS")
-	_assert(em.status_system.can_unit_move(target) and not em.status_system.can_unit_attack(target), "BLINDNESS allows move, blocks attack")
+	apply_status_action.execute(effect_context, [target_hero])
+	_assert(effect_manager.status_system.has_status(target_hero, GameConstants.StatusType.BLINDNESS), "1st queued status should be BLINDNESS")
+	_assert(effect_manager.status_system.can_unit_move(target_hero) and not effect_manager.status_system.can_unit_attack(target_hero), "BLINDNESS allows move, blocks attack")
 
 	# Fog Raven immunity
-	apply_act.execute(ctx, [fog_raven])
-	_assert(not em.status_system.has_negative_status(fog_raven), "Fog Raven should resist negative statuses")
-	_assert(em.status_system.peek_lp_queue(1) == GameConstants.StatusType.GROUNDED, "Queue should stay on GROUNDED when Fog Raven resists")
+	apply_status_action.execute(effect_context, [fog_raven_unit])
+	_assert(not effect_manager.status_system.has_negative_status(fog_raven_unit), "Fog Raven should resist negative statuses")
+	_assert(effect_manager.status_system.peek_lp_queue(1) == GameConstants.StatusType.GROUNDED, "Queue should stay on GROUNDED when Fog Raven resists")
 
 	# 2nd status: GROUNDED (clear BLINDNESS first so we test GROUNDED in isolation), 3rd: PARALYZED, 4th: SLEEPING
-	em.status_system.remove_status(target, GameConstants.StatusType.BLINDNESS)
-	apply_act.execute(ctx, [target])
-	_assert(not em.status_system.can_unit_move(target) and em.status_system.can_unit_attack(target), "GROUNDED blocks move, allows attack")
-	apply_act.execute(ctx, [target])
-	_assert(em.status_system.has_status(target, GameConstants.StatusType.PARALYZED), "3rd queued status should be PARALYZED")
-	apply_act.execute(ctx, [target])
-	_assert(em.status_system.has_status(target, GameConstants.StatusType.SLEEPING), "4th queued status should be SLEEPING")
+	effect_manager.status_system.remove_status(target_hero, GameConstants.StatusType.BLINDNESS)
+	apply_status_action.execute(effect_context, [target_hero])
+	_assert(not effect_manager.status_system.can_unit_move(target_hero) and effect_manager.status_system.can_unit_attack(target_hero), "GROUNDED blocks move, allows attack")
+	apply_status_action.execute(effect_context, [target_hero])
+	_assert(effect_manager.status_system.has_status(target_hero, GameConstants.StatusType.PARALYZED), "3rd queued status should be PARALYZED")
+	apply_status_action.execute(effect_context, [target_hero])
+	_assert(effect_manager.status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING), "4th queued status should be SLEEPING")
 
 	# Hit wakes SLEEPING
-	var dmg_evt := em.damage_system.apply_effect_damage(emp, target, 1, ctx)
-	_assert(dmg_evt.woke_from_sleep and not em.status_system.has_status(target, GameConstants.StatusType.SLEEPING), "Damage should wake SLEEPING unit")
+	var damage_event := effect_manager.damage_system.apply_effect_damage(emperor_unit, target_hero, 1, effect_context)
+	_assert(damage_event.woke_from_sleep and not effect_manager.status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING), "Damage should wake SLEEPING unit")
 
-	board.cleanup()
-	_cleanup_units([emp, target, fog_raven])
+	test_board.cleanup()
+	_cleanup_units([emperor_unit, target_hero, fog_raven_unit])
 
 
 func _test_conditional_and_dynamic_values_soul_smasher_calamity_dasa() -> void:
 	_tests_run += 1
-	var board := MockBoard.new(4, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	var p1_emp := MockCard.new("Emp1", true, 0, 20, GameConstants.CardType.EMPEROR)
-	p1_emp.current_health = 14 # 6 missing HP
-	var enemy := MockCard.new("Enemy1", false, 2, 10)
-	var enemy2 := MockCard.new("Enemy2", false, 2, 5)
-	board.place(p1_emp, 0, 0)
-	board.place(enemy, 3, 3)
-	board.place(enemy2, 3, 2)
-	em.register_unit(p1_emp)
-	em.register_unit(enemy)
-	em.register_unit(enemy2)
+	var player_one_emperor := MockCard.new("Emp1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	player_one_emperor.current_health = 14 # 6 missing HP
+	var primary_enemy := MockCard.new("Enemy1", false, 2, 10)
+	var secondary_enemy := MockCard.new("Enemy2", false, 2, 5)
+	test_board.place(player_one_emperor, 0, 0)
+	test_board.place(primary_enemy, 3, 3)
+	test_board.place(secondary_enemy, 3, 2)
+	effect_manager.register_unit(player_one_emperor)
+	effect_manager.register_unit(primary_enemy)
+	effect_manager.register_unit(secondary_enemy)
 
 	# Soul Smasher: 2 normally, 4 if negative status
-	var cond := ConditionHasStatus.new()
-	cond.any_negative_status = true
-	var val_2 := FixedValue.new(); val_2.amount = 2
-	var val_4 := FixedValue.new(); val_4.amount = 4
-	var cv := ConditionalValue.new()
-	cv.condition = cond
-	cv.if_true = val_4
-	cv.if_false = val_2
+	var has_negative_status_condition := ConditionHasStatus.new()
+	has_negative_status_condition.any_negative_status = true
+	var base_damage_two := FixedValue.new()
+	base_damage_two.amount = 2
+	var boosted_damage_four := FixedValue.new()
+	boosted_damage_four.amount = 4
+	var conditional_damage_value := ConditionalValue.new()
+	conditional_damage_value.condition = has_negative_status_condition
+	conditional_damage_value.if_true = boosted_damage_four
+	conditional_damage_value.if_false = base_damage_two
 
-	var spell := CardData.new()
-	spell.id = "Soul Smasher"
-	spell.card_type = GameConstants.CardType.SPELL
-	var sel := BoardTargetSelector.new()
-	sel.team = GameConstants.TargetTeam.ENEMY
-	sel.target_type = GameConstants.TargetType.HERO
-	sel.selection_mode = GameConstants.TargetSelection.SELECTED
-	var act := DamageAction.new()
-	act.amount = cv
-	var eff := CardEffect.new()
-	eff.trigger = GameConstants.EffectTrigger.ON_ACTIVATE
-	eff.target_selector = sel
-	eff.actions.append(act)
-	spell.effects.append(eff)
+	var soul_smasher_spell := CardData.new()
+	soul_smasher_spell.id = "Soul Smasher"
+	soul_smasher_spell.card_type = GameConstants.CardType.SPELL
+	var enemy_hero_selector := BoardTargetSelector.new()
+	enemy_hero_selector.team = GameConstants.TargetTeam.ENEMY
+	enemy_hero_selector.target_type = GameConstants.TargetType.HERO
+	enemy_hero_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	var spell_damage_action := DamageAction.new()
+	spell_damage_action.amount = conditional_damage_value
+	var spell_effect := CardEffect.new()
+	spell_effect.trigger = GameConstants.EffectTrigger.ON_ACTIVATE
+	spell_effect.target_selector = enemy_hero_selector
+	spell_effect.actions.append(spell_damage_action)
+	soul_smasher_spell.effects.append(spell_effect)
 
-	em.trigger_spell_activation(spell, 1, enemy)
-	_assert(enemy.current_health == 8, "Soul Smasher without status should deal 2 damage")
+	effect_manager.trigger_spell_activation(soul_smasher_spell, 1, primary_enemy)
+	_assert(primary_enemy.current_health == 8, "Soul Smasher without status should deal 2 damage")
 
-	em.status_system.apply_status(enemy, GameConstants.StatusType.BLINDNESS)
-	em.trigger_spell_activation(spell, 1, enemy)
-	_assert(enemy.current_health == 4, "Soul Smasher with negative status should deal 4 damage")
+	effect_manager.status_system.apply_status(primary_enemy, GameConstants.StatusType.BLINDNESS)
+	effect_manager.trigger_spell_activation(soul_smasher_spell, 1, primary_enemy)
+	_assert(primary_enemy.current_health == 4, "Soul Smasher with negative status should deal 4 damage")
 
 	# Calamity: Emperor missing HP (= 6)
-	var cal_val := DynamicValue.new()
-	cal_val.value_source = GameConstants.ValueSource.MISSING_HP
-	cal_val.use_allied_emperor = true
-	var ctx := EffectContext.new()
-	ctx.game_board = board
-	ctx.owner_player_id = 1
-	_assert(cal_val.get_value(ctx, enemy2) == 6, "Calamity DynamicValue should equal Emperor missing HP (6)")
+	var calamity_missing_hp_value := DynamicValue.new()
+	calamity_missing_hp_value.value_source = GameConstants.ValueSource.MISSING_HP
+	calamity_missing_hp_value.use_allied_emperor = true
+	var effect_context := EffectContext.new()
+	effect_context.game_board = test_board
+	effect_context.owner_player_id = 1
+	_assert(calamity_missing_hp_value.get_value(effect_context, secondary_enemy) == 6, "Calamity DynamicValue should equal Emperor missing HP (6)")
 
 	# Dasa AoE: 1 dmg to all other face-up heroes
-	var dasa := MockCard.new("Dasa", true, 2, 2)
-	board.place(dasa, 1, 1)
-	em.register_unit(dasa)
-	var dasa_data := CardData.new()
-	dasa_data.id = "Dasa"
-	dasa_data.attack = 2
-	dasa_data.health = 2
-	var ao_sel := BoardTargetSelector.new()
-	ao_sel.team = GameConstants.TargetTeam.ANY
-	ao_sel.target_type = GameConstants.TargetType.HERO
-	ao_sel.state_filter = GameConstants.TargetState.FACE_UP
-	ao_sel.selection_mode = GameConstants.TargetSelection.ALL
-	ao_sel.exclude_self = true
-	var ao_dmg := DamageAction.new()
-	var fv1 := FixedValue.new(); fv1.amount = 1
-	ao_dmg.amount = fv1
-	var ao_eff := CardEffect.new()
-	ao_eff.trigger = GameConstants.EffectTrigger.ON_ENTER
-	ao_eff.target_selector = ao_sel
-	ao_eff.actions.append(ao_dmg)
-	dasa_data.effects.append(ao_eff)
-	dasa.initialize_from_card_data(dasa_data)
-	em.trigger_card_effects(dasa, GameConstants.EffectTrigger.ON_ENTER)
-	_assert(enemy.current_health == 3 and enemy2.current_health == 4 and dasa.current_health == 2, "Dasa should hit all other face-up heroes for 1, excluding self")
+	var dasa_unit := MockCard.new("Dasa", true, 2, 2)
+	test_board.place(dasa_unit, 1, 1)
+	effect_manager.register_unit(dasa_unit)
+	var dasa_card_data := CardData.new()
+	dasa_card_data.id = "Dasa"
+	dasa_card_data.attack = 2
+	dasa_card_data.health = 2
+	var aoe_hero_selector := BoardTargetSelector.new()
+	aoe_hero_selector.team = GameConstants.TargetTeam.ANY
+	aoe_hero_selector.target_type = GameConstants.TargetType.HERO
+	aoe_hero_selector.state_filter = GameConstants.TargetState.FACE_UP
+	aoe_hero_selector.selection_mode = GameConstants.TargetSelection.ALL
+	aoe_hero_selector.exclude_self = true
+	var one_aoe_damage := FixedValue.new()
+	one_aoe_damage.amount = 1
+	var aoe_damage_action := DamageAction.new()
+	aoe_damage_action.amount = one_aoe_damage
+	var aoe_battlecry_effect := CardEffect.new()
+	aoe_battlecry_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	aoe_battlecry_effect.target_selector = aoe_hero_selector
+	aoe_battlecry_effect.actions.append(aoe_damage_action)
+	dasa_card_data.effects.append(aoe_battlecry_effect)
+	dasa_unit.initialize_from_card_data(dasa_card_data)
+	effect_manager.trigger_card_effects(dasa_unit, GameConstants.EffectTrigger.ON_ENTER)
+	_assert(primary_enemy.current_health == 3 and secondary_enemy.current_health == 4 and dasa_unit.current_health == 2, "Dasa should hit all other face-up heroes for 1, excluding self")
 
-	board.cleanup()
-	_cleanup_units([p1_emp, enemy, enemy2, dasa])
+	test_board.cleanup()
+	_cleanup_units([player_one_emperor, primary_enemy, secondary_enemy, dasa_unit])
 
 
 func _test_damage_pipeline_sacred_shield_preta_indrajit() -> void:
 	_tests_run += 1
-	var em := EffectManager.new()
-	var emp := MockCard.new("Emp", true, 0, 5, GameConstants.CardType.EMPEROR)
-	var preta := MockCard.new("Preta", true, 2, 4)
+	var effect_manager := EffectManager.new()
+	var emperor_unit := MockCard.new("Emp", true, 0, 5, GameConstants.CardType.EMPEROR)
+	var preta_unit := MockCard.new("Preta", true, 2, 4)
 
 	# SacredShield blocks 1 hit
-	em.status_system.apply_status(preta, GameConstants.StatusType.SACRED_SHIELD)
-	var e1 := em.damage_system.apply_combat_damage(null, preta, 3)
-	_assert(e1.prevented and e1.prevent_reason == "SACRED_SHIELD" and preta.current_health == 4, "SacredShield should block 1st hit")
+	effect_manager.status_system.apply_status(preta_unit, GameConstants.StatusType.SACRED_SHIELD)
+	var shield_damage_event := effect_manager.damage_system.apply_combat_damage(null, preta_unit, 3)
+	_assert(shield_damage_event.prevented and shield_damage_event.prevent_reason == "SACRED_SHIELD" and preta_unit.current_health == 4, "SacredShield should block 1st hit")
 
 	# Redirection: Preta takes damage for Emperor without excess spilling to Emperor
-	em.damage_system.add_redirection(preta, emp, true)
-	var e2 := em.damage_system.apply_combat_damage(null, emp, 10)
-	_assert(e2.redirected_to == preta and preta.current_health == 0 and emp.current_health == 5, "Preta redirection should absorb lethal excess without damaging Emperor")
+	effect_manager.damage_system.add_redirection(preta_unit, emperor_unit, true)
+	var redirected_damage_event := effect_manager.damage_system.apply_combat_damage(null, emperor_unit, 10)
+	_assert(redirected_damage_event.redirected_to == preta_unit and preta_unit.current_health == 0 and emperor_unit.current_health == 5, "Preta redirection should absorb lethal excess without damaging Emperor")
 
 	# Indrajit min HP clamp keeps Emperor >= 1
-	em.damage_system.set_min_hp_clamp(emp, 1)
-	em.damage_system.apply_combat_damage(null, emp, 99)
-	_assert(emp.current_health == 1, "Indrajit clamp should keep Emperor at >= 1 HP")
+	effect_manager.damage_system.set_min_hp_clamp(emperor_unit, 1)
+	effect_manager.damage_system.apply_combat_damage(null, emperor_unit, 99)
+	_assert(emperor_unit.current_health == 1, "Indrajit clamp should keep Emperor at >= 1 HP")
 
-	_cleanup_units([emp, preta])
+	_cleanup_units([emperor_unit, preta_unit])
 
 
 func _test_fifo_effect_queue_mammon_deathrattle() -> void:
 	_tests_run += 1
-	var board := MockBoard.new(4, 4)
-	var em := EffectManager.new()
-	em.game_board = board
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
 
-	var killer := MockCard.new("Killer", true, 5, 5)
-	var mammon := MockCard.new("Mammon", false, 3, 2)
-	var survivor := MockCard.new("Survivor", true, 2, 4)
-	board.place(killer, 0, 0)
-	board.place(mammon, 0, 1)
-	board.place(survivor, 1, 1)
-	em.register_unit(killer)
-	em.register_unit(mammon)
-	em.register_unit(survivor)
+	var killer_unit := MockCard.new("Killer", true, 5, 5)
+	var mammon_unit := MockCard.new("Mammon", false, 3, 2)
+	var surviving_unit := MockCard.new("Survivor", true, 2, 4)
+	test_board.place(killer_unit, 0, 0)
+	test_board.place(mammon_unit, 0, 1)
+	test_board.place(surviving_unit, 1, 1)
+	effect_manager.register_unit(killer_unit)
+	effect_manager.register_unit(mammon_unit)
+	effect_manager.register_unit(surviving_unit)
 
 	# Mammon Deathrattle: apply BLINDNESS to all face-up heroes
-	var mammon_data := CardData.new()
-	mammon_data.id = "Mammon"
-	var dr_sel := BoardTargetSelector.new()
-	dr_sel.team = GameConstants.TargetTeam.ANY
-	dr_sel.target_type = GameConstants.TargetType.HERO
-	dr_sel.state_filter = GameConstants.TargetState.FACE_UP
-	dr_sel.selection_mode = GameConstants.TargetSelection.ALL
-	var dr_act := ApplyStatusAction.new()
-	dr_act.status_type = GameConstants.StatusType.BLINDNESS
-	var dr_eff := CardEffect.new()
-	dr_eff.trigger = GameConstants.EffectTrigger.ON_DEATH
-	dr_eff.target_selector = dr_sel
-	dr_eff.actions.append(dr_act)
-	mammon_data.effects.append(dr_eff)
-	mammon.initialize_from_card_data(mammon_data)
+	var mammon_card_data := CardData.new()
+	mammon_card_data.id = "Mammon"
+	var deathrattle_target_selector := BoardTargetSelector.new()
+	deathrattle_target_selector.team = GameConstants.TargetTeam.ANY
+	deathrattle_target_selector.target_type = GameConstants.TargetType.HERO
+	deathrattle_target_selector.state_filter = GameConstants.TargetState.FACE_UP
+	deathrattle_target_selector.selection_mode = GameConstants.TargetSelection.ALL
+	var blind_all_action := ApplyStatusAction.new()
+	blind_all_action.status_type = GameConstants.StatusType.BLINDNESS
+	var deathrattle_effect := CardEffect.new()
+	deathrattle_effect.trigger = GameConstants.EffectTrigger.ON_DEATH
+	deathrattle_effect.target_selector = deathrattle_target_selector
+	deathrattle_effect.actions.append(blind_all_action)
+	mammon_card_data.effects.append(deathrattle_effect)
+	mammon_unit.initialize_from_card_data(mammon_card_data)
 
 	# Killer Battlecry deals 2 dmg to selected target (killing Mammon -> enqueues ON_DEATH in FIFO queue)
-	var killer_data := CardData.new()
-	killer_data.id = "Killer"
-	var k_sel := BoardTargetSelector.new()
-	k_sel.selection_mode = GameConstants.TargetSelection.SELECTED
-	var k_act := DamageAction.new()
-	var fv2 := FixedValue.new(); fv2.amount = 2
-	k_act.amount = fv2
-	var k_eff := CardEffect.new()
-	k_eff.trigger = GameConstants.EffectTrigger.ON_ENTER
-	k_eff.target_selector = k_sel
-	k_eff.actions.append(k_act)
-	killer_data.effects.append(k_eff)
-	killer.initialize_from_card_data(killer_data)
+	var killer_card_data := CardData.new()
+	killer_card_data.id = "Killer"
+	var selected_target_selector := BoardTargetSelector.new()
+	selected_target_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	var two_damage_value := FixedValue.new()
+	two_damage_value.amount = 2
+	var killer_damage_action := DamageAction.new()
+	killer_damage_action.amount = two_damage_value
+	var killer_battlecry_effect := CardEffect.new()
+	killer_battlecry_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	killer_battlecry_effect.target_selector = selected_target_selector
+	killer_battlecry_effect.actions.append(killer_damage_action)
+	killer_card_data.effects.append(killer_battlecry_effect)
+	killer_unit.initialize_from_card_data(killer_card_data)
 
-	em.trigger_card_effects(killer, GameConstants.EffectTrigger.ON_ENTER, mammon)
-	_assert(mammon.current_health == 0, "Killer should reduce Mammon to 0 HP")
-	_assert(em.status_system.has_status(survivor, GameConstants.StatusType.BLINDNESS), "Mammon ON_DEATH should resolve in FIFO queue and blind Survivor")
-	_assert(em.status_system.has_status(killer, GameConstants.StatusType.BLINDNESS), "Mammon ON_DEATH should also blind Killer")
+	effect_manager.trigger_card_effects(killer_unit, GameConstants.EffectTrigger.ON_ENTER, mammon_unit)
+	_assert(mammon_unit.current_health == 0, "Killer should reduce Mammon to 0 HP")
+	_assert(effect_manager.status_system.has_status(surviving_unit, GameConstants.StatusType.BLINDNESS), "Mammon ON_DEATH should resolve in FIFO queue and blind Survivor")
+	_assert(effect_manager.status_system.has_status(killer_unit, GameConstants.StatusType.BLINDNESS), "Mammon ON_DEATH should also blind Killer")
 
-	board.cleanup()
-	_cleanup_units([killer, mammon, survivor])
+	test_board.cleanup()
+	_cleanup_units([killer_unit, mammon_unit, surviving_unit])

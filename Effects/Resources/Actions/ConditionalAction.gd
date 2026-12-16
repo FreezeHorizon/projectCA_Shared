@@ -6,11 +6,11 @@ extends EffectAction
 @export var if_false_actions: Array[EffectAction] = []
 
 
-func execute(ctx: EffectContext, targets: Array) -> void:
+func execute(effect_context: EffectContext, targets: Array) -> void:
 	for target in targets:
 		var single := [target]
-		var met := condition != null and condition.is_met(ctx, target)
+		var met := condition != null and condition.is_met(effect_context, target)
 		var branch := if_true_actions if met else if_false_actions
-		for act in branch:
-			if act != null:
-				act.execute(ctx, single)
+		for effect_action in branch:
+			if effect_action != null:
+				effect_action.execute(effect_context, single)

@@ -40,13 +40,13 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData) -> bool:
 	if artifact_template.allowed_target_type == GameConstants.TargetType.EMPEROR and not unit.is_emperor_card:
 		return false
 
-	var inst := artifact_template.clone_for_match()
-	unit.equipped_artifact = inst
-	unit.current_attack = max(0, unit.current_attack + inst.bonus_attack)
+	var artifact_clone := artifact_template.clone_for_match()
+	unit.equipped_artifact = artifact_clone
+	unit.current_attack = max(0, unit.current_attack + artifact_clone.bonus_attack)
 	unit._update_attack_visual()
 
-	var ctx := _build_context(unit, GameConstants.EffectTrigger.ON_EQUIP)
-	_enqueue_artifact_effects(unit, inst, GameConstants.EffectTrigger.ON_EQUIP, ctx)
+	var effect_context := _build_context(unit, GameConstants.EffectTrigger.ON_EQUIP)
+	_enqueue_artifact_effects(unit, artifact_clone, GameConstants.EffectTrigger.ON_EQUIP, effect_context)
 	_drain_queue()
 	return true
 
@@ -54,8 +54,8 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData) -> bool:
 func remove_equipped_artifact(unit: BaseCard) -> void:
 	if not is_instance_valid(unit) or unit.equipped_artifact == null:
 		return
-	var art := unit.equipped_artifact
-	unit.current_attack = max(0, unit.current_attack - art.bonus_attack)
+	var artifact_instance := unit.equipped_artifact
+	unit.current_attack = max(0, unit.current_attack - artifact_instance.bonus_attack)
 	unit.equipped_artifact = null
 	unit._update_attack_visual()
 
@@ -68,15 +68,15 @@ func on_flip_down(unit: BaseCard) -> void:
 	unit.reset_dynamic_stats_to_base()
 
 
-func needs_target_selection(card_data: CardData, trigger: GameConstants.EffectTrigger, ctx: EffectContext) -> bool:
+func needs_target_selection(card_data: CardData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> bool:
 	if card_data == null:
 		return false
-	for eff in card_data.effects:
-		if eff == null or eff.trigger != trigger or eff.target_selector == null:
+	for card_effect in card_data.effects:
+		if card_effect == null or card_effect.trigger != trigger or card_effect.target_selector == null:
 			continue
-		if eff.target_selector.requires_player_selection():
+		if card_effect.target_selector.requires_player_selection():
 			# Whiff-safe: only prompt if at least 1 valid candidate exists
-			if not eff.target_selector.get_candidates(ctx).is_empty():
+			if not card_effect.target_selector.get_candidates(effect_context).is_empty():
 				return true
 	return false
 
@@ -90,61 +90,61 @@ func trigger_card_effects(
 	if not is_instance_valid(source_card) or source_card.card_data == null:
 		return
 	register_unit(source_card)
-	var ctx := _build_context(source_card, trigger, selected_target, extra_context)
-	_enqueue_card_data_effects(source_card, source_card.card_data, trigger, ctx)
+	var effect_context := _build_context(source_card, trigger, selected_target, extra_context)
+	_enqueue_card_data_effects(source_card, source_card.card_data, trigger, effect_context)
 	if source_card.equipped_artifact != null:
-		_enqueue_artifact_effects(source_card, source_card.equipped_artifact, trigger, ctx)
+		_enqueue_artifact_effects(source_card, source_card.equipped_artifact, trigger, effect_context)
 	_drain_queue()
 
 
 func trigger_spell_activation(spell_data: CardData, owner_player_id: int, selected_target: Variant = null) -> void:
 	if spell_data == null:
 		return
-	var ctx := _build_context(null, GameConstants.EffectTrigger.ON_ACTIVATE, selected_target)
-	ctx.owner_player_id = owner_player_id
-	for eff in spell_data.effects:
-		if eff != null and eff.trigger == GameConstants.EffectTrigger.ON_ACTIVATE:
-			_effect_queue.append({"effect": eff, "ctx": ctx})
+	var effect_context := _build_context(null, GameConstants.EffectTrigger.ON_ACTIVATE, selected_target)
+	effect_context.owner_player_id = owner_player_id
+	for card_effect in spell_data.effects:
+		if card_effect != null and card_effect.trigger == GameConstants.EffectTrigger.ON_ACTIVATE:
+			_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
 	_drain_queue()
 
 
 func notify_unit_damaged(damaged_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext) -> void:
 	if not is_instance_valid(damaged_unit) or damaged_unit.card_data == null:
 		return
-	var ctx := _build_context(damaged_unit, GameConstants.EffectTrigger.ON_DAMAGED, null, {
+	var effect_context := _build_context(damaged_unit, GameConstants.EffectTrigger.ON_DAMAGED, null, {
 		"attacker": attacker,
 		"damage_amount": amount,
 	})
-	_enqueue_card_data_effects(damaged_unit, damaged_unit.card_data, GameConstants.EffectTrigger.ON_DAMAGED, ctx)
+	_enqueue_card_data_effects(damaged_unit, damaged_unit.card_data, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
 	if damaged_unit.equipped_artifact != null:
-		_enqueue_artifact_effects(damaged_unit, damaged_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DAMAGED, ctx)
+		_enqueue_artifact_effects(damaged_unit, damaged_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
 
 
 func notify_status_applied(unit: BaseCard, status: GameConstants.StatusType, _parent_ctx: EffectContext) -> void:
 	if not is_instance_valid(unit) or unit.card_data == null:
 		return
-	var ctx := _build_context(unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED, null, {
+	var effect_context := _build_context(unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED, null, {
 		"status_applied": status,
 	})
-	_enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_APPLIED, ctx)
+	_enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_APPLIED, effect_context)
 
 
 func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _parent_ctx: EffectContext) -> void:
 	if not is_instance_valid(unit):
 		return
-	var ctx := _build_context(unit, GameConstants.EffectTrigger.ON_STATUS_LOST, null, {
+	var effect_context := _build_context(unit, GameConstants.EffectTrigger.ON_STATUS_LOST, null, {
 		"status_applied": status,
 	})
 	if unit.card_data != null:
-		_enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_LOST, ctx)
+		_enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_LOST, effect_context)
 
 
 func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void:
 	if not is_instance_valid(dead_unit):
 		return
 	if dead_unit.card_data != null and not dead_unit.is_face_down:
-		var ctx := _build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
-		_enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, ctx)
+		var effect_context := _build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
+		_enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 	if is_instance_valid(dead_unit.card_is_in_slot):
 		dead_unit.card_is_in_slot.is_occupied = false
 		dead_unit.card_is_in_slot.card_in_slot = null
@@ -172,44 +172,44 @@ func _build_context(
 	selected_target: Variant = null,
 	extra: Dictionary = {}
 ) -> EffectContext:
-	var ctx := EffectContext.new()
-	ctx.game_board = game_board
-	ctx.card_manager = card_manager
-	ctx.effect_manager = self
-	ctx.damage_system = damage_system
-	ctx.status_system = status_system
-	ctx.source_card = source_card
-	ctx.owner_player_id = (1 if source_card.is_player_card else 2) if is_instance_valid(source_card) else 0
-	ctx.selected_target = selected_target
-	ctx.trigger = trigger
-	ctx.extra_units = _registered_units.duplicate()
+	var effect_context := EffectContext.new()
+	effect_context.game_board = game_board
+	effect_context.card_manager = card_manager
+	effect_context.effect_manager = self
+	effect_context.damage_system = damage_system
+	effect_context.status_system = status_system
+	effect_context.source_card = source_card
+	effect_context.owner_player_id = (1 if source_card.is_player_card else 2) if is_instance_valid(source_card) else 0
+	effect_context.selected_target = selected_target
+	effect_context.trigger = trigger
+	effect_context.extra_units = _registered_units.duplicate()
 	if extra.has("attacker"):
-		ctx.attacker = extra["attacker"]
+		effect_context.attacker = extra["attacker"]
 	if extra.has("trigger_unit"):
-		ctx.trigger_unit = extra["trigger_unit"]
+		effect_context.trigger_unit = extra["trigger_unit"]
 	if extra.has("damage_amount"):
-		ctx.damage_amount = extra["damage_amount"]
+		effect_context.damage_amount = extra["damage_amount"]
 	if extra.has("status_applied"):
-		ctx.status_applied = extra["status_applied"]
-	return ctx
+		effect_context.status_applied = extra["status_applied"]
+	return effect_context
 
 
-func _enqueue_card_data_effects(unit: BaseCard, data: CardData, trigger: GameConstants.EffectTrigger, ctx: EffectContext) -> void:
-	for eff in data.effects:
-		if eff == null or eff.trigger != trigger:
+func _enqueue_card_data_effects(unit: BaseCard, data: CardData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> void:
+	for card_effect in data.effects:
+		if card_effect == null or card_effect.trigger != trigger:
 			continue
-		if eff.requires_face_up and unit.is_face_down:
+		if card_effect.requires_face_up and unit.is_face_down:
 			continue
-		_effect_queue.append({"effect": eff, "ctx": ctx})
+		_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
 
 
-func _enqueue_artifact_effects(unit: BaseCard, art: ArtifactData, trigger: GameConstants.EffectTrigger, ctx: EffectContext) -> void:
-	for eff in art.effects:
-		if eff == null or eff.trigger != trigger:
+func _enqueue_artifact_effects(unit: BaseCard, artifact_instance: ArtifactData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> void:
+	for card_effect in artifact_instance.effects:
+		if card_effect == null or card_effect.trigger != trigger:
 			continue
-		if eff.requires_face_up and unit.is_face_down:
+		if card_effect.requires_face_up and unit.is_face_down:
 			continue
-		_effect_queue.append({"effect": eff, "ctx": ctx})
+		_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
 
 
 func _drain_queue() -> void:
@@ -225,19 +225,19 @@ func _drain_queue() -> void:
 			break
 		_depth_counter += 1
 		var item: Dictionary = _effect_queue.pop_front()
-		var eff: CardEffect = item["effect"]
-		var ctx: EffectContext = item["ctx"]
-		_execute_single_effect(eff, ctx)
+		var card_effect: CardEffect = item["effect"]
+		var effect_context: EffectContext = item["effect_context"]
+		_execute_single_effect(card_effect, effect_context)
 
 	_is_resolving = false
 
 
-func _execute_single_effect(eff: CardEffect, ctx: EffectContext) -> void:
-	if eff.target_selector == null:
+func _execute_single_effect(card_effect: CardEffect, effect_context: EffectContext) -> void:
+	if card_effect.target_selector == null:
 		return
 	# Refresh live registered units into context before target resolution
-	ctx.extra_units = _registered_units.duplicate()
-	var targets := eff.target_selector.resolve_targets(ctx)
+	effect_context.extra_units = _registered_units.duplicate()
+	var targets := card_effect.target_selector.resolve_targets(effect_context)
 	if targets.is_empty():
 		return
 
@@ -245,8 +245,8 @@ func _execute_single_effect(eff: CardEffect, ctx: EffectContext) -> void:
 	var valid_targets: Array = []
 	for t in targets:
 		var ok := true
-		for cond in eff.conditions:
-			if cond != null and not cond.is_met(ctx, t):
+		for effect_condition in card_effect.conditions:
+			if effect_condition != null and not effect_condition.is_met(effect_context, t):
 				ok = false
 				break
 		if ok:
@@ -255,6 +255,6 @@ func _execute_single_effect(eff: CardEffect, ctx: EffectContext) -> void:
 	if valid_targets.is_empty():
 		return
 
-	for action in eff.actions:
+	for action in card_effect.actions:
 		if action != null:
-			action.execute(ctx, valid_targets)
+			action.execute(effect_context, valid_targets)

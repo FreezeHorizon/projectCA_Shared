@@ -49,15 +49,15 @@ func validate_schema() -> Array[String]:
 	if card_type == GameConstants.CardType.ARTIFACT and artifact_data == null:
 		issues.append("ARTIFACT card has no ArtifactData assigned.")
 	for i in range(effects.size()):
-		var eff := effects[i]
-		if eff == null:
+		var card_effect := effects[i]
+		if card_effect == null:
 			issues.append("Effect slot %d is null." % i)
 			continue
-		if eff.trigger == GameConstants.EffectTrigger.NONE:
+		if card_effect.trigger == GameConstants.EffectTrigger.NONE:
 			issues.append("Effect %d has trigger NONE." % i)
-		if eff.target_selector == null:
+		if card_effect.target_selector == null:
 			issues.append("Effect %d has no TargetSelector." % i)
-		if eff.actions.is_empty():
+		if card_effect.actions.is_empty():
 			issues.append("Effect %d has no EffectActions." % i)
 	return issues
 

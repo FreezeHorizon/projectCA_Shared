@@ -9,8 +9,8 @@ extends EffectAction
 @export var magnitude: int = 1
 
 
-func execute(ctx: EffectContext, targets: Array) -> void:
-	if ctx.status_system == null:
+func execute(effect_context: EffectContext, targets: Array) -> void:
+	if effect_context.status_system == null:
 		return
 	var effective_duration := int(duration_mode)
 	if duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS:
@@ -23,11 +23,11 @@ func execute(ctx: EffectContext, targets: Array) -> void:
 			continue
 		var chosen := status_type
 		if use_lp_queue:
-			chosen = ctx.status_system.peek_lp_queue(ctx.owner_player_id)
+			chosen = effect_context.status_system.peek_lp_queue(effect_context.owner_player_id)
 		if chosen == GameConstants.StatusType.NONE:
 			continue
-		if ctx.status_system.apply_status(unit, chosen, effective_duration, magnitude, ctx):
+		if effect_context.status_system.apply_status(unit, chosen, effective_duration, magnitude, effect_context):
 			applied_any = true
 
 	if use_lp_queue and advance_lp_queue and applied_any:
-		ctx.status_system.advance_lp_queue(ctx.owner_player_id)
+		effect_context.status_system.advance_lp_queue(effect_context.owner_player_id)

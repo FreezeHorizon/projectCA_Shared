@@ -9,17 +9,17 @@ enum CompareOp { GREATER, GREATER_OR_EQUAL, LESS, LESS_OR_EQUAL, EQUAL }
 @export var threshold: int = 2
 
 
-func is_met(ctx: EffectContext, target: Variant = null) -> bool:
+func is_met(effect_context: EffectContext, target: Variant = null) -> bool:
 	var card := target as BaseCard
 	if not is_instance_valid(card):
 		return false
 	var lhs := card.current_attack if stat_source == GameConstants.ValueSource.TARGET_ATK else card.current_health
 	var rhs := threshold
 	if compare_against_emperor_atk:
-		var emp := ctx.get_emperor_for_player(ctx.owner_player_id)
-		if not is_instance_valid(emp):
+		var emperor_unit := effect_context.get_emperor_for_player(effect_context.owner_player_id)
+		if not is_instance_valid(emperor_unit):
 			return false
-		rhs = emp.current_attack
+		rhs = emperor_unit.current_attack
 	match compare_op:
 		CompareOp.GREATER: return lhs > rhs
 		CompareOp.GREATER_OR_EQUAL: return lhs >= rhs

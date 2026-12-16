@@ -6,13 +6,13 @@ extends EffectAction
 @export var stat_op: GameConstants.StatOp = GameConstants.StatOp.ADD
 
 
-func execute(ctx: EffectContext, targets: Array) -> void:
+func execute(effect_context: EffectContext, targets: Array) -> void:
 	for target in targets:
 		var unit := target as BaseCard
 		if not is_instance_valid(unit):
 			continue
-		var da := atk_delta.get_value(ctx, unit) if atk_delta != null else 0
-		var dh := hp_delta.get_value(ctx, unit) if hp_delta != null else 0
+		var da := atk_delta.get_value(effect_context, unit) if atk_delta != null else 0
+		var dh := hp_delta.get_value(effect_context, unit) if hp_delta != null else 0
 		match stat_op:
 			GameConstants.StatOp.ADD:
 				unit.current_attack = max(0, unit.current_attack + da)

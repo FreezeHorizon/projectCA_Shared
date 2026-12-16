@@ -6,4 +6,4 @@ extends Resource
 
 
 @abstract
-func is_met(ctx: EffectContext, target: Variant = null) -> bool
+func is_met(effect_context: EffectContext, target: Variant = null) -> bool

@@ -54,7 +54,7 @@ func apply_status(
 	status: GameConstants.StatusType,
 	duration: int = GameConstants.EffectDuration.PERMANENT,
 	magnitude: int = 1,
-	ctx: EffectContext = null
+	effect_context: EffectContext = null
 ) -> bool:
 	if not is_instance_valid(unit) or status == GameConstants.StatusType.NONE:
 		return false
@@ -65,34 +65,34 @@ func apply_status(
 	if not _unit_statuses.has(unit):
 		_unit_statuses[unit] = {}
 
-	var owner_pid := ctx.owner_player_id if ctx != null else (1 if unit.is_player_card else 2)
+	var owner_pid := effect_context.owner_player_id if effect_context != null else (1 if unit.is_player_card else 2)
 	_unit_statuses[unit][status] = {
 		"duration": duration,
 		"owner": owner_pid,
 		"magnitude": magnitude,
 	}
 
-	if effect_manager != null and ctx != null:
-		effect_manager.notify_status_applied(unit, status, ctx)
+	if effect_manager != null and effect_context != null:
+		effect_manager.notify_status_applied(unit, status, effect_context)
 	return true
 
 
-func remove_status(unit: BaseCard, status: GameConstants.StatusType, ctx: EffectContext = null) -> bool:
+func remove_status(unit: BaseCard, status: GameConstants.StatusType, effect_context: EffectContext = null) -> bool:
 	if not _unit_statuses.has(unit):
 		return false
 	var statuses: Dictionary = _unit_statuses[unit]
 	if not statuses.has(status):
 		return false
 	statuses.erase(status)
-	if effect_manager != null and ctx != null:
-		effect_manager.notify_status_lost(unit, status, ctx)
+	if effect_manager != null and effect_context != null:
+		effect_manager.notify_status_lost(unit, status, effect_context)
 	return true
 
 
-func remove_all_negative_statuses(unit: BaseCard, ctx: EffectContext = null) -> int:
+func remove_all_negative_statuses(unit: BaseCard, effect_context: EffectContext = null) -> int:
 	var removed := 0
 	for neg in NEGATIVE_STATUSES:
-		if remove_status(unit, neg, ctx):
+		if remove_status(unit, neg, effect_context):
 			removed += 1
 	return removed
 
@@ -122,11 +122,11 @@ func tick_turn_end(ending_player_id: int) -> void:
 		var to_remove: Array = []
 		for s in statuses.keys():
 			var info: Dictionary = statuses[s]
-			var dur: int = info["duration"]
-			if dur == GameConstants.EffectDuration.UNTIL_END_OF_TURN and info["owner"] == ending_player_id:
+			var remaining_duration: int = info["duration"]
+			if remaining_duration == GameConstants.EffectDuration.UNTIL_END_OF_TURN and info["owner"] == ending_player_id:
 				to_remove.append(s)
-			elif dur >= 2 and info["owner"] == ending_player_id:
-				info["duration"] = dur - 1
+			elif remaining_duration >= 2 and info["owner"] == ending_player_id:
+				info["duration"] = remaining_duration - 1
 				if info["duration"] <= 0:
 					to_remove.append(s)
 		for s in to_remove:
@@ -221,5 +221,5 @@ func is_attack_targetable(unit: BaseCard) -> bool:
 	return true
 
 
-func wake_on_damage(unit: BaseCard, ctx: EffectContext = null) -> bool:
-	return remove_status(unit, GameConstants.StatusType.SLEEPING, ctx)
+func wake_on_damage(unit: BaseCard, effect_context: EffectContext = null) -> bool:
+	return remove_status(unit, GameConstants.StatusType.SLEEPING, effect_context)

@@ -6,4 +6,4 @@ extends Resource
 
 
 @abstract
-func execute(ctx: EffectContext, targets: Array) -> void
+func execute(effect_context: EffectContext, targets: Array) -> void
