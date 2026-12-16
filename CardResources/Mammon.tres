@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_sojwl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_8s6cj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Actions/ApplyStatusAction.gd" id="3_ifsdb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_5kyvb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_27bpq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_63hi3"]
+
+[sub_resource type="Resource" id="Resource_7di4n"]
+script = ExtResource("3_ifsdb")
+use_lp_queue = true
+
+[sub_resource type="Resource" id="Resource_35hsm"]
+script = ExtResource("5_27bpq")
+target_type = 1
+state_filter = 1
+selection_mode = 3
+
+[sub_resource type="Resource" id="Resource_kuqy5"]
+script = ExtResource("1_sojwl")
+effect_name = "Curse All Heroes"
+trigger = 5
+target_selector = SubResource("Resource_35hsm")
+actions = Array[ExtResource("2_8s6cj")]([SubResource("Resource_7di4n")])
+
+[resource]
+script = ExtResource("6_63hi3")
+id = "Mammon"
+display_name = "Mammon"
+character_name = "Cash"
+faction = 1
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(211, 1444, 207, 252)
+description = "Deathrattle: Give all Face-Up Heroes on the board a Status Effect."
+effects = Array[ExtResource("1_sojwl")]([SubResource("Resource_kuqy5")])

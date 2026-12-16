@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_bfnif"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_txq2y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Conditions/ConditionHasStatus.gd" id="3_xm1d1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Values/FixedValue.gd" id="4_jfn7w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Values/ConditionalValue.gd" id="5_m14kx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Actions/DamageAction.gd" id="6_g2f2y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="7_0q4bv"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="8_4hbn3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="9_t68ke"]
+
+[sub_resource type="Resource" id="Resource_o52py"]
+script = ExtResource("3_xm1d1")
+
+[sub_resource type="Resource" id="Resource_mblko"]
+script = ExtResource("4_jfn7w")
+amount = 2
+
+[sub_resource type="Resource" id="Resource_m40tj"]
+script = ExtResource("4_jfn7w")
+amount = 4
+
+[sub_resource type="Resource" id="Resource_6xkjl"]
+script = ExtResource("5_m14kx")
+condition = SubResource("Resource_o52py")
+if_true = SubResource("Resource_m40tj")
+if_false = SubResource("Resource_mblko")
+
+[sub_resource type="Resource" id="Resource_4c25n"]
+script = ExtResource("6_g2f2y")
+amount = SubResource("Resource_6xkjl")
+
+[sub_resource type="Resource" id="Resource_02b8b"]
+script = ExtResource("8_4hbn3")
+target_type = 1
+state_filter = 1
+is_targeted_spell_or_skill = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_qnvpq"]
+script = ExtResource("1_bfnif")
+effect_name = "Conditional Smash"
+trigger = 11
+target_selector = SubResource("Resource_02b8b")
+actions = Array[ExtResource("2_txq2y")]([SubResource("Resource_4c25n")])
+
+[resource]
+script = ExtResource("9_t68ke")
+id = "Soul Smasher"
+display_name = "Soul Smasher"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Deal 2 damage to a Face-Up Hero. If the target has a Status Effect, deal 4 damage instead."
+effects = Array[ExtResource("1_bfnif")]([SubResource("Resource_qnvpq")])

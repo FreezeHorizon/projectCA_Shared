@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_f70sm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_7vjdu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Actions/ApplyStatusAction.gd" id="3_anqxa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_qlpv4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_6f57x"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_wrd73"]
+
+[sub_resource type="Resource" id="Resource_vgnxk"]
+script = ExtResource("3_anqxa")
+status_type = 6
+
+[sub_resource type="Resource" id="Resource_aigij"]
+script = ExtResource("5_6f57x")
+team = 1
+target_type = 2
+selection_mode = 3
+
+[sub_resource type="Resource" id="Resource_o4644"]
+script = ExtResource("1_f70sm")
+effect_name = "Grant Sacred Shield"
+target_selector = SubResource("Resource_aigij")
+actions = Array[ExtResource("2_7vjdu")]([SubResource("Resource_vgnxk")])
+
+[resource]
+script = ExtResource("6_wrd73")
+id = "Tunda"
+display_name = "Tunda"
+character_name = "Pinak"
+faction = 4
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(2, 1176, 207, 252)
+description = "Battlecry: Give the allied Emperor Sacred Shield."
+effects = Array[ExtResource("1_f70sm")]([SubResource("Resource_o4644")])

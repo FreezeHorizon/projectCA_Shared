@@ -66,6 +66,7 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 - **`StatusSystem.gd`** (`RefCounted`): Tracks `_unit_statuses` with duration ticking (`tick_turn_start`, `tick_turn_end`), `NEGATIVE_EFFECT_IMMUNE`, `SLEEPING` wake-on-damage, `clear_temporary_on_flip_down()`, Lost Paradise's 4-status queue (`set_lp_queue`, `peek_lp_queue`, `advance_lp_queue`), and rule queries (`can_unit_move`, `can_unit_attack`, `can_use_emperor_skill`, `is_spell_targetable`, `is_attack_targetable`).
 - **`DamageSystem.gd`** (`RefCounted`): Unified damage middleware pipeline (`DAMAGE_IMMUNITY` → `SACRED_SHIELD` → Redirection → `ArtifactData.bonus_health` absorption → HP application with min-HP clamp → Wake `SLEEPING` → Post-damage & lethal callbacks).
 - **`EffectManager.gd`** (`RefCounted`): Event-driven FIFO `_effect_queue` (capped at `MAX_QUEUE_DEPTH = 32`), `equip_artifact()`, `remove_equipped_artifact()`, `on_flip_down()`, whiff-safe `needs_target_selection()`, `trigger_card_effects()`, `trigger_spell_activation()`, `notify_unit_damaged()`, `notify_status_applied()`, `notify_status_lost()`, `handle_unit_lethal()`, `on_turn_start()`, `on_turn_end()`.
+- **`CardCatalog.gd`** (`RefCounted`): Loads, saves, and seeds starter `CardData` `.tres` resources under `Shared/CardResources/` (`VedaEmperor1`, `Katar`, `Ganesa`, `Dasa`, `Tunda`, `Emperor_of_Lost_Paradise`, `Soul_Smasher`, `Mammon`).
 
 ---
 
@@ -75,4 +76,4 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
   ```powershell
   Godot_v4.8-stable_mono_win64_console.exe --headless --path "<project_root>" --script res://Shared/Tests/test_effect_system.gd
   ```
-- Covers 8 test suites: `CardData` `duplicate_deep()` & `ArtifactData` 3-turn default, non-4×4 (`6x4`) dynamic `BoardTargetSelector`, whiff-safe `Ganesa` Battlecry, Veda Emperor + `ArtifactData` shield + flip-down removal, LP 4-status queue + `Fog Raven` immunity + `SLEEPING` wake-on-hit, `Soul Smasher`/`Calamity`/`Dasa` values & AoE, `SacredShield` + `Preta` redirection + `Indrajit` min-HP clamp, and FIFO `EffectQueue` chaining (`Mammon` Deathrattle).
+- Covers 9 test suites (printing per-test `[PASS]`/`[FAIL]` lines): `CardData` `duplicate_deep()` & `ArtifactData` 3-turn default, non-4×4 (`6x4`) dynamic `BoardTargetSelector`, whiff-safe `Ganesa` Battlecry, Veda Emperor + `ArtifactData` shield + flip-down removal, LP 4-status queue + `Fog Raven` immunity + `SLEEPING` wake-on-hit, `Soul Smasher`/`Calamity`/`Dasa` values & AoE, `SacredShield` + `Preta` redirection + `Indrajit` min-HP clamp, FIFO `EffectQueue` chaining (`Mammon` Deathrattle), and `CardCatalog` `.tres` save/load roundtrip.

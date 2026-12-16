@@ -97,6 +97,7 @@ func _run_all() -> void:
 	_run_test("conditional_dynamic_values_and_aoe", _test_conditional_dynamic_values_and_aoe)
 	_run_test("damage_pipeline_shield_redirection_and_clamp", _test_damage_pipeline_shield_redirection_and_clamp)
 	_run_test("fifo_effect_queue_deathrattle_chain", _test_fifo_effect_queue_deathrattle_chain)
+	_run_test("card_catalog_starter_tres_roundtrip", _test_card_catalog_starter_tres_roundtrip)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -606,3 +607,14 @@ func _test_fifo_effect_queue_deathrattle_chain() -> void:
 
 	test_board.cleanup()
 	_cleanup_units([killer_unit, deathrattle_unit, surviving_unit])
+
+
+func _test_card_catalog_starter_tres_roundtrip() -> void:
+	_tests_run += 1
+	var cards := CardCatalog.ensure_starter_cards()
+	_assert(cards.size() >= 8, "CardCatalog should save and load at least 8 starter .tres cards")
+	for card_item in cards:
+		_assert(
+			card_item.validate_schema().is_empty(),
+			"Starter CardData '%s' should pass validate_schema()" % card_item.id
+		)

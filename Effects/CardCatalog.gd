@@ -1,0 +1,273 @@
+class_name CardCatalog
+extends RefCounted
+
+## Builds, saves, and loads starter CardData .tres resources under Shared/CardResources/.
+
+const CARD_RESOURCES_DIR := "res://Shared/CardResources/"
+
+
+static func ensure_starter_cards() -> Array[CardData]:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CARD_RESOURCES_DIR))
+	var presets := _build_starter_presets()
+	var results: Array[CardData] = []
+	for preset in presets:
+		var safe_name := preset.id.replace(" ", "_").replace(":", "").replace("'", "")
+		var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
+		if not FileAccess.file_exists(file_path):
+			ResourceSaver.save(preset, file_path)
+		var loaded := ResourceLoader.load(file_path, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
+		if loaded != null:
+			results.append(loaded)
+		else:
+			results.append(preset)
+	return results
+
+
+static func load_all_cards() -> Array[CardData]:
+	var cards: Array[CardData] = []
+	var dir := DirAccess.open(CARD_RESOURCES_DIR)
+	if dir == null:
+		return ensure_starter_cards()
+
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+			var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + file_name, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
+			if loaded != null:
+				cards.append(loaded)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+	if cards.is_empty():
+		return ensure_starter_cards()
+	cards.sort_custom(func(a: CardData, b: CardData) -> bool: return a.id < b.id)
+	return cards
+
+
+static func save_card(card_data: CardData) -> String:
+	if card_data == null or card_data.id.strip_edges().is_empty():
+		return ""
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CARD_RESOURCES_DIR))
+	var safe_name := card_data.id.strip_edges().replace(" ", "_").replace(":", "").replace("'", "")
+	var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
+	var error_code := ResourceSaver.save(card_data, file_path)
+	return file_path if error_code == OK else ""
+
+
+static func _build_starter_presets() -> Array[CardData]:
+	var presets: Array[CardData] = []
+
+	# 1. Katar (Veda Artifact: +1/+0 for 3 turns)
+	var katar_artifact := ArtifactData.new()
+	katar_artifact.artifact_name = "Katar"
+	katar_artifact.bonus_attack = 1
+	katar_artifact.bonus_health = 0
+	katar_artifact.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
+	katar_artifact.custom_turns = 3
+
+	var katar_card := _make_card(
+		"Katar", "Katar", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.VEDA,
+		1, 1, 0, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
+		"Gain +1/+0 for 3 turns."
+	)
+	katar_card.artifact_data = katar_artifact
+	presets.append(katar_card)
+
+	# 2. Emperor of Veda's Deities (PlayerActivation -> Equip Katar)
+	var veda_emperor := _make_card(
+		"VedaEmperor1", "Emperor of Veda's Deities", "Gagan Rajput",
+		GameConstants.CardType.EMPEROR, GameConstants.Faction.VEDA,
+		0, 0, 20, "res://Assets/CardAtlas/VedaUnitAtlas.tres", Rect2i(2, 1176, 207, 252),
+		"Skill: Equip self with a 1/0 Katar (3 turns)."
+	)
+	var equip_action := EquipArtifactAction.new()
+	equip_action.artifact_data = katar_artifact.clone_for_match()
+	var self_selector := BoardTargetSelector.new()
+	self_selector.team = GameConstants.TargetTeam.SELF
+	self_selector.selection_mode = GameConstants.TargetSelection.SELF
+	var veda_skill := CardEffect.new()
+	veda_skill.effect_name = "Equip Katar"
+	veda_skill.trigger = GameConstants.EffectTrigger.PLAYER_ACTIVATION
+	veda_skill.uses_attack_action = true
+	veda_skill.target_selector = self_selector
+	veda_skill.actions.append(equip_action)
+	veda_emperor.effects.append(veda_skill)
+	presets.append(veda_emperor)
+
+	# 3. Ganesa (Battlecry: Deal 1 damage to an allied Face-Up Hero)
+	var ganesa := _make_card(
+		"Ganesa", "Ganesa", "Mukul", GameConstants.CardType.HERO, GameConstants.Faction.VEDA,
+		1, 1, 3, "res://Assets/CardAtlas/VedaUnitAtlas.tres", Rect2i(2, 1176, 207, 252),
+		"Battlecry: Deal 1 damage to an allied Face-Up Hero."
+	)
+	var ganesa_selector := BoardTargetSelector.new()
+	ganesa_selector.team = GameConstants.TargetTeam.ALLY
+	ganesa_selector.target_type = GameConstants.TargetType.HERO
+	ganesa_selector.state_filter = GameConstants.TargetState.FACE_UP
+	ganesa_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	ganesa_selector.exclude_self = true
+	var ganesa_value := FixedValue.new()
+	ganesa_value.amount = 1
+	var ganesa_action := DamageAction.new()
+	ganesa_action.amount = ganesa_value
+	var ganesa_effect := CardEffect.new()
+	ganesa_effect.effect_name = "Ally Self-Harm"
+	ganesa_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	ganesa_effect.target_selector = ganesa_selector
+	ganesa_effect.actions.append(ganesa_action)
+	ganesa.effects.append(ganesa_effect)
+	presets.append(ganesa)
+
+	# 4. Dasa (Battlecry: Deal 1 damage to all other Face-Up Heroes)
+	var dasa := _make_card(
+		"Dasa", "Dasa", "Varsha", GameConstants.CardType.HERO, GameConstants.Faction.VEDA,
+		2, 2, 2, "res://Assets/CardAtlas/VedaUnitAtlas.tres", Rect2i(2, 1176, 207, 252),
+		"Battlecry: Deal 1 damage to all other Face-Up Heroes."
+	)
+	var dasa_selector := BoardTargetSelector.new()
+	dasa_selector.team = GameConstants.TargetTeam.ANY
+	dasa_selector.target_type = GameConstants.TargetType.HERO
+	dasa_selector.state_filter = GameConstants.TargetState.FACE_UP
+	dasa_selector.selection_mode = GameConstants.TargetSelection.ALL
+	dasa_selector.exclude_self = true
+	var dasa_value := FixedValue.new()
+	dasa_value.amount = 1
+	var dasa_action := DamageAction.new()
+	dasa_action.amount = dasa_value
+	var dasa_effect := CardEffect.new()
+	dasa_effect.effect_name = "AoE Hero Ping"
+	dasa_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	dasa_effect.target_selector = dasa_selector
+	dasa_effect.actions.append(dasa_action)
+	dasa.effects.append(dasa_effect)
+	presets.append(dasa)
+
+	# 5. Tunda (Battlecry: Give allied Emperor Sacred Shield)
+	var tunda := _make_card(
+		"Tunda", "Tunda", "Pinak", GameConstants.CardType.HERO, GameConstants.Faction.VEDA,
+		2, 2, 2, "res://Assets/CardAtlas/VedaUnitAtlas.tres", Rect2i(2, 1176, 207, 252),
+		"Battlecry: Give the allied Emperor Sacred Shield."
+	)
+	var tunda_selector := BoardTargetSelector.new()
+	tunda_selector.team = GameConstants.TargetTeam.ALLY
+	tunda_selector.target_type = GameConstants.TargetType.EMPEROR
+	tunda_selector.selection_mode = GameConstants.TargetSelection.ALL
+	var shield_action := ApplyStatusAction.new()
+	shield_action.status_type = GameConstants.StatusType.SACRED_SHIELD
+	var tunda_effect := CardEffect.new()
+	tunda_effect.effect_name = "Grant Sacred Shield"
+	tunda_effect.trigger = GameConstants.EffectTrigger.ON_ENTER
+	tunda_effect.target_selector = tunda_selector
+	tunda_effect.actions.append(shield_action)
+	tunda.effects.append(tunda_effect)
+	presets.append(tunda)
+
+	# 6. Emperor of Lost Paradise (PlayerActivation -> Apply LP Status Queue to Face-Up Unit)
+	var lp_emperor := _make_card(
+		"Emperor of Lost Paradise", "Emperor of Lost Paradise", "Patricia",
+		GameConstants.CardType.EMPEROR, GameConstants.Faction.LP,
+		0, 0, 20, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(211, 1444, 207, 252),
+		"Skill: Give a Face-Up unit the next Status Effect in your LP queue and advance the queue."
+	)
+	var lp_emp_selector := BoardTargetSelector.new()
+	lp_emp_selector.team = GameConstants.TargetTeam.ANY
+	lp_emp_selector.target_type = GameConstants.TargetType.ANY_UNIT
+	lp_emp_selector.state_filter = GameConstants.TargetState.FACE_UP
+	lp_emp_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	lp_emp_selector.is_targeted_spell_or_skill = true
+	var queue_status_action := ApplyStatusAction.new()
+	queue_status_action.use_lp_queue = true
+	queue_status_action.advance_lp_queue = true
+	var lp_skill := CardEffect.new()
+	lp_skill.effect_name = "Apply Queued Curse"
+	lp_skill.trigger = GameConstants.EffectTrigger.PLAYER_ACTIVATION
+	lp_skill.uses_attack_action = true
+	lp_skill.target_selector = lp_emp_selector
+	lp_skill.actions.append(queue_status_action)
+	lp_emperor.effects.append(lp_skill)
+	presets.append(lp_emperor)
+
+	# 7. Soul Smasher (Spell: 2 dmg to Face-Up Hero, or 4 if target has a negative status)
+	var soul_smasher := _make_card(
+		"Soul Smasher", "Soul Smasher", "", GameConstants.CardType.SPELL, GameConstants.Faction.LP,
+		2, 0, 0, "res://Assets/CardAtlas/SpellAtlas1.tres", Rect2i(0, 0, 207, 252),
+		"Deal 2 damage to a Face-Up Hero. If the target has a Status Effect, deal 4 damage instead."
+	)
+	var smasher_selector := BoardTargetSelector.new()
+	smasher_selector.team = GameConstants.TargetTeam.ANY
+	smasher_selector.target_type = GameConstants.TargetType.HERO
+	smasher_selector.state_filter = GameConstants.TargetState.FACE_UP
+	smasher_selector.selection_mode = GameConstants.TargetSelection.SELECTED
+	smasher_selector.is_targeted_spell_or_skill = true
+	var status_condition := ConditionHasStatus.new()
+	status_condition.any_negative_status = true
+	var base_dmg := FixedValue.new()
+	base_dmg.amount = 2
+	var bonus_dmg := FixedValue.new()
+	bonus_dmg.amount = 4
+	var conditional_dmg := ConditionalValue.new()
+	conditional_dmg.condition = status_condition
+	conditional_dmg.if_true = bonus_dmg
+	conditional_dmg.if_false = base_dmg
+	var smasher_action := DamageAction.new()
+	smasher_action.amount = conditional_dmg
+	var smasher_effect := CardEffect.new()
+	smasher_effect.effect_name = "Conditional Smash"
+	smasher_effect.trigger = GameConstants.EffectTrigger.ON_ACTIVATE
+	smasher_effect.target_selector = smasher_selector
+	smasher_effect.actions.append(smasher_action)
+	soul_smasher.effects.append(smasher_effect)
+	presets.append(soul_smasher)
+
+	# 8. Mammon (Deathrattle: Give all Face-Up Heroes a Status Effect)
+	var mammon := _make_card(
+		"Mammon", "Mammon", "Cash", GameConstants.CardType.HERO, GameConstants.Faction.LP,
+		3, 3, 2, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(211, 1444, 207, 252),
+		"Deathrattle: Give all Face-Up Heroes on the board a Status Effect."
+	)
+	var mammon_selector := BoardTargetSelector.new()
+	mammon_selector.team = GameConstants.TargetTeam.ANY
+	mammon_selector.target_type = GameConstants.TargetType.HERO
+	mammon_selector.state_filter = GameConstants.TargetState.FACE_UP
+	mammon_selector.selection_mode = GameConstants.TargetSelection.ALL
+	var mammon_action := ApplyStatusAction.new()
+	mammon_action.use_lp_queue = true
+	mammon_action.advance_lp_queue = true
+	var mammon_effect := CardEffect.new()
+	mammon_effect.effect_name = "Curse All Heroes"
+	mammon_effect.trigger = GameConstants.EffectTrigger.ON_DEATH
+	mammon_effect.target_selector = mammon_selector
+	mammon_effect.actions.append(mammon_action)
+	mammon.effects.append(mammon_effect)
+	presets.append(mammon)
+
+	return presets
+
+
+static func _make_card(
+	card_id: String,
+	title: String,
+	char_name: String,
+	card_type: GameConstants.CardType,
+	faction: GameConstants.Faction,
+	cost: int,
+	atk: int,
+	hp: int,
+	atlas: String,
+	region: Rect2i,
+	desc: String
+) -> CardData:
+	var card_data := CardData.new()
+	card_data.id = card_id
+	card_data.display_name = title
+	card_data.character_name = char_name
+	card_data.card_type = card_type
+	card_data.faction = faction
+	card_data.ap_cost = cost
+	card_data.attack = atk
+	card_data.health = hp
+	card_data.atlas_path = atlas
+	card_data.atlas_region = region
+	card_data.description = desc
+	return card_data

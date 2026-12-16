@@ -233,3 +233,12 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 - **`Tools/CardResource.gd`** (`class_name CardResource extends Resource`): Legacy resource schema (`card_name`, `attack`, `health`, `ap_cost`, `card_type`, `atlas_region: String`, `faction: String`, `move_range`, `attack_range`, `effects: Array[String]`).
 - **`Tools/CardResourceMaker.gd`** (`extends Node`): Legacy batch `.tres` generator referencing obsolete `CARD_DATABASE_PATH = "res://Scripts/CardDatabase.gd"`, `BASE_UNIT_PATH = "res://units/"`, and `CARD_RESOURCE_PATH = "res://Scripts/CardResource.tres"`. Holds `card_database` and `FACTION_MAP`; implements `_ready()`, `load_card_database()`, `auto_generate_tres_files()`, and `create_card_resource(file_path, card_name, card_data)`.
 - **`Tools/TextureRect.gd`**: Const `Region` dict defining `MoveCircle`, `ArtifactCircle`, `AttackCircle`, `SpellCircle` `Rect2` coordinates.
+
+---
+
+## 8. Live Card Editor & Sandbox (`Scenes/CardSandbox.tscn` + `Tools/CardSandbox.gd`)
+
+- **`Tools/CardSandbox.gd`** (`extends Control`): Standalone local sandbox & card editor (run with **F6** on `res://Scenes/CardSandbox.tscn`; does not alter `MainMenu.tscn` or multiplayer).
+  - **Left Panel:** `FuzzySearch` card browser (`CardCatalog.load_all_cards()`), live `Card.tscn` preview + Godot 4.8 `resize_font_to_fit` title/description labels, stat/atlas/region editors, Lego-brick effect builder (`Trigger`, `Selection`, `Team`, `TargetType`, `State`, `Action`, `Value`, `Status`), and `.tres` save button (`CardCatalog.save_card()`).
+  - **Center Panel:** 4×4 `CardSlot` sandbox board (`board_slots`) supporting `Place Up`, `Place Set`, `Attack` (`DamageSystem` + retaliation), `Flip` (`ON_FLIP_UP` / `on_flip_down`), `Cast Spell`, `Inspect`, and interactive `SELECT_TARGET` highlighting.
+  - **Right Panel:** Active turn switcher (`Next Turn` -> `on_turn_end`/`on_turn_start`), `Emperor Skill` (`PLAYER_ACTIVATION`), `Reset Board`, Unit Inspector, and live Effect & Combat Log.
