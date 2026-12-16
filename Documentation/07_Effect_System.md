@@ -1,0 +1,78 @@
+# 07 — Resource-Based Effect System (`Shared/Effects/`)
+
+This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Resource classes, runtime systems, and headless unit tests.
+
+---
+
+## 1. Architecture Overview
+
+- **`BaseCard` stays unified** (`card_data: CardData` + `equipped_artifact: ArtifactData` + `initialize_from_card_data()`).
+- **Template vs. Match Instance Isolation:** `CardData.clone_for_match()` and `ArtifactData.clone_for_match()` use `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)` so runtime stat/artifact modifications never mutate `.tres` templates.
+- **Dynamic Board Queries:** `BoardTargetSelector` queries `EffectContext.get_all_board_units()` (`game_board.board_slots`) and computes distances dynamically without hardcoding `0..3` grid bounds.
+
+---
+
+## 2. Enums Added to `Shared/CardManager/GameConstants.gd`
+
+- `PloySubtype`: `NONE`, `PLOY_UNIT`, `TRAP`, `SWITCH`, `SNARE`
+- `EffectTrigger`: `NONE`, `ON_ENTER`, `ON_FLIP_UP`, `ON_ATTACK`, `ON_DAMAGED`, `ON_DEATH`, `ON_START_TURN`, `ON_END_TURN`, `ON_EQUIP`, `ON_STATUS_APPLIED`, `ON_STATUS_LOST`, `ON_ACTIVATE`, `ON_SLOT_OCCUPIED`, `CONTINUOUS`, `PLAYER_ACTIVATION`
+- `EffectDuration`: `PERMANENT = -1`, `UNTIL_END_OF_TURN = 0`, `UNTIL_NEXT_TURN = 1`, `CUSTOM_TURNS = 2` (Ploys & Artifacts default `custom_turns = 3`)
+- `StatusType`: `NONE`, `BLINDNESS`, `GROUNDED`, `PARALYZED`, `SLEEPING`, `TAUNT`, `SACRED_SHIELD`, `INVISIBILITY`, `UNTARGETABLE`, `DAMAGE_IMMUNITY`, `IGNORE_RETALIATION`, `NEGATIVE_EFFECT_IMMUNE`, `BONUS_MOVE_RANGE`, `BONUS_ATTACK_RANGE`
+- `TargetTeam`: `ANY`, `ALLY`, `ENEMY`, `SELF`
+- `TargetType`: `ANY_UNIT`, `HERO`, `EMPEROR`, `PLOY`, `SELF`
+- `TargetState`: `ANY`, `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_NEGATIVE_STATUS`, `NO_NEGATIVE_STATUS`, `HAS_STATUS`
+- `TargetSelection`: `SELF`, `SELECTED`, `RANDOM`, `ALL`, `TRIGGER_SOURCE`, `ADJACENT`, `AROUND_1_TILE`
+- `ValueSource`: `FIXED`, `MISSING_HP`, `COUNT_INJURED`, `COUNT_STATUS`, `TARGET_ATK`, `TARGET_HP`, `SOURCE_HP`, `EMPEROR_ATK`, `DAMAGE_TAKEN`
+- `StatOp`: `ADD`, `SUBTRACT`, `SET`
+
+---
+
+## 3. Resource "Lego Bricks" (`Shared/Effects/Resources/`)
+
+### Core Containers
+- **`CardData.gd`** (`@tool class_name CardData extends Resource`):
+  - Exports: `id`, `display_name`, `character_name`, `card_type`, `ploy_subtype`, `faction`, `ap_cost`, `attack`, `health`, `move_range`, `attack_range`, `can_retaliate`, `atlas_path`, `atlas_region`, `description`, `effects: Array[CardEffect]`, `artifact_data: ArtifactData`, plus `@export_tool_button("Validate Card")` (`validate_card_button`).
+  - Methods: `validate_schema()`, `clone_for_match()`, `to_legacy_dict()`.
+- **`ArtifactData.gd`** (`class_name ArtifactData extends Resource`):
+  - Exports: `artifact_name`, `bonus_attack`, `bonus_health`, `duration_mode` (default `CUSTOM_TURNS`), `custom_turns = 3`, `allowed_target_type`, `effects: Array[CardEffect]`.
+  - Methods: `get_effective_duration()`, `clone_for_match()`.
+- **`CardEffect.gd`** (`class_name CardEffect extends Resource`):
+  - Exports: `effect_name`, `trigger`, `requires_face_up`, `uses_attack_action`, `duration_mode`, `custom_turns`, `conditions: Array[EffectCondition]`, `target_selector: TargetSelector`, `actions: Array[EffectAction]`.
+
+### `@abstract` Base Bricks
+- **`TargetSelector.gd`** (`@abstract class_name TargetSelector extends Resource`):
+  - `@export var selection_mode: GameConstants.TargetSelection`
+  - `@abstract func get_candidates(ctx: EffectContext) -> Array`
+  - `resolve_targets(ctx)` / `requires_player_selection()`
+- **`EffectCondition.gd`** (`@abstract class_name EffectCondition extends Resource`):
+  - `@abstract func is_met(ctx: EffectContext, target: Variant = null) -> bool`
+- **`ValueProvider.gd`** (`@abstract class_name ValueProvider extends Resource`):
+  - `@abstract func get_value(ctx: EffectContext, target: Variant = null) -> int`
+- **`EffectAction.gd`** (`@abstract class_name EffectAction extends Resource`):
+  - `@abstract func execute(ctx: EffectContext, targets: Array) -> void`
+
+### Concrete Bricks
+- **Selectors (`Selectors/`):** `BoardTargetSelector` (`team`, `target_type`, `state_filter`, `required_status`, `exclude_self`, `is_targeted_spell_or_skill`, `max_range`, `include_diagonals`).
+- **Conditions (`Conditions/`):** `ConditionInjured`, `ConditionHasStatus`, `ConditionEmperorHp`, `ConditionStatCompare`.
+- **Values (`Values/`):** `FixedValue`, `DynamicValue`, `ConditionalValue`.
+- **Actions (`Actions/`):** `DamageAction`, `HealAction`, `ModifyStatsAction`, `ApplyStatusAction` (supports `use_lp_queue` / `advance_lp_queue`), `RemoveStatusAction`, `EquipArtifactAction`, `ConditionalAction`, `DestroyAction`, `SwapStatsAction`.
+
+---
+
+## 4. Runtime Systems (`Shared/Effects/Systems/`)
+
+- **`EffectContext.gd`** (`RefCounted`): Holds references to `game_board`, `card_manager`, `effect_manager`, `damage_system`, `status_system`, `source_card`, `owner_player_id`, `selected_target`, `selected_targets`, `trigger`, `trigger_unit`, `attacker`, `damage_amount`, `status_applied`, `extra_units`; provides `get_all_board_units()`, `get_all_board_slots()`, `get_emperor_for_player()`, `get_manhattan_distance()`, and `get_chebyshev_distance()`.
+- **`DamageEvent.gd`** (`RefCounted`): Mutable damage payload tracking `prevented`, `prevent_reason`, `redirected_to`, `absorbed_by_artifact`, `hp_damage_dealt`, `excess_damage`, `target_died`, and `woke_from_sleep`.
+- **`StatusSystem.gd`** (`RefCounted`): Tracks `_unit_statuses` with duration ticking (`tick_turn_start`, `tick_turn_end`), `NEGATIVE_EFFECT_IMMUNE`, `SLEEPING` wake-on-damage, `clear_temporary_on_flip_down()`, Lost Paradise's 4-status queue (`set_lp_queue`, `peek_lp_queue`, `advance_lp_queue`), and rule queries (`can_unit_move`, `can_unit_attack`, `can_use_emperor_skill`, `is_spell_targetable`, `is_attack_targetable`).
+- **`DamageSystem.gd`** (`RefCounted`): Unified damage middleware pipeline (`DAMAGE_IMMUNITY` → `SACRED_SHIELD` → Redirection → `ArtifactData.bonus_health` absorption → HP application with min-HP clamp → Wake `SLEEPING` → Post-damage & lethal callbacks).
+- **`EffectManager.gd`** (`RefCounted`): Event-driven FIFO `_effect_queue` (capped at `MAX_QUEUE_DEPTH = 32`), `equip_artifact()`, `remove_equipped_artifact()`, `on_flip_down()`, whiff-safe `needs_target_selection()`, `trigger_card_effects()`, `trigger_spell_activation()`, `notify_unit_damaged()`, `notify_status_applied()`, `notify_status_lost()`, `handle_unit_lethal()`, `on_turn_start()`, `on_turn_end()`.
+
+---
+
+## 5. Headless Unit Tests (`Shared/Tests/test_effect_system.gd`)
+
+- Run via:
+  ```powershell
+  Godot_v4.8-stable_mono_win64_console.exe --headless --path "<project_root>" --script res://Shared/Tests/test_effect_system.gd
+  ```
+- Covers 8 test suites: `CardData` `duplicate_deep()` & `ArtifactData` 3-turn default, non-4×4 (`6x4`) dynamic `BoardTargetSelector`, whiff-safe `Ganesa` Battlecry, Veda Emperor + `ArtifactData` shield + flip-down removal, LP 4-status queue + `Fog Raven` immunity + `SLEEPING` wake-on-hit, `Soul Smasher`/`Calamity`/`Dasa` values & AoE, `SacredShield` + `Preta` redirection + `Indrajit` min-HP clamp, and FIFO `EffectQueue` chaining (`Mammon` Deathrattle).

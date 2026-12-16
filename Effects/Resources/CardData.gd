@@ -1,0 +1,92 @@
+@tool
+class_name CardData
+extends Resource
+
+## Unified Resource template for all card types (Emperor, Hero, Ploy, Artifact, Spell).
+
+@export_group("Identity")
+@export var id: String = ""
+@export var display_name: String = ""
+@export var character_name: String = ""
+@export var card_type: GameConstants.CardType = GameConstants.CardType.HERO
+@export var ploy_subtype: GameConstants.PloySubtype = GameConstants.PloySubtype.NONE
+@export var faction: GameConstants.Faction = GameConstants.Faction.NEUTRAL
+
+@export_group("Stats")
+@export var ap_cost: int = 0
+@export var attack: int = 0
+@export var health: int = 1
+@export var move_range: int = 1
+@export var attack_range: int = 1
+@export var can_retaliate: bool = true
+
+@export_group("Visuals")
+@export var atlas_path: String = ""
+@export var atlas_region: Rect2i = Rect2i(0, 0, 207, 252)
+@export_multiline var description: String = ""
+
+@export_group("Effects & Artifact")
+@export var effects: Array[CardEffect] = []
+@export var artifact_data: ArtifactData = null
+
+@export_tool_button("Validate Card", "Check")
+var validate_card_button: Callable = _on_validate_card_pressed
+
+
+func _on_validate_card_pressed() -> void:
+	var issues := validate_schema()
+	if issues.is_empty():
+		print("CardData [", id if not id.is_empty() else display_name, "]: VALID")
+	else:
+		for issue in issues:
+			push_warning("CardData [", id, "]: ", issue)
+
+
+func validate_schema() -> Array[String]:
+	var issues: Array[String] = []
+	if id.strip_edges().is_empty():
+		issues.append("Missing card 'id' (db_key).")
+	if card_type == GameConstants.CardType.ARTIFACT and artifact_data == null:
+		issues.append("ARTIFACT card has no ArtifactData assigned.")
+	for i in range(effects.size()):
+		var eff := effects[i]
+		if eff == null:
+			issues.append("Effect slot %d is null." % i)
+			continue
+		if eff.trigger == GameConstants.EffectTrigger.NONE:
+			issues.append("Effect %d has trigger NONE." % i)
+		if eff.target_selector == null:
+			issues.append("Effect %d has no TargetSelector." % i)
+		if eff.actions.is_empty():
+			issues.append("Effect %d has no EffectActions." % i)
+	return issues
+
+
+func clone_for_match() -> CardData:
+	return duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardData
+
+
+func to_legacy_dict() -> Dictionary:
+	return {
+		"displayName": display_name if not display_name.is_empty() else id,
+		"attack": attack,
+		"health": health,
+		"apCost": ap_cost,
+		"type": card_type,
+		"subtype": _ploy_subtype_string(),
+		"atlasPath": atlas_path,
+		"atlasRegion": [atlas_region.position.x, atlas_region.position.y, atlas_region.size.x, atlas_region.size.y],
+		"faction": faction,
+		"moveRange": move_range,
+		"attackRange": attack_range,
+		"canRetaliate": can_retaliate,
+	}
+
+
+func _ploy_subtype_string() -> String:
+	match ploy_subtype:
+		GameConstants.PloySubtype.PLOY_UNIT: return "Ploy"
+		GameConstants.PloySubtype.TRAP: return "Trap"
+		GameConstants.PloySubtype.SWITCH: return "Switch"
+		GameConstants.PloySubtype.SNARE: return "Snare"
+		_: return ""

@@ -1,0 +1,39 @@
+class_name DynamicValue
+extends ValueProvider
+
+@export var value_source: GameConstants.ValueSource = GameConstants.ValueSource.MISSING_HP
+@export var base_offset: int = 0
+@export var multiplier: int = 1
+@export var count_selector: TargetSelector = null
+@export var use_allied_emperor: bool = true
+
+
+func get_value(ctx: EffectContext, target: Variant = null) -> int:
+	var raw := 0
+	var card := target as BaseCard
+	match value_source:
+		GameConstants.ValueSource.FIXED:
+			raw = 0
+		GameConstants.ValueSource.MISSING_HP:
+			var subject := ctx.get_emperor_for_player(ctx.owner_player_id) if use_allied_emperor else (card if is_instance_valid(card) else ctx.source_card)
+			if is_instance_valid(subject):
+				raw = max(0, subject.base_health - subject.current_health)
+		GameConstants.ValueSource.COUNT_INJURED, GameConstants.ValueSource.COUNT_STATUS:
+			if count_selector != null:
+				raw = count_selector.get_candidates(ctx).size()
+		GameConstants.ValueSource.TARGET_ATK:
+			if is_instance_valid(card):
+				raw = card.current_attack
+		GameConstants.ValueSource.TARGET_HP:
+			if is_instance_valid(card):
+				raw = card.current_health
+		GameConstants.ValueSource.SOURCE_HP:
+			if is_instance_valid(ctx.source_card):
+				raw = ctx.source_card.current_health
+		GameConstants.ValueSource.EMPEROR_ATK:
+			var emp := ctx.get_emperor_for_player(ctx.owner_player_id)
+			if is_instance_valid(emp):
+				raw = emp.current_attack
+		GameConstants.ValueSource.DAMAGE_TAKEN:
+			raw = ctx.damage_amount
+	return base_offset + (raw * multiplier)

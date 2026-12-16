@@ -1,0 +1,33 @@
+class_name ApplyStatusAction
+extends EffectAction
+
+@export var status_type: GameConstants.StatusType = GameConstants.StatusType.NONE
+@export var use_lp_queue: bool = false
+@export var advance_lp_queue: bool = true
+@export var duration_mode: GameConstants.EffectDuration = GameConstants.EffectDuration.PERMANENT
+@export var custom_turns: int = 3
+@export var magnitude: int = 1
+
+
+func execute(ctx: EffectContext, targets: Array) -> void:
+	if ctx.status_system == null:
+		return
+	var effective_duration := int(duration_mode)
+	if duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS:
+		effective_duration = max(1, custom_turns)
+
+	var applied_any := false
+	for target in targets:
+		var unit := target as BaseCard
+		if not is_instance_valid(unit):
+			continue
+		var chosen := status_type
+		if use_lp_queue:
+			chosen = ctx.status_system.peek_lp_queue(ctx.owner_player_id)
+		if chosen == GameConstants.StatusType.NONE:
+			continue
+		if ctx.status_system.apply_status(unit, chosen, effective_duration, magnitude, ctx):
+			applied_any = true
+
+	if use_lp_queue and advance_lp_queue and applied_any:
+		ctx.status_system.advance_lp_queue(ctx.owner_player_id)

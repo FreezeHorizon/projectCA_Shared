@@ -61,3 +61,107 @@ const EMPEROR_PLACEMENT_RANGE:int = 6            # Initial placement range for e
 const HERO_PLACEMENT_FROM_EMPEROR:int = 2        # Heroes must be within 2 tiles of emperor
 const HERO_PLACEMENT_FROM_ALLY:int = 1           # Heroes must be within 1 tile of another ally
 const EMPEROR_MOVE_RANGE:int = 1                 # Emperor can only move 1 tile at a time
+
+# --- Phase 1: Resource-Based Effect System Enums ---
+enum PloySubtype {
+	NONE = 0,
+	PLOY_UNIT = 1,
+	TRAP = 2,
+	SWITCH = 3,
+	SNARE = 4
+}
+
+enum EffectTrigger {
+	NONE = 0,
+	ON_ENTER = 1,             # Battlecry (when placed/flipped via player choice? See ON_FLIP_UP)
+	ON_FLIP_UP = 2,           # Active player flip (Ambush / On-Faceup)
+	ON_ATTACK = 3,
+	ON_DAMAGED = 4,
+	ON_DEATH = 5,             # Deathrattle
+	ON_START_TURN = 6,
+	ON_END_TURN = 7,
+	ON_EQUIP = 8,
+	ON_STATUS_APPLIED = 9,
+	ON_STATUS_LOST = 10,
+	ON_ACTIVATE = 11,         # Spell activation
+	ON_SLOT_OCCUPIED = 12,    # Snare trigger when a unit is placed/moved onto slot
+	CONTINUOUS = 13,
+	PLAYER_ACTIVATION = 14    # Emperor skill button / manual unit activation
+}
+
+enum EffectDuration {
+	PERMANENT = -1,
+	UNTIL_END_OF_TURN = 0,
+	UNTIL_NEXT_TURN = 1,
+	CUSTOM_TURNS = 2          # Uses exported custom_turns (default 3 for Ploys & Artifacts)
+}
+
+enum StatusType {
+	NONE = 0,
+	BLINDNESS = 1,            # Can move, cannot attack
+	GROUNDED = 2,             # Cannot move, can attack
+	PARALYZED = 3,            # Cannot move, cannot attack, cannot use Emperor skill
+	SLEEPING = 4,             # Cannot move/attack/Emperor skill; wakes when hit
+	TAUNT = 5,
+	SACRED_SHIELD = 6,        # Blocks 1 damage instance
+	INVISIBILITY = 7,         # Cannot be targeted by spells/attacks; does not retaliate
+	UNTARGETABLE = 8,         # Cannot be targeted by spells/skills (AoE still hits)
+	DAMAGE_IMMUNITY = 9,
+	IGNORE_RETALIATION = 10,
+	NEGATIVE_EFFECT_IMMUNE = 11,
+	BONUS_MOVE_RANGE = 12,
+	BONUS_ATTACK_RANGE = 13
+}
+
+enum TargetTeam {
+	ANY = 0,
+	ALLY = 1,
+	ENEMY = 2,
+	SELF = 3
+}
+
+enum TargetType {
+	ANY_UNIT = 0,
+	HERO = 1,
+	EMPEROR = 2,
+	PLOY = 3,
+	SELF = 4
+}
+
+enum TargetState {
+	ANY = 0,
+	FACE_UP = 1,
+	FACE_DOWN = 2,
+	INJURED = 3,
+	HAS_NEGATIVE_STATUS = 4,
+	NO_NEGATIVE_STATUS = 5,
+	HAS_STATUS = 6
+}
+
+enum TargetSelection {
+	SELF = 0,
+	SELECTED = 1,
+	RANDOM = 2,
+	ALL = 3,
+	TRIGGER_SOURCE = 4,
+	ADJACENT = 5,
+	AROUND_1_TILE = 6
+}
+
+enum ValueSource {
+	FIXED = 0,
+	MISSING_HP = 1,
+	COUNT_INJURED = 2,
+	COUNT_STATUS = 3,
+	TARGET_ATK = 4,
+	TARGET_HP = 5,
+	SOURCE_HP = 6,
+	EMPEROR_ATK = 7,
+	DAMAGE_TAKEN = 8
+}
+
+enum StatOp {
+	ADD = 0,
+	SUBTRACT = 1,
+	SET = 2
+}

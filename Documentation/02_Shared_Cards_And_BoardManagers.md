@@ -57,6 +57,8 @@ This document covers the 11 core scripts under `Shared/` governing card represen
 - `var animation_player: AnimationPlayer` — Cached in `_ready()` via `get_node_or_null("AnimationPlayer")`.
 - `var card_name: String = "Unknown"` — User-facing display name (`displayName` from `CardDatabase`, falling back to `database_key`).
 - `var db_key: String = ""` — Template key in `CardDatabase.CARDS` (e.g., `"Bilwis"`).
+- `var card_data: CardData = null` — Cloned Resource Composition template for this instance.
+- `var equipped_artifact: ArtifactData = null` — Currently equipped `ArtifactData` layer (`null` if none).
 - `var base_attack: int = 0` — Base attack stat.
 - `var base_health: int = 1` — Base max health stat (clamped to `>= 1` in `initialize_card_from_database()`).
 - `var base_cost: int = 0` — Base AP cost.
@@ -91,6 +93,8 @@ This document covers the 11 core scripts under `Shared/` governing card represen
   - Populates `db_key`, `card_name`, base stats, `can_retaliate`, `card_type_enum`, `faction_enum`, `atlas_path_info`, `atlas_region_info`, and `is_emperor_card`. Resets `is_face_down = false`, `is_entering_board_face_down = false`, calls `reset_dynamic_stats_to_base()` and `_update_visuals_from_data()`.
 - `func reset_dynamic_stats_to_base() -> void`
   - Resets `current_attack`, `current_health`, `current_cost`, `current_move_range`, and `current_attack_range` to their `base_*` counterparts and calls `_update_health_visual(false)` and `_update_attack_visual()`.
+- `func initialize_from_card_data(data: CardData) -> void` — Clones `data` via `clone_for_match()`, assigns `card_data`, and delegates to `initialize_card_from_database()`.
+- `func get_owner_player_id() -> int` — Returns `1` if `is_player_card` else `2`.
 - `func get_database_key() -> String`
   - Returns `db_key`.
 - `func get_current_card_data_dict() -> Dictionary`

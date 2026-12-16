@@ -14,6 +14,8 @@ var animation_player: AnimationPlayer
 # --- Properties (Initialized by initialize_card_from_database) ---
 var card_name: String = "Unknown"    # User-facing name, or the db_key
 var db_key: String = ""              # The key from CardDatabase (e.g., "Bilwis")
+var card_data: CardData = null       # Cloned Resource Composition template for this instance
+var equipped_artifact: ArtifactData = null # Currently equipped ArtifactData layer (null if none)
 
 var base_attack: int = 0
 var base_health: int = 1
@@ -124,6 +126,17 @@ func reset_dynamic_stats_to_base() -> void:
 	current_attack_range = base_attack_range
 	_update_health_visual(false)
 	_update_attack_visual()
+
+func initialize_from_card_data(data: CardData) -> void:
+	if data == null:
+		return
+	card_data = data.clone_for_match()
+	initialize_card_from_database(card_data.id, card_data.to_legacy_dict())
+
+
+func get_owner_player_id() -> int:
+	return 1 if is_player_card else 2
+
 
 func get_database_key() -> String:
 	return db_key
