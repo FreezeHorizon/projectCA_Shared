@@ -17,7 +17,7 @@ const atlas_path = {
 	SPELL_3 = "res://Assets/CardAtlas/SpellAtlas3.tres",
 }
 
-# Placeholder stats where exact values were not yet specified in VedaFactionCardDescriptions.txt
+# Stats synced from wiki VD sheet (temporary baseline; verify custom balance changes).
 const CARDS = {
 	"Emperor of Veda's Deities": {
 		"attack": 0,
@@ -30,90 +30,24 @@ const CARDS = {
 		"moveRange": 1,
 		"attackRange": 1
 	},
-	"King Ashura": {
-		"attack": 3,
-		"health": 10,
-		"apCost": 0,
-		"type": EMPEROR,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Katar": {
-		"attack": 1,
-		"health": 0,
-		"apCost": 1,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Jade Sphere": {
+	"Ganesa": {
 		"attack": 1,
 		"health": 3,
-		"apCost": 2,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Vajra": {
-		"attack": 2,
-		"health": 0,
-		"apCost": 2,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Mystical Bell": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Kaumodaki": {
-		"attack": 1,
-		"health": 2,
-		"apCost": 2,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Prickly Robe": {
-		"attack": 1,
-		"health": 4,
-		"apCost": 2,
-		"type": ARTIFACT,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.ARTIFACT,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Ganesa": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
+		"apCost": 1,
 		"type": HERO,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Scorch": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": SPELL,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.SPELL_1,
 		"faction": VEDA,
 		"moveRange": 1,
 		"attackRange": 1
@@ -130,9 +64,9 @@ const CARDS = {
 		"attackRange": 1
 	},
 	"Bhuta": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
+		"attack": 3,
+		"health": 3,
+		"apCost": 3,
 		"type": HERO,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.VEDA_1,
@@ -140,10 +74,21 @@ const CARDS = {
 		"moveRange": 1,
 		"attackRange": 1
 	},
+	"Jade Sphere": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 3,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
 	"Alambusa": {
-		"attack": 1,
-		"health": 3,
-		"apCost": 2,
+		"attack": 3,
+		"health": 5,
+		"apCost": 4,
 		"type": HERO,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.VEDA_1,
@@ -152,12 +97,67 @@ const CARDS = {
 		"attackRange": 1
 	},
 	"Ahi": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 3,
+		"attack": 5,
+		"health": 5,
+		"apCost": 6,
 		"type": HERO,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Street Idol": {
+		"attack": 0,
+		"health": 20,
+		"apCost": 0,
+		"type": EMPEROR,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Chanting Minstrel": {
+		"attack": 0,
+		"health": 20,
+		"apCost": 0,
+		"type": EMPEROR,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Katar": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"King Ashura": {
+		"attack": 3,
+		"health": 10,
+		"apCost": 0,
+		"type": EMPEROR,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Vajra": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 1,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
 		"faction": VEDA,
 		"moveRange": 1,
 		"attackRange": 1
@@ -169,6 +169,17 @@ const CARDS = {
 		"type": HERO,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Mystical Bell": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 2,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
 		"faction": VEDA,
 		"moveRange": 1,
 		"attackRange": 1
@@ -195,270 +206,6 @@ const CARDS = {
 		"moveRange": 1,
 		"attackRange": 1
 	},
-	"Alaksmi": {
-		"attack": 2,
-		"health": 4,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Raka": {
-		"attack": 2,
-		"health": 3,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Sinhika": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Trijata": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Andhaka": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Hariti": {
-		"attack": 2,
-		"health": 4,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Kala": {
-		"attack": 0,
-		"health": 5,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Pani": {
-		"attack": 2,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Vala": {
-		"attack": 2,
-		"health": 3,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Indrajit": {
-		"attack": 3,
-		"health": 4,
-		"apCost": 5,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Preta": {
-		"attack": 2,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Asura": {
-		"attack": 3,
-		"health": 3,
-		"apCost": 5,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Dhanuka": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Diti": {
-		"attack": 2,
-		"health": 3,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Jarrah": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Danava": {
-		"attack": 2,
-		"health": 3,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Manibhadra": {
-		"attack": 2,
-		"health": 2,
-		"apCost": 2,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Shiva": {
-		"attack": 4,
-		"health": 6,
-		"apCost": 6,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Kubera": {
-		"attack": 2,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Bali": {
-		"attack": 2,
-		"health": 3,
-		"apCost": 3,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Daitya": {
-		"attack": 3,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Kuvalayapida": {
-		"attack": 3,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Carvaka": {
-		"attack": 3,
-		"health": 4,
-		"apCost": 4,
-		"type": HERO,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.VEDA_2,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
-	"Scorch": {
-		"attack": 0,
-		"health": 0,
-		"apCost": 2,
-		"type": SPELL,
-		"atlasRegion": [0, 0, 207, 252],
-		"atlasPath": atlas_path.SPELL_1,
-		"faction": VEDA,
-		"moveRange": 1,
-		"attackRange": 1
-	},
 	"Asceticism": {
 		"attack": 0,
 		"health": 0,
@@ -473,7 +220,7 @@ const CARDS = {
 	"Moksha": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 3,
+		"apCost": 2,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
@@ -495,7 +242,7 @@ const CARDS = {
 	"Calamity": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 4,
+		"apCost": 2,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
@@ -506,7 +253,7 @@ const CARDS = {
 	"Evil Fury": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 3,
+		"apCost": 2,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
@@ -517,10 +264,175 @@ const CARDS = {
 	"Smelting Oven": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 2,
+		"apCost": 3,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Alaksmi": {
+		"attack": 3,
+		"health": 5,
+		"apCost": 3,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Raka": {
+		"attack": 3,
+		"health": 2,
+		"apCost": 3,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Sinhika": {
+		"attack": 4,
+		"health": 3,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Trijata": {
+		"attack": 2,
+		"health": 2,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Kaumodaki": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 4,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Andhaka": {
+		"attack": 2,
+		"health": 5,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Aghora": {
+		"attack": 3,
+		"health": 3,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Hariti": {
+		"attack": 3,
+		"health": 6,
+		"apCost": 5,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Kala": {
+		"attack": 2,
+		"health": 7,
+		"apCost": 5,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Pani": {
+		"attack": 1,
+		"health": 5,
+		"apCost": 5,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Vala": {
+		"attack": 3,
+		"health": 5,
+		"apCost": 6,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Indrajit": {
+		"attack": 3,
+		"health": 5,
+		"apCost": 7,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Preta": {
+		"attack": 3,
+		"health": 7,
+		"apCost": 7,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Asura": {
+		"attack": 1,
+		"health": 1,
+		"apCost": 10,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Dhanuka": {
+		"attack": 3,
+		"health": 2,
+		"apCost": 2,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
 		"faction": VEDA,
 		"moveRange": 1,
 		"attackRange": 1
@@ -536,6 +448,28 @@ const CARDS = {
 		"moveRange": 1,
 		"attackRange": 1
 	},
+	"Diti": {
+		"attack": 1,
+		"health": 2,
+		"apCost": 2,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Jarrah": {
+		"attack": 2,
+		"health": 2,
+		"apCost": 2,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
 	"Iron Body": {
 		"attack": 0,
 		"health": 0,
@@ -547,10 +481,43 @@ const CARDS = {
 		"moveRange": 1,
 		"attackRange": 1
 	},
+	"Danava": {
+		"attack": 2,
+		"health": 4,
+		"apCost": 3,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Manibhadra": {
+		"attack": 3,
+		"health": 3,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Shiva": {
+		"attack": 5,
+		"health": 2,
+		"apCost": 8,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
 	"Heart Devourer": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 1,
+		"apCost": 2,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
@@ -572,10 +539,76 @@ const CARDS = {
 	"Wrath of God": {
 		"attack": 0,
 		"health": 0,
-		"apCost": 4,
+		"apCost": 2,
 		"type": SPELL,
 		"atlasRegion": [0, 0, 207, 252],
 		"atlasPath": atlas_path.SPELL_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Prickly Robe": {
+		"attack": 0,
+		"health": 0,
+		"apCost": 3,
+		"type": ARTIFACT,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.ARTIFACT,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Kubera": {
+		"attack": 3,
+		"health": 2,
+		"apCost": 3,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Bali": {
+		"attack": 3,
+		"health": 3,
+		"apCost": 3,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Daitya": {
+		"attack": 3,
+		"health": 4,
+		"apCost": 4,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Kuvalayapida": {
+		"attack": 4,
+		"health": 5,
+		"apCost": 5,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
+		"faction": VEDA,
+		"moveRange": 1,
+		"attackRange": 1
+	},
+	"Carvaka": {
+		"attack": 6,
+		"health": 6,
+		"apCost": 6,
+		"type": HERO,
+		"atlasRegion": [0, 0, 207, 252],
+		"atlasPath": atlas_path.VEDA_1,
 		"faction": VEDA,
 		"moveRange": 1,
 		"attackRange": 1
