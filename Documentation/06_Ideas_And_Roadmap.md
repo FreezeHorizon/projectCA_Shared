@@ -21,7 +21,7 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
   - `@abstract EffectAction` (`execute(ctx, targets) -> void`)
 - **Naming & Conventions:**
   - **Snare Trigger:** `ON_SLOT_OCCUPIED` (fires when a unit moves onto *or* is placed/summoned onto the Snare's slot).
-  - **Durations (`EffectDuration`):** Named presets (`PERMANENT = -1`, `UNTIL_END_OF_TURN = 0`, `UNTIL_NEXT_TURN = 1`, or `N > 1` custom turn count in Inspector).
+  - **Durations (`EffectDuration`):** Named presets (`PERMANENT = -1`, `UNTIL_END_OF_TURN = 0`, `UNTIL_NEXT_TURN = 1`, `CUSTOM_TURNS = 2` with `custom_turns: int = 3`). Default duration for **Ploys and Artifacts** is **3 turns**.
   - **Whiff-Safe Battlecry Targeting:** If a `PLAYER_SELECTED` Battlecry has 0 valid candidates on the board, skip targeting and play the unit normally.
 - **Server Systems (`Shared/Effects/Systems/`):**
   - `EffectContext` (`RefCounted`)
