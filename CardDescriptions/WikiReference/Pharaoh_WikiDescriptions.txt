@@ -1,0 +1,241 @@
+# Pharaoh (PC) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Pharaoh's Curse
+- Character Name: Khamashti IV
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Set a Spike Snare in a selected space. It will trigger when a unit occupies the space and deal 2 damage to that unit.
+
+## 2. Sand Snare
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Set Sand Snare in a space. When a unit enters that space, deal 1 damage to all units in the 9x9 grid surrounding Sand Snare.
+
+## 3. Cloned Chaos
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Set Cloned Chaos in a non-emperor space. When a unit triggers Cloned Chaos, randomly Teleport the target. If there is an allied Snare on the board, Teleport the target to a space with a Snare.
+
+## 4. Crossbow Snare
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Set Crossbow Snare in a space. When a unit enters that space, deal 1 damage to the enemy unit furthest from the Snare. Crossbow Snare can be set to attack vertically or horizontally.
+
+## 5. Sopdet
+- Character Name: Nahijima
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Deathrattle: Set a Crossbow Snare whose direction will be chosen randomly.
+
+## 6. Qebshenuf
+- Character Name: Payati
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 3
+- Ability: Deathrattle: Set 1 Sand Snare.
+
+## 7. Trigger Switch
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Trigger all allied Snares and draw 1 card.
+
+## 8. Hathor
+- Character Name: Mosique
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 4
+- Ability: Battlecry: Destroy a Snare on the battlefield and give a random allied 🃏hero +1/+2.
+
+## 9. Spike Snare
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Set Spike Snare in a space. Trigger Spike Snare when a unit enters the space and deal 2 damage to that unit.
+
+## 10. Quicksand
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Choose 1 🃏hero and give them the condition "Destroy this unit when damaged by Sand Snare".
+
+## 11. Nephthys
+- Character Name: Anwata
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 1
+- Ability: Deathrattle: Set 1 Cloned Chaos.
+
+## 12. Grave Maze
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Add 2 Cloned Chaos to your hand.
+
+## 13. Snares & Snares
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Copy 1 of every Snare from your deck and add it to your hand.
+
+## 14. Sekhmet
+- Character Name: Ahjamu
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Summon 2 Crossbow Snare to surrounding spaces on the board whose direction will be chosen randomly.
+
+## 15. Imhotep
+- Character Name: Sahapu
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 3
+- Ability: When an allied 🃏hero is damaged by an allied Snare, +1/+1.
+
+## 16. Khepri
+- Character Name: Hasani
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: [CH]Charge; When attacking, knock back the target 1 space.
+
+## 17. Khonsu
+- Character Name: Halisangk
+- Type: Hero | Cost: 3 | ATK: 4 | HP: 3
+- Ability: Give 👢Grounded to enemy 🃏units that trigger a Snare.
+
+## 18. Ammit
+- Character Name: Tamiwaa
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 4
+- Ability: When attacked by an allied Snare, transfer the damage to a random enemy 🃏unit.
+
+## 19. Nuit
+- Character Name: Khamir
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: Summon 1 Cloned Chaos to a non-emperor space.
+
+## 20. Flail
+- Type: Artifact | Cost: 3 | ATK: - | HP: -
+- Ability: Equipped hero gains +1/+3. When damaged by a Snare, restore 2 HP to all allied 🃏heroes.
+
+## 21. Medjed
+- Character Name: Khajhi
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 4
+- Ability: Allied Sand Snares deal 1 extra damage.
+
+## 22. Tuamutef
+- Character Name: Shajila
+- Type: Hero | Cost: 3 | ATK: 1 | HP: 3
+- Ability: Battlecry: Set a Sand Snare in each emperor's space and trigger its effect.
+
+## 23. Bes
+- Character Name: Diti
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: Teleport the allied emperor to a space with a Snare.
+
+## 24. Death's Devotion
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Knock back a unit adjacent to the allied emperor and set a Crossbow Snare in that space. Snare direction is chosen randomly.
+
+## 25. Desert Vine
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Deal 3 damage to 1 🃏unit. If the target dies, summon a  Sand Snare to that space.
+
+## 26. Protection
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Restore 5 HP to the allied emperor. If there are allied Snares on the board, give allied emperor damage immunity until your next turn.
+
+## 27. Bennu
+- Character Name: Halaka
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 1
+- Ability: [CH]Charge; Deathrattle: When Halaka is destroyed by a Sand Snare, revive him and give him +2 ATK.
+
+## 28. Apep
+- Character Name: Uhsaben
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: When an allied Crossbow Snare deals damage to a unit, add 2 additional damage.
+
+## 29. Khnum
+- Character Name: Ahfahkalu
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Allied Snares deal 1 extra damage.
+
+## 30. Satet
+- Character Name: Liifula
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: 😜Taunt; Deathrattle: Set a random Snare.
+
+## 31. Ba
+- Character Name: Astarte
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Snares triggered by an emperor deal 2 times the damage.
+
+## 32. Curved Staff
+- Type: Artifact | Cost: 4 | ATK: - | HP: -
+- Ability: Quipped hero gains +1/+3. When damaged by a Snare, deal 2 damage to all enemy 🃏heroes.
+
+## 33. Amset
+- Character Name: Idifa
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: At the end of your turn, add 1 Sand Snare to your hand.
+
+## 34. Hapi
+- Character Name: Ohatima
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: At the end of your turn, add 1 Crossbow Snare to your hand.
+
+## 35. Apeesuh
+- Character Name: Hasupa
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: At the end of your turn, add 1 Cloned Chaos to your hand.
+
+## 36. Serket
+- Character Name: Shamaka
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: When an allied Sand Snare is triggered, deal 1 damage to all enemy 🃏heroes.
+
+## 37. Isis
+- Character Name: Naafiera
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: When an allied Snare is triggered, restore 2 HP to a random allied 🃏unit.
+
+## 38. Akephalos
+- Character Name: Bilalasi
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Allied Crossbow Snares can pass through targets.
+
+## 39. Ra
+- Character Name: Sanghmo
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Allied Snares trigger twice.
+
+## 40. Thoth
+- Character Name: Maliispha
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: When the allied emperor is damaged by an allied Snare, multiply the damage by 2 and convert it into recovered HP.
+
+## 41. Babi
+- Character Name: Kuinnwa
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: Battlecry: Add 2 Sand Snare to your hand.
+
+## 42. Sphinx
+- Character Name: Lhakisa
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 4
+- Ability: Battlecry: Add 2 Crossbow Snare to your hand.
+
+## 43. Geb
+- Character Name: Iwat
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 6
+- Ability: Battlecry: If there's an allied Snare on the board, draw 1 card.
+
+## 44. Funerary Objects
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Deal 2 damage to all enemy 🃏heroes. If a target dies, summon a  Sand Snare to that space.
+
+## 45. Anoup
+- Character Name: Liboli
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: When an allied Crossbow Snare hits a target, knock that target back 1 space. If blocked, deal 2 damage instead.
+
+## 46. Nekhbet
+- Character Name: Nanu
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: When an allied Crossbow Snare is triggered, attack both horizontally and vertically.
+
+## 47. Endless Desert
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Summon a Sand Snare to every empty space.
+
+## 48. Maat
+- Character Name: Khasulun
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 6
+- Ability: Battlecry: Trigger 1 Snare.
+
+## 49. Bastet
+- Character Name: Kuwhati
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 6
+- Ability: When the allied emperor is attacked, set a Cloned Chaos in the attacker's space.
+
+## 50. Meretseger
+- Character Name: Yohesi
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 6
+- Ability: At the end of your turn, for every allied Snare, deal 1 damage to a random 🃏enemy.
+
+## 51. Osiris
+- Character Name: Naiht
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 7
+- Ability: When an allied Crossbow Snare is triggered, if a target isn't attacked, attack the enemy emperor.

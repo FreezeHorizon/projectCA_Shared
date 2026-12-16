@@ -1,0 +1,253 @@
+# Veda (VD) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Veda's Deities
+- Character Name: Gagan Rajput
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Equip self with a 1/0 Katar.
+
+## 2. Ganesa
+- Character Name: Mukul
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 3
+- Ability: Battlecry: Deal 1 damage to an allied 🃏hero.
+
+## 3. Scorch
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Deal 1 damage to all 🃏heroes.
+
+## 4. Nivatakavaca
+- Character Name: Bhanudas
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 3
+- Ability: When injured, Nivatakavaca can't be targeted by spells or skills.
+
+## 5. Bhuta
+- Character Name: Alagan
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: Allied emperor can't be damaged this turn.
+
+## 6. Jade Sphere
+- Type: Artifact | Cost: 3 | ATK: - | HP: -
+- Ability: Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks.
+
+## 7. Alambusa
+- Character Name: Kopal
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: When injured, gain +2 ATK.
+
+## 8. Ahi
+- Character Name: Alka
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 5
+- Ability: Battlecry: Give each injured allied hero +1/+1.
+
+## 9. Street Idol
+- Character Name: Gagan Rajput
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Equip self with a 1/0 Katar.
+
+## 10. Chanting Minstrel
+- Character Name: Gagan Rajput
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Equip self with a 1/0 Katar.
+
+## 11. Katar
+- Type: Artifact | Cost: 1 | ATK: - | HP: -
+- Ability: Gain +1/+0.
+
+## 12. King Ashura
+- Character Name: Jardin
+- Type: Emperor | Cost: 0 | ATK: 3 | HP: 10
+- Ability: At the end of your turn, deal 3 damage to a surrounding enemy 🃏unit.
+
+## 13. Vajra
+- Type: Artifact | Cost: 1 | ATK: - | HP: -
+- Ability: Can only be equipped to the emperor. Attacks deal an additional 2 damage.
+
+## 14. Tunda
+- Character Name: Pinak
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Give the allied emperor 🛡️Sacred Shield.
+
+## 15. Mystical Bell
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1.
+
+## 16. Dasa
+- Character Name: Varsha
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Deal 1 damage to all other 🃏heroes.
+
+## 17. Dvivida
+- Character Name: Mohini
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Switch a 🃏hero's HP and ATK values.
+
+## 18. Asceticism
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Draw a card for every injured allied hero.
+
+## 19. Moksha
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Destroy a damaged hero.
+
+## 20. Piety Test
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal 2 damage to a 🃏hero. If the target is injured, deal 5 damage instead.
+
+## 21. Calamity
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal damage to an enemy hero equivalent to how much HP the allied emperor has lost.
+
+## 22. Evil Fury
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal 1 damage to all 🃏heroes. If the allied emperor has 10 or less HP, deal 3 damage instead.
+
+## 23. Smelting Oven
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Draw 2 artifacts.
+
+## 24. Alaksmi
+- Character Name: Alisha
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 5
+- Ability: 😜Taunt. When damaged, deal 1 damage to the allied emperor.
+
+## 25. Raka
+- Character Name: Sushma
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Deal 1 damage to an enemy 🃏unit. Deal 1 additional damage for every injured ally on the board.
+
+## 26. Sinhika
+- Character Name: Uma
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Battlecry: Allied emperor gains +3 ATK this turn.
+
+## 27. Trijata
+- Character Name: Bandana
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 2
+- Ability: Battlecry: If the allied emperor's HP is 10 or less, gain +3/+3 and 😜Taunt.
+
+## 28. Kaumodaki
+- Type: Artifact | Cost: 4 | ATK: - | HP: -
+- Ability: Can only be equipped to the emperor. Gain +2/+1. Attacks also deal damage to adjacent enemy units.
+
+## 29. Andhaka
+- Character Name: Geeti
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 5
+- Ability: For every 1 HP Andhaka loses, gain +1 ATK.
+
+## 30. Aghora
+- Character Name: Sajiv
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: Battlecry: Gain +1/+1 for each injured allied hero.
+
+## 31. Hariti
+- Character Name: Kaivalya
+- Type: Hero | Cost: 5 | ATK: 3 | HP: 6
+- Ability: When injured, Hariti has +1 ATK and 😜Taunt.
+
+## 32. Kala
+- Character Name: Lavani
+- Type: Hero | Cost: 5 | ATK: 2 | HP: 7
+- Ability: 😜Taunt Can't counterattack. When attacked, deal damage equivalent to Kala's remaining HP to the attacker.
+
+## 33. Pani
+- Character Name: Lalitha
+- Type: Hero | Cost: 5 | ATK: 1 | HP: 5
+- Ability: Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy 🃏units.
+
+## 34. Vala
+- Character Name: Nishita
+- Type: Hero | Cost: 6 | ATK: 3 | HP: 5
+- Ability: 50% chance to ignore damage dealt against the allied emperor.
+
+## 35. Indrajit
+- Character Name: Angee
+- Type: Hero | Cost: 7 | ATK: 3 | HP: 5
+- Ability: The allied emperor's HP cannot drop below 1.
+
+## 36. Preta
+- Character Name: Kali
+- Type: Hero | Cost: 7 | ATK: 3 | HP: 7
+- Ability: Takes damage for allied emperor. If Preta takes excess lethal damage, it is not transferred to the allied emperor.
+
+## 37. Asura
+- Character Name: Gouri
+- Type: Hero | Cost: 10 | ATK: 1 | HP: 1
+- Ability: Battlecry: Transform the allied emperor into a 3/10 King Ashura.
+
+## 38. Dhanuka
+- Character Name: Simran
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: Battlecry: Give 1 other 🃏hero 😜Taunt.
+
+## 39. Pious Prayer
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Heal allied emperor by the same amount as a 🃏hero's ATK.
+
+## 40. Diti
+- Character Name: Guwahati
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 2
+- Ability: 😜Taunt. Battlecry: Add a random hero with 😜Taunt to your hand.
+
+## 41. Jarrah
+- Character Name: Pendill
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Deathrattle: Draw a hero with 😜Taunt from your deck.
+
+## 42. Iron Body
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Give all allied 🃏heroes 😜Taunt.
+
+## 43. Danava
+- Character Name: Weias
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 4
+- Ability: Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount.
+
+## 44. Manibhadra
+- Character Name: Rahu
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: Battlecry: Give the allied emperor +1 ATK.
+
+## 45. Shiva
+- Character Name: Garraf
+- Type: Hero | Cost: 8 | ATK: 5 | HP: 2
+- Ability: Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy 🃏heroes attack Shiva.
+
+## 46. Heart Devourer
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Allied emperor gains +4 ATK for this turn.
+
+## 47. Best Defense
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Remove a 🃏hero's 😜Taunt and give them +2/+2.
+
+## 48. Wrath of God
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Destroy a 🃏hero with an ATK equal to or less than that of the allied emperor.
+
+## 49. Prickly Robe
+- Type: Artifact | Cost: 3 | ATK: - | HP: -
+- Ability: Can only be equipped to the emperor, gain +1/+4. When the emperor is attacked during your turn, deal 2 damage to the enemy emperor.
+
+## 50. Kubera
+- Character Name: Pusha
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: After an allied 🃏hero is damaged, they will recover 1 HP.
+
+## 51. Bali
+- Character Name: Shumen
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: During the current turn, the allied emperor will take damage for allied 🃏heroes that cost 3 AP or less.
+
+## 52. Daitya
+- Character Name: Sanjha
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: Battlecry: Deal 1 damage to a 🃏hero and 1 damage to Sanjha. Repeat until one hero dies.
+
+## 53. Kuvalayapida
+- Character Name: Lama
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: Battlecry: Cause adjacent enemy 🃏heroes to attack themselves.
+
+## 54. Carvaka
+- Character Name: Habeet
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 6
+- Ability: 😜Taunt; Battlecry: Cause a 🃏hero to attack themself.

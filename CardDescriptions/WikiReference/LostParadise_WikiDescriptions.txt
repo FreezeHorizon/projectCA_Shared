@@ -1,0 +1,280 @@
+# LostParadise (LP) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Lost Paradise
+- Character Name: Patricia
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Give a 🃏unit a Status Effect.
+
+## 2. Fog Raven
+- Character Name: Wagner
+- Type: Hero | Cost: 1 | ATK: 2 | HP: 1
+- Ability: Is not affected by Status Effects.
+
+## 3. Curse
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Give a 🃏hero a Status Effect.
+
+## 4. Soul Smasher
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal 2 damage to a 🃏hero. If the target has a Status Effect, deal 4 damage instead.
+
+## 5. Evil Murmur
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Give all 🃏heroes on the board a Status Effect.
+
+## 6. Asmodeus
+- Character Name: Nikki
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 4
+- Ability: Battlecry: Give a random enemy 🃏hero and allied 🃏hero a Status Effect.
+
+## 7. Beelzebub
+- Character Name: Bianca
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 6
+- Ability: Battlecry: Deal 1 damage to all other 🃏units. If the target has a Status Effect, deal 2 damage instead.
+
+## 8. Dumuzid
+- Character Name: Fox
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 5
+- Ability: When gaining a Status Effect, 🚫Paralysis can move within a range of 2 spaces, 💤Slumber can attack within a range of 2 spaces, 👢Grounded becomes 👻Invisibility, and 👁Blind becomes 🛡️Sacred Shield.
+
+## 9. Snowy Salutation
+- Character Name: Patricia
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Give a 🃏unit a Status Effect.
+
+## 10. Sumptuous Summer
+- Character Name: Patricia
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Give a 🃏unit a Status Effect.
+
+## 11. Girl Next Door
+- Character Name: Patricia
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Give a 🃏unit a Status Effect.
+
+## 12. Mirror Familiars
+- Character Name: Rosemary
+- Type: Hero | Cost: 1 | ATK: 0 | HP: 1
+- Ability: 😜Taunt
+
+## 13. Frog
+- Character Name: Peter
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 1
+- Ability: N/A
+
+## 14. Demon
+- Character Name: Damon
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 6
+- Ability: N/A
+
+## 15. Curse: Paralysis
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Give 1 🃏hero 🚫Paralysis.
+
+## 16. Curse: Slumber
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Give 1 🃏hero 💤Slumber.
+
+## 17. Curse: Grounded
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Give 1 🃏hero 👢Grounded.
+
+## 18. Curse: Blind
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Give 1 🃏hero 👁Blind.
+
+## 19. Mastema
+- Character Name: Snow Rabbit Expat-Layla
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Select 1 🃏Hero, if the target's ATK is more than 2, deal 2 damage to the target. If not, grant +1/+1 to the target
+
+## 20. Ashmodai
+- Character Name: Abigail
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 3
+- Ability: When given a Status Effect, gain +1/+1.
+
+## 21. Insane Contract
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Gain +3/+3. At the end of your turn, gain a Status Effect and Insane Contract loses its effect.
+
+## 22. Soul Freeze
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal 1 damage to all 🃏 heroes. Deal 2 additional damage to targets with Status Effects
+
+## 23. Cursed Mirror
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Summon a Mirror Familiars (0/1) with 😜Taunt to all spaces adjacent to the allied emperor.
+
+## 24. Hallucination
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Put a copy of a 🃏hero with a Status Effect into your hand.
+
+## 25. Odd Cube
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Allied 🃏heroes will not be affected by Status Effects this turn.
+
+## 26. Mastema
+- Character Name: Layla
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Destroy a random enemy 🃏hero with an ATK of 2 or less.
+
+## 27. Shadow Contract
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Remove Status Effects from all allied 🃏heroes.
+
+## 28. Gospel
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Draw 2 cards.
+
+## 29. Daagon
+- Character Name: Sean
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy 🃏hero.
+
+## 30. Leviathan
+- Character Name: Cecilia
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: At the end of your turn, give a random enemy 🃏hero a Status Effect.
+
+## 31. Fair Trade
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Deal 3 damage to an enemy 🃏hero. Heal the allied emperor by 3 HP.
+
+## 32. Azrael
+- Character Name: Oscar
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: 😜Taunt. Is not affected by Status Effects.
+
+## 33. Belphegor
+- Character Name: Wade
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: At the end of your turn, restore 1 HP to the allied emperor.
+
+## 34. Abadon
+- Character Name: Adele
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: Remove Status Effects from all surrounding allied 🃏heroes and give them +1/+1.
+
+## 35. Mammon
+- Character Name: Cash
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Deathrattle: Give all 🃏heroes on the board a Status Effect.
+
+## 36. Mutating Poison
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Transform a 🃏hero into a 1/1 Frog.
+
+## 37. Adrammelech
+- Character Name: Tyler
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: Battlecry: Turn the following debuffs on all allied 🃏units into buffs:🚫Paralysis can move within a range of 2 spaces, 💤Slumber can attack within a range of 2 spaces,👢Grounded becomes 👻Invisibility, and 👁Blind becomes 🛡️Sacred Shield)
+
+## 38. Mad Nightmare
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Deal 4 damage to a 🃏hero. If the target has a Status Effect, destroy it instead.
+
+## 39. Belial
+- Character Name: Jasper
+- Type: Hero | Cost: 5 | ATK: 1 | HP: 1
+- Ability: Battlecry: Transform an allied 🃏hero with a Status Effect into a 6/6 Demon
+
+## 40. Samael
+- Character Name: Victor
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 7
+- Ability: Movement distance of 2 spaces. Battlecry: Gain a Status Effect.
+
+## 41. Purge
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Deal 5 damage randomly split between all enemy 🃏heroes. All damaged targets get a Status Effect.
+
+## 42. Grim Reaper
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Destroy an enemy 🃏hero.
+
+## 43. Sacrificial Heal
+- Type: Spell | Cost: 6 | ATK: - | HP: -
+- Ability: Deal 5 damage to an emperor. At the start of your turn, heal the targeted emperor by 10HP.
+
+## 44. Blood Offering
+- Type: Spell | Cost: 7 | ATK: - | HP: -
+- Ability: Destroy all 🃏heroes that do not have a Status Effect.
+
+## 45. Lucifer
+- Character Name: Lucy
+- Type: Hero | Cost: 7 | ATK: 5 | HP: 5
+- Ability: 🛡️Sacred Shield. At the end of your turn, gain +1/+1.
+
+## 46. Dice
+- Character Name: Mimi
+- Type: Hero | Cost: 3 | ATK: 1 | HP: 1
+- Ability: Battlecry: Deal 1 damage to all enemy 🃏heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt.
+
+## 47. Astaroth
+- Character Name: Frida
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: At the end of your turn, remove all allied 🃏heroes' Status Effects.
+
+## 48. Forbidden Fruit
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: When the enemy target is a 🃏unit, deal 4 damage. When the target is an ally🃏unit, restore 4 HP
+
+## 49. Sion
+- Character Name: Polly
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 3
+- Ability: 😜Taunt. When given a Status Effect, restore 3 HP to the allied emperor.
+
+## 50. Degenerate
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Transform 1 allied 🃏hero into a 6/6 Demon
+
+## 51. Satan
+- Character Name: Hugo
+- Type: Hero | Cost: 8 | ATK: 6 | HP: 6
+- Ability: Whenever this card will receive a Status Effect, Teleport it to a random space, then summon a 6/6 Demon in its place to get the Status Effect instead.
+
+## 52. Pipedream Reverb
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Give all allied 🃏heroes a Status Effect. Will be removed at the end of your turn.
+
+## 53. Moloch
+- Character Name: Meryl
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 2
+- Ability: 🛡️Sacred Shield; When Moloch loses 🛡️Sacred Shield, give a random enemy 🃏unit a Status Effect.
+
+## 54. Double-Edged Sword
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Destroy a 🃏hero. For the player whose hero is destroyed, reduce the cost of the next Spell card played by the cost of the destroyed hero.
+
+## 55. Chemosh
+- Character Name: Lennon
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Remove 1 🃏unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand.
+
+## 56. Remmon
+- Character Name: Bell
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: If there's an allied 🃏Demon on the board, remove all allied units' Status Effects. For each Status Effect removed, give a random enemy 🃏unit a Status Effect.
+
+## 57. Abdiel
+- Character Name: Josephine
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 1
+- Ability: 🛡️Sacred Shield; When an allied 🃏hero loses Sacred Shield, they can take one action.
+
+## 58. Nisroch
+- Character Name: Roxanne
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 5
+- Ability: When this card is given a Status Effect, add 1 Demon to your deck.
+
+## 59. Vicious Wish
+- Type: Spell | Cost: 6 | ATK: - | HP: -
+- Ability: Add 3 Lost Paradise Spell cards to your hand, and reduce their cost by 1.
+
+## 60. Ariel
+- Character Name: Helio
+- Type: Hero | Cost: 7 | ATK: 4 | HP: 3
+- Ability: Deathrattle: Summon Demon from your deck.
+
+## 61. Mulciber
+- Character Name: Woodrow
+- Type: Hero | Cost: 8 | ATK: 6 | HP: 8
+- Ability: 😜Taunt; When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the amount of excess damage.

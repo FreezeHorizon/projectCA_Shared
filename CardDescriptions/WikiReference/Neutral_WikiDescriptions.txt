@@ -1,0 +1,554 @@
+# Neutral (NF) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Hai Uri
+- Character Name: Lopez
+- Type: Hero | Cost: 0 | ATK: 1 | HP: 1
+- Ability: N/A
+
+## 2. Karuhaimu
+- Character Name: Poppy
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 1
+- Ability: 👻Invisibility
+
+## 3. Beng
+- Character Name: Luther
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 1
+- Ability: 🏃Charge
+
+## 4. Baba Yaga
+- Character Name: Korra
+- Type: Hero | Cost: 1 | ATK: 2 | HP: 1
+- Ability: N/A
+
+## 5. Lilith
+- Character Name: Michelle
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: N/A
+
+## 6. Fene
+- Character Name: Zoltan
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Draw a card.
+
+## 7. Jall
+- Character Name: Munasha
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Deal 1 damage to a 🃏unit.
+
+## 8. Utukku
+- Character Name: Coral
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Deathrattle: Deal 2 damage to a random enemy 🃏unit.
+
+## 9. Hera
+- Character Name: Feige
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: 😜Taunt
+
+## 10. Pulgasari
+- Character Name: Marilyn
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: 🛡️Sacred Shield
+
+## 11. Jahi
+- Character Name: Baylor
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Give a random allied 🃏hero +1/+1.
+
+## 12. Dokkaebi
+- Character Name: Chang
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 4
+- Ability: N/A
+
+## 13. Yongkuei
+- Character Name: Yeo Bin
+- Type: Hero | Cost: 3 | ATK: 4 | HP: 2
+- Ability: N/A
+
+## 14. Lamastu
+- Character Name: Yuri
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Restore 3 HP to a 🃏unit.
+
+## 15. Enoch
+- Character Name: Issac
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 5
+- Ability: N/A
+
+## 16. Bilwis
+- Character Name: Dietlinde
+- Type: Hero | Cost: 4 | ATK: 5 | HP: 4
+- Ability: N/A
+
+## 17. Dimme
+- Character Name: Agatha
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: Battlecry: Deal 3 damage to the enemy emperor.
+
+## 18. Puck
+- Character Name: Wisinger
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: 😜Taunt
+
+## 19. Aigamuxa
+- Character Name: Sephira
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 5
+- Ability: N/A
+
+## 20. Apaosha
+- Character Name: Esperanza
+- Type: Hero | Cost: 5 | ATK: 3 | HP: 4
+- Ability: Battlecry: Deal 3 damage to a random enemy 🃏unit.
+
+## 21. Sri
+- Character Name: Ciren Lamu
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 7
+- Ability: N/A
+
+## 22. Matuku
+- Character Name: Kayle
+- Type: Hero | Cost: 10 | ATK: 9 | HP: 9
+- Ability: N/A
+
+## 23. Belief Crystal
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Gain 1 additional AP this turn.
+
+## 24. Tear
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: After destroying a unit, deal 2 damage to the enemy emperor.
+
+## 25. Camazotz
+- Character Name: Joan
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Give all other allied 🃏heroes +1 ATK. Deathrattle: Give all other allied🃏 heroes -1 ATK.
+
+## 26. Sabina
+- Character Name: Sammy
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: When drawn, deal 3 damage to the allied emperor. Deathrattle: Shuffle a copy of Sabina into the opponent's deck.
+
+## 27. Shutu
+- Character Name: Raya
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: All 🃏units to lose Invisibilty.
+
+## 28. Sappo Feruso
+- Character Name: Lorian
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: Switch teams with a random enemy 🃏hero.
+
+## 29. Randa
+- Character Name: Sita
+- Type: Hero | Cost: 3 | ATK: 4 | HP: 2
+- Ability: Battlecry: Extend 1 allied 🃏unit's artifact effect by 3 turns.
+
+## 30. Vodnik
+- Character Name: Thionac
+- Type: Hero | Cost: 4 | ATK: 5 | HP: 4
+- Ability: Battlecry: 🎴Set a non-emperor 🃏unit.
+
+## 31. Ispusteke
+- Character Name: Carol
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: Battlecry: Equip the artifact Tear to a 🃏Hero. The equipped hero deals 2 damage to the enemy emperor whenever it destroys a unit.
+
+## 32. Bushasp
+- Character Name: Dolly
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Battlecry: Silence a non-emperor 🃏unit.
+
+## 33. Dud
+- Character Name: Andrea
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 3
+- Ability: Deathrattle: Summon a hero with a cost of 3 or less from your hand to a random space.
+
+## 34. Ixtab
+- Character Name: Syndra
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 5
+- Ability: Battlecry: The allied emperor becomes the enemy emperor.
+
+## 35. Waillepen
+- Character Name: Sylvia
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 2
+- Ability: Deathrattle: Reduce the cost of a random card in your hand by 3.
+
+## 36. Mahr
+- Character Name: Dodo
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 6
+- Ability: Battlecry: Swap HP and ATK values with an allied 🃏hero.
+
+## 37. Edimmu
+- Character Name: Sofina
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 4
+- Ability: When Edimmu is targeted by a spell, there is a 50% chance another unit will be targeted instead.
+
+## 38. Koshchei
+- Character Name: Narvaez
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 7
+- Ability: Deathrattle: If lethal damage taken is greater than Koshchei's remaining HP, resurrect him.
+
+## 39. Giribito
+- Character Name: Fate
+- Type: Hero | Cost: 8 | ATK: 6 | HP: 9
+- Ability: At the end of your turn, swap Giribito's ATK and HP values.
+
+## 40. Nesyutepewa
+- Character Name: Christe
+- Type: Hero | Cost: 8 | ATK: 6 | HP: 5
+- Ability: Battlecry: Reverse the flipped/set state of all non-emperor units.
+
+## 41. Jarri
+- Character Name: Dark Crow Healer-Hester
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 6
+- Ability: When an ally hero dies, shuffle 1 replica of the dead hero back into the deck
+
+## 42. Ereshkigal
+- Character Name: Dream Bride-Mary Kane
+- Type: Hero | Cost: 10 | ATK: 6 | HP: 6
+- Ability: Battlecry: Both Emperors' HP change to the same HP value as the HP value of the Emperor who has the lower HP
+
+## 43. Misfit
+- Character Name: Kude
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Destroy an enemy 🃏unit's artifact.
+
+## 44. Aesma
+- Character Name: Rasual
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: 🏃Charge
+
+## 45. Inguma
+- Character Name: Edd
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Draw a card.
+
+## 46. Drud
+- Character Name: Misty
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: Battlecry: Seal 1 enemy 🎴set card.
+
+## 47. Puppeteer: Happy
+- Character Name: Jeffery
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a random hero to your hand.
+
+## 48. Wizard: Cid
+- Character Name: Tina
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a random spell to your hand.
+
+## 49. Ploy Master: Phil
+- Character Name: Clara
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a random ploy to your hand.
+
+## 50. Blacksmith: Engel
+- Character Name: Benson
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a random artifact to your hand.
+
+## 51. Iya
+- Character Name: Gita
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: After attacking a hero, destroy it.
+
+## 52. Irad
+- Character Name: Veronica
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 3
+- Ability: Battlecry: Deal 1 damage to a random enemy 🃏unit.
+
+## 53. Sta Au
+- Character Name: Keith
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Flip 1 enemy 🎴set card without triggering its flipped effect.
+
+## 54. Torto
+- Character Name: Nemo
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Battlecry: Destroy a 🃏hero with 1 ATK, gain +2/+2.
+
+## 55. Agas
+- Character Name: Guinevere
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: Battlecry: See through an enemy 🎴set card.
+
+## 56. Buau
+- Character Name: Nguyễn
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: Battlecry: Give a 🃏unit's artifact +1 ATK.
+
+## 57. Chert
+- Character Name: Stevia
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 4
+- Ability: 😜Taunt
+
+## 58. Besu
+- Character Name: Oksana
+- Type: Hero | Cost: 3 | ATK: 4 | HP: 2
+- Ability: 😜Taunt
+
+## 59. Vetehinen
+- Character Name: Wavy
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: 👻Invisibility
+
+## 60. Rokita
+- Character Name: Renata
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 2
+- Ability: Battlecry: Destroy a 🃏ploy.
+
+## 61. Chonchon
+- Character Name: Ahanu
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Battlecry: Remove 1 enemy 🃏hero's Deathrattle.
+
+## 62. Tursas
+- Character Name: Kara
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Deathrattle: Deal 1 damage to all 🃏heroes.
+
+## 63. Oke
+- Character Name: Yuridia
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Deathrattle: Give an allied 🃏hero +1/+2.
+
+## 64. Dera Buranka
+- Character Name: Angelina
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: Battlecry: Until the end of your next turn, both players cannot place 🎴set cards.
+
+## 65. Vanth
+- Character Name: Ulician
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 2
+- Ability: Battlecry: If there are 3 or more allied 🃏heroes in play, gain +3/+3.
+
+## 66. Erzulie Dantor
+- Character Name: Taboo
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 4
+- Ability: Battlecry: Transform into a 1/1 copy of a hero.
+
+## 67. Nintu
+- Character Name: Belinda
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: Restore 4 HP to the allied emperor.
+
+## 68. Pairilas
+- Character Name: Tanya
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 6
+- Ability: Battlecry: Restore 1 HP to all allied 🃏units.
+
+## 69. Diwe
+- Character Name: Mandy
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 2
+- Ability: Deathrattle: Deal 4 damage randomly split among all 🃏units.
+
+## 70. Dullahan
+- Character Name: Yves
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 1
+- Ability: Battlecry: Deal 3 damage randomly split between enemy 🃏units in a range of 2 spaces.
+
+## 71. Incubus
+- Character Name: Dario
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 2
+- Ability: Can attack twice in a row.
+
+## 72. Succubus
+- Character Name: Serena
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 3
+- Ability: Can attack twice in a row.
+
+## 73. Erge
+- Character Name: Medici
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Battlecry: Deal 2 damage to a 🃏unit.
+
+## 74. Etemmu
+- Character Name: Belle
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: At the end of your turn, deal 1-2 damage to a random enemy 🃏unit.
+
+## 75. Cherufe
+- Character Name: Duke
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: After destroying a hero, draw a card.
+
+## 76. Drug
+- Character Name: Josie
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: Flip a 🎴set card without triggering its flipped effect.
+
+## 77. Buruke
+- Character Name: So-Hyuk
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 1
+- Ability: Battlecry: Destroy an enemy 🃏hero with an ATK of 6 or higher.
+
+## 78. Befana
+- Character Name: Valentine
+- Type: Hero | Cost: 4 | ATK: 5 | HP: 4
+- Ability: Battlecry: Flip a 🎴set card without triggering its flipped effect. If its cost is less than or equal to Befana, destroy it. If not, destroy Befana.
+
+## 79. Jarri
+- Character Name: Hester
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Whenever a unit dies, deal 1 damage to all other 🃏heroes.
+
+## 80. Itzam Cab Ain
+- Character Name: Inute
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: 🛡️Sacred Shield; 😜Taunt
+
+## 81. Lioumere
+- Character Name: Lillian
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 2
+- Ability: 👻Invisibility
+
+## 82. Kunda
+- Character Name: Simon
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 7
+- Ability: Deathrattle: Restore 5 HP to the enemy emperor
+
+## 83. Eratemu
+- Character Name: Cearah
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 3
+- Ability: 🏃Charge
+
+## 84. Erra
+- Character Name: Lorraine
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 5
+- Ability: After attacking, Teleport the target to a random space.
+
+## 85. Kalma
+- Character Name: Ciela
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 4
+- Ability: Destroying a unit will not trigger its Deathrattle.
+
+## 86. Legba
+- Character Name: Zoey
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: Battlecry: All enemy 🃏units lose Taunt. For every target that loses Taunt, gain +1/+1.
+
+## 87. Culsu
+- Character Name: Ingrid
+- Type: Hero | Cost: 5 | ATK: 3 | HP: 5
+- Ability: Whenever your opponent plays a 🃏hero, deal 1 damage to it.
+
+## 88. Orphidon
+- Character Name: Acadia
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: All heroes cost 1 more.
+
+## 89. Ljubi
+- Character Name: Freya
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: Battlecry: Give adjacent allied 🃏heroes +1/+1.
+
+## 90. Grendel
+- Character Name: Ogar
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: Battlecry: Destroy a 🃏hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost.
+
+## 91. Heros
+- Character Name: Vivian
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 2
+- Ability: Battlecry: Destroy the 🃏hero with the highest cost on the board. If there is more than 1, the target is chosen randomly.
+
+## 92. Zu
+- Character Name: Dylan
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 5
+- Ability: Ignores 😜Taunt, 🛡️ Sacred Shield, and 👻 Invisibility. Unaffected by Status Effects.
+
+## 93. Alardi
+- Character Name: Andre
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 4
+- Ability: 🛡️Sacred Shield
+
+## 94. Boruta
+- Character Name: Norma
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 5
+- Ability: Battlecry: Destroy a 🃏unit's artifact.
+
+## 95. Loco
+- Character Name: Ely
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 6
+- Ability: Deathrattle: Restore 4 HP to the allied emperor.
+
+## 96. Mulla
+- Character Name: Harold
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 5
+- Ability: Battlecry: Give an allied 🃏hero +2 ATK this turn.
+
+## 97. Citipati
+- Character Name: Sky
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 6
+- Ability: Whenever an allied set card is destroyed, deal 2 damage to a random enemy🃏 hero.
+
+## 98. Otso
+- Character Name: Teddy
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 4
+- Ability: Attacks also damage the enemy unit behind the target.
+
+## 99. Mot
+- Character Name: Rita
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 2
+- Ability: Attack range is 3 spaces.
+
+## 100. Paracelsus
+- Character Name: Vaughn
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 5
+- Ability: At the end of your turn, deal 2 damage to all surrounding enemy 🃏units.
+
+## 101. Asto Vidatu
+- Character Name: Almont
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 6
+- Ability: After destroying a unit, gain an extra action this turn.
+
+## 102. Kukulkan
+- Character Name: Ichak
+- Type: Hero | Cost: 8 | ATK: 7 | HP: 6
+- Ability: Attacks also deal damage to enemy units adjacent to the target.
+
+## 103. Ereshkigal
+- Character Name: Mary Kane
+- Type: Hero | Cost: 8 | ATK: 5 | HP: 5
+- Ability: Battlecry: Double the allied emperor's current HP. If doubled HP exceeds max limit, increase max limit to match.
+
+## 104. Cain
+- Character Name: Reginald
+- Type: Hero | Cost: 10 | ATK: 10 | HP: 10
+- Ability: After moving, deal 1 damage to all enemy 🃏units.
+
+## 105. Tawiskala
+- Character Name: Wendy
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Select 1 allied🃏hero and shuffle a copy of it into your deck.
+
+## 106. Simbacher
+- Character Name: Engmur
+- Type: Hero | Cost: 4 | ATK: 6 | HP: 6
+- Ability: Can not actively attack.
+
+## 107. Chiron
+- Character Name: Wohlfühl
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: 😜Taunt. When counterattacking, knock the target back 1 space.
+
+## 108. Kairos
+- Character Name: Bright
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: Battlecry: Select an allied 🃏unit other than your emperor. If a copy exists in your deck, draw 1.
+
+## 109. Jehu
+- Character Name: Julice
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 5
+- Ability: Battlecry:Choose a 🃏hero to move 1 space in a random direction.
+
+## 110. Puadotaci
+- Character Name: Marina
+- Type: Hero | Cost: 8 | ATK: 6 | HP: 8
+- Ability: 😜Taunt. At the end of your turn, heal HP fully.
+
+## 111. Elel
+- Character Name: Liva
+- Type: Hero | Cost: 9 | ATK: 7 | HP: 7
+- Ability: At the end of your turn, deal 4 damage to a random enemy🃏unit on the outer ring, and give 4 HP to a random allied 🃏unit on the inner ring.

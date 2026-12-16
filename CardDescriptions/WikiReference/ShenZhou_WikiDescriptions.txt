@@ -1,0 +1,332 @@
+# ShenZhou (SZ) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Shen Zhou
+- Character Name: Sima Wei-Qing
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Deal 1 damage to a 🃏unit.
+
+## 2. Yu-Shi Pi-Pa
+- Character Name: Jin-Qin
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 2
+- Ability: Gain +1 ATK whenever you cast a spell.
+
+## 3. Cheater's Swap
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Transform all elemental spell cards in your hand into random spell cards of different elements.
+
+## 4. Zhu-Que
+- Character Name: Nan-Gong Zhu-Zhu
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Add a Fire Spells to your hand.
+
+## 5. Xuan-Wu
+- Character Name: Bei-Shan Xuan-Ming
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: Battlecry: Add a Water Spells to your hand.
+
+## 6. Qing-Long
+- Character Name: Dong-Fang Zhi-Xu
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Add a Thunder Spellsto your hand.
+
+## 7. Bai-Hu
+- Character Name: Xi-Men Yuan-Qi
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: Battlecry: Add a Winder Spells to your hand.
+
+## 8. Reflection
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Summon 1 copy of a hero to a random surrounding space.
+
+## 9. Blessings of the Fire Dragon
+- Character Name: Sima Wei-Qing
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Deal 1 damage to a 🃏unit.
+
+## 10. Yun Que
+- Character Name: Sia
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 1
+- Ability: N/A
+
+## 11. Four Division Condemnation
+- Type: Spell | Cost: 10 | ATK: - | HP: -
+- Ability: Deal 5 damage to the enemy emperor, then destroy all 🃏heroes on the board.
+
+## 12. Fire Retardant
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Fire: Deal 3 damage to a 🃏unit.
+
+## 13. Pyromaniac
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Fire: Deal 2-6 damage to an enemy 🃏hero.
+
+## 14. Sparked Blaze
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Fire: Deal 1-2 damage to all enemy 🃏heroes.
+
+## 15. Heavenly Fire
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Fire: Deal 2-3 damage to the enemy emperor.
+
+## 16. Meteor Shower
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Fire: Deal 4 damage randomly split between all enemy 🃏units.
+
+## 17. Call of Water
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Water: Heal the allied emperor by 2-6 HP.
+
+## 18. Dew Blessing
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Water: Heal all allied 🃏units by 2 HP.
+
+## 19. Light Drizzle
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Water: Heal a random injured allied hero by 3 HP, then 2 HP, then 1 HP. Re-select target for each heal.
+
+## 20. Fountain of Life
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Water: Heal an allied 🃏hero by 2-4 HP.
+
+## 21. Morning Willow
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Water: Heal an allied 🃏hero and the allied emperor by 2 HP.
+
+## 22. Cloud Dispel
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Wind: Give an allied 🃏hero +1-3 ATK.
+
+## 23. Moving Stars
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Wind: Switch a 🃏hero's ATK and HP.
+
+## 24. Moon Clouds
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Wind: Give an allied 🃏hero +2 ATK or +2 HP.
+
+## 25. Whirlwind
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Wind: Change an enemy 🃏hero's HP to 1.
+
+## 26. Sandstorm
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Wind: Change an enemy 🃏hero's ATK to 1.
+
+## 27. Soul Split
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Thunder: Deal 3 damage to a random enemy 🃏hero. If the target is destroyed, deal 3 damage to the enemy emperor.
+
+## 28. Thunder Seal
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Thunder: Deal 2 damage to a random enemy 🃏hero. If the target is destroyed, add 1 Thunder Remnant to your hand.
+
+## 29. Soul Smash
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Thunder: Deal 2 damage to an enemy 🃏hero. If the target is destroyed, deal 2 damage to an adjacent 🃏unit
+
+## 30. Thunder Control
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Thunder: Deal 2 damage to a 🃏hero and make them the primary target of Thunder Spells.
+
+## 31. Thunder Shadow
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Thunder: Deal 3 damage to a 🃏hero. If the target is destroyed, add a replica of that hero to your hand.
+
+## 32. Thunder Remnant
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Thunder: Deal 2 damage to 1 random 🃏 hero.
+
+## 33. Zheng
+- Character Name: Jiao Yan-Er
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a Fire Spells to your hand.
+
+## 34. San Zu Gui
+- Character Name: Dong-Fang Zhi-Hui
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a Water Spells to your hand.
+
+## 35. Li-Li
+- Character Name: He Rou-Rou
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a Thunder Spells to your hand.
+
+## 36. Jing-Wei
+- Character Name: Hua Qiao-Er
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Deathrattle: Add a Winder Spells to your hand.
+
+## 37. Hao-Zhi
+- Character Name: Bao Qi-Qi
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 3
+- Ability: Gain +2 ATK this turn whenever you cast a spell.
+
+## 38. Lu-Shu
+- Character Name: Yi-Zhen
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Gain +1/+1 whenever you cast a fire spell.
+
+## 39. Xing-Xing
+- Character Name: Xuan-Ye
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Gain +1/+1 whenever you cast a water spell.
+
+## 40. Sacred Tree
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Gain +1/+2 and Deathrattle: Put a random Elemental Spells into your hand.
+
+## 41. Immortal Stone
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Gain +1/+3 and 😜Taunt.
+
+## 42. Flint Rock
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Put 2 「Fire Spells」 into your hand.
+
+## 43. Mystical Ice
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Put 2 「Water Spells」 into your hand.
+
+## 44. Sacred Bow
+- Type: Artifact | Cost: 3 | ATK: - | HP: -
+- Ability: Gain 👁Blind. At the end of your turn, deal 3 damage to a random enemy 🃏unit.
+
+## 45. Gong-Gong
+- Character Name: Lan-Jing
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: Heal the allied emperor 1-2 HP whenever you cast a water spell.
+
+## 46. Zhu-Rong
+- Character Name: Zhu-Yan
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: Deal 2 damage to a random surrounding enemy 🃏unit whenever you cast a fire spell.
+
+## 47. Ju-Fu
+- Character Name: Hong You-Xia
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Deal 1-2 damage to the enemy emperor whenever you cast a fire spell.
+
+## 48. Gu-Diao
+- Character Name: Bai Yu-Ling
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 6
+- Ability: Give a random enemy 🃏hero a Status Effect whenever you cast a thunder spell.
+
+## 49. Qiong-Qi
+- Character Name: Chi Lei-Ting
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Your fire spells cost 1 less and water spells cost 1 more.
+
+## 50. Tao-Wu
+- Character Name: Mo Du-Ba
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Your water spells cost 1 less and fire spells cost 1 more.
+
+## 51. Out of Nothing
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Draw 2 cards. While Out of Nothing is in your hand, reduce its cost by 1 this turn whenever you cast a spell.
+
+## 52. Huan
+- Character Name: Hei Ke-Ke
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 4
+- Ability: While Huan is in your hand, reduce her cost by 1 whenever you cast a water spell.
+
+## 53. Shu-Si
+- Character Name: An-Xia
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 5
+- Ability: While Shu-Si is in your hand, reduce her AP cost by 1 whenever you cast a fire spell.
+
+## 54. Tao-Tie
+- Character Name: Zi Man-Man
+- Type: Hero | Cost: 6 | ATK: 5 | HP: 3
+- Ability: Draw a card whenever you cast a water spell.
+
+## 55. Hun-Dun
+- Character Name: Qing Li Jian
+- Type: Hero | Cost: 7 | ATK: 6 | HP: 6
+- Ability: Battlecry: Add 1 Fire, Water, Wind, and Thunder Elemental Spells to your hand.
+
+## 56. Win Some, Lose Some
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Discard a random elemental spell card, then draw a card.
+
+## 57. Palm Fan
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Equipped hero gains +1/+1. Copy all allied Wind Spell effects onto the equipped unit.
+
+## 58. Qu Ru
+- Character Name: He Lai
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Whenever you use 1 wind spell, summon a 1/1 Yun Que to a random space.
+
+## 59. Gather Qi
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Put 2 「Winder Spells」 into your hand.
+
+## 60. Luan
+- Character Name: Ji Jun-Qing
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: When choosing this card to cast a wind spell, cast it twice.
+
+## 61. Soldier Spell
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Turn all elemental spell cards in hand into random hero cards
+
+## 62. Yong
+- Character Name: Xiao Nian
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 4
+- Ability: Battlecry: Cast a random Winder Spells on a random target.
+
+## 63. Guan Guan
+- Character Name: Huang Ming
+- Type: Hero | Cost: 7 | ATK: 5 | HP: 5
+- Ability: Your wind spells affect all targets that meet its conditions.
+
+## 64. Dijiang
+- Character Name: Song Juan
+- Type: Hero | Cost: 10 | ATK: 7 | HP: 7
+- Ability: Battlecry: Forge a Four Division Condemnation at the cost of 1 Water, Fire, Wind, and Thunder Spell.
+
+## 65. Gathering Qi
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Reduce the cost of the next Spell card you play by 2 for this turn.
+
+## 66. In Flux
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: This card becomes the last Spell card you used.
+
+## 67. Jiao
+- Character Name: Fei Xuan
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Select 1 🃏hero as the primary target for Thunder Spells.
+
+## 68. Xi-Qu
+- Character Name: Bai Li-Zhuang
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Becomes the primary target of Thunder Spells. When targeted by a Thunder Spell, summon a replica to a surrounding space.
+
+## 69. Clouds of Fury
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Add 2 Thunder Spells to your hand.
+
+## 70. Elemental Birth
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: For each elemental Spell card you play for this turn, add a Spell card of a different element to your hand.
+
+## 71. Bo
+- Character Name: Shi Wan-Wan
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Battlecry: Put an elemental Spell card into your hand (N). The spell type will be the same as the last Spell card played.
+
+## 72. Bo-Yi
+- Character Name: Bai Sang-Sang
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Transfer Lightning Spell damage to a random enemy 🃏hero.
+
+## 73. Congealed Soul
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Deal 2 damage to a 🃏 unit. If the target dies, add a Water, Fire, Wind, and Thunder Elemental Spells to your hand.
+
+## 74. Si
+- Character Name: Yun-Jing
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: Each time you play a Thunder Spell, deal 2 damage to 1 random enemy 🃏hero and the enemy emperor.

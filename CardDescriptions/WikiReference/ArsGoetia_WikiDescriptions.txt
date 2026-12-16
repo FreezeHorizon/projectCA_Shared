@@ -1,0 +1,216 @@
+# ArsGoetia (AG) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Ars Goetia
+- Character Name: Iser Avicenna
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Teleport a non-emperor unit to a random space.
+
+## 2. Marvas
+- Character Name: Jody
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Face-up entry: Deal 2 damage to a random enemy 🃏hero; Ambush: Deal 2 damage to the enemy emperor.
+
+## 3. Valefor
+- Character Name: Bertha
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Whenever you actively flip a 🎴set card, deal 2 damage to a random enemy 🃏unit within a range of 2 spaces.
+
+## 4. Buer
+- Character Name: Stella
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: Whenever you actively flip a 🎴set card, restore 2 HP to the allied emperor.
+
+## 5. Andras
+- Character Name: Warhol
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: Face-up entry: Restore 2 HP to allied emperor; Ambush: Deal 2 damage to enemy emperor.
+
+## 6. Requiem
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: 🎴Set all non-emperor units.
+
+## 7. Spoiled Genius
+- Character Name: Iser Avicenna
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Teleport a non-emperor unit to a random space.
+
+## 8. Queen of Spades
+- Character Name: Iser Avicenna
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Teleport a non-emperor unit to a random space.
+
+## 9. A Purple Rose
+- Character Name: Iser Avicenna
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Teleport a non-emperor unit to a random space.
+
+## 10. Thousand-Eyes Idol
+- Character Name: Seventy-Two Eyes
+- Type: Hero | Cost: 5 | ATK: 1 | HP: 1
+- Ability: See through enemy 🎴set cards.
+
+## 11. Naberius
+- Character Name: Laujosh
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 3
+- Ability: Can't be damaged by counter attacks.
+
+## 12. Smelted Shards
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Deal 3 damage to a 🃏unit.
+
+## 13. Haagenti
+- Character Name: Davin
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 2
+- Ability: Battlecry: Switch positions with the allied emperor.
+
+## 14. Wormhole
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Randomly Teleport all 🎴set cards.
+
+## 15. Amon
+- Character Name: Amelle
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: 👻Invisibility
+
+## 16. Solomon's Key
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Draw 2 heroes.
+
+## 17. Vassago
+- Character Name: Heller
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: Face-up entry: Gain +2 HP; Ambush: Gain +2 ATK.
+
+## 18. Time Warp
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Give all enemy 🃏heroes the condition "Upon being Teleported, destroy self".
+
+## 19. Bifrons
+- Character Name: Clarence
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: Summon a Switch or Trap to a random space.
+
+## 20. Halphas
+- Character Name: Nunnally
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Deathrattle: Summon a Switch or Trap to a random space.
+
+## 21. Glasyalabolas
+- Character Name: Gratia
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: Battlecry: Teleport an enemy 🃏hero to a random space.
+
+## 22. Barbatos
+- Character Name: Anna
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 3
+- Ability: Attack range is 2 spaces.
+
+## 23. Sallos
+- Character Name: Anson
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 4
+- Ability: When the allied emperor is attacked, there is a 50% chance that damage is taken by a random enemy 🃏hero.
+
+## 24. Agares
+- Character Name: Lina
+- Type: Hero | Cost: 5 | ATK: 3 | HP: 3
+- Ability: Whenever a 🎴set card is actively flipped, gain +2/+2.
+
+## 25. Samigina
+- Character Name: Cynthia
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 6
+- Ability: Face-up entry: Switch positions with a non-emperor allied unit; Ambush: Teleport to a selected space.
+
+## 26. Thunder Storm
+- Type: Spell | Cost: 6 | ATK: - | HP: -
+- Ability: Deal 2 damage to all enemy 🃏heroes and give them 🚫Paralysis.
+
+## 27. Amdusias
+- Character Name: Agnes
+- Type: Hero | Cost: 7 | ATK: 5 | HP: 6
+- Ability: Battlecry: Teleport all surrounding non-emperor units to other random surrounding spaces.
+
+## 28. Smokescreen
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Return 1 allied unit other than the emperor to your hand and reduce its cost by 2.
+
+## 29. Magic box
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: 사용 후 군주를 제외한 아군 유닛 1명을 들고 있는 카드로 회수. AP-2.
+
+## 30. Zepar
+- Character Name: Conilas
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 3
+- Ability: Battlecry: Move 1 allied unit other than the emperor back into your hand.
+
+## 31. Unstable fusion
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Banish all allied units that were returned to your hand this turn. At the end of your turn, add 1 Thousand-Eyes Idol to your hand with ATK and HP twice the amount of units removed.
+
+## 32. Card Shark
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Return 1 enemy unit other than the emperor to your opponent's hand.
+
+## 33. Sytry
+- Character Name: Bliss
+- Type: Hero | Cost: 4 | ATK: 1 | HP: 1
+- Ability: 🃏When moving a card back into your hand, summon a 1/1 copy of it to a random space.
+
+## 34. Paimon
+- Character Name: Sophise
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 4
+- Ability: When attacked, damage is received by another allied unit other than the emperor instead.
+
+## 35. Allocer
+- Character Name: Mikia
+- Type: Hero | Cost: 5 | ATK: 4 | HP: 5
+- Ability: Whenever an allied 🃏Hero returns to your hand from the board, deal 1 damage to a random enemy 🃏unit, then move 1 other allied 🃏hero back to your hand.
+
+## 36. Ipos
+- Character Name: Nemi
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 6
+- Ability: Whenever an allied 🃏hero returns to your hand, give them +2/+2.
+
+## 37. Towed Out
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Banish a selected allied 🃏hero and a random enemy 🃏hero.
+
+## 38. Furacas
+- Character Name: Yaga
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: When an allied unit is banished, gain +2/+2.
+
+## 39. Eye of the Storm
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Deal 2 damage to 1 🃏hero and Teleport all surrounding 🃏units to other random surrounding spaces.
+
+## 40. Marax
+- Character Name: Phoebe
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 1
+- Ability: Deathrattle: Summon an allied hero that has been banished to the board.
+
+## 41. Out of Nothing
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Summon a random allied hero who has been banished.
+
+## 42. Vapula
+- Character Name: Mester
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 1
+- Ability: Battlecry: Banish a random Neutral Forces hero from your hand or deck, then summon a 3/3 copy of that hero to a random space on the board. Cards from the player's deck will take priority.
+
+## 43. Seere
+- Character Name: Olay
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 2
+- Ability: Whenever an allied unit is banished, if Olay has been banished, summon him to a random space on the board. Deathrattle: Banish Olay.
+
+## 44. Replica
+- Type: Spell | Cost: 5 | ATK: - | HP: -
+- Ability: Teleport allied emperor to a selected space and summon a random Ars Goetia hero to the original location.
+
+## 45. Andrealphus
+- Character Name: Nichemia
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 4
+- Ability: Whenever an allied unit is banished, summon a random allied hero that has been banished to the board.
+
+## 46. Dimensional Tear
+- Type: Spell | Cost: 6 | ATK: - | HP: -
+- Ability: Banish a non-emperor unit.

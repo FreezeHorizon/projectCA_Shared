@@ -1,0 +1,281 @@
+# Onmyodo (OM) — Wiki Card Descriptions (Reference Baseline)
+
+## 1. Emperor of Onmyodo
+- Character Name: Tsukiwa Shiina
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Summon a 1/1 Yō Kotsu to a selected space.
+
+## 2. Aoandon
+- Character Name: Kayo
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Battlecry: Give an allied 🃏hero within a range of 2 spaces +2 ATK this turn.
+
+## 3. Ao-Oni
+- Character Name: Kosuke
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Deathrattle: Summon a Aka-Oni from your deck.
+
+## 4. Aka-Oni
+- Character Name: Reina
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 1
+- Ability: Deathrattle: Summon a Ao-Oni from your deck.
+
+## 5. Spirit Spear
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Gain +3 ATK.
+
+## 6. Umibōzu
+- Character Name: Ayumu
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 2
+- Ability: Battlecry: Summon a 2/1 Umi-Yureito an adjacent space.
+
+## 7. Hannya
+- Character Name: Yayoi
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 1
+- Ability: Battlecry: Remove 😜Taunt from an enemy 🃏unit.
+
+## 8. Trinity of Souls
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Destroy a random enemy 🃏hero.
+
+## 9. Midsummer Promise
+- Character Name: Tsukiwa Shiina
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Summon a 1/1 Yō Kotsu to a selected space.
+
+## 10. Nighty Ninja
+- Character Name: Tsukiwa Shiina
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Summon a 1/1 Yō Kotsu to a selected space.
+
+## 11. Innocent Fox
+- Character Name: Tsukiwa Shiina
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Summon a 1/1 Yō Kotsu to a selected space.
+
+## 12. Glorious Summer
+- Character Name: Tsukiwa Shiina
+- Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
+- Ability: Skill Description: Summon a 1/1 Yō Kotsu to a selected space.
+
+## 13. Yō Kotsu
+- Character Name: Banmu
+- Type: Hero | Cost: 1 | ATK: 1 | HP: 1
+- Ability: N/A
+
+## 14. Kouyouki
+- Character Name: Kaori
+- Type: Hero | Cost: 2 | ATK: 3 | HP: 1
+- Ability: N/A
+
+## 15. Umi-Yurei
+- Character Name: Koi
+- Type: Hero | Cost: 1 | ATK: 2 | HP: 1
+- Ability: N/A
+
+## 16. Katakirauwa
+- Character Name: Akuta
+- Type: Hero | Cost: 1 | ATK: 0 | HP: 1
+- Ability: Cannot move. At the end of your turn, self-destruct. Deathrattle: Deal 1 damage to adjacent enemy 🃏units.
+
+## 17. Tamamo-no-Mae
+- Character Name: Chiyoko
+- Type: Hero | Cost: 9 | ATK: 1 | HP: 1
+- Ability: Deathrattle: Shuffle three 3/3 Hiyos into your deck. When they are drawn, they are immediately summoned to a random space on the board.
+
+## 18. Hiyo
+- Character Name: Nana
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: When drawn, Hiyo is immediately summoned to a random space.
+
+## 19. Goriki Oni
+- Character Name: Nana
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 5
+- Ability: N/A
+
+## 20. Kitsunebi
+- Character Name: Akane
+- Type: Hero | Cost: 2 | ATK: 1 | HP: 3
+- Ability: At the start of your turn, turn into a random allied 🃏hero currently on the board.
+
+## 21. Kappa
+- Character Name: Sara
+- Type: Hero | Cost: 1 | ATK: 2 | HP: 1
+- Ability: 😜Taunt
+
+## 22. Nekomata
+- Character Name: Tama
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Movement distance of 2 spaces.
+
+## 23. Onikiri
+- Type: Artifact | Cost: 2 | ATK: - | HP: -
+- Ability: Gain +1 ATK and Deathrattle: Surrounding allied 🃏heroes gain +1 ATK.
+
+## 24. Futakuchi-onna
+- Character Name: Yuka
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 2
+- Ability: Deathrattle: Deal 2 damage to the enemy emperor.
+
+## 25. Ameonna
+- Character Name: Karen
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 2
+- Ability: Battlecry: Adjacent allied 🃏heroes get +1 ATK.
+
+## 26. Kasha
+- Character Name: Mizuki
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 2
+- Ability: [CH]Charge
+
+## 27. Momijigari
+- Character Name: Kureha
+- Type: Hero | Cost: 4 | ATK: 1 | HP: 1
+- Ability: Deathrattle: Summon a 3/1 Kouyouki.
+
+## 28. Rokurokubi
+- Character Name: Chio
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 2
+- Ability: Attack range is 2 spaces.
+
+## 29. Ibaraki Douji
+- Character Name: Shou
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Whenever an allied hero dies, gain +1 ATK.
+
+## 30. Yuki-onna
+- Character Name: Yuki
+- Type: Hero | Cost: 3 | ATK: 4 | HP: 2
+- Ability: Battlecry: Give an allied 🃏hero damage immunity this turn.
+
+## 31. Kurozuka
+- Character Name: Kagura
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 3
+- Ability: Battlecry: Copy a 🃏hero's Deathrattle.
+
+## 32. Heavenly Pass
+- Type: Spell | Cost: 3 | ATK: - | HP: -
+- Ability: Deal damage to an enemy 🃏hero equal to the number of allied 🃏heroes in play.
+
+## 33. Enma
+- Character Name: Chou
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Battlecry: Change an enemy 🃏hero's HP to 1.
+
+## 34. Tengu Feathers
+- Type: Artifact | Cost: 4 | ATK: - | HP: -
+- Ability: Can attack twice in a row.
+
+## 35. Hashihime
+- Character Name: Kohmi
+- Type: Hero | Cost: 4 | ATK: 0 | HP: 4
+- Ability: Gain +1 ATK for every other allied 🃏hero in play.
+
+## 36. Tenjōkudari
+- Character Name: Tatsumi
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 2
+- Ability: Battlecry: Summon a copy of this unit to a surrounding space.
+
+## 37. Psychic Bind
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Summon a 0/1 Katakirauwa to every empty space on the board. Katakirauwas cannot move and will self-destruct at the end of your turn, dealing 1 damage to all adjacent enemy 🃏units.
+
+## 38. Onihitokuchi
+- Character Name: Kuranosuke
+- Type: Hero | Cost: 4 | ATK: 2 | HP: 4
+- Ability: 😜Taunt. After being attacked, destroy the attacking hero.
+
+## 39. Murder Ritual
+- Type: Spell | Cost: 6 | ATK: - | HP: -
+- Ability: Destroy all allied 🃏heroes and summon Tamamo-no-Mae. Set Tamamo-no-Mae's HP and ATK to 2x the number of destroyed heroes.
+
+## 40. Shuten Douji
+- Character Name: Ittosai
+- Type: Hero | Cost: 9 | ATK: 4 | HP: 1
+- Ability: [CH]Charge; 🛡️Sacred Shield. Movement distance of 2 spaces. Can attack twice in a row.
+
+## 41. Oitekebori
+- Character Name: Izumi
+- Type: Hero | Cost: 2 | ATK: 2 | HP: 1
+- Ability: Battlecry: Add 2 Yō Kotsu to your hand.
+
+## 42. Monster's blood
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Give all allied 🃏heroes +1/+1.
+
+## 43. Ghost curse
+- Type: Spell | Cost: 2 | ATK: - | HP: -
+- Ability: Give all allied 🃏heroes Deathrattle: Summon 1 Yō Kotsu
+
+## 44. Wanyudo
+- Character Name: Takiko
+- Type: Hero | Cost: 3 | ATK: 2 | HP: 1
+- Ability: Battlecry: Destroy 1 Yō Kotsu, then move to its space and deal 2 damage to an adjacent enemy 🃏unit.
+
+## 45. Yamauba
+- Character Name: Mei
+- Type: Hero | Cost: 3 | ATK: 3 | HP: 3
+- Ability: Each time an allied 🃏hero with 1 HP is played, give them +1 HP.
+
+## 46. Zashiki Warashi
+- Character Name: Hinako
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 3
+- Ability: Your Yō Kotsu gets [CH]Charge
+
+## 47. Hone Onna
+- Character Name: Chiho
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 4
+- Ability: At the end of your turn, add 1 Yō Kotsu to your hand.
+
+## 48. Summoned Wrath
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Summon 4 Yō Kotsu to random spaces.
+
+## 49. Monster Ball
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Transform all allied Yō Kotsu into random Onmyodo Heroes.
+
+## 50. Nure Onna
+- Character Name: Mizuho
+- Type: Hero | Cost: 5 | ATK: 2 | HP: 2
+- Ability: Battlecry: Transform 1 allied Yō Kotsu into a 5/5 Goriki Oni.
+
+## 51. Nurarihyon
+- Character Name: Sasara
+- Type: Hero | Cost: 5 | ATK: 5 | HP: 5
+- Ability: Battlecry: All allied Yō Kotsu attack a selected enemy unit.
+
+## 52. Spirit Liberation
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Give an allied 🃏hero +3 ATK and deal 3 damage to that hero at the end of this turn.
+
+## 53. 100 Evils
+- Type: Spell | Cost: 0 | ATK: - | HP: -
+- Ability: Gain 1 AP for every allied Yō Kotsu on the board, and give 1 allied 🃏hero +1(N) ATK and HP for every Yō Kotsu.
+
+## 54. Yō Kotsu Offering
+- Type: Spell | Cost: 1 | ATK: - | HP: -
+- Ability: Destroy all allied 🃏Yō Kotsus and summon a random hero whose cost is equal to the number of Yō Kotsus destroyed.
+
+## 55. Kiyohime
+- Character Name: Sarina
+- Type: Hero | Cost: 4 | ATK: 3 | HP: 5
+- Ability: Deal damage to a random enemy 🃏unit when an allied Yō Kotsu dies.
+
+## 56. Yao-Hu
+- Character Name: You-Zhen
+- Type: Hero | Cost: 4 | ATK: 4 | HP: 3
+- Ability: Deathrattle: Summon 1 Kitsunebi to a surrounding space.
+
+## 57. Naruto
+- Type: Spell | Cost: 4 | ATK: - | HP: -
+- Ability: Deal 3 damage to an enemy 🃏unit. If the unit is destroyed, recast this spell to a random enemy 🃏unit in a surrounding space.
+
+## 58. Enenra
+- Character Name: Chizuru
+- Type: Hero | Cost: 6 | ATK: 6 | HP: 4
+- Ability: When attacked, transfer damage to a random allied 🃏Yō Kotsu.
+
+## 59. Hinoenma
+- Character Name: Karin
+- Type: Hero | Cost: 6 | ATK: 4 | HP: 3
+- Ability: Battlecry: Yō Kotsus permanently gain +1/+1.
