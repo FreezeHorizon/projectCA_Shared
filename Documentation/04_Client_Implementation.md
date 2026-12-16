@@ -1,0 +1,235 @@
+# 04 — Client Implementation (`projectCA - Client`)
+
+This document covers all client-only scripts, project configuration, and key scene trees in `C:\Users\Jacky\Desktop\projectCA - Client` (excluding `addons/` and the `Shared/` submodule).
+
+---
+
+## 1. Project Configuration (`project.godot`)
+
+- **Engine:** Godot `4.8` (`config/features=PackedStringArray("4.8", "GL Compatibility")`)
+- **Application Name:** `"projectCA_Client"`
+- **Main Scene:** `uid://8a8wgqqm82yw` (`res://UI/MainMenu.tscn`)
+- **Viewport:** `1200 x 720`
+- **Renderer:** `gl_compatibility` (desktop & mobile), `textures/canvas_textures/default_texture_filter=0` (Nearest)
+- **Autoloads:**
+  - `GameConstants` → `*res://Shared/CardManager/GameConstants.gd`
+  - `CardDatabase` → `*res://Shared/CardDatabase.gd`
+  - `ConnectionManager` → `*res://Shared/ConnectionManager.gd`
+  - `NetworkInterface` → `*res://Shared/NetworkInterface.gd`
+  - `_mcp_game_helper` → `*res://addons/godot_ai/runtime/game_helper.gd`
+- **Editor Plugins:** `godot_ai`, `script-ide-2.2.3`, `snap_rotate`, `texture_fonts`
+- **Input Map:** `dialogic_default_action` (Enter, Left Mouse Button, Space, `X`, Joypad Button 0)
+
+---
+
+## 2. Key Scene Trees
+
+### `UI/MainMenu.tscn` (`uid://8a8wgqqm82yw`)
+```text
+MainMenu (Control) [UI/MainMenu.gd]
+├── ColorRect
+├── VBoxContainer
+│   ├── TitleLabel (RichTextLabel)
+│   ├── NameLineEdit (LineEdit)
+│   ├── MarginContainer2
+│   ├── StatusLabel (RichTextLabel)
+│   ├── MarginContainer
+│   ├── HBoxContainer
+│   │   ├── OnlineButton (Button) ──pressed──▶ _on_OnlineButton_pressed()
+│   │   ├── MarginContainer
+│   │   └── LANButton (Button)    ──pressed──▶ _on_LANButton_pressed()
+│   └── ExitButton (Button)       ──pressed──▶ _on_ExitButton_pressed()
+└── AnimationPlayer (RESET, fade)
+```
+
+### `Main.tscn` (`uid://doii5i8l5ohjf`)
+```text
+Game (Node) [ClientEventHandler.gd]
+├── CardManager (Node2D) [Shared/CardManager/CardManager.gd]
+│   ├── CardMovementSystem (Node) [Shared/CardManager/CardMovementSystem.gd]
+│   ├── BoardStateManager (Node) [Shared/CardManager/BoardStateManager.gd]
+│   ├── PlacementValidator (Node) [Shared/CardManager/PlacementValidator.gd]
+│   └── CardSelectionManager (Node) [Shared/CardManager/CardSelectionManager.gd]
+├── GameBoard (Node2D) [instance of Scenes/GameBoard.tscn]
+└── CombatUtil (Node) [Shared/Gameboard/CombatUtil.gd]
+```
+
+### `Scenes/GameBoard.tscn` (`uid://buwl4w834v636`)
+```text
+GameBoard (Node2D) [Script_GameBoard/GameBoardClient.gd]
+├── %EnemyHand (Node2D) [InputScripts/EnemyHand.gd]
+├── %PlayerHand (Node2D) [InputScripts/PlayerHand.gd]
+├── %Deck (Node2D) [Script_GameBoard/ClientDeck.gd]
+│   ├── CardBack (Sprite2D)
+│   ├── Area2D (collision_layer=4, collision_mask=4)
+│   │   └── CollisionShape2D (RectangleShape2D 146x126, disabled=true)
+│   ├── AnimationPlayer (CountDown, DeckOutStart, RESET)
+│   ├── DrawSprite (Sprite2D) → DrawText (Sprite2D), ApBg (Sprite2D) → ApBgOutline, RichTextLabel
+│   ├── remainingCards (RichTextLabel)
+│   ├── CardBack2 (Sprite2D)
+│   └── DeckOutTimer (Sprite2D, visible=false)
+├── %EnemyDeck (Node2D) [Script_GameBoard/ClientEnemyDeck.gd]
+├── %InputManager (Node2D) [InputScripts/InputManager.gd]
+│   └── ClickTimer (Timer, wait_time=0.16)
+├── BgGeneralBg (Sprite2D) → BattleBgAsura (Sprite2D)
+├── CardResourceMaker (Node) [unscripted placeholder node]
+├── %TurnEndButton (Button, text="turn end")
+├── %MulliganManager (Control) [instance of Scenes/MulliganManager.tscn]
+├── %PlacementChoice (Control, z_index=50) [instance of Scenes/PlacementChoice.tscn]
+├── TurnInfoDisplay (RichTextLabel) [Scenes/TurnInfoDisplay.gd]
+├── WaitingForOpponent (Panel, visible=false) → RichTextLabel, AnimationPlayer (Fade, RESET)
+└── [Runtime children] 16x CardSlot (Scenes/CardSlot.tscn) named A1..D4 via GameBoardClient._ready()
+```
+
+### `Scenes/Card.tscn` (`uid://dibfjfp8qqqoe`)
+```text
+Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.gd]
+├── CardBackImage (Sprite2D, visible=false, z_index=-1)
+├── Highlight (Sprite2D, visible=false)
+├── CardImage (Sprite2D)
+│   └── Stats (Control) → Panel, AttackImage/Attack, HealthImage/Health
+├── CardOutline (Sprite2D, z_index=-1)
+├── Area2D (visible=false, monitorable=false) ──mouse_entered/exited──▶ Card._on_area_2d_mouse_entered/exited()
+│   └── CollisionShape2D (RectangleShape2D 215x268)
+├── ApCostImage (Sprite2D) → Cost (RichTextLabel)
+├── TypeImage (Sprite2D) → Type (RichTextLabel)
+├── AnimationPlayer (RESET, Actions, Attacks, CardAnimations)
+├── %CardStateMachine (Node) [Shared/CardStates/CardStateMachine.gd]
+└── Selected (AnimationPlayer: RESET, Selected)
+```
+
+---
+
+## 3. Core Match Orchestrator & Stub
+
+### `ClientEventHandler.gd`
+- **Extends:** `Node`
+- **Role:** Root controller of `Main.tscn`. Completes the scene-load handshake (`notify_server_level_loaded.rpc_id(1)`), connects `NetworkInterface` RPC signals and `InputManager`/`CardManager`/`MulliganManager` UI intents, owns the modal placement flow (`PlacementChoice`), and dispatches animations to `CombatUtil` and movement/hand managers.
+
+#### Variables & `@onready`
+| Name | Type | Default / Source | Purpose & Integration |
+| :--- | :--- | :--- | :--- |
+| `is_game_active` | `bool` | `false` | Set `true` after initial hand settles. |
+| `pending_draws` | `Array` | `[]` | Buffers draws arriving before `initial_hand_received`. *(Not replayed automatically yet.)* |
+| `current_player_id` | `int` | `0` | Active player (`1` or `2`) updated by `_on_game_state_updated()`. |
+| `current_ap` | `int` | `0` | Local player's current AP. |
+| `max_ap` | `int` | `0` | Local player's max AP. |
+| `game_round` | `int` | `0` | Current match round. |
+| `p1_emperor_slot` / `p2_emperor_slot` | `Node` | `null` | Declared unused references (`$CardManager.emperor_position` is used instead). |
+| `initial_hand_received` | `bool` | `false` | Set `true` in `_on_initial_state_received()`. |
+| `is_awaiting_placement_choice` | `bool` | `false` | Modal lock during placement validation and `PlacementChoice` prompt. |
+| `previous_player` | `int` | `-1` | Detects turn changes in `_on_game_state_updated()`. |
+| `placement_choice_ui` | `Control` | `@onready $GameBoard/PlacementChoice` | Reference to `PlacementChoice`. |
+| `combat_util` | `CombatUtil` | `@onready $CombatUtil` | Sequential combat/flip queue wired with `card_manager` and `client_event_handler`. |
+
+#### Functions
+- `_ready()`, `_safe_connect(sig, method)`
+- `_on_mulligan_options(card_info_list)` — Creates visual cards via `Deck.create_visual_card()` and launches `MulliganManager.start_mulligan()`.
+- `_on_mulligan_confirmed(kept_cards, returned_names)` — Shows `WaitingForOpponent`, frees mulligan cards, sends `NetworkInterface.request_mulligan_confirm()`.
+- `_on_game_started()` — Fades out waiting panel, hides `MulliganManager`, calls `NetworkInterface.request_initial_hand_state()`.
+- `_on_game_over(winner_id)` — Forces zero deck-out display, shows Victory/Draw/Defeat overlay, disables `TurnEndButton`, locks `$CardManager.input_locked`.
+- `_on_initial_state_received(my_cards_data, enemy_count)` — Spawns local `PlayerHand` cards and `EnemyHand` dummy cards.
+- `_on_turn_end_pressed()` — Checks turn & Emperor on board, sends `NetworkInterface.request_end_turn()`.
+- `_on_opponent_card_drawn(owner_id)` *(legacy helper)*, `_on_card_drawn(card_key, card_name, owner_id)`
+- `_on_placement_attempted(card, target_slot)` — Returns card visually, locks input, awaits `NetworkInterface.request_placement_validate`, auto-places Emperor or opens `PlacementChoice.show_prompt()`, sends `NetworkInterface.request_play_card()`.
+- `_on_game_state_updated(state)` — Updates HUD/deck counters, resets local turn card visuals on turn change, recomputes maps.
+- `_on_unit_attack_initiated(...)` — Queues combat into `combat_util.queue_combat_sequence()`.
+- `_on_deck_draw_intent()`, `_on_attack_intent(attacker, defender)`
+- `_on_unit_placed(card_name, slot_name, card_data)` — Places local card or pops/initializes an `EnemyHand` dummy, syncs face-down state, calls `CardMovementSystem.place_card_in_slot()`.
+- `_on_unit_flipped(card_name, is_face_down, card_data)` — Syncs reveal data if face-up and queues `combat_util.queue_flip()`.
+- `_on_unit_moved(card_name, slot_name)` — Executes swap or move via `CardMovementSystem` and recomputes maps.
+- `_on_move_intent(card, target_slot)`, `_on_card_clicked(card)`, `_on_deselection(_card)`, `_on_slot_clicked_empty(_slot, _unused)`, `_on_card_double_click(card)`
+- `_process_draw(card_key, card_name, owner_id)`, `_find_card_node_by_name(c_name)`, `_get_placement_user_selection(ui_node)`, `_reset_local_card_visuals()`, `_return_card_to_hand(card, reset_overlays)`, `_unlock_player_input()`.
+
+### `ClientMain.gd` *(Unused Stub)*
+- **Extends:** `Node` — 1-line placeholder; not attached to any active scene.
+
+---
+
+## 4. GameBoard, Slots & Visual Decks (`Script_GameBoard/`)
+
+### `Script_GameBoard/GameBoardClient.gd`
+- **Extends:** `Node2D`
+- **Variables:** `DEFAULT_SCALING`, `START_X_OFFSET`, `START_Y_OFFSET`, `START_X`, `X_GAP = 118`, `START_Y = 110`, `Y_GAP = 143`, `board_slots: Array = []`.
+- **Functions:** `_ready()` (instantiates 4×4 `CardSlot.tscn` grid `A1`–`D4` with `CardSlotData`), `get_slot_by_name(slot_name)`, `set_turn_end_button(is_enabled)`.
+
+### `Script_GameBoard/CardSlot.gd`
+- **Extends:** `Node2D`
+- **Variables:** `move_circle`, `attack_circle`, `spell_circle`, `artifact_circle`, `placement_circle`, `card_action_overlay`, `slot_collision`, `is_highlighted`, `data: CardSlotData`, property proxies (`is_occupied`, `card_in_slot`, `snare_in_slot`), `CIRCLE_RADIUS = 65.0`, `DEFAULT_SIZE = Vector2(206, 253)`, `DEFAULT_SHAPE`, `CIRCLE_SHAPE`.
+- **Functions:** `_ready()` (joins `"CardSlots"`, sets `name = data.slot_name`), `reset_overlays()`, `update_highlight(mode, valid)`, `highlight_for_movement()`, `highlight_for_attack()`, `highlight_for_spell_target()`, `highlight_for_artifact()`, `highlight_for_placement(valid)`, plus stubs `is_valid_initial_placement()`, `is_adjacent_to_emperor()`, `is_adjacent_to_ally()`.
+
+### `Script_GameBoard/ClientDeck.gd`
+- **Extends:** `Node2D`
+- **Variables:** `CARD_SCENE_PATH`, `DECKOUT_TEXTURE`, `was_in_deckout`, `deck_out_timer = 3`, `original_texture`, `remaining_cards_label`, `card_back_sprite`, `card_back_2`, `area_2d`, `draw_sprite`, `draw_cost_label`, `anim_player`.
+- **Functions:** `_ready()`, `update_deck_state(count, is_clickable, draw_cost, time_left)`, `update_deckout_timer(time_left)`, `count_down_update()`, `force_zero_display()`, `create_visual_card(card_db_key, specific_name)`, `_set_card_data(...)`, `setCardTexture(...)`, `set_deck_clickable(clickable)`.
+
+### `Script_GameBoard/ClientEnemyDeck.gd`
+- **Extends:** `Node2D`
+- **Variables:** `DECKOUT_TEXTURE`, `original_texture`, `was_in_deckout`, `deck_out_timer = 3`, `remaining_cards_label`, `card_back_sprite`, `card_back_2`, `anim_player`.
+- **Functions:** `_ready()`, `update_deck_state(count, time_left)`, `update_deckout_timer(time_left)`, `count_down_update()`, `force_zero_display()`.
+
+### `Script_GameBoard/CardPreview.gd`
+- **Extends:** `Node2D`
+- **Variables:** `card_back_image`, `card_outline`, `card_image`, `attack_label`, `health_label`, `attack`, `health`, `ap_cost`, `cost_label`, `type`, `type_label`, `MODULATE_OPAQUE`, `MODULATE_TRANSPARENT`.
+- **Functions:** `_ready()`, `display_card(card_data_source: BaseCard, show_face_up: bool)`.
+
+---
+
+## 5. Input, Hands, Mulligan & HUD (`InputScripts/` & `Scenes/`)
+
+### `InputScripts/InputManager.gd` (`class_name InputManager extends Node2D`)
+- **Signals:** `left_mouse_button_clicked`, `left_mouse_button_released`, `card_drag_initiated`, `board_card_move_intent`, `mulligan_card_toggled`, `board_card_deselected_intent`, `slot_clicked_intent`, `deck_draw_card_intent`, `attack_intent`, `card_single_clicked_on_board_intent`, `card_double_clicked_on_board_intent`.
+- **Variables:** `COLLISION_MASK_CARD = 1`, `COLLISION_MASK_DECK = 4`, `COLLISION_MASK_CARD_SLOT = 2`, `card_manager_reference`, `deck_reference`, `mulligan_manager_ref`, `click_timer` (`0.16s`), `first_click_card_candidate`.
+- **Functions:** `_ready()`, `_input(event)`, `_on_click_timer_timeout()`, `_get_card_under_cursor_for_board_actions()`, `_get_mulligan_card_under_cursor()`, `_process_other_click_targets()`.
+
+### `InputScripts/PlayerHand.gd` (`class_name PlayerHand extends Node2D`)
+- **Constants & Variables:** `CARD_BASE_WIDTH = 227.0`, `CARD_IN_HAND_SCALE_FACTOR = 0.5`, `SCALED_CARD_WIDTH_IN_HAND = 113.5`, `HAND_Y_POSITION = 700`, `DEFAULT_CARD_MOVE_SPEED = 0.4`, `HOVER_LIFT_AMOUNT = 50.0`, `BASE_HOVER_PUSH_ADJACENT = 50.0`, `BASE_HOVER_PUSH_SECOND_NEIGHBOR = 25.0`, `Z_INDEX_HOVERED_CARD = 20`, `Z_INDEX_BASE_IN_HAND = 2`, `HAND_START_X = 260`, `HAND_VISIBLE_WIDTH = 700`, `MAX_CARDS_FOR_GENEROUS_SPACING = 6`, `MIN_EFFECTIVE_SPACING_FACTOR = 0.3`, `FRAMES_TO_IGNORE_HOVER = 3`, `player_hand_cards: Array[BaseCard]`, `currently_truly_hovered_card: Card`, `current_overlap_factor: float`, `card_just_returned_from_drag: Card`, `ignore_hover_for_card_frames: int`, `processing_paused: bool`, `card_manager_reference`, `mulligan_manager_ref`.
+- **Functions:** `_process(_delta)`, `set_processing_paused(pause)`, `add_card_to_hand(card, speed)`, `remove_card_from_hand(card)`, `_get_topmost_hand_card_under_mouse()`, `update_all_card_visuals_in_hand(animation_speed)`, `_calculate_base_x_positions(card_count)`, `animate_card_to_position(card, new_position, speed)`.
+
+### `InputScripts/EnemyHand.gd` (`class_name EnemyHand extends Node2D`)
+- **Constants & Variables:** `DUMMY_CARD_SCENE` (`Scenes/EnemyCard.tscn`), `CARD_WIDTH = 110`, `HAND_Y_POSITION = -30`, `DEFAULT_CARD_MOVE_SPEED = 0.8`, `HAND_START_X = 340`, `HAND_WIDTH = 630`, `player_hand: Array = []`, `center_screen_x: float`.
+- **Functions:** `_ready()`, `add_card_to_hand(speed)`, `update_hand_positions(speed)`, `calculate_card_position(index)`, `animate_card_to_position(card, new_position, speed)`, `remove_card_from_hand(card)`, `get_card_nodes_in_hand()`.
+
+### `InputScripts/MulliganManager.gd` (`class_name MulliganManager extends Control`)
+- **Signal:** `mulligan_choices_confirmed(kept_card_nodes: Array[BaseCard], card_db_keys_to_return: Array[String])`
+- **Constants & Variables:** `MULLIGAN_DISPLAY_Y = 400.0`, `CARD_SPACING = 30.0`, `CARD_BASE_WIDTH = 227.0`, `cards_in_mulligan: Array[BaseCard]`, `selected_mulled_cards: Array[BaseCard]`, `mull_phase: bool`, `confirm_button: Button`.
+- **Functions:** `_ready()`, `start_mulligan(cards_in_mull)`, `display_mulligan(card_node, index, card_count, screen_center_x)`, `toggle_mulligan_selection(card_node)`, `_on_ConfirmButton_pressed()`, `_animate_card_return(card_node)`.
+
+### `InputScripts/PlacementChoice.gd` (`extends Control`)
+- **Signals:** `choice_made(place_is_face_up: bool)`, `placement_cancelled`
+- **Variables:** `prompt_panel`, `face_up_clickable_area`, `face_up_preview`, `face_up_label`, `set_face_down_clickable_area`, `set_face_down_preview`, `set_face_down_label`, `cancel_button`, `current_card_being_placed`.
+- **Functions:** `_ready()`, `_on_face_up_area_gui_input(event)`, `_on_set_face_down_area_gui_input(event)`, `_on_cancel_button_pressed()`, `show_prompt(card_to_place)`, `hide_prompt()`.
+
+### `Scenes/TurnInfoDisplay.gd` (`extends RichTextLabel`)
+- **Variables:** `_active_player_id: int = 0`, `_current_ap: int = 0`, `_max_ap: int = 0`, `_turn_num: int = 0`, `_temp_error_message: String = ""`, `_error_timer: Timer`.
+- **Functions:** `_ready()` (connects `NetworkInterface.game_state_updated`, builds `3.0s` one-shot `_error_timer`), `_on_game_state_updated(state)`, `show_error_message(msg)`, `_clear_error()`, `update_text()` (renders BBCode player vs. opponent names, round, active turn, AP, and error banner).
+
+---
+
+## 6. Menu & Lobby UI (`UI/`)
+
+### `UI/MainMenu.gd` (`extends Control`)
+- **Variables:** `name_line_edit: LineEdit`, `status_label: RichTextLabel`.
+- **Functions:** `_on_OnlineButton_pressed()` (validates non-empty name, plays `"Online: Work In Progress"` fade), `_on_LANButton_pressed()` (calls `ConnectionManager.set_player_name()` and loads `res://UI/LANMenu.tscn`), `_on_ExitButton_pressed()` (`get_tree().quit()`).
+
+### `UI/LANMenu.gd` (`extends Control`)
+- **Variables:** `ip_line_edit`, `port_line_edit`, `status_label`.
+- **Functions:** `_ready()`, `_on_HostButton_pressed()` (calls `ConnectionManager.host_game(port)` and loads `res://UI/HostLobby.tscn`), `_on_JoinButton_pressed()` (calls `ConnectionManager.join_game(ip, port)` and loads `res://UI/ClientLobby.tscn`), `_on_BackButton_pressed()` (loads `res://UI/MainMenu.tscn`).
+
+### `UI/HostLobby.gd` (`extends Control`)
+- **Role:** Listen-server host lobby UI (note: dedicated server uses `Server.tscn`, not `HostLobby`).
+- **Variables:** `ip_display_label`, `port_display_label`, `player1_status_label`, `p1_ready_indicator`, `player2_status_label`, `p2_ready_indicator`, `ready_button`, `lobby_status_label`, `countdown_label`, `force_close_server_button`, `local_player_is_ready: bool = false`.
+- **Functions:** `_ready()`, `_on_ReadyButton_pressed()`, `_update_ready_button_appearance()`, `_on_ForceCloseServerButton_pressed()`, `_on_player_list_updated(dict)`, `_on_all_players_ready_status_changed(all_ready)`, `_on_game_starting_countdown(time_left)`, `_on_lobby_peer_connected(_id)`, `_on_lobby_peer_disconnected(_id)`, `_update_lobby_status_label()`, `_on_start_game_now()`.
+- **Quirk:** `_ready()` connects `ConnectionManager.start_game_now`, which no longer exists on `ConnectionManager` (replaced by `load_game_scene`).
+
+### `UI/ClientLobby.gd` (`extends Control`)
+- **Variables:** `title_label`, `player1_status_label`, `p1_ready_indicator`, `player2_status_label`, `p2_ready_indicator`, `ready_button`, `lobby_status_label`, `countdown_label`, `exit_lobby_button`, `local_player_is_ready: bool = false`.
+- **Functions:** `_ready()`, `_on_load_game_scene()` (switches to `res://Main.tscn`), `_on_ReadyButton_pressed()` (`ConnectionManager.rpc_id(1, "server_set_player_ready", local_player_is_ready)`), `_update_ready_button_appearance()`, `_on_ExitLobbyButton_pressed()`, `_on_player_list_updated(dict)`, `_update_slot_ui(...)`, `_reset_lobby_ui(msg)`, `_on_all_players_ready_status_changed(all_ready)`, `_on_game_starting_countdown(time_left)`, `_on_start_game_now()` *(legacy unused)*, `_on_server_disconnected_from_nm()`, `_on_server_disconnected_from_mp_api()`, `_update_lobby_status_label()`.
+
+---
+
+## 7. Legacy Resource Generator Tools (`Tools/`)
+
+- **`Tools/CardResource.gd`** (`class_name CardResource extends Resource`): Legacy resource schema (`card_name`, `attack`, `health`, `ap_cost`, `card_type`, `atlas_region: String`, `faction: String`, `move_range`, `attack_range`, `effects: Array[String]`).
+- **`Tools/CardResourceMaker.gd`** (`extends Node`): Legacy batch `.tres` generator referencing obsolete `CARD_DATABASE_PATH = "res://Scripts/CardDatabase.gd"`, `BASE_UNIT_PATH = "res://units/"`, and `CARD_RESOURCE_PATH = "res://Scripts/CardResource.tres"`. Holds `card_database` and `FACTION_MAP`; implements `_ready()`, `load_card_database()`, `auto_generate_tres_files()`, and `create_card_resource(file_path, card_name, card_data)`.
+- **`Tools/TextureRect.gd`**: Const `Region` dict defining `MoveCircle`, `ArtifactCircle`, `AttackCircle`, `SpellCircle` `Rect2` coordinates.
