@@ -1,0 +1,577 @@
+class_name ScriptedEffectAction
+extends EffectAction
+
+## Executes a validated AST block compiled by CardScriptCompiler.
+
+@export var statements: Array = []
+@export var source_script: String = ""
+
+
+func execute(effect_context: EffectContext, targets: Array) -> void:
+	var scope: Dictionary = {
+		"self": effect_context.source_card,
+		"trigger_unit": effect_context.trigger_unit,
+		"attacker": effect_context.attacker,
+		"damage_amount": effect_context.damage_amount,
+		"total_damage_dealt": 0,
+		"excess_damage": 0,
+	}
+	if not targets.is_empty():
+		scope["selected"] = targets[0]
+		scope["selected_list"] = targets
+	elif is_instance_valid(effect_context.selected_target):
+		scope["selected"] = effect_context.selected_target
+		scope["selected_list"] = [effect_context.selected_target]
+
+	execute_block(statements, effect_context, scope)
+
+
+func execute_block(block: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	for stmt in block:
+		if not (stmt is Dictionary):
+			continue
+		var stmt_dict: Dictionary = stmt
+		var kind: String = str(stmt_dict.get("kind", ""))
+		match kind:
+			"assign":
+				var var_name: String = str(stmt_dict.get("name", ""))
+				var value: Variant = eval_expr(stmt_dict.get("expr"), effect_context, scope)
+				scope[var_name] = value
+			"if":
+				var cond_val: bool = to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope))
+				if cond_val:
+					execute_block(stmt_dict.get("then", []), effect_context, scope)
+				else:
+					execute_block(stmt_dict.get("else", []), effect_context, scope)
+			"for":
+				var iter_name: String = str(stmt_dict.get("var", ""))
+				var items_val: Variant = eval_expr(stmt_dict.get("iter"), effect_context, scope)
+				var items: Array = items_val if items_val is Array else ([items_val] if items_val != null else [])
+				for item in items:
+					scope[iter_name] = item
+					execute_block(stmt_dict.get("body", []), effect_context, scope)
+			"repeat":
+				var count_val: int = int(eval_expr(stmt_dict.get("count"), effect_context, scope))
+				for _idx in range(maxi(0, mini(count_val, 32))):
+					execute_block(stmt_dict.get("body", []), effect_context, scope)
+			"while":
+				var guard: int = 0
+				while guard < 32 and to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope)):
+					guard += 1
+					execute_block(stmt_dict.get("body", []), effect_context, scope)
+			"call":
+				eval_expr(stmt_dict.get("expr"), effect_context, scope)
+
+
+func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) -> Variant:
+	if not (expr is Dictionary):
+		return expr
+	var node: Dictionary = expr
+	var kind: String = str(node.get("kind", ""))
+	match kind:
+		"literal":
+			return node.get("value")
+		"ident":
+			var ident_name: String = str(node.get("name", ""))
+			if scope.has(ident_name):
+				return scope[ident_name]
+			if ident_name == "allied_emperor":
+				return effect_context.get_emperor_for_player(effect_context.owner_player_id)
+			if ident_name == "enemy_emperor":
+				var enemy_pid: int = 2 if effect_context.owner_player_id == 1 else 1
+				return effect_context.get_emperor_for_player(enemy_pid)
+			return ident_name
+		"member":
+			var obj: Variant = eval_expr(node.get("object"), effect_context, scope)
+			var prop: String = str(node.get("property", ""))
+			return read_member(obj, prop, effect_context)
+		"unary":
+			var op: String = str(node.get("op", ""))
+			var rhs: Variant = eval_expr(node.get("operand"), effect_context, scope)
+			if op == "not":
+				return not to_bool(rhs)
+			if op == "-":
+				return -int(rhs)
+			return rhs
+		"binary":
+			var bin_op: String = str(node.get("op", ""))
+			if bin_op == "and":
+				return to_bool(eval_expr(node.get("left"), effect_context, scope)) and to_bool(eval_expr(node.get("right"), effect_context, scope))
+			if bin_op == "or":
+				return to_bool(eval_expr(node.get("left"), effect_context, scope)) or to_bool(eval_expr(node.get("right"), effect_context, scope))
+			var left_val: Variant = eval_expr(node.get("left"), effect_context, scope)
+			var right_val: Variant = eval_expr(node.get("right"), effect_context, scope)
+			match bin_op:
+				"+":
+					if left_val is Array and right_val is Array:
+						var merged: Array = (left_val as Array).duplicate()
+						merged.append_array(right_val as Array)
+						return merged
+					return int(left_val) + int(right_val)
+				"-": return int(left_val) - int(right_val)
+				"*": return int(left_val) * int(right_val)
+				"/": return int(left_val) / maxi(1, int(right_val))
+				"==": return left_val == right_val
+				"!=": return left_val != right_val
+				"<": return int(left_val) < int(right_val)
+				"<=": return int(left_val) <= int(right_val)
+				">": return int(left_val) > int(right_val)
+				">=": return int(left_val) >= int(right_val)
+		"list":
+			var out_arr: Array = []
+			for elem in node.get("items", []):
+				out_arr.append(eval_expr(elem, effect_context, scope))
+			return out_arr
+		"call":
+			return eval_call(node, effect_context, scope)
+	return null
+
+
+func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> Variant:
+	if obj == null or not is_instance_valid(obj):
+		return false if prop.begins_with("is_") or prop.begins_with("has_") else 0
+	if obj is BaseCard:
+		var card: BaseCard = obj as BaseCard
+		match prop:
+			"hp", "health": return card.current_health
+			"max_hp": return card.base_health
+			"missing_hp": return maxi(0, card.base_health - card.current_health)
+			"atk", "attack": return card.current_attack
+			"ap_cost", "cost": return card.current_cost
+			"is_injured": return card.current_health < card.base_health
+			"is_alive": return card.current_health > 0
+			"is_face_down": return card.is_face_down
+			"is_face_up": return not card.is_face_down
+			"name": return card.card_name
+			"is_enemy": return effect_context.get_owner_for_card(card) != effect_context.owner_player_id
+			"is_ally": return effect_context.get_owner_for_card(card) == effect_context.owner_player_id
+			"has_status", "has_negative_status":
+				return effect_context.status_system != null and effect_context.status_system.has_negative_status(card)
+	return 0
+
+
+func to_bool(val: Variant) -> bool:
+	if val == null:
+		return false
+	if val is bool:
+		return val
+	if val is int:
+		return val != 0
+	if val is float:
+		return not is_zero_approx(val)
+	if val is String:
+		return not val.is_empty()
+	if val is Array:
+		return not val.is_empty()
+	if val is Object:
+		return is_instance_valid(val)
+	return false
+
+
+func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionary) -> Variant:
+	var fn: String = str(node.get("name", ""))
+	var raw_args: Array = node.get("args", [])
+	var kwargs: Dictionary = node.get("kwargs", {})
+
+	match fn:
+		"select_one":
+			if scope.has("selected") and is_instance_valid(scope["selected"]):
+				return scope["selected"]
+			var candidates := query_board(raw_args, kwargs, effect_context, scope)
+			return candidates[0] if not candidates.is_empty() else null
+		"select_n":
+			if scope.has("selected_list"):
+				return scope["selected_list"]
+			var n_count: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
+			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope)
+			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
+		"random_one":
+			var candidates := query_board(raw_args, kwargs, effect_context, scope)
+			if candidates.is_empty():
+				return null
+			return candidates[randi() % candidates.size()]
+		"random_n":
+			var n_count: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
+			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope)
+			candidates.shuffle()
+			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
+		"all":
+			return query_board(raw_args, kwargs, effect_context, scope)
+		"around":
+			var radius: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
+			return query_board(raw_args.slice(1), kwargs, effect_context, scope, GameConstants.TargetSelection.AROUND_1_TILE, radius)
+		"adjacent":
+			return query_board(raw_args, kwargs, effect_context, scope, GameConstants.TargetSelection.ADJACENT, 1)
+		"exists":
+			return not query_board(raw_args, kwargs, effect_context, scope).is_empty()
+		"count":
+			return query_board(raw_args, kwargs, effect_context, scope).size()
+		"min":
+			var a: int = int(eval_expr(raw_args[0], effect_context, scope))
+			var b: int = int(eval_expr(raw_args[1], effect_context, scope))
+			return mini(a, b)
+		"max":
+			var a: int = int(eval_expr(raw_args[0], effect_context, scope))
+			var b: int = int(eval_expr(raw_args[1], effect_context, scope))
+			return maxi(a, b)
+		"damage":
+			return exec_damage(raw_args, effect_context, scope)
+		"split_damage":
+			return exec_split_damage(raw_args, effect_context, scope)
+		"heal":
+			return exec_heal(raw_args, effect_context, scope)
+		"buff":
+			exec_buff(raw_args, kwargs, effect_context, scope)
+			return null
+		"apply_status":
+			exec_apply_status(raw_args, kwargs, effect_context, scope)
+			return null
+		"apply_lp_status":
+			exec_apply_lp_status(raw_args, kwargs, effect_context, scope)
+			return null
+		"remove_status":
+			return exec_remove_status(raw_args, effect_context, scope)
+		"remove_all_statuses":
+			return exec_remove_all_statuses(raw_args, effect_context, scope)
+		"destroy":
+			exec_destroy(raw_args, effect_context, scope)
+			return null
+		"summon":
+			exec_summon(raw_args, kwargs, effect_context, scope)
+			return null
+		"transform":
+			exec_transform(raw_args, kwargs, effect_context, scope)
+			return null
+		"duplicate":
+			exec_duplicate(raw_args, kwargs, effect_context, scope)
+			return null
+		"force_attack":
+			exec_force_attack(raw_args, effect_context, scope)
+			return null
+		"refresh_actions":
+			exec_refresh_actions(raw_args, kwargs, effect_context, scope)
+			return null
+		"replay":
+			exec_replay(raw_args, effect_context, scope)
+			return null
+		"equip_artifact":
+			exec_equip_artifact(raw_args, kwargs, effect_context, scope)
+			return null
+		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "custom":
+			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
+			return null
+	return null
+
+
+func to_unit_array(val: Variant) -> Array:
+	if val is Array:
+		return val
+	if is_instance_valid(val) and val is BaseCard:
+		return [val]
+	return []
+
+
+func query_board(
+	raw_args: Array,
+	kwargs: Dictionary,
+	effect_context: EffectContext,
+	scope: Dictionary,
+	selection_override: GameConstants.TargetSelection = GameConstants.TargetSelection.ALL,
+	range_override: int = -1
+) -> Array:
+	var selector := BoardTargetSelector.new()
+	selector.selection_mode = selection_override
+	if range_override >= 0:
+		selector.max_range = range_override
+		if selection_override == GameConstants.TargetSelection.AROUND_1_TILE:
+			selector.include_diagonals = true
+
+	var exclude_emperor := false
+	for arg in raw_args:
+		if arg is Dictionary and arg.get("kind") == "call" and arg.get("name") == "exclude":
+			for ex_arg in arg.get("args", []):
+				var ex_name: String = str(ex_arg.get("name", ""))
+				if ex_name == "self":
+					selector.exclude_self = true
+				elif ex_name == "EMPEROR":
+					exclude_emperor = true
+		elif arg is Dictionary and arg.get("kind") == "ident":
+			var tag: String = str(arg.get("name", ""))
+			match tag:
+				"ALLY": selector.team = GameConstants.TargetTeam.ALLY
+				"ENEMY": selector.team = GameConstants.TargetTeam.ENEMY
+				"ANY": selector.team = GameConstants.TargetTeam.ANY
+				"HERO": selector.target_type = GameConstants.TargetType.HERO
+				"EMPEROR": selector.target_type = GameConstants.TargetType.EMPEROR
+				"PLOY": selector.target_type = GameConstants.TargetType.PLOY
+				"UNIT": selector.target_type = GameConstants.TargetType.ANY_UNIT
+				"FACE_UP": selector.state_filter = GameConstants.TargetState.FACE_UP
+				"FACE_DOWN": selector.state_filter = GameConstants.TargetState.FACE_DOWN
+				"INJURED": selector.state_filter = GameConstants.TargetState.INJURED
+				"HAS_STATUS": selector.state_filter = GameConstants.TargetState.HAS_NEGATIVE_STATUS
+				"NO_STATUS": selector.state_filter = GameConstants.TargetState.NO_NEGATIVE_STATUS
+
+	if kwargs.has("name"):
+		selector.required_card_name = str(eval_expr(kwargs["name"], effect_context, scope))
+
+	var candidates: Array = selector.get_candidates(effect_context)
+	var filtered: Array = []
+	for unit in candidates:
+		if exclude_emperor and unit.card_type_enum == GameConstants.CardType.EMPEROR:
+			continue
+		if kwargs.has("where"):
+			var prev_unit: Variant = scope.get("it", null)
+			scope["it"] = unit
+			var matches_where := eval_where_expr(kwargs["where"], unit, effect_context, scope)
+			if prev_unit != null:
+				scope["it"] = prev_unit
+			else:
+				scope.erase("it")
+			if not matches_where:
+				continue
+		filtered.append(unit)
+	return filtered
+
+
+func eval_where_expr(expr: Variant, unit: BaseCard, effect_context: EffectContext, scope: Dictionary) -> bool:
+	if not (expr is Dictionary):
+		return bool(expr)
+	var node: Dictionary = expr
+	if node.get("kind") == "ident":
+		var prop: String = str(node.get("name", ""))
+		return bool(read_member(unit, prop, effect_context))
+	if node.get("kind") == "unary" and node.get("op") == "not":
+		return not eval_where_expr(node.get("operand"), unit, effect_context, scope)
+	if node.get("kind") == "binary":
+		var op: String = str(node.get("op", ""))
+		if op == "and":
+			return eval_where_expr(node.get("left"), unit, effect_context, scope) and eval_where_expr(node.get("right"), unit, effect_context, scope)
+		if op == "or":
+			return eval_where_expr(node.get("left"), unit, effect_context, scope) or eval_where_expr(node.get("right"), unit, effect_context, scope)
+		var l_node: Variant = node.get("left")
+		var left_val: Variant = read_member(unit, str(l_node.get("name", "")), effect_context) if (l_node is Dictionary and l_node.get("kind") == "ident") else eval_expr(l_node, effect_context, scope)
+		var right_val: Variant = eval_expr(node.get("right"), effect_context, scope)
+		match op:
+			"==": return left_val == right_val
+			"!=": return left_val != right_val
+			"<": return int(left_val) < int(right_val)
+			"<=": return int(left_val) <= int(right_val)
+			">": return int(left_val) > int(right_val)
+			">=": return int(left_val) >= int(right_val)
+	return bool(eval_expr(expr, effect_context, scope))
+
+
+func exec_damage(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if effect_context.damage_system == null or raw_args.size() < 2:
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var dmg_amount: int = int(eval_expr(raw_args[1], effect_context, scope))
+	var dealt_total := 0
+	for unit in targets:
+		var evt: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, unit, dmg_amount, effect_context)
+		dealt_total += evt.hp_damage_dealt
+	scope["total_damage_dealt"] = int(scope.get("total_damage_dealt", 0)) + dealt_total
+	return dealt_total
+
+
+func exec_split_damage(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> Array:
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var total_hits: int = int(eval_expr(raw_args[1], effect_context, scope))
+	var damaged: Array = []
+	for _i in range(total_hits):
+		var alive: Array = targets.filter(func(u: BaseCard) -> bool: return is_instance_valid(u) and u.current_health > 0)
+		if alive.is_empty():
+			break
+		var picked: BaseCard = alive[randi() % alive.size()]
+		var evt: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, picked, 1, effect_context)
+		if evt.hp_damage_dealt > 0 and not damaged.has(picked):
+			damaged.append(picked)
+	return damaged
+
+
+func exec_heal(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if raw_args.size() < 2:
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var amount: int = int(eval_expr(raw_args[1], effect_context, scope))
+	var healed_total := 0
+	if amount > 0:
+		for unit in targets:
+			if is_instance_valid(unit):
+				unit.heal(amount)
+				healed_total += amount
+	return healed_total
+
+
+func exec_buff(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var atk_delta: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else (int(eval_expr(raw_args[1], effect_context, scope)) if raw_args.size() > 1 else 0)
+	var hp_delta: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else (int(eval_expr(raw_args[2], effect_context, scope)) if raw_args.size() > 2 else 0)
+	var mod := ModifyStatsAction.new()
+	var atk_fv := FixedValue.new()
+	atk_fv.amount = atk_delta
+	var hp_fv := FixedValue.new()
+	hp_fv.amount = hp_delta
+	mod.atk_delta = atk_fv
+	mod.hp_delta = hp_fv
+	mod.execute(effect_context, targets)
+
+
+func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if effect_context.status_system == null or raw_args.size() < 2:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var status_name: String = str(raw_args[1].get("name", ""))
+	if not GameConstants.StatusType.has(status_name):
+		return
+	var status_val: GameConstants.StatusType = GameConstants.StatusType[status_name]
+	var duration_val: int = GameConstants.EffectDuration.PERMANENT
+	if kwargs.has("duration"):
+		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
+		if GameConstants.EffectDuration.has(dur_name):
+			duration_val = GameConstants.EffectDuration[dur_name]
+	for unit in targets:
+		effect_context.status_system.apply_status(unit, status_val, duration_val, 1, effect_context)
+
+
+func exec_apply_lp_status(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if effect_context.status_system == null or raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var act := ApplyStatusAction.new()
+	act.use_lp_queue = true
+	act.advance_lp_queue = bool(eval_expr(kwargs["advance"], effect_context, scope)) if kwargs.has("advance") else true
+	if kwargs.has("duration"):
+		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
+		if GameConstants.EffectDuration.has(dur_name):
+			act.duration_mode = GameConstants.EffectDuration[dur_name]
+	act.execute(effect_context, targets)
+
+
+func exec_remove_status(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if effect_context.status_system == null or raw_args.size() < 2:
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var status_name: String = str(raw_args[1].get("name", ""))
+	if not GameConstants.StatusType.has(status_name):
+		return 0
+	var removed := 0
+	for unit in targets:
+		if effect_context.status_system.remove_status(unit, GameConstants.StatusType[status_name], effect_context):
+			removed += 1
+	return removed
+
+
+func exec_remove_all_statuses(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if effect_context.status_system == null or raw_args.is_empty():
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var removed := 0
+	for unit in targets:
+		removed += effect_context.status_system.remove_all_negative_statuses(unit, effect_context)
+	return removed
+
+
+func exec_destroy(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var destroy_act := DestroyAction.new()
+	destroy_act.execute(effect_context, targets)
+
+
+func exec_summon(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var act := SummonUnitAction.new()
+	act.token_id = str(eval_expr(raw_args[0], effect_context, scope))
+	act.token_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
+	act.token_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 1
+	act.summon_count = int(eval_expr(kwargs["count"], effect_context, scope)) if kwargs.has("count") else 1
+	act.adjacent_to_allied_emperor = bool(eval_expr(kwargs["adjacent_emperor"], effect_context, scope)) if kwargs.has("adjacent_emperor") else false
+	if act.token_id == "Mirror Familiars":
+		act.token_innate_statuses = [GameConstants.StatusType.TAUNT]
+	act.execute(effect_context, [])
+
+
+func exec_transform(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var act := TransformCardAction.new()
+	act.new_name = str(eval_expr(raw_args[1], effect_context, scope))
+	act.new_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 6
+	act.new_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 6
+	act.execute(effect_context, targets)
+
+
+func exec_duplicate(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	for unit in targets:
+		if unit.card_data != null:
+			var act := SummonUnitAction.new()
+			act.token_template = unit.card_data.clone_for_match()
+			act.summon_count = int(eval_expr(kwargs["count"], effect_context, scope)) if kwargs.has("count") else 1
+			act.execute(effect_context, [])
+
+
+func exec_force_attack(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var act := ForceAttackAction.new()
+	act.attack_self = true
+	if raw_args.size() > 1 and str(raw_args[1].get("name", "")) == "source":
+		act.attack_self = false
+	act.execute(effect_context, targets)
+
+
+func exec_refresh_actions(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var act := RefreshActionsAction.new()
+	act.refresh_move = bool(eval_expr(kwargs["move"], effect_context, scope)) if kwargs.has("move") else true
+	act.refresh_attack = bool(eval_expr(kwargs["attack"], effect_context, scope)) if kwargs.has("attack") else true
+	act.refresh_emperor_skill = bool(eval_expr(kwargs["emperor_skill"], effect_context, scope)) if kwargs.has("emperor_skill") else false
+	act.execute(effect_context, targets)
+
+
+func exec_replay(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	var act := ReplayEffectAction.new()
+	var mode_str: String = str(raw_args[0].get("name", "LAST_HERO_BATTLECRY")) if not raw_args.is_empty() else "LAST_HERO_BATTLECRY"
+	if mode_str == "EMPEROR_SKILL":
+		act.replay_mode = ReplayEffectAction.ReplayMode.EMPEROR_SKILL
+	elif mode_str == "TARGET_EFFECTS":
+		act.replay_mode = ReplayEffectAction.ReplayMode.TARGET_EFFECTS
+	else:
+		act.replay_mode = ReplayEffectAction.ReplayMode.LAST_HERO_BATTLECRY
+	var targets := to_unit_array(scope.get("selected"))
+	act.execute(effect_context, targets)
+
+
+func exec_equip_artifact(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.effect_manager == null:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var art := ArtifactData.new()
+	art.artifact_name = str(eval_expr(raw_args[1], effect_context, scope))
+	art.bonus_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
+	art.bonus_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 0
+	for unit in targets:
+		effect_context.effect_manager.equip_artifact(unit, art)
+
+
+func exec_meta_hook(fn: String, raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	var eval_args: Array = []
+	for a in raw_args:
+		eval_args.append(eval_expr(a, effect_context, scope))
+	var eval_kwargs: Dictionary = {}
+	for k in kwargs.keys():
+		eval_kwargs[k] = eval_expr(kwargs[k], effect_context, scope)
+	if effect_context.effect_manager != null and effect_context.effect_manager.has_method("record_script_hook"):
+		effect_context.effect_manager.record_script_hook(fn, eval_args, eval_kwargs, effect_context)

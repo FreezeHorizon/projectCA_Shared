@@ -16,6 +16,7 @@ var _is_resolving: bool = false
 var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
+var script_hook_log: Array = []
 
 
 func _init() -> void:
@@ -119,6 +120,16 @@ func summon_unit_on_slot(template_data: CardData, slot_node: Variant, owner_play
 		return null
 	var spawned: BaseCard = summon_handler.call(template_data, slot_node, owner_player_id)
 	return spawned
+
+
+func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effect_context: EffectContext) -> void:
+	script_hook_log.append({
+		"hook": hook_name,
+		"args": args,
+		"kwargs": kwargs,
+		"owner_player_id": effect_context.owner_player_id,
+		"source": effect_context.source_card.card_name if is_instance_valid(effect_context.source_card) else "",
+	})
 
 
 func replay_last_hero_battlecry(source_card: BaseCard, owner_player_id: int, selected_target: Variant = null) -> void:
@@ -295,10 +306,12 @@ func drain_queue() -> void:
 
 
 func execute_single_effect(card_effect: CardEffect, effect_context: EffectContext) -> void:
-	if card_effect.target_selector == null:
-		return
-	# Refresh live registered units into context before target resolution
 	effect_context.extra_units = _registered_units.duplicate()
+	if card_effect.target_selector == null:
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				action.execute(effect_context, [])
+		return
 	var targets := card_effect.target_selector.resolve_targets(effect_context)
 	if targets.is_empty():
 		return

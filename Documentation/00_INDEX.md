@@ -13,6 +13,7 @@ This `Shared/Documentation/` folder documents the full ProjectCA codebase (`proj
 5. **[05_EndToEnd_Gameplay_Loops.md](05_EndToEnd_Gameplay_Loops.md)** — Complete step-by-step call & RPC traces from boot to victory/defeat.
 6. **[06_Ideas_And_Roadmap.md](06_Ideas_And_Roadmap.md)** — Living document for architecture ideas, Phase 1 Effect System design notes, scaling plans, and backlog improvements.
 7. **[07_Effect_System.md](07_Effect_System.md)** — Phase 1 Resource-Based Effect System (`CardData`, `ArtifactData`, `@abstract` Lego bricks, `StatusSystem`, `DamageSystem`, `EffectManager`, and headless tests).
+8. **[08_Card_Script_Language.md](08_Card_Script_Language.md)** — Python/GDScript-like Card Script Language spec, compiler validation rules, and examples.
 
 ---
 

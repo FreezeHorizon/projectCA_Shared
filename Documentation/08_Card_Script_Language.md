@@ -1,0 +1,107 @@
+# 08 — Card Script Language Specification
+
+Python/GDScript-like DSL for ProjectCA card abilities. Compiles strictly into `CardData` / `CardEffect` Resources (`Shared/Effects/`) with line-accurate error reporting, and decompiles back to readable text.
+
+---
+
+## 1. Structure of a Card Script
+
+A card script consists of an optional `innate:` block and one or more **event blocks** (`on_<event>(<scope>):`):
+
+```python
+innate:
+    keywords = [TAUNT, NEGATIVE_EFFECT_IMMUNE]
+    move_range = 2
+    can_retaliate = false
+
+on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP)
+    if allied_emperor.is_injured:
+        damage(target, 2)
+    else:
+        damage(target, 1)
+```
+
+- **Indentation:** 4 spaces (or consistent spaces/tabs) defines blocks.
+- **Comments:** `# ...` or `// ...` until end of line.
+- **No semicolons required.**
+
+---
+
+## 2. `innate:` Block
+
+Supported properties:
+- `keywords = [TAUNT, SACRED_SHIELD, INVISIBILITY, UNTARGETABLE, IGNORE_RETALIATION, DAMAGE_IMMUNITY, NEGATIVE_EFFECT_IMMUNE]`
+- `move_range = <int>`
+- `attack_range = <int>`
+- `can_retaliate = true | false`
+- `attacks_per_turn = <int>`
+
+---
+
+## 3. Event Headers (Triggers & Scopes)
+
+| Header | Maps to `EffectTrigger` | Meaning |
+| :--- | :--- | :--- |
+| `on_enter(self):` | `ON_ENTER` | Battlecry (placed face-up from hand) |
+| `on_flip_up(self):` | `ON_FLIP_UP` | Face-up entry (placed face-up OR owner flips face-up) |
+| `on_death(self):` | `ON_DEATH` | Deathrattle |
+| `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
+| `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage |
+| `on_activate():` | `ON_ACTIVATE` | Spell activation |
+| `on_player_skill():` | `PLAYER_ACTIVATION` | Emperor skill button |
+| `on_turn_start(ally_turn):` | `ON_START_TURN` | Start of owner's turn |
+| `on_turn_end(ally_turn):` | `ON_END_TURN` | End of owner's turn |
+| `on_equip(self):` | `ON_EQUIP` | When Artifact is equipped |
+| `on_status_applied(self):` | `ON_STATUS_APPLIED` | When this unit gains a status |
+| `on_status_lost(self):` | `ON_STATUS_LOST` | When this unit loses a status |
+| `on_status_lost(ALLY, HERO):` | `ON_STATUS_LOST` *(global)* | When an allied Hero loses a status |
+| `on_ally_excess_damage(name="Demon"):` | `ON_ATTACK` *(global)* | When an allied matching unit deals excess damage |
+
+---
+
+## 4. Board Queries & Filters
+
+- `select_one(<filters>)` — Player selects 1 matching unit.
+- `select_n(<count>, <filters>)` — Player selects up to N matching units.
+- `random_one(<filters>)` — Picks 1 random matching unit.
+- `random_n(<count>, <filters>)` — Picks up to N random matching units.
+- `all(<filters>)` — All matching units on the board.
+- `around(1, <filters>)` — All matching units within 1 tile (including diagonals).
+- `adjacent(<filters>)` — All matching orthogonally adjacent units.
+- `exists(<filters>)` — Returns `true` if at least 1 matching unit exists.
+- `count(<filters>)` — Returns the integer count of matching units.
+
+### Filter Tags & Keyword Arguments
+- **Team:** `ALLY`, `ENEMY`, `ANY` *(default `ANY`)*
+- **Type:** `HERO`, `EMPEROR`, `PLOY`, `UNIT` *(default `ANY_UNIT`)*
+- **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_STATUS`, `NO_STATUS` *(omitting `FACE_UP`/`FACE_DOWN` matches both)*
+- **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, or `exclude(self, EMPEROR)`
+- **Name Match:** `name="Demon"`
+- **Condition Filter:** `where=(atk <= 2)` or `where=(ap_cost <= 3 and hp <= 5)`
+
+---
+
+## 5. Control Flow & Actions
+
+- **Variables:** `target = select_one(...)`, `removed = remove_all_statuses(...)`
+- **Conditionals:** `if <expr>:` / `else:` (supports `and`, `or`, `not`, `==`, `!=`, `<`, `<=`, `>`, `>=`)
+- **Loops:** `for item in <query>:`, `repeat(<count>):`, `while <expr>:`
+- **Actions:**
+  - `damage(target, amount)` / `split_damage(targets, total_amount)`
+  - `heal(target, amount)`
+  - `buff(target, atk=1, hp=1)` / `buff(target, 1, 1)`
+  - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN)`
+  - `apply_lp_status(target, advance=true)`
+  - `remove_status(target, STATUS)` / `remove_all_statuses(target)`
+  - `destroy(target)`
+  - `summon(card_name, count=1, adjacent_emperor=false)`
+  - `transform(target, card_name, atk=6, hp=6)`
+  - `duplicate(target, around_target=true)`
+  - `force_attack(target, self|source)`
+  - `refresh_actions(target, move=true, attack=true, emperor_skill=false)`
+  - `replay(LAST_HERO_BATTLECRY | EMPEROR_SKILL)`
+  - `equip_artifact(target, name, atk=0, hp=0)`
+  - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
+  - `reduce_next_spell_cost(player, amount)`
+  - `custom("script_hook_name")` — Calls a registered custom GDScript handler for one-of-a-kind SSR cards.

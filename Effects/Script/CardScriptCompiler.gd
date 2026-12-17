@@ -1,0 +1,689 @@
+class_name CardScriptCompiler
+extends RefCounted
+
+## Strict Python-like Card Script tokenizer, parser, and validator.
+## Compiles card scripts into CardEffect / ScriptedEffectAction / CardData properties.
+
+class CompileResult:
+	extends RefCounted
+	var success: bool = false
+	var errors: Array[String] = []
+	var innate_statuses: Array[GameConstants.StatusType] = []
+	var has_move_range: bool = false
+	var move_range: int = 1
+	var has_attack_range: bool = false
+	var attack_range: int = 1
+	var has_can_retaliate: bool = false
+	var can_retaliate: bool = true
+	var effects: Array[CardEffect] = []
+
+
+const EVENT_MAP := {
+	"on_enter": GameConstants.EffectTrigger.ON_ENTER,
+	"on_flip_up": GameConstants.EffectTrigger.ON_FLIP_UP,
+	"on_death": GameConstants.EffectTrigger.ON_DEATH,
+	"on_attack": GameConstants.EffectTrigger.ON_ATTACK,
+	"on_damaged": GameConstants.EffectTrigger.ON_DAMAGED,
+	"on_activate": GameConstants.EffectTrigger.ON_ACTIVATE,
+	"on_player_skill": GameConstants.EffectTrigger.PLAYER_ACTIVATION,
+	"on_turn_start": GameConstants.EffectTrigger.ON_START_TURN,
+	"on_turn_end": GameConstants.EffectTrigger.ON_END_TURN,
+	"on_equip": GameConstants.EffectTrigger.ON_EQUIP,
+	"on_status_applied": GameConstants.EffectTrigger.ON_STATUS_APPLIED,
+	"on_status_lost": GameConstants.EffectTrigger.ON_STATUS_LOST,
+	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ATTACK,
+}
+
+const KNOWN_FUNCTIONS := {
+	"select_one": 1,
+	"select_n": 2,
+	"random_one": 1,
+	"random_n": 2,
+	"all": 1,
+	"around": 2,
+	"adjacent": 1,
+	"exists": 1,
+	"count": 1,
+	"exclude": 1,
+	"min": 2,
+	"max": 2,
+	"damage": 2,
+	"split_damage": 2,
+	"heal": 2,
+	"buff": 1,
+	"apply_status": 2,
+	"apply_lp_status": 1,
+	"remove_status": 2,
+	"remove_all_statuses": 1,
+	"destroy": 1,
+	"summon": 1,
+	"transform": 2,
+	"duplicate": 1,
+	"force_attack": 1,
+	"refresh_actions": 1,
+	"replay": 0,
+	"equip_artifact": 2,
+	"draw": 1,
+	"add_to_hand": 1,
+	"add_to_deck": 1,
+	"summon_from_deck": 1,
+	"reduce_next_spell_cost": 2,
+	"custom": 1,
+}
+
+const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "and", "or", "not", "true", "false"]
+
+var tokens: Array = []
+var cursor: int = 0
+var errors: Array[String] = []
+
+
+func compile(source_text: String) -> CompileResult:
+	var result := CompileResult.new()
+	tokens.clear()
+	cursor = 0
+	errors.clear()
+
+	tokenize(source_text)
+	if not errors.is_empty():
+		result.errors = errors.duplicate()
+		return result
+
+	while not is_at_end():
+		skip_newlines()
+		if is_at_end():
+			break
+		parse_top_level_block(result, source_text)
+
+	result.errors = errors.duplicate()
+	result.success = errors.is_empty()
+	return result
+
+
+func compile_into_card(source_text: String, card_data: CardData) -> CompileResult:
+	var result := compile(source_text)
+	if not result.success or card_data == null:
+		return result
+	card_data.innate_statuses = result.innate_statuses.duplicate()
+	if result.has_move_range:
+		card_data.move_range = result.move_range
+	if result.has_attack_range:
+		card_data.attack_range = result.attack_range
+	if result.has_can_retaliate:
+		card_data.can_retaliate = result.can_retaliate
+	card_data.effects = result.effects.duplicate()
+	return result
+
+
+# ==================== TOKENIZER ====================
+
+func tokenize(source_text: String) -> void:
+	var lines := source_text.replace("\r\n", "\n").split("\n")
+	var indent_stack: Array[int] = [0]
+
+	for line_idx in range(lines.size()):
+		var line_num := line_idx + 1
+		var raw_line: String = lines[line_idx]
+		var stripped := raw_line.strip_edges()
+		if stripped.is_empty() or stripped.begins_with("#") or stripped.begins_with("//"):
+			continue
+
+		var indent := 0
+		for ch_idx in range(raw_line.length()):
+			var ch := raw_line[ch_idx]
+			if ch == " ":
+				indent += 1
+			elif ch == "\t":
+				indent += 4
+			else:
+				break
+
+		if indent > indent_stack.back():
+			indent_stack.append(indent)
+			tokens.append({"type": "INDENT", "value": "", "line": line_num})
+		elif indent < indent_stack.back():
+			while indent_stack.size() > 1 and indent < indent_stack.back():
+				indent_stack.pop_back()
+				tokens.append({"type": "DEDENT", "value": "", "line": line_num})
+			if indent != indent_stack.back():
+				add_error(line_num, "Inconsistent indentation.")
+				return
+
+		tokenize_line(raw_line.substr(indent), line_num)
+		tokens.append({"type": "NEWLINE", "value": "\n", "line": line_num})
+
+	while indent_stack.size() > 1:
+		indent_stack.pop_back()
+		tokens.append({"type": "DEDENT", "value": "", "line": lines.size()})
+
+
+func tokenize_line(text: String, line_num: int) -> void:
+	var i := 0
+	var length := text.length()
+	while i < length:
+		var ch := text[i]
+		if ch == " " or ch == "\t":
+			i += 1
+			continue
+		if ch == "#" or (ch == "/" and i + 1 < length and text[i + 1] == "/"):
+			break
+		if ch == "\"":
+			i += 1
+			var str_val := ""
+			var closed := false
+			while i < length:
+				if text[i] == "\"":
+					closed = true
+					i += 1
+					break
+				str_val += text[i]
+				i += 1
+			if not closed:
+				add_error(line_num, "Unterminated string literal.")
+				return
+			tokens.append({"type": "STRING", "value": str_val, "line": line_num})
+			continue
+		if is_digit_char(ch):
+			var num_str := ""
+			while i < length and is_digit_char(text[i]):
+				num_str += text[i]
+				i += 1
+			tokens.append({"type": "NUMBER", "value": int(num_str), "line": line_num})
+			continue
+		if is_alpha_char(ch):
+			var ident := ""
+			while i < length and (is_alpha_char(text[i]) or is_digit_char(text[i])):
+				ident += text[i]
+				i += 1
+			var tok_type := "KEYWORD" if KEYWORDS.has(ident) else "IDENT"
+			tokens.append({"type": tok_type, "value": ident, "line": line_num})
+			continue
+
+		if i + 1 < length:
+			var two := text.substr(i, 2)
+			if two in ["==", "!=", "<=", ">="]:
+				tokens.append({"type": "OP", "value": two, "line": line_num})
+				i += 2
+				continue
+
+		if ch in ["+", "-", "*", "/", "<", ">", "="]:
+			tokens.append({"type": "OP", "value": ch, "line": line_num})
+			i += 1
+			continue
+		if ch in ["(", ")", "[", "]", ":", ",", "."]:
+			tokens.append({"type": ch, "value": ch, "line": line_num})
+			i += 1
+			continue
+
+		add_error(line_num, "Unexpected character '%s'." % ch)
+		return
+
+
+# ==================== PARSER ====================
+
+func parse_top_level_block(result: CompileResult, source_text: String) -> void:
+	var tok := peek()
+	if tok.get("type") != "IDENT":
+		add_error(tok.get("line", 1), "Expected 'innate:' or an event block like 'on_enter(self):'.")
+		advance()
+		return
+
+	var header_name: String = str(tok.get("value", ""))
+	var line_num: int = int(tok.get("line", 1))
+	advance()
+
+	if header_name == "innate":
+		if not consume(":"):
+			add_error(line_num, "Expected ':' after 'innate'.")
+			return
+		expect_newline_and_indent(line_num)
+		parse_innate_block(result)
+		return
+
+	if not EVENT_MAP.has(header_name):
+		add_error(line_num, "Unknown event header '%s'." % header_name)
+		skip_to_next_top_level()
+		return
+
+	if not consume("("):
+		add_error(line_num, "Expected '(' after event '%s'." % header_name)
+		return
+	var header_args: Array = []
+	while not is_at_end() and peek().get("type") != ")":
+		var arg_tok := peek()
+		header_args.append(arg_tok)
+		advance()
+		if peek().get("type") == ",":
+			advance()
+	if not consume(")"):
+		add_error(line_num, "Expected ')' after event arguments.")
+		return
+	if not consume(":"):
+		add_error(line_num, "Expected ':' after event header '%s(...)'." % header_name)
+		return
+
+	expect_newline_and_indent(line_num)
+	var body: Array = parse_block()
+
+	var card_effect := CardEffect.new()
+	card_effect.effect_name = header_name
+	card_effect.trigger = EVENT_MAP[header_name]
+	var detected_selector := find_first_player_selector(body)
+	card_effect.target_selector = detected_selector
+	var script_action := ScriptedEffectAction.new()
+	script_action.statements = body
+	script_action.source_script = source_text
+	card_effect.actions.append(script_action)
+	result.effects.append(card_effect)
+
+
+func parse_innate_block(result: CompileResult) -> void:
+	while not is_at_end():
+		skip_newlines()
+		if is_at_end() or peek().get("type") == "DEDENT":
+			if peek().get("type") == "DEDENT":
+				advance()
+			return
+		var key_tok := peek()
+		var line_num: int = int(key_tok.get("line", 1))
+		if key_tok.get("type") != "IDENT":
+			add_error(line_num, "Expected property name inside 'innate:' block.")
+			advance()
+			continue
+		var prop_name: String = str(key_tok.get("value", ""))
+		advance()
+		if not consume_op("="):
+			add_error(line_num, "Expected '=' after '%s' in 'innate:'." % prop_name)
+			skip_line()
+			continue
+		var val_expr: Variant = parse_expr()
+		skip_newlines()
+		match prop_name:
+			"keywords":
+				if val_expr is Dictionary and val_expr.get("kind") == "list":
+					for item in val_expr.get("items", []):
+						var kw_name: String = str(item.get("name", ""))
+						if GameConstants.StatusType.has(kw_name):
+							result.innate_statuses.append(GameConstants.StatusType[kw_name])
+						else:
+							add_error(line_num, "Unknown keyword status '%s'." % kw_name)
+				else:
+					add_error(line_num, "'keywords' must be a list like [TAUNT, SACRED_SHIELD].")
+			"move_range":
+				result.has_move_range = true
+				result.move_range = int(val_expr.get("value", 1))
+			"attack_range":
+				result.has_attack_range = true
+				result.attack_range = int(val_expr.get("value", 1))
+			"can_retaliate":
+				result.has_can_retaliate = true
+				result.can_retaliate = bool(val_expr.get("value", true))
+			"attacks_per_turn":
+				pass
+			_:
+				add_error(line_num, "Unknown innate property '%s'." % prop_name)
+
+
+func parse_block() -> Array:
+	var stmts: Array = []
+	while not is_at_end():
+		skip_newlines()
+		if is_at_end():
+			break
+		if peek().get("type") == "DEDENT":
+			advance()
+			break
+		var stmt: Variant = parse_statement()
+		if stmt != null:
+			stmts.append(stmt)
+	return stmts
+
+
+func parse_statement() -> Variant:
+	var tok := peek()
+	var line_num: int = int(tok.get("line", 1))
+
+	if tok.get("type") == "KEYWORD":
+		var kw: String = str(tok.get("value", ""))
+		if kw == "if":
+			advance()
+			var cond_expr: Variant = parse_expr()
+			if not consume(":"):
+				add_error(line_num, "Expected ':' after 'if' condition.")
+				return null
+			expect_newline_and_indent(line_num)
+			var then_body: Array = parse_block()
+			var else_body: Array = []
+			skip_newlines()
+			if not is_at_end() and peek().get("type") == "KEYWORD" and peek().get("value") == "else":
+				var else_line: int = int(peek().get("line", line_num))
+				advance()
+				if not consume(":"):
+					add_error(else_line, "Expected ':' after 'else'.")
+					return null
+				expect_newline_and_indent(else_line)
+				else_body = parse_block()
+			return {"kind": "if", "cond": cond_expr, "then": then_body, "else": else_body}
+
+		if kw == "for":
+			advance()
+			var iter_tok := peek()
+			if iter_tok.get("type") != "IDENT":
+				add_error(line_num, "Expected loop variable name after 'for'.")
+				return null
+			var iter_name: String = str(iter_tok.get("value", ""))
+			advance()
+			if not (peek().get("type") == "KEYWORD" and peek().get("value") == "in"):
+				add_error(line_num, "Expected 'in' after loop variable '%s'." % iter_name)
+				return null
+			advance()
+			var iter_expr: Variant = parse_expr()
+			if not consume(":"):
+				add_error(line_num, "Expected ':' after 'for ... in ...'.")
+				return null
+			expect_newline_and_indent(line_num)
+			return {"kind": "for", "var": iter_name, "iter": iter_expr, "body": parse_block()}
+
+		if kw == "repeat":
+			advance()
+			if not consume("("):
+				add_error(line_num, "Expected '(' after 'repeat'.")
+				return null
+			var count_expr: Variant = parse_expr()
+			if not consume(")"):
+				add_error(line_num, "Expected ')' after 'repeat' count.")
+				return null
+			if not consume(":"):
+				add_error(line_num, "Expected ':' after 'repeat(...)'.")
+				return null
+			expect_newline_and_indent(line_num)
+			return {"kind": "repeat", "count": count_expr, "body": parse_block()}
+
+		if kw == "while":
+			advance()
+			var while_cond: Variant = parse_expr()
+			if not consume(":"):
+				add_error(line_num, "Expected ':' after 'while' condition.")
+				return null
+			expect_newline_and_indent(line_num)
+			return {"kind": "while", "cond": while_cond, "body": parse_block()}
+
+	if tok.get("type") == "IDENT" and peek_ahead(1).get("type") == "OP" and peek_ahead(1).get("value") == "=":
+		var var_name: String = str(tok.get("value", ""))
+		advance()
+		advance()
+		var rhs: Variant = parse_expr()
+		skip_newlines()
+		return {"kind": "assign", "name": var_name, "expr": rhs}
+
+	var expr: Variant = parse_expr()
+	skip_newlines()
+	return {"kind": "call", "expr": expr}
+
+
+# ==================== EXPRESSIONS ====================
+
+func parse_expr() -> Variant:
+	return parse_or()
+
+
+func parse_or() -> Variant:
+	var left: Variant = parse_and()
+	while not is_at_end() and peek().get("type") == "KEYWORD" and peek().get("value") == "or":
+		advance()
+		var right: Variant = parse_and()
+		left = {"kind": "binary", "op": "or", "left": left, "right": right}
+	return left
+
+
+func parse_and() -> Variant:
+	var left: Variant = parse_not()
+	while not is_at_end() and peek().get("type") == "KEYWORD" and peek().get("value") == "and":
+		advance()
+		var right: Variant = parse_not()
+		left = {"kind": "binary", "op": "and", "left": left, "right": right}
+	return left
+
+
+func parse_not() -> Variant:
+	if not is_at_end() and peek().get("type") == "KEYWORD" and peek().get("value") == "not":
+		advance()
+		return {"kind": "unary", "op": "not", "operand": parse_not()}
+	return parse_comparison()
+
+
+func parse_comparison() -> Variant:
+	var left: Variant = parse_add_sub()
+	if not is_at_end() and peek().get("type") == "OP" and peek().get("value") in ["==", "!=", "<", "<=", ">", ">="]:
+		var op: String = str(peek().get("value", ""))
+		advance()
+		var right: Variant = parse_add_sub()
+		return {"kind": "binary", "op": op, "left": left, "right": right}
+	return left
+
+
+func parse_add_sub() -> Variant:
+	var left: Variant = parse_mul_div()
+	while not is_at_end() and peek().get("type") == "OP" and peek().get("value") in ["+", "-"]:
+		var op: String = str(peek().get("value", ""))
+		advance()
+		var right: Variant = parse_mul_div()
+		left = {"kind": "binary", "op": op, "left": left, "right": right}
+	return left
+
+
+func parse_mul_div() -> Variant:
+	var left: Variant = parse_unary()
+	while not is_at_end() and peek().get("type") == "OP" and peek().get("value") in ["*", "/"]:
+		var op: String = str(peek().get("value", ""))
+		advance()
+		var right: Variant = parse_unary()
+		left = {"kind": "binary", "op": op, "left": left, "right": right}
+	return left
+
+
+func parse_unary() -> Variant:
+	if not is_at_end() and peek().get("type") == "OP" and peek().get("value") == "-":
+		advance()
+		return {"kind": "unary", "op": "-", "operand": parse_unary()}
+	return parse_postfix()
+
+
+func parse_postfix() -> Variant:
+	var node: Variant = parse_primary()
+	while not is_at_end():
+		if peek().get("type") == ".":
+			advance()
+			var prop_tok := peek()
+			if prop_tok.get("type") != "IDENT":
+				add_error(prop_tok.get("line", 1), "Expected property name after '.'.")
+				return node
+			advance()
+			node = {"kind": "member", "object": node, "property": str(prop_tok.get("value", ""))}
+		else:
+			break
+	return node
+
+
+func parse_primary() -> Variant:
+	var tok := peek()
+	var t_type: String = str(tok.get("type", ""))
+	var line_num: int = int(tok.get("line", 1))
+
+	if t_type == "NUMBER" or t_type == "STRING":
+		advance()
+		return {"kind": "literal", "value": tok.get("value")}
+
+	if t_type == "KEYWORD" and (tok.get("value") == "true" or tok.get("value") == "false"):
+		advance()
+		return {"kind": "literal", "value": tok.get("value") == "true"}
+
+	if t_type == "[":
+		advance()
+		var items: Array = []
+		while not is_at_end() and peek().get("type") != "]":
+			items.append(parse_expr())
+			if peek().get("type") == ",":
+				advance()
+		if not consume("]"):
+			add_error(line_num, "Expected ']' to close list.")
+		return {"kind": "list", "items": items}
+
+	if t_type == "(":
+		advance()
+		var inner: Variant = parse_expr()
+		if not consume(")"):
+			add_error(line_num, "Expected ')'.")
+		return inner
+
+	if t_type == "IDENT":
+		var name_str: String = str(tok.get("value", ""))
+		advance()
+		if not is_at_end() and peek().get("type") == "(":
+			return parse_call(name_str, line_num)
+		return {"kind": "ident", "name": name_str}
+
+	add_error(line_num, "Unexpected token '%s'." % str(tok.get("value", t_type)))
+	advance()
+	return {"kind": "literal", "value": null}
+
+
+func parse_call(fn_name: String, line_num: int) -> Dictionary:
+	if not KNOWN_FUNCTIONS.has(fn_name):
+		add_error(line_num, "Unknown function '%s()'." % fn_name)
+	advance() # '('
+	var args: Array = []
+	var kwargs: Dictionary = {}
+	while not is_at_end() and peek().get("type") != ")":
+		if peek().get("type") == "IDENT" and peek_ahead(1).get("type") == "OP" and peek_ahead(1).get("value") == "=":
+			var kw_name: String = str(peek().get("value", ""))
+			advance()
+			advance()
+			kwargs[kw_name] = parse_expr()
+		else:
+			args.append(parse_expr())
+		if peek().get("type") == ",":
+			advance()
+	if not consume(")"):
+		add_error(line_num, "Expected ')' after arguments to '%s()'." % fn_name)
+
+	if KNOWN_FUNCTIONS.has(fn_name):
+		var min_args: int = int(KNOWN_FUNCTIONS[fn_name])
+		if args.size() < min_args and kwargs.is_empty():
+			add_error(line_num, "Function '%s()' expects at least %d argument(s)." % [fn_name, min_args])
+
+	if fn_name == "apply_status" or fn_name == "remove_status":
+		if args.size() >= 2 and args[1] is Dictionary and args[1].get("kind") == "ident":
+			var st_name: String = str(args[1].get("name", ""))
+			if not GameConstants.StatusType.has(st_name):
+				add_error(line_num, "Unknown StatusType '%s'." % st_name)
+
+	return {"kind": "call", "name": fn_name, "args": args, "kwargs": kwargs}
+
+
+func find_first_player_selector(body: Array) -> TargetSelector:
+	for stmt in body:
+		if not (stmt is Dictionary):
+			continue
+		var expr: Variant = stmt.get("expr", null)
+		if expr is Dictionary and expr.get("kind") == "call":
+			var fn: String = str(expr.get("name", ""))
+			if fn == "select_one" or fn == "select_n":
+				var sel := BoardTargetSelector.new()
+				sel.selection_mode = GameConstants.TargetSelection.SELECTED
+				var raw_args: Array = expr.get("args", [])
+				var tag_start := 0
+				if fn == "select_n" and not raw_args.is_empty():
+					sel.target_count = int(raw_args[0].get("value", 1))
+					tag_start = 1
+				for idx in range(tag_start, raw_args.size()):
+					var arg: Variant = raw_args[idx]
+					if arg is Dictionary and arg.get("kind") == "ident":
+						match str(arg.get("name", "")):
+							"ALLY": sel.team = GameConstants.TargetTeam.ALLY
+							"ENEMY": sel.team = GameConstants.TargetTeam.ENEMY
+							"HERO": sel.target_type = GameConstants.TargetType.HERO
+							"EMPEROR": sel.target_type = GameConstants.TargetType.EMPEROR
+							"PLOY": sel.target_type = GameConstants.TargetType.PLOY
+							"FACE_UP": sel.state_filter = GameConstants.TargetState.FACE_UP
+							"FACE_DOWN": sel.state_filter = GameConstants.TargetState.FACE_DOWN
+							"INJURED": sel.state_filter = GameConstants.TargetState.INJURED
+				return sel
+	return null
+
+
+# ==================== HELPERS ====================
+
+func peek() -> Dictionary:
+	if cursor >= tokens.size():
+		return {"type": "EOF", "value": "", "line": 0}
+	return tokens[cursor]
+
+
+func peek_ahead(offset: int) -> Dictionary:
+	var idx := cursor + offset
+	if idx >= tokens.size():
+		return {"type": "EOF", "value": "", "line": 0}
+	return tokens[idx]
+
+
+func advance() -> Dictionary:
+	var tok := peek()
+	cursor += 1
+	return tok
+
+
+func is_at_end() -> bool:
+	return cursor >= tokens.size()
+
+
+func consume(tok_type: String) -> bool:
+	if not is_at_end() and peek().get("type") == tok_type:
+		advance()
+		return true
+	return false
+
+
+func consume_op(op_val: String) -> bool:
+	if not is_at_end() and peek().get("type") == "OP" and peek().get("value") == op_val:
+		advance()
+		return true
+	return false
+
+
+func skip_newlines() -> void:
+	while not is_at_end() and peek().get("type") == "NEWLINE":
+		advance()
+
+
+func skip_line() -> void:
+	while not is_at_end() and peek().get("type") != "NEWLINE":
+		advance()
+	skip_newlines()
+
+
+func skip_to_next_top_level() -> void:
+	while not is_at_end():
+		var t: String = str(peek().get("type", ""))
+		if t == "DEDENT":
+			advance()
+			return
+		advance()
+
+
+func expect_newline_and_indent(line_num: int) -> void:
+	skip_newlines()
+	if not consume("INDENT"):
+		add_error(line_num, "Expected indented block after ':'.")
+
+
+func add_error(line_num: int, message: String) -> void:
+	errors.append("Line %d: %s" % [line_num, message])
+
+
+func is_digit_char(ch: String) -> bool:
+	return ch >= "0" and ch <= "9"
+
+
+func is_alpha_char(ch: String) -> bool:
+	return (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or ch == "_"
