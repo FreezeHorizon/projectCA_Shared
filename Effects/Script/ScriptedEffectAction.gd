@@ -59,6 +59,23 @@ func execute_block(block: Array, effect_context: EffectContext, scope: Dictionar
 				while guard < 32 and to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope)):
 					guard += 1
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
+			"delayed":
+				if effect_context != null and effect_context.effect_manager != null:
+					var event_name: String = str(stmt_dict.get("event", "turn_start"))
+					var turns_delay: int = int(stmt_dict.get("turns", 1))
+					var turn_target: String = str(stmt_dict.get("turn_target", "ally"))
+					var target_player_id: int = effect_context.owner_player_id
+					if turn_target == "enemy":
+						target_player_id = 3 - effect_context.owner_player_id
+					var delayed_body: Array = stmt_dict.get("body", [])
+					effect_context.effect_manager.schedule_delayed_effect(
+						event_name,
+						target_player_id,
+						turns_delay,
+						delayed_body,
+						effect_context,
+						scope
+					)
 			"call":
 				eval_expr(stmt_dict.get("expr"), effect_context, scope)
 
@@ -417,6 +434,30 @@ func exec_buff(raw_args: Array, kwargs: Dictionary, effect_context: EffectContex
 	mod.atk_delta = atk_fv
 	mod.hp_delta = hp_fv
 	mod.execute(effect_context, targets)
+	if kwargs.has("duration") and effect_context != null and effect_context.effect_manager != null:
+		var dur_node: Variant = kwargs["duration"]
+		var dur_mode: int = GameConstants.EffectDuration.PERMANENT
+		if dur_node is Dictionary and dur_node.get("type") == "ident":
+			var dur_name: String = str(dur_node.get("name", ""))
+			match dur_name:
+				"UNTIL_END_OF_TURN":
+					dur_mode = GameConstants.EffectDuration.UNTIL_END_OF_TURN
+				"UNTIL_NEXT_TURN":
+					dur_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
+				"PERMANENT":
+					dur_mode = GameConstants.EffectDuration.PERMANENT
+		else:
+			dur_mode = int(eval_expr(dur_node, effect_context, scope))
+		if dur_mode != GameConstants.EffectDuration.PERMANENT:
+			for unit in targets:
+				if is_instance_valid(unit):
+					effect_context.effect_manager.register_temporary_stat_buff(
+						unit,
+						effect_context.owner_player_id,
+						atk_delta,
+						hp_delta,
+						dur_mode
+					)
 
 
 func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:

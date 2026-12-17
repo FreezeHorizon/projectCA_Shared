@@ -102,6 +102,7 @@ func run_all() -> void:
 	run_test("taunt_retaliation_and_artifact_replace", test_taunt_retaliation_and_artifact_replace)
 	run_test("multi_target_selector_count", test_multi_target_selector_count)
 	run_test("summon_transform_force_attack_refresh_and_replay", test_summon_transform_force_attack_refresh_and_replay)
+	run_test("delayed_turn_triggers_and_buff_durations", test_delayed_turn_triggers_and_buff_durations)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -841,3 +842,76 @@ func test_summon_transform_force_attack_refresh_and_replay() -> void:
 	var cleanup_list: Array = [emperor, ally_hero, enemy_hero, pinger_unit]
 	cleanup_list.append_array(spawned_units)
 	cleanup_units(cleanup_list)
+
+
+func test_delayed_turn_triggers_and_buff_durations() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var player1_emperor := MockCard.new("EmpLP", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var player2_emperor := MockCard.new("EmpEnemy", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var ally_hero := MockCard.new("HeroA", true, 2, 5)
+	test_board.place(player1_emperor, 0, 0)
+	test_board.place(player2_emperor, 3, 3)
+	test_board.place(ally_hero, 1, 0)
+	effect_manager.register_unit(player1_emperor)
+	effect_manager.register_unit(player2_emperor)
+	effect_manager.register_unit(ally_hero)
+
+	var script_source := """
+on_activate():
+    target = select_one(EMPEROR)
+    damage(target, 5)
+    buff(ally_hero, atk=4, hp=0, duration=UNTIL_END_OF_TURN)
+    on_next_turn_start(ally_turn):
+        heal(target, 10)
+    on_this_turn_end():
+        heal(ally_hero, 1)
+"""
+	var spell_data := CardData.new()
+	spell_data.id = "DelayedTestSpell"
+	spell_data.card_type = GameConstants.CardType.SPELL
+	var compiler := CardScriptCompiler.new()
+	var compile_result := compiler.compile_into_card(script_source, spell_data)
+	assert_true(compile_result.success, "Delayed trigger script should compile without errors: %s" % str(compile_result.errors))
+
+	var script_action: ScriptedEffectAction = spell_data.effects[0].actions[0]
+
+	var spell_card := MockCard.new("DelayedTestSpell", true, 0, 0, GameConstants.CardType.SPELL)
+	spell_card.initialize_from_card_data(spell_data)
+	var spell_context := effect_manager.build_context(spell_card, GameConstants.EffectTrigger.ON_ACTIVATE, player1_emperor)
+	var extra_scope: Dictionary = {"ally_hero": ally_hero}
+	script_action.execute_block(script_action.statements, spell_context, extra_scope)
+
+	assert_true(player1_emperor.current_health == 15, "Immediate damage should reduce Emperor HP 20 -> 15")
+	assert_true(ally_hero.current_attack == 6, "UNTIL_END_OF_TURN buff should raise ATK 2 -> 6")
+
+	# End of P1 turn: UNTIL_END_OF_TURN buff expires (6 -> 2), on_this_turn_end fires (ally_hero 5 -> 6, clamped or +1),
+	# and on_next_turn_start(ally_turn) must NOT fire yet.
+	ally_hero.current_health = 4
+	effect_manager.on_turn_end(1)
+	assert_true(ally_hero.current_attack == 2, "UNTIL_END_OF_TURN buff should revert at P1 turn end (6 -> 2)")
+	assert_true(ally_hero.current_health == 5, "on_this_turn_end should heal ally_hero 4 -> 5")
+	assert_true(player1_emperor.current_health == 15, "on_next_turn_start(ally_turn) must not fire on P1 turn end")
+
+	# P2 turn start & end: P1's on_next_turn_start must NOT fire on P2's turn
+	effect_manager.on_turn_start(2)
+	assert_true(player1_emperor.current_health == 15, "on_next_turn_start(ally_turn) must not fire on P2 turn start")
+	effect_manager.on_turn_end(2)
+
+	# P1 next turn start: delayed heal(target, 10) fires once (15 -> 20 capped)
+	effect_manager.on_turn_start(1)
+	assert_true(player1_emperor.current_health == 20, "on_next_turn_start(ally_turn) should heal Emperor 15 -> 20 on P1 next turn")
+
+	# P1 subsequent turn start: one-shot delayed trigger must NOT fire a second time
+	player1_emperor.current_health = 10
+	effect_manager.on_turn_end(1)
+	effect_manager.on_turn_start(2)
+	effect_manager.on_turn_end(2)
+	effect_manager.on_turn_start(1)
+	assert_true(player1_emperor.current_health == 10, "on_next_turn_start must be one-shot and not re-fire on later turns")
+
+	test_board.cleanup()
+	cleanup_units([player1_emperor, player2_emperor, ally_hero, spell_card])

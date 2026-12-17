@@ -17,6 +17,8 @@ var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
 var script_hook_log: Array = []
+var _delayed_turn_effects: Array = []
+var _temporary_stat_buffs: Array = []
 
 
 func _init() -> void:
@@ -227,6 +229,8 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 
 func on_turn_start(player_id: int) -> void:
 	status_system.tick_turn_start(player_id)
+	expire_temporary_stat_buffs("turn_start", player_id)
+	process_delayed_turn_effects("turn_start", player_id)
 	for unit in _registered_units.duplicate():
 		if is_instance_valid(unit) and unit.get_owner_player_id() == player_id:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_START_TURN)
@@ -236,7 +240,78 @@ func on_turn_end(player_id: int) -> void:
 	for unit in _registered_units.duplicate():
 		if is_instance_valid(unit) and unit.get_owner_player_id() == player_id:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_END_TURN)
+	process_delayed_turn_effects("turn_end", player_id)
+	expire_temporary_stat_buffs("turn_end", player_id)
 	status_system.tick_turn_end(player_id)
+
+
+func schedule_delayed_effect(
+	trigger_event: String,
+	owner_player_id: int,
+	turns_delay: int,
+	statements: Array,
+	effect_context: EffectContext,
+	scope: Dictionary
+) -> void:
+	_delayed_turn_effects.append({
+		"trigger_event": trigger_event,
+		"owner_player_id": owner_player_id,
+		"turns_remaining": maxi(0, turns_delay),
+		"statements": statements.duplicate(true),
+		"effect_context": effect_context,
+		"scope": scope.duplicate(),
+	})
+
+
+func process_delayed_turn_effects(trigger_event: String, player_id: int) -> void:
+	var remaining: Array = []
+	var to_fire: Array = []
+	for entry in _delayed_turn_effects:
+		if entry["trigger_event"] == trigger_event and entry["owner_player_id"] == player_id:
+			entry["turns_remaining"] = int(entry["turns_remaining"]) - 1
+			if int(entry["turns_remaining"]) <= 0:
+				to_fire.append(entry)
+			else:
+				remaining.append(entry)
+		else:
+			remaining.append(entry)
+	_delayed_turn_effects = remaining
+
+	for entry in to_fire:
+		var runner := ScriptedEffectAction.new()
+		runner.statements = entry["statements"]
+		var saved_ctx: EffectContext = entry["effect_context"]
+		saved_ctx.extra_units = _registered_units.duplicate()
+		runner.execute_block(runner.statements, saved_ctx, entry["scope"])
+
+
+func register_temporary_stat_buff(unit: BaseCard, owner_player_id: int, atk_delta: int, hp_delta: int, duration_mode: int) -> void:
+	if not is_instance_valid(unit) or duration_mode == GameConstants.EffectDuration.PERMANENT:
+		return
+	var expire_event := "turn_start" if duration_mode == GameConstants.EffectDuration.UNTIL_NEXT_TURN else "turn_end"
+	_temporary_stat_buffs.append({
+		"unit": unit,
+		"owner_player_id": owner_player_id,
+		"atk_delta": atk_delta,
+		"hp_delta": hp_delta,
+		"expire_event": expire_event,
+	})
+
+
+func expire_temporary_stat_buffs(event_name: String, player_id: int) -> void:
+	var remaining: Array = []
+	for entry in _temporary_stat_buffs:
+		var unit: BaseCard = entry["unit"]
+		if not is_instance_valid(unit):
+			continue
+		if entry["expire_event"] == event_name and entry["owner_player_id"] == player_id:
+			unit.current_attack = maxi(0, unit.current_attack - int(entry["atk_delta"]))
+			unit.current_health = maxi(1, unit.current_health - int(entry["hp_delta"])) if unit.current_health > 0 else 0
+			unit._update_attack_visual()
+			unit._update_health_visual()
+		else:
+			remaining.append(entry)
+	_temporary_stat_buffs = remaining
 
 
 func build_context(

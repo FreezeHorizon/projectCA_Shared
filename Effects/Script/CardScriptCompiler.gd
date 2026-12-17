@@ -408,6 +408,39 @@ func parse_statement() -> Variant:
 			expect_newline_and_indent(line_num)
 			return {"kind": "while", "cond": while_cond, "body": parse_block()}
 
+	if tok.get("type") == "IDENT" and tok.get("value") in ["on_next_turn_start", "on_next_turn_end", "on_this_turn_end"]:
+		var delayed_name: String = str(tok.get("value", ""))
+		advance()
+		if not consume("("):
+			add_error(line_num, "Expected '(' after '%s'." % delayed_name)
+			return null
+		var turn_target: String = "ally"
+		if peek().get("type") == "IDENT":
+			var arg_ident: String = str(peek().get("value", ""))
+			if arg_ident == "enemy_turn":
+				turn_target = "enemy"
+			advance()
+		if not consume(")"):
+			add_error(line_num, "Expected ')' after '%s('." % delayed_name)
+			return null
+		if not consume(":"):
+			add_error(line_num, "Expected ':' after '%s(...)'." % delayed_name)
+			return null
+		expect_newline_and_indent(line_num)
+		var event_name: String = "turn_start" if delayed_name == "on_next_turn_start" else "turn_end"
+		var turns_delay: int = 1
+		if delayed_name == "on_this_turn_end":
+			turns_delay = 0
+		elif delayed_name == "on_next_turn_end":
+			turns_delay = 2
+		return {
+			"kind": "delayed",
+			"event": event_name,
+			"turns": turns_delay,
+			"turn_target": turn_target,
+			"body": parse_block(),
+		}
+
 	if tok.get("type") == "IDENT" and peek_ahead(1).get("type") == "OP" and peek_ahead(1).get("value") == "=":
 		var var_name: String = str(tok.get("value", ""))
 		advance()

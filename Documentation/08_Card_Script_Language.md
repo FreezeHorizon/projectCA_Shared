@@ -90,7 +90,7 @@ Supported properties:
 - **Actions:**
   - `damage(target, amount)` / `split_damage(targets, total_amount)`
   - `heal(target, amount)`
-  - `buff(target, atk=1, hp=1)` / `buff(target, 1, 1)`
+  - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN)`
   - `apply_lp_status(target, advance=true)`
   - `remove_status(target, STATUS)` / `remove_all_statuses(target)`
@@ -104,4 +104,8 @@ Supported properties:
   - `equip_artifact(target, name, atk=0, hp=0)`
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
+  - **Delayed Turn Blocks (nested inside an event):**
+    - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* — Fires once at the start of the target player's next turn.
+    - `on_next_turn_end(ally_turn):` *(or `enemy_turn`)* — Fires once at the end of the target player's next turn.
+    - `on_this_turn_end():` — Fires once at the end of the current turn.
   - `custom("script_hook_name")` — Calls a registered custom GDScript handler for one-of-a-kind SSR cards.

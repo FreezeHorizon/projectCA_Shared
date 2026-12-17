@@ -367,7 +367,8 @@ on_activate():
 on_activate():
     target = select_one(EMPEROR)
     damage(target, 5)
-    custom("sacrificial_heal_delayed_10")
+    on_next_turn_start(ally_turn):
+        heal(target, 10)
 """,
 		"Blood Offering": """
 on_activate():
