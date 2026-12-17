@@ -32,7 +32,7 @@ func execute(effect_context: EffectContext, _targets: Array) -> void:
 			if not slot.is_occupied:
 				candidate_slots.append(slot)
 
-	var template := _build_template()
+	var template := build_template()
 	var spawned := 0
 	for slot in candidate_slots:
 		if spawned >= summon_count:
@@ -41,7 +41,7 @@ func execute(effect_context: EffectContext, _targets: Array) -> void:
 		spawned += 1
 
 
-func _build_template() -> CardData:
+func build_template() -> CardData:
 	if token_template != null:
 		return token_template
 	var data := CardData.new()

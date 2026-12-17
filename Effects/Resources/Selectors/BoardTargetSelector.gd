@@ -16,13 +16,13 @@ extends TargetSelector
 
 func get_candidates(effect_context: EffectContext) -> Array:
 	if selection_mode == GameConstants.TargetSelection.SELF:
-		if is_instance_valid(effect_context.source_card) and _matches_card(effect_context, effect_context.source_card):
+		if is_instance_valid(effect_context.source_card) and matches_card(effect_context, effect_context.source_card):
 			return [effect_context.source_card]
 		return []
 
 	if selection_mode == GameConstants.TargetSelection.TRIGGER_SOURCE:
 		var trigger_card: BaseCard = effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
-		if is_instance_valid(trigger_card) and _matches_card(effect_context, trigger_card):
+		if is_instance_valid(trigger_card) and matches_card(effect_context, trigger_card):
 			return [trigger_card]
 		return []
 
@@ -36,15 +36,15 @@ func get_candidates(effect_context: EffectContext) -> Array:
 			continue
 		if exclude_self and unit == effect_context.source_card:
 			continue
-		if not _matches_team(effect_context, unit, source_owner):
+		if not matches_team(effect_context, unit, source_owner):
 			continue
-		if not _matches_type(unit):
+		if not matches_type(unit):
 			continue
-		if not _matches_range(effect_context, unit):
+		if not matches_range(effect_context, unit):
 			continue
-		if not _matches_state(effect_context, unit):
+		if not matches_state(effect_context, unit):
 			continue
-		if not required_card_name.is_empty() and not _matches_card_name(unit, required_card_name):
+		if not required_card_name.is_empty() and not matches_card_name(unit, required_card_name):
 			continue
 		if is_targeted_spell_or_skill and effect_context.status_system != null:
 			if not effect_context.status_system.is_spell_targetable(unit):
@@ -54,7 +54,7 @@ func get_candidates(effect_context: EffectContext) -> Array:
 	return results
 
 
-func _matches_card_name(unit: BaseCard, expected_name: String) -> bool:
+func matches_card_name(unit: BaseCard, expected_name: String) -> bool:
 	var target_lower := expected_name.to_lower()
 	if unit.db_key.to_lower() == target_lower or unit.card_name.to_lower() == target_lower:
 		return true
@@ -63,7 +63,7 @@ func _matches_card_name(unit: BaseCard, expected_name: String) -> bool:
 	return false
 
 
-func _matches_team(effect_context: EffectContext, unit: BaseCard, source_owner: int) -> bool:
+func matches_team(effect_context: EffectContext, unit: BaseCard, source_owner: int) -> bool:
 	var unit_owner := effect_context.get_owner_for_card(unit)
 	match team:
 		GameConstants.TargetTeam.SELF:
@@ -76,7 +76,7 @@ func _matches_team(effect_context: EffectContext, unit: BaseCard, source_owner: 
 			return true
 
 
-func _matches_type(unit: BaseCard) -> bool:
+func matches_type(unit: BaseCard) -> bool:
 	match target_type:
 		GameConstants.TargetType.SELF:
 			return true
@@ -90,7 +90,7 @@ func _matches_type(unit: BaseCard) -> bool:
 			return true
 
 
-func _matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
+func matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
 	var effective_range := max_range
 	if selection_mode == GameConstants.TargetSelection.ADJACENT:
 		effective_range = 1
@@ -107,7 +107,7 @@ func _matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
 	return dist > 0 and dist <= effective_range
 
 
-func _matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:
+func matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:
 	match state_filter:
 		GameConstants.TargetState.FACE_UP:
 			return not unit.is_face_down
@@ -127,5 +127,5 @@ func _matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:
 			return true
 
 
-func _matches_card(effect_context: EffectContext, unit: BaseCard) -> bool:
-	return _matches_type(unit) and _matches_state(effect_context, unit)
+func matches_card(effect_context: EffectContext, unit: BaseCard) -> bool:
+	return matches_type(unit) and matches_state(effect_context, unit)

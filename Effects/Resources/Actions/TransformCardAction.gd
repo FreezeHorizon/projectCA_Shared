@@ -11,7 +11,7 @@ extends EffectAction
 
 
 func execute(effect_context: EffectContext, targets: Array) -> void:
-	var template := _build_template()
+	var template := build_template()
 	for target in targets:
 		var unit := target as BaseCard
 		if not is_instance_valid(unit) or unit.current_health <= 0:
@@ -27,7 +27,7 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 			effect_context.effect_manager.apply_innate_statuses(unit)
 
 
-func _build_template() -> CardData:
+func build_template() -> CardData:
 	if target_template != null:
 		return target_template
 	var data := CardData.new()

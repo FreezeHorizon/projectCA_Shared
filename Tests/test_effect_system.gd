@@ -85,23 +85,23 @@ var _tests_run: int = 0
 
 
 func _init() -> void:
-	call_deferred("_run_all")
+	call_deferred("run_all")
 
 
-func _run_all() -> void:
-	_run_test("card_data_deep_clone_and_artifact_defaults", _test_card_data_deep_clone_and_artifact_defaults)
-	_run_test("dynamic_board_selector_non_4x4", _test_dynamic_board_selector_non_4x4)
-	_run_test("whiff_safe_battlecry_targeting", _test_whiff_safe_battlecry_targeting)
-	_run_test("emperor_artifact_shield_and_flip_down", _test_emperor_artifact_shield_and_flip_down)
-	_run_test("lp_status_queue_and_immunity", _test_lp_status_queue_and_immunity)
-	_run_test("conditional_dynamic_values_and_aoe", _test_conditional_dynamic_values_and_aoe)
-	_run_test("damage_pipeline_shield_redirection_and_clamp", _test_damage_pipeline_shield_redirection_and_clamp)
-	_run_test("fifo_effect_queue_deathrattle_chain", _test_fifo_effect_queue_deathrattle_chain)
-	_run_test("card_catalog_starter_tres_roundtrip", _test_card_catalog_starter_tres_roundtrip)
-	_run_test("innate_statuses_apply_and_clear_on_flip_down", _test_innate_statuses_apply_and_clear_on_flip_down)
-	_run_test("taunt_retaliation_and_artifact_replace", _test_taunt_retaliation_and_artifact_replace)
-	_run_test("multi_target_selector_count", _test_multi_target_selector_count)
-	_run_test("summon_transform_force_attack_refresh_and_replay", _test_summon_transform_force_attack_refresh_and_replay)
+func run_all() -> void:
+	run_test("card_data_deep_clone_and_artifact_defaults", test_card_data_deep_clone_and_artifact_defaults)
+	run_test("dynamic_board_selector_non_4x4", test_dynamic_board_selector_non_4x4)
+	run_test("whiff_safe_battlecry_targeting", test_whiff_safe_battlecry_targeting)
+	run_test("emperor_artifact_shield_and_flip_down", test_emperor_artifact_shield_and_flip_down)
+	run_test("lp_status_queue_and_immunity", test_lp_status_queue_and_immunity)
+	run_test("conditional_dynamic_values_and_aoe", test_conditional_dynamic_values_and_aoe)
+	run_test("damage_pipeline_shield_redirection_and_clamp", test_damage_pipeline_shield_redirection_and_clamp)
+	run_test("fifo_effect_queue_deathrattle_chain", test_fifo_effect_queue_deathrattle_chain)
+	run_test("card_catalog_starter_tres_roundtrip", test_card_catalog_starter_tres_roundtrip)
+	run_test("innate_statuses_apply_and_clear_on_flip_down", test_innate_statuses_apply_and_clear_on_flip_down)
+	run_test("taunt_retaliation_and_artifact_replace", test_taunt_retaliation_and_artifact_replace)
+	run_test("multi_target_selector_count", test_multi_target_selector_count)
+	run_test("summon_transform_force_attack_refresh_and_replay", test_summon_transform_force_attack_refresh_and_replay)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -109,7 +109,7 @@ func _run_all() -> void:
 	quit(1 if not _failures.is_empty() else 0)
 
 
-func _run_test(test_name: String, test_callable: Callable) -> void:
+func run_test(test_name: String, test_callable: Callable) -> void:
 	var failures_before := _failures.size()
 	test_callable.call()
 	if _failures.size() == failures_before:
@@ -118,25 +118,25 @@ func _run_test(test_name: String, test_callable: Callable) -> void:
 		print("  [FAIL] ", test_name)
 
 
-func _assert(condition: bool, failure_message: String) -> void:
+func assert_true(condition: bool, failure_message: String) -> void:
 	if not condition:
 		_failures.append(failure_message)
 
 
-func _cleanup_units(units: Array) -> void:
+func cleanup_units(units: Array) -> void:
 	for unit in units:
 		if is_instance_valid(unit):
 			unit.free()
 
 
-func _test_card_data_deep_clone_and_artifact_defaults() -> void:
+func test_card_data_deep_clone_and_artifact_defaults() -> void:
 	_tests_run += 1
 	var artifact := ArtifactData.new()
 	artifact.artifact_name = "Katar"
 	artifact.bonus_attack = 1
 	artifact.bonus_health = 3
 
-	_assert(
+	assert_true(
 		artifact.get_effective_duration() == 3,
 		"ArtifactData should default to 3 turns"
 	)
@@ -149,17 +149,17 @@ func _test_card_data_deep_clone_and_artifact_defaults() -> void:
 
 	var cloned_data := template_data.clone_for_match()
 	cloned_data.artifact_data.bonus_attack = 99
-	_assert(
+	assert_true(
 		artifact.bonus_attack == 1,
 		"clone_for_match must deep-copy subresources without mutating template"
 	)
-	_assert(
+	assert_true(
 		template_data.validate_schema().is_empty(),
 		"Valid CardData should have 0 schema errors"
 	)
 
 
-func _test_dynamic_board_selector_non_4x4() -> void:
+func test_dynamic_board_selector_non_4x4() -> void:
 	_tests_run += 1
 	# 6x4 board proves TargetSelector never hardcodes 0..3 bounds
 	var test_board := MockBoard.new(6, 4)
@@ -184,16 +184,16 @@ func _test_dynamic_board_selector_non_4x4() -> void:
 	effect_context.status_system = effect_manager.status_system
 
 	var resolved_targets := adjacent_selector.resolve_targets(effect_context)
-	_assert(
+	assert_true(
 		resolved_targets.size() == 1 and resolved_targets[0] == adjacent_enemy,
 		"Dynamic board query should find neighbor at (4,3) from (5,3) on 6x4 grid"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([source_unit, far_enemy, adjacent_enemy])
+	cleanup_units([source_unit, far_enemy, adjacent_enemy])
 
 
-func _test_whiff_safe_battlecry_targeting() -> void:
+func test_whiff_safe_battlecry_targeting() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -234,7 +234,7 @@ func _test_whiff_safe_battlecry_targeting() -> void:
 	effect_context.owner_player_id = 1
 	effect_context.status_system = effect_manager.status_system
 
-	_assert(
+	assert_true(
 		not effect_manager.needs_target_selection(
 			battlecry_unit.card_data,
 			GameConstants.EffectTrigger.ON_ENTER,
@@ -246,7 +246,7 @@ func _test_whiff_safe_battlecry_targeting() -> void:
 	var allied_hero := MockCard.new("AllyHero", true, 2, 3)
 	test_board.place(allied_hero, 1, 2)
 	effect_manager.register_unit(allied_hero)
-	_assert(
+	assert_true(
 		effect_manager.needs_target_selection(
 			battlecry_unit.card_data,
 			GameConstants.EffectTrigger.ON_ENTER,
@@ -256,16 +256,16 @@ func _test_whiff_safe_battlecry_targeting() -> void:
 	)
 
 	effect_manager.trigger_card_effects(battlecry_unit, GameConstants.EffectTrigger.ON_ENTER, allied_hero)
-	_assert(
+	assert_true(
 		allied_hero.current_health == 2,
 		"Battlecry should deal 1 damage to selected allied hero"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([battlecry_unit, allied_hero])
+	cleanup_units([battlecry_unit, allied_hero])
 
 
-func _test_emperor_artifact_shield_and_flip_down() -> void:
+func test_emperor_artifact_shield_and_flip_down() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -280,43 +280,43 @@ func _test_emperor_artifact_shield_and_flip_down() -> void:
 
 	test_board.place(emperor_unit, 0, 0)
 	effect_manager.register_unit(emperor_unit)
-	_assert(
+	assert_true(
 		effect_manager.equip_artifact(emperor_unit, artifact),
 		"Emperor should equip Emperor-only artifact"
 	)
-	_assert(
+	assert_true(
 		emperor_unit.current_attack == 1,
 		"Equipped artifact should add bonus attack"
 	)
 
 	var damage_event := effect_manager.damage_system.apply_effect_damage(null, emperor_unit, 5)
-	_assert(
+	assert_true(
 		damage_event.absorbed_by_artifact == 3
 		and damage_event.hp_damage_dealt == 2,
 		"Artifact shield should absorb 3 dmg before unit HP takes 2"
 	)
-	_assert(
+	assert_true(
 		emperor_unit.current_health == 18,
 		"Emperor HP should be 18 after 5 dmg with 3 artifact shield"
 	)
 
 	# Flip down removes equipped artifact and resets stats to base
 	effect_manager.on_flip_down(emperor_unit)
-	_assert(
+	assert_true(
 		emperor_unit.equipped_artifact == null,
 		"Flipping face-down should clear equipped_artifact"
 	)
-	_assert(
+	assert_true(
 		emperor_unit.current_attack == 0
 		and emperor_unit.current_health == 20,
 		"Flipping face-down should reset current stats to base"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([emperor_unit])
+	cleanup_units([emperor_unit])
 
 
-func _test_lp_status_queue_and_immunity() -> void:
+func test_lp_status_queue_and_immunity() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -350,11 +350,11 @@ func _test_lp_status_queue_and_immunity() -> void:
 
 	# 1st status: BLINDNESS
 	apply_status_action.execute(effect_context, [target_hero])
-	_assert(
+	assert_true(
 		status_system.has_status(target_hero, GameConstants.StatusType.BLINDNESS),
 		"1st queued status should be BLINDNESS"
 	)
-	_assert(
+	assert_true(
 		status_system.can_unit_move(target_hero)
 		and not status_system.can_unit_attack(target_hero),
 		"BLINDNESS allows move, blocks attack"
@@ -362,11 +362,11 @@ func _test_lp_status_queue_and_immunity() -> void:
 
 	# Negative-effect immune unit resists without advancing queue
 	apply_status_action.execute(effect_context, [immune_unit])
-	_assert(
+	assert_true(
 		not status_system.has_negative_status(immune_unit),
 		"Immune unit should resist negative statuses"
 	)
-	_assert(
+	assert_true(
 		status_system.peek_lp_queue(1) == GameConstants.StatusType.GROUNDED,
 		"Queue should stay on GROUNDED when target is immune"
 	)
@@ -374,7 +374,7 @@ func _test_lp_status_queue_and_immunity() -> void:
 	# 2nd status: GROUNDED (clear BLINDNESS first so we test GROUNDED in isolation)
 	status_system.remove_status(target_hero, GameConstants.StatusType.BLINDNESS)
 	apply_status_action.execute(effect_context, [target_hero])
-	_assert(
+	assert_true(
 		not status_system.can_unit_move(target_hero)
 		and status_system.can_unit_attack(target_hero),
 		"GROUNDED blocks move, allows attack"
@@ -382,29 +382,29 @@ func _test_lp_status_queue_and_immunity() -> void:
 
 	# 3rd status: PARALYZED, 4th status: SLEEPING
 	apply_status_action.execute(effect_context, [target_hero])
-	_assert(
+	assert_true(
 		status_system.has_status(target_hero, GameConstants.StatusType.PARALYZED),
 		"3rd queued status should be PARALYZED"
 	)
 	apply_status_action.execute(effect_context, [target_hero])
-	_assert(
+	assert_true(
 		status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING),
 		"4th queued status should be SLEEPING"
 	)
 
 	# Hit wakes SLEEPING
 	var damage_event := effect_manager.damage_system.apply_effect_damage(emperor_unit, target_hero, 1, effect_context)
-	_assert(
+	assert_true(
 		damage_event.woke_from_sleep
 		and not status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING),
 		"Damage should wake SLEEPING unit"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([emperor_unit, target_hero, immune_unit])
+	cleanup_units([emperor_unit, target_hero, immune_unit])
 
 
-func _test_conditional_dynamic_values_and_aoe() -> void:
+func test_conditional_dynamic_values_and_aoe() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -449,14 +449,14 @@ func _test_conditional_dynamic_values_and_aoe() -> void:
 	spell_data.effects.append(spell_effect)
 
 	effect_manager.trigger_spell_activation(spell_data, 1, enemy_hero_1)
-	_assert(
+	assert_true(
 		enemy_hero_1.current_health == 8,
 		"Spell without status should deal 2 damage"
 	)
 
 	effect_manager.status_system.apply_status(enemy_hero_1, GameConstants.StatusType.BLINDNESS)
 	effect_manager.trigger_spell_activation(spell_data, 1, enemy_hero_1)
-	_assert(
+	assert_true(
 		enemy_hero_1.current_health == 4,
 		"Spell with negative status should deal 4 damage"
 	)
@@ -468,7 +468,7 @@ func _test_conditional_dynamic_values_and_aoe() -> void:
 	var effect_context := EffectContext.new()
 	effect_context.game_board = test_board
 	effect_context.owner_player_id = 1
-	_assert(
+	assert_true(
 		missing_hp_value.get_value(effect_context, enemy_hero_2) == 6,
 		"DynamicValue should equal Emperor missing HP (6)"
 	)
@@ -498,7 +498,7 @@ func _test_conditional_dynamic_values_and_aoe() -> void:
 	aoe_card_data.effects.append(aoe_effect)
 	aoe_unit.initialize_from_card_data(aoe_card_data)
 	effect_manager.trigger_card_effects(aoe_unit, GameConstants.EffectTrigger.ON_ENTER)
-	_assert(
+	assert_true(
 		enemy_hero_1.current_health == 3
 		and enemy_hero_2.current_health == 4
 		and aoe_unit.current_health == 2,
@@ -506,10 +506,10 @@ func _test_conditional_dynamic_values_and_aoe() -> void:
 	)
 
 	test_board.cleanup()
-	_cleanup_units([player1_emperor, enemy_hero_1, enemy_hero_2, aoe_unit])
+	cleanup_units([player1_emperor, enemy_hero_1, enemy_hero_2, aoe_unit])
 
 
-func _test_damage_pipeline_shield_redirection_and_clamp() -> void:
+func test_damage_pipeline_shield_redirection_and_clamp() -> void:
 	_tests_run += 1
 	var effect_manager := EffectManager.new()
 	var emperor_unit := MockCard.new("Emp", true, 0, 5, GameConstants.CardType.EMPEROR)
@@ -518,7 +518,7 @@ func _test_damage_pipeline_shield_redirection_and_clamp() -> void:
 	# SacredShield blocks 1 hit
 	effect_manager.status_system.apply_status(protector_unit, GameConstants.StatusType.SACRED_SHIELD)
 	var shield_event := effect_manager.damage_system.apply_combat_damage(null, protector_unit, 3)
-	_assert(
+	assert_true(
 		shield_event.prevented
 		and shield_event.prevent_reason == "SACRED_SHIELD"
 		and protector_unit.current_health == 4,
@@ -528,7 +528,7 @@ func _test_damage_pipeline_shield_redirection_and_clamp() -> void:
 	# Redirection: protector takes damage for Emperor without excess spilling to Emperor
 	effect_manager.damage_system.add_redirection(protector_unit, emperor_unit, true)
 	var redirected_event := effect_manager.damage_system.apply_combat_damage(null, emperor_unit, 10)
-	_assert(
+	assert_true(
 		redirected_event.redirected_to == protector_unit
 		and protector_unit.current_health == 0
 		and emperor_unit.current_health == 5,
@@ -538,15 +538,15 @@ func _test_damage_pipeline_shield_redirection_and_clamp() -> void:
 	# Min HP clamp keeps Emperor >= 1
 	effect_manager.damage_system.set_min_hp_clamp(emperor_unit, 1)
 	effect_manager.damage_system.apply_combat_damage(null, emperor_unit, 99)
-	_assert(
+	assert_true(
 		emperor_unit.current_health == 1,
 		"Min HP clamp should keep Emperor at >= 1 HP"
 	)
 
-	_cleanup_units([emperor_unit, protector_unit])
+	cleanup_units([emperor_unit, protector_unit])
 
 
-func _test_fifo_effect_queue_deathrattle_chain() -> void:
+func test_fifo_effect_queue_deathrattle_chain() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -596,35 +596,35 @@ func _test_fifo_effect_queue_deathrattle_chain() -> void:
 	killer_unit.initialize_from_card_data(killer_card_data)
 
 	effect_manager.trigger_card_effects(killer_unit, GameConstants.EffectTrigger.ON_ENTER, deathrattle_unit)
-	_assert(
+	assert_true(
 		deathrattle_unit.current_health == 0,
 		"Killer should reduce Deathrattle unit to 0 HP"
 	)
-	_assert(
+	assert_true(
 		effect_manager.status_system.has_status(surviving_unit, GameConstants.StatusType.BLINDNESS),
 		"ON_DEATH should resolve in FIFO queue and blind Survivor"
 	)
-	_assert(
+	assert_true(
 		effect_manager.status_system.has_status(killer_unit, GameConstants.StatusType.BLINDNESS),
 		"ON_DEATH should also blind Killer"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([killer_unit, deathrattle_unit, surviving_unit])
+	cleanup_units([killer_unit, deathrattle_unit, surviving_unit])
 
 
-func _test_card_catalog_starter_tres_roundtrip() -> void:
+func test_card_catalog_starter_tres_roundtrip() -> void:
 	_tests_run += 1
 	var cards := CardCatalog.ensure_starter_cards()
-	_assert(cards.size() >= 8, "CardCatalog should save and load at least 8 starter .tres cards")
+	assert_true(cards.size() >= 8, "CardCatalog should save and load at least 8 starter .tres cards")
 	for card_item in cards:
-		_assert(
+		assert_true(
 			card_item.validate_schema().is_empty(),
 			"Starter CardData '%s' should pass validate_schema()" % card_item.id
 		)
 
 
-func _test_innate_statuses_apply_and_clear_on_flip_down() -> void:
+func test_innate_statuses_apply_and_clear_on_flip_down() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -641,24 +641,24 @@ func _test_innate_statuses_apply_and_clear_on_flip_down() -> void:
 	test_board.place(guardian_unit, 1, 1)
 
 	effect_manager.trigger_card_effects(guardian_unit, GameConstants.EffectTrigger.ON_ENTER)
-	_assert(
+	assert_true(
 		effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.TAUNT)
 		and effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.SACRED_SHIELD),
 		"ON_ENTER face-up should apply innate_statuses (TAUNT, SACRED_SHIELD)"
 	)
 
 	effect_manager.on_flip_down(guardian_unit)
-	_assert(
+	assert_true(
 		not effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.TAUNT)
 		and not effect_manager.status_system.has_status(guardian_unit, GameConstants.StatusType.SACRED_SHIELD),
 		"Flipping face-down should clear innate statuses"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([guardian_unit])
+	cleanup_units([guardian_unit])
 
 
-func _test_taunt_retaliation_and_artifact_replace() -> void:
+func test_taunt_retaliation_and_artifact_replace() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -682,18 +682,18 @@ func _test_taunt_retaliation_and_artifact_replace() -> void:
 	effect_manager.status_system.apply_status(taunt_enemy, GameConstants.StatusType.TAUNT)
 
 	var valid_targets := effect_manager.status_system.get_valid_attack_targets(attacker, test_board)
-	_assert(
+	assert_true(
 		valid_targets.size() == 1 and valid_targets[0] == taunt_enemy,
 		"Taunt should restrict in-range attacks to Taunt enemy only"
 	)
 
 	effect_manager.status_system.apply_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION)
-	_assert(
+	assert_true(
 		not effect_manager.status_system.can_unit_retaliate(attacker, taunt_enemy),
 		"IGNORE_RETALIATION on attacker should prevent defender retaliation"
 	)
 	effect_manager.status_system.remove_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION)
-	_assert(
+	assert_true(
 		not effect_manager.status_system.can_unit_retaliate(attacker, backline_enemy),
 		"Defender with attack_range 1 should not retaliate at distance 2"
 	)
@@ -707,16 +707,16 @@ func _test_taunt_retaliation_and_artifact_replace() -> void:
 
 	effect_manager.equip_artifact(attacker, first_artifact)
 	effect_manager.equip_artifact(attacker, second_artifact)
-	_assert(
+	assert_true(
 		attacker.equipped_artifact.artifact_name == "Second" and attacker.current_attack == 4,
 		"Equipping a new artifact should remove the old artifact's bonus ATK"
 	)
 
 	test_board.cleanup()
-	_cleanup_units([attacker, taunt_enemy, backline_enemy, out_of_range_enemy])
+	cleanup_units([attacker, taunt_enemy, backline_enemy, out_of_range_enemy])
 
 
-func _test_multi_target_selector_count() -> void:
+func test_multi_target_selector_count() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var enemy_1 := MockCard.new("E1", false, 1, 3)
@@ -735,13 +735,13 @@ func _test_multi_target_selector_count() -> void:
 	random_two.selection_mode = GameConstants.TargetSelection.RANDOM
 	random_two.target_count = 2
 	var picked := random_two.resolve_targets(effect_context)
-	_assert(picked.size() == 2, "RANDOM with target_count=2 should return 2 distinct enemies")
+	assert_true(picked.size() == 2, "RANDOM with target_count=2 should return 2 distinct enemies")
 
 	test_board.cleanup()
-	_cleanup_units([enemy_1, enemy_2, enemy_3])
+	cleanup_units([enemy_1, enemy_2, enemy_3])
 
 
-func _test_summon_transform_force_attack_refresh_and_replay() -> void:
+func test_summon_transform_force_attack_refresh_and_replay() -> void:
 	_tests_run += 1
 	var test_board := MockBoard.new(4, 4)
 	var effect_manager := EffectManager.new()
@@ -771,9 +771,9 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	summon_act.adjacent_to_allied_emperor = true
 	summon_act.summon_count = 1
 	summon_act.token_innate_statuses = [GameConstants.StatusType.TAUNT]
-	var summon_ctx := effect_manager._build_context(emperor, GameConstants.EffectTrigger.ON_ACTIVATE)
+	var summon_ctx := effect_manager.build_context(emperor, GameConstants.EffectTrigger.ON_ACTIVATE)
 	summon_act.execute(summon_ctx, [])
-	_assert(
+	assert_true(
 		spawned_units.size() == 1
 		and effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.TAUNT),
 		"SummonUnitAction should spawn token adjacent to Emperor with TAUNT"
@@ -785,7 +785,7 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	transform_act.new_attack = 6
 	transform_act.new_health = 6
 	transform_act.execute(summon_ctx, [ally_hero])
-	_assert(
+	assert_true(
 		ally_hero.current_attack == 6 and ally_hero.current_health == 6 and ally_hero.db_key == "Demon",
 		"TransformCardAction should transform ally into 6/6 Demon"
 	)
@@ -794,7 +794,7 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	var force_self := ForceAttackAction.new()
 	force_self.attack_self = true
 	force_self.execute(summon_ctx, [enemy_hero])
-	_assert(
+	assert_true(
 		enemy_hero.current_health == 2,
 		"ForceAttackAction (attack_self) should deal enemy's 3 ATK to itself (5 -> 2 HP)"
 	)
@@ -804,7 +804,7 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	ally_hero.has_attack_action_available = false
 	var refresh_act := RefreshActionsAction.new()
 	refresh_act.execute(summon_ctx, [ally_hero])
-	_assert(
+	assert_true(
 		ally_hero.has_move_action_available and ally_hero.has_attack_action_available,
 		"RefreshActionsAction should restore Move and Attack actions"
 	)
@@ -829,15 +829,15 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	pinger_unit.initialize_from_card_data(pinger_data)
 	test_board.place(pinger_unit, 2, 2)
 	effect_manager.trigger_card_effects(pinger_unit, GameConstants.EffectTrigger.ON_ENTER, enemy_hero)
-	_assert(enemy_hero.current_health == 1, "Initial Pinger Battlecry should deal 1 dmg (2 -> 1 HP)")
+	assert_true(enemy_hero.current_health == 1, "Initial Pinger Battlecry should deal 1 dmg (2 -> 1 HP)")
 
 	var replay_act := ReplayEffectAction.new()
 	replay_act.replay_mode = ReplayEffectAction.ReplayMode.LAST_HERO_BATTLECRY
-	var replay_ctx := effect_manager._build_context(ally_hero, GameConstants.EffectTrigger.ON_ENTER, enemy_hero)
+	var replay_ctx := effect_manager.build_context(ally_hero, GameConstants.EffectTrigger.ON_ENTER, enemy_hero)
 	replay_act.execute(replay_ctx, [enemy_hero])
-	_assert(enemy_hero.current_health == 0, "ReplayEffectAction should replay Pinger Battlecry (1 -> 0 HP)")
+	assert_true(enemy_hero.current_health == 0, "ReplayEffectAction should replay Pinger Battlecry (1 -> 0 HP)")
 
 	test_board.cleanup()
 	var cleanup_list: Array = [emperor, ally_hero, enemy_hero, pinger_unit]
 	cleanup_list.append_array(spawned_units)
-	_cleanup_units(cleanup_list)
+	cleanup_units(cleanup_list)

@@ -31,10 +31,10 @@ extends Resource
 @export var artifact_data: ArtifactData = null
 
 @export_tool_button("Validate Card", "Check")
-var validate_card_button: Callable = _on_validate_card_pressed
+var validate_card_button: Callable = on_validate_card_pressed
 
 
-func _on_validate_card_pressed() -> void:
+func on_validate_card_pressed() -> void:
 	var issues := validate_schema()
 	if issues.is_empty():
 		print("CardData [", id if not id.is_empty() else display_name, "]: VALID")
@@ -74,7 +74,7 @@ func to_legacy_dict() -> Dictionary:
 		"health": health,
 		"apCost": ap_cost,
 		"type": card_type,
-		"subtype": _ploy_subtype_string(),
+		"subtype": ploy_subtype_string(),
 		"atlasPath": atlas_path,
 		"atlasRegion": [atlas_region.position.x, atlas_region.position.y, atlas_region.size.x, atlas_region.size.y],
 		"faction": faction,
@@ -84,7 +84,7 @@ func to_legacy_dict() -> Dictionary:
 	}
 
 
-func _ploy_subtype_string() -> String:
+func ploy_subtype_string() -> String:
 	match ploy_subtype:
 		GameConstants.PloySubtype.PLOY_UNIT: return "Ploy"
 		GameConstants.PloySubtype.TRAP: return "Trap"

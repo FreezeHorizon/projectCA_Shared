@@ -37,14 +37,14 @@ func clear_min_hp_clamp(unit: BaseCard) -> void:
 
 
 func apply_combat_damage(attacker: BaseCard, defender: BaseCard, amount: int, effect_context: EffectContext = null) -> DamageEvent:
-	return _resolve_damage(attacker, defender, amount, true, false, effect_context)
+	return resolve_damage(attacker, defender, amount, true, false, effect_context)
 
 
 func apply_effect_damage(source: BaseCard, target: BaseCard, amount: int, effect_context: EffectContext = null, is_reflected: bool = false) -> DamageEvent:
-	return _resolve_damage(source, target, amount, false, is_reflected, effect_context)
+	return resolve_damage(source, target, amount, false, is_reflected, effect_context)
 
 
-func _resolve_damage(
+func resolve_damage(
 	source: BaseCard,
 	target: BaseCard,
 	amount: int,
