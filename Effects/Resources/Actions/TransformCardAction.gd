@@ -7,7 +7,6 @@ extends EffectAction
 @export var new_name: String = "Demon"
 @export var new_attack: int = 6
 @export var new_health: int = 6
-@export var new_traits: Array[String] = ["Demon"]
 @export var new_innate_statuses: Array[GameConstants.StatusType] = []
 
 
@@ -37,6 +36,5 @@ func _build_template() -> CardData:
 	data.card_type = GameConstants.CardType.HERO
 	data.attack = new_attack
 	data.health = new_health
-	data.traits = new_traits.duplicate()
 	data.innate_statuses = new_innate_statuses.duplicate()
 	return data

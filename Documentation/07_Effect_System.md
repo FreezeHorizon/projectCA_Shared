@@ -31,7 +31,7 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 
 ### Core Containers
 - **`CardData.gd`** (`@tool class_name CardData extends Resource`):
-  - Exports: `id`, `display_name`, `character_name`, `card_type`, `ploy_subtype`, `faction`, `traits: Array[String]`, `ap_cost`, `attack`, `health`, `move_range`, `attack_range`, `can_retaliate`, `atlas_path`, `atlas_region`, `description`, `innate_statuses: Array[GameConstants.StatusType]`, `effects: Array[CardEffect]`, `artifact_data: ArtifactData`, plus `@export_tool_button("Validate Card")` (`validate_card_button`).
+  - Exports: `id`, `display_name`, `character_name`, `card_type`, `ploy_subtype`, `faction`, `ap_cost`, `attack`, `health`, `move_range`, `attack_range`, `can_retaliate`, `atlas_path`, `atlas_region`, `description`, `innate_statuses: Array[GameConstants.StatusType]`, `effects: Array[CardEffect]`, `artifact_data: ArtifactData`, plus `@export_tool_button("Validate Card")` (`validate_card_button`).
   - Methods: `validate_schema()`, `clone_for_match()`, `to_legacy_dict()`.
 - **`ArtifactData.gd`** (`class_name ArtifactData extends Resource`):
   - Exports: `artifact_name`, `bonus_attack`, `bonus_health`, `duration_mode` (default `CUSTOM_TURNS`), `custom_turns = 3`, `allowed_target_type`, `effects: Array[CardEffect]`.

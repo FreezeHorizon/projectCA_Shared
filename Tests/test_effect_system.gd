@@ -784,10 +784,9 @@ func _test_summon_transform_force_attack_refresh_and_replay() -> void:
 	transform_act.new_name = "Demon"
 	transform_act.new_attack = 6
 	transform_act.new_health = 6
-	transform_act.new_traits = ["Demon"]
 	transform_act.execute(summon_ctx, [ally_hero])
 	_assert(
-		ally_hero.current_attack == 6 and ally_hero.current_health == 6 and ally_hero.card_data.has_trait("Demon"),
+		ally_hero.current_attack == 6 and ally_hero.current_health == 6 and ally_hero.db_key == "Demon",
 		"TransformCardAction should transform ally into 6/6 Demon"
 	)
 

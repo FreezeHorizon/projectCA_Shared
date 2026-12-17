@@ -7,7 +7,6 @@ extends EffectAction
 @export var token_id: String = "Mirror Familiars"
 @export var token_attack: int = 0
 @export var token_health: int = 1
-@export var token_traits: Array[String] = []
 @export var token_innate_statuses: Array[GameConstants.StatusType] = []
 @export var adjacent_to_allied_emperor: bool = false
 @export var summon_count: int = 1
@@ -51,6 +50,5 @@ func _build_template() -> CardData:
 	data.card_type = GameConstants.CardType.HERO
 	data.attack = token_attack
 	data.health = token_health
-	data.traits = token_traits.duplicate()
 	data.innate_statuses = token_innate_statuses.duplicate()
 	return data
