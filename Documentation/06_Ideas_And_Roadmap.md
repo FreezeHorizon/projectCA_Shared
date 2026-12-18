@@ -72,3 +72,17 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 - Fix `BaseCard._die()` `emit_signal("died")` argument count (or remove unused arg from `signal died`), `CardManager._ready()` missing `left_mouse_button_clicked()` handler, `CardSelectionManager` calling `precompute_unit_options()` instead of `_calculate_options_for_unit()`, `HostLobby.gd` connecting nonexistent `ConnectionManager.start_game_now`, `ConnectionManager.disconnect_from_game()` full state reset, and `ConnectionManager._on_mp_api_connection_failed()` `get_tree().multiplayer_peer` line.
 - Replay `ClientEventHandler.pending_draws` if a draw arrives before `initial_hand_received`.
 - Align `.gitmodules` casing (`ProjectCA_Shared` vs `projectCA_Shared`) if cloning on case-sensitive Linux CI.
+
+---
+
+## 6. AI Opponent, MCTS / Trained Models & GDExtension Decision (Future)
+
+- **GDExtension Decision (For Now):** **Stay in pure GDScript** for `CardScriptCompiler` and the gameplay rules engine.
+  - Benchmarked `CardScriptCompiler.compile()` at `~0.845 ms` per card (`84.47 ms` for 100 compiles) — instant for the local Live Card Editor and `< 1s` at startup even for 1,000 cards (with caching/pre-compiled `.tres` making startup `~0 ms`).
+  - Only revisit a **C++ / Rust GDExtension** if we later need a high-throughput headless match simulator (1,000+ simulated games/sec) for heavy ISMCTS or RL self-play training.
+- **Tiered PvE Bot Roadmap:**
+  1. **Tier 1 — Heuristic / Score-Based Bot (GDScript):** Scores legal plays/moves/attacks/flips (lethal check, Emperor HP, board presence, range) in `< 5 ms`. Adapts automatically to new cards with zero retraining.
+  2. **Tier 2 — Depth-Limited ISMCTS / Beam Search (GDScript):** Looks 2–3 turns ahead with a board evaluation function, using **Information Set MCTS** (sampling opponent hidden hand & face-down Set cards from `Opponent Faction + Neutral` + AP clues) over a lightweight headless state snapshot (no `Node2D` cloning).
+  3. **Tier 3 — Trained Policy/Value Model or LLM Playtester (Post-Beta):**
+     - Small local neural net (ONNX / AlphaZero-lite) once card pools stabilize, for a fast, offline "Hard / Master AI" difficulty.
+     - Optional dev-only LLM playtester reading our Card Script Language + board JSON to stress-test balance and find broken combos.

@@ -48,6 +48,8 @@ Supported properties:
 | `on_death(self):` | `ON_DEATH` | Deathrattle |
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
 | `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage |
+| `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker` available) |
+| `on_kill(self):` | `ON_ATTACK` | When this unit destroys a target |
 | `on_activate():` | `ON_ACTIVATE` | Spell activation |
 | `on_player_skill():` | `PLAYER_ACTIVATION` | Emperor skill button |
 | `on_turn_start(ally_turn):` | `ON_START_TURN` | Start of owner's turn |
@@ -64,7 +66,7 @@ Supported properties:
 
 - `select_one(<filters>)` — Player selects 1 matching unit.
 - `select_n(<count>, <filters>)` — Player selects up to N matching units.
-- `random_one(<filters>)` — Picks 1 random matching unit.
+- `random_one(<filters>)` / `random_one(<list>)` — Picks 1 random matching unit (or 1 random unit from an evaluated query list, e.g., `random_one(around(1, ENEMY, UNIT, FACE_UP))`).
 - `random_n(<count>, <filters>)` — Picks up to N random matching units.
 - `all(<filters>)` — All matching units on the board.
 - `around(1, <filters>)` — All matching units within 1 tile (including diagonals).
@@ -78,7 +80,7 @@ Supported properties:
 - **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_STATUS`, `NO_STATUS` *(omitting `FACE_UP`/`FACE_DOWN` matches both)*
 - **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, or `exclude(self, EMPEROR)`
 - **Name Match:** `name="Demon"`
-- **Condition Filter:** `where=(atk <= 2)` or `where=(ap_cost <= 3 and hp <= 5)`
+- **Condition Filter:** `where=(atk <= 2)` or `where=(ap_cost <= 3 and hp <= 5)` or `where=(has_taunt)`
 
 ---
 
@@ -91,6 +93,7 @@ Supported properties:
   - `damage(target, amount)` / `split_damage(targets, total_amount)`
   - `heal(target, amount)`
   - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
+  - `swap_stats(target)` — Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN)`
   - `apply_lp_status(target, advance=true)`
   - `remove_status(target, STATUS)` / `remove_all_statuses(target)`

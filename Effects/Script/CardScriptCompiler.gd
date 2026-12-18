@@ -32,6 +32,8 @@ const EVENT_MAP := {
 	"on_status_applied": GameConstants.EffectTrigger.ON_STATUS_APPLIED,
 	"on_status_lost": GameConstants.EffectTrigger.ON_STATUS_LOST,
 	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ATTACK,
+	"on_attacked": GameConstants.EffectTrigger.ON_DAMAGED,
+	"on_kill": GameConstants.EffectTrigger.ON_ATTACK,
 }
 
 const KNOWN_FUNCTIONS := {
@@ -51,6 +53,7 @@ const KNOWN_FUNCTIONS := {
 	"split_damage": 2,
 	"heal": 2,
 	"buff": 1,
+	"swap_stats": 1,
 	"apply_status": 2,
 	"apply_lp_status": 1,
 	"remove_status": 2,

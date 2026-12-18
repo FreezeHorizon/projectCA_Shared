@@ -97,6 +97,10 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 			if ident_name == "enemy_emperor":
 				var enemy_pid: int = 2 if effect_context.owner_player_id == 1 else 1
 				return effect_context.get_emperor_for_player(enemy_pid)
+			if ident_name == "attacker":
+				return effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
+			if ident_name == "trigger_source" or ident_name == "trigger_unit":
+				return effect_context.trigger_unit
 			return ident_name
 		"member":
 			var obj: Variant = eval_expr(node.get("object"), effect_context, scope)
@@ -164,6 +168,8 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 			"is_ally": return effect_context.get_owner_for_card(card) == effect_context.owner_player_id
 			"has_status", "has_negative_status":
 				return effect_context.status_system != null and effect_context.status_system.has_negative_status(card)
+			"has_taunt":
+				return effect_context.status_system != null and effect_context.status_system.has_status(card, GameConstants.StatusType.TAUNT)
 	return 0
 
 
@@ -203,6 +209,13 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope)
 			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
 		"random_one":
+			if raw_args.size() == 1 and kwargs.is_empty():
+				var first_arg: Variant = raw_args[0]
+				if first_arg is Dictionary and (first_arg.get("kind") == "call" or (first_arg.get("kind") == "ident" and scope.has(str(first_arg.get("name", ""))))):
+					var list_val: Variant = eval_expr(first_arg, effect_context, scope)
+					if list_val is Array:
+						var pool: Array = list_val as Array
+						return pool[randi() % pool.size()] if not pool.is_empty() else null
 			var candidates := query_board(raw_args, kwargs, effect_context, scope)
 			if candidates.is_empty():
 				return null
@@ -239,6 +252,9 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return exec_heal(raw_args, effect_context, scope)
 		"buff":
 			exec_buff(raw_args, kwargs, effect_context, scope)
+			return null
+		"swap_stats":
+			exec_swap_stats(raw_args, effect_context, scope)
 			return null
 		"apply_status":
 			exec_apply_status(raw_args, kwargs, effect_context, scope)
@@ -616,3 +632,25 @@ func exec_meta_hook(fn: String, raw_args: Array, kwargs: Dictionary, effect_cont
 		eval_kwargs[k] = eval_expr(kwargs[k], effect_context, scope)
 	if effect_context.effect_manager != null and effect_context.effect_manager.has_method("record_script_hook"):
 		effect_context.effect_manager.record_script_hook(fn, eval_args, eval_kwargs, effect_context)
+
+
+func exec_swap_stats(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var zero_hp_units: Array[BaseCard] = []
+	for unit in targets:
+		if not is_instance_valid(unit):
+			continue
+		var old_attack: int = unit.current_attack
+		var old_health: int = unit.current_health
+		unit.current_attack = maxi(0, old_health)
+		unit.current_health = maxi(0, old_attack)
+		unit.base_health = maxi(1, unit.current_health) if unit.current_health > 0 else unit.base_health
+		unit._update_attack_visual()
+		unit._update_health_visual()
+		if unit.current_health <= 0:
+			zero_hp_units.append(unit)
+	if not zero_hp_units.is_empty():
+		var destroy_action := DestroyAction.new()
+		destroy_action.execute(effect_context, zero_hp_units)
