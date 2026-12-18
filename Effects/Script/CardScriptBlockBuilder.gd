@@ -43,6 +43,7 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "emperor_hp_le", "label": "Allied Emperor HP <=", "has_value": true, "default_value": 10},
 	{"id": "emperor_injured", "label": "Allied Emperor is Injured", "has_value": false, "default_value": 0},
 	{"id": "target_injured", "label": "Target is Injured", "has_value": false, "default_value": 0},
+	{"id": "target_died", "label": "Target Died", "has_value": false, "default_value": 0},
 	{"id": "target_has_status", "label": "Target has Negative Status", "has_value": false, "default_value": 0},
 	{"id": "target_atk_le", "label": "Target ATK <=", "has_value": true, "default_value": 2},
 	{"id": "target_atk_gt", "label": "Target ATK >", "has_value": true, "default_value": 2},
@@ -103,12 +104,22 @@ static func create_default_condition() -> Dictionary:
 static func create_default_action(action_type: String = "damage") -> Dictionary:
 	return {
 		"type": action_type,
+		"target_override": "",
 		"amount": 1,
 		"secondary": 1,
 		"status": "TAUNT",
 		"duration": "PERMANENT",
 		"text": "Demon",
 		"chance": 100,
+	}
+
+
+static func create_nested_if_action() -> Dictionary:
+	return {
+		"type": "nested_if",
+		"conditions": [create_default_condition()],
+		"actions": [create_default_action("heal")],
+		"else_actions": [],
 	}
 
 
@@ -189,29 +200,37 @@ static func generate_single_block(block: Dictionary) -> String:
 		var cond_expr := build_compound_condition(conditions, target_var)
 		lines.append("%sif %s:" % [indent, cond_expr])
 		var inner_indent := indent + "    "
-		if actions.is_empty():
-			lines.append("%sdamage(%s, 1)" % [inner_indent, target_var])
-		else:
-			for action_dict in actions:
-				var act_line := build_action_line(action_dict, target_var)
-				if not act_line.is_empty():
-					lines.append("%s%s" % [inner_indent, act_line])
+		emit_action_list(lines, actions, target_var, inner_indent)
 		if not else_actions.is_empty():
 			lines.append("%selse:" % indent)
-			for else_act in else_actions:
-				var else_line := build_action_line(else_act, target_var)
-				if not else_line.is_empty():
-					lines.append("%s%s" % [inner_indent, else_line])
+			emit_action_list(lines, else_actions, target_var, inner_indent)
 	else:
-		if actions.is_empty():
-			lines.append("%sdamage(%s, 1)" % [indent, target_var])
-		else:
-			for action_dict in actions:
-				var act_line := build_action_line(action_dict, target_var)
-				if not act_line.is_empty():
-					lines.append("%s%s" % [indent, act_line])
+		emit_action_list(lines, actions, target_var, indent)
 
 	return "\n".join(lines)
+
+
+static func emit_action_list(lines: Array[String], action_list: Array, target_var: String, indent: String) -> void:
+	if action_list.is_empty():
+		lines.append("%sdamage(%s, 1)" % [indent, target_var])
+		return
+	for action_dict in action_list:
+		if not (action_dict is Dictionary):
+			continue
+		if str(action_dict.get("type", "")) == "nested_if":
+			var sub_conds: Array = action_dict.get("conditions", [])
+			var sub_acts: Array = action_dict.get("actions", [])
+			var sub_else: Array = action_dict.get("else_actions", [])
+			var sub_expr := build_compound_condition(sub_conds, target_var) if not sub_conds.is_empty() else ("%s.is_injured" % target_var)
+			lines.append("%sif %s:" % [indent, sub_expr])
+			emit_action_list(lines, sub_acts, target_var, indent + "    ")
+			if not sub_else.is_empty():
+				lines.append("%selse:" % indent)
+				emit_action_list(lines, sub_else, target_var, indent + "    ")
+		else:
+			var act_line := build_action_line(action_dict, target_var)
+			if not act_line.is_empty():
+				lines.append("%s%s" % [indent, act_line])
 
 
 static func build_trigger_header(trigger_name: String) -> String:
@@ -272,6 +291,8 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "allied_emperor.is_injured"
 		"target_injured":
 			return "%s.is_injured" % target_var
+		"target_died":
+			return "not %s.is_alive" % target_var
 		"target_has_status":
 			return "%s.has_negative_status" % target_var
 		"target_atk_le":
@@ -290,6 +311,8 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 
 static func build_action_line(action_dict: Dictionary, target_var: String) -> String:
 	var act_type: String = str(action_dict.get("type", "damage"))
+	var override_target: String = str(action_dict.get("target_override", ""))
+	var effective_target: String = override_target if not override_target.is_empty() else target_var
 	var amount: int = int(action_dict.get("amount", 1))
 	var secondary: int = int(action_dict.get("secondary", 1))
 	var status_name: String = str(action_dict.get("status", "TAUNT"))
@@ -299,13 +322,13 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 
 	match act_type:
 		"damage":
-			return "damage(%s, %d)" % [target_var, amount]
+			return "damage(%s, %d)" % [effective_target, amount]
 		"heal":
-			return "heal(%s, %d)" % [target_var, amount]
+			return "heal(%s, %d)" % [effective_target, amount]
 		"buff":
 			if dur_name != "PERMANENT":
-				return "buff(%s, atk=%d, hp=%d, duration=%s)" % [target_var, amount, secondary, dur_name]
-			return "buff(%s, atk=%d, hp=%d)" % [target_var, amount, secondary]
+				return "buff(%s, atk=%d, hp=%d, duration=%s)" % [effective_target, amount, secondary, dur_name]
+			return "buff(%s, atk=%d, hp=%d)" % [effective_target, amount, secondary]
 		"apply_status":
 			var extra_args: Array[String] = []
 			if dur_name != "PERMANENT":
@@ -313,44 +336,44 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			if status_name == "DAMAGE_IMMUNITY" and chance_val < 100:
 				extra_args.append("chance=%d" % chance_val)
 			if extra_args.is_empty():
-				return "apply_status(%s, %s)" % [target_var, status_name]
-			return "apply_status(%s, %s, %s)" % [target_var, status_name, ", ".join(extra_args)]
+				return "apply_status(%s, %s)" % [effective_target, status_name]
+			return "apply_status(%s, %s, %s)" % [effective_target, status_name, ", ".join(extra_args)]
 		"apply_lp_status":
-			return "apply_lp_status(%s)" % target_var
+			return "apply_lp_status(%s)" % effective_target
 		"remove_status":
-			return "remove_status(%s, %s)" % [target_var, status_name]
+			return "remove_status(%s, %s)" % [effective_target, status_name]
 		"remove_all_statuses":
-			return "remove_all_statuses(%s)" % target_var
+			return "remove_all_statuses(%s)" % effective_target
 		"convert_debuffs":
-			return "convert_debuffs(%s)" % target_var
+			return "convert_debuffs(%s)" % effective_target
 		"destroy":
-			return "destroy(%s)" % target_var
+			return "destroy(%s)" % effective_target
 		"swap_stats":
-			return "swap_stats(%s)" % target_var
+			return "swap_stats(%s)" % effective_target
 		"summon":
 			return "summon(\"%s\", atk=%d, hp=%d)" % [text_val, amount, secondary]
 		"transform":
-			return "transform(%s, \"%s\", atk=%d, hp=%d)" % [target_var, text_val, amount, secondary]
+			return "transform(%s, \"%s\", atk=%d, hp=%d)" % [effective_target, text_val, amount, secondary]
 		"force_attack":
-			return "force_attack(%s, self)" % target_var
+			return "force_attack(%s, self)" % effective_target
 		"refresh_actions":
-			return "refresh_actions(%s, move=true, attack=true)" % target_var
+			return "refresh_actions(%s, move=true, attack=true)" % effective_target
 		"equip_artifact":
-			return "equip_artifact(%s, \"%s\", atk=%d, hp=%d)" % [target_var, text_val, amount, secondary]
+			return "equip_artifact(%s, \"%s\", atk=%d, hp=%d)" % [effective_target, text_val, amount, secondary]
 		"unequip_artifact":
-			return "unequip_artifact(%s)" % target_var
+			return "unequip_artifact(%s)" % effective_target
 		"clamp_hp":
-			return "clamp_hp(%s, %d)" % [target_var, maxi(1, amount)]
+			return "clamp_hp(%s, %d)" % [effective_target, maxi(1, amount)]
 		"redirect_damage":
 			if dur_name != "PERMANENT":
-				return "redirect_damage(%s, self, duration=%s)" % [target_var, dur_name]
-			return "redirect_damage(%s, self)" % target_var
+				return "redirect_damage(%s, self, duration=%s)" % [effective_target, dur_name]
+			return "redirect_damage(%s, self)" % effective_target
 		"negate_damage":
 			return "negate_damage()"
 		"draw":
 			return "draw(%d)" % maxi(1, amount)
 		_:
-			return "damage(%s, %d)" % [target_var, amount]
+			return "damage(%s, %d)" % [effective_target, amount]
 
 
 static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:

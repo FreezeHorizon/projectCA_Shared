@@ -123,6 +123,6 @@ Supported properties:
 ## 6. Two-Way Visual Block & Live Script Editor (`CardSandbox`)
 
 - **`CardData.card_script`** stores the card's script source directly inside its `.tres` resource.
-- **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Side / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
-- **`Scenes/CardSandbox.tscn` + `Tools/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes with a 150 ms debounced live compiler and line-numbered error diagnostics.
-- Verified headlessly via `Tools/test_card_sandbox_ui.gd` (`6/6` UI & board-interaction tests passing).
+- **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Side / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, recursive **`+ Nested If`** sub-blocks with `Target Died`, per-action target overrides `Target`/`Self`/`Ally Emp`/`Enemy Emp`, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
+- **`Scenes/CardSandbox.tscn` + `Tools/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes, **▲ / ▼** effect reordering, and a 150 ms debounced live compiler with line-numbered error diagnostics.
+- Verified headlessly via `Tools/test_card_sandbox_ui.gd` (`7/7` UI & board-interaction tests passing).
