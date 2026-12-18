@@ -47,7 +47,8 @@ Supported properties:
 | `on_flip_up(self):` | `ON_FLIP_UP` | Face-up entry (placed face-up OR owner flips face-up) |
 | `on_death(self):` | `ON_DEATH` | Deathrattle |
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
-| `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage |
+| `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage (`attacker`, `damage_taken` available) |
+| `on_before_damaged(self):` | `ON_BEFORE_DAMAGED` | Pre-damage interceptor; call `negate_damage()` to zero incoming damage |
 | `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker` available) |
 | `on_kill(self):` | `ON_ATTACK` | When this unit destroys a target |
 | `on_activate():` | `ON_ACTIVATE` | Spell activation |
@@ -94,9 +95,10 @@ Supported properties:
   - `heal(target, amount)`
   - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
   - `swap_stats(target)` — Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
-  - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN)`
+  - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_status(target, advance=true)`
-  - `remove_status(target, STATUS)` / `remove_all_statuses(target)`
+  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZED→move 2, SLEEPING→atk range 2, GROUNDED→INVISIBILITY, BLINDNESS→SACRED_SHIELD)*
+  - `teleport_random(target, leave_token="Demon", atk=6, hp=6, transfer_status=true)` *(Snare tiles count as empty; stays in place if board is full)*
   - `destroy(target)`
   - `summon(card_name, count=1, adjacent_emperor=false)`
   - `transform(target, card_name, atk=6, hp=6)`
@@ -104,7 +106,10 @@ Supported properties:
   - `force_attack(target, self|source)`
   - `refresh_actions(target, move=true, attack=true, emperor_skill=false)`
   - `replay(LAST_HERO_BATTLECRY | EMPEROR_SKILL)`
-  - `equip_artifact(target, name, atk=0, hp=0)`
+  - `equip_artifact(target, name, atk=0, hp=0, thorns=false)` / `unequip_artifact(target)`
+  - `clamp_hp(target, min_hp)` *(clears when source unit dies)*
+  - `redirect_damage(from_targets, to_protector, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)`
+  - `negate_damage()` *(valid inside `on_before_damaged`)*
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
   - **Delayed Turn Blocks (nested inside an event):**

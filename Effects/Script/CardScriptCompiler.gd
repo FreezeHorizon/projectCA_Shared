@@ -33,6 +33,7 @@ const EVENT_MAP := {
 	"on_status_lost": GameConstants.EffectTrigger.ON_STATUS_LOST,
 	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ATTACK,
 	"on_attacked": GameConstants.EffectTrigger.ON_DAMAGED,
+	"on_before_damaged": GameConstants.EffectTrigger.ON_BEFORE_DAMAGED,
 	"on_kill": GameConstants.EffectTrigger.ON_ATTACK,
 }
 
@@ -58,6 +59,8 @@ const KNOWN_FUNCTIONS := {
 	"apply_lp_status": 1,
 	"remove_status": 2,
 	"remove_all_statuses": 1,
+	"convert_debuffs": 1,
+	"teleport_random": 1,
 	"destroy": 1,
 	"summon": 1,
 	"transform": 2,
@@ -66,6 +69,10 @@ const KNOWN_FUNCTIONS := {
 	"refresh_actions": 1,
 	"replay": 0,
 	"equip_artifact": 2,
+	"unequip_artifact": 1,
+	"clamp_hp": 2,
+	"redirect_damage": 2,
+	"negate_damage": 0,
 	"draw": 1,
 	"add_to_hand": 1,
 	"add_to_deck": 1,

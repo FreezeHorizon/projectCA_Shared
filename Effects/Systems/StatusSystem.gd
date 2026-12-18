@@ -152,6 +152,31 @@ func has_status(unit: BaseCard, status: GameConstants.StatusType) -> bool:
 	return _unit_statuses.has(unit) and _unit_statuses[unit].has(status)
 
 
+func get_status_magnitude(unit: BaseCard, status: GameConstants.StatusType, default_value: int = 100) -> int:
+	if not has_status(unit, status):
+		return default_value
+	return int(_unit_statuses[unit][status].get("magnitude", default_value))
+
+
+func convert_debuffs(unit: BaseCard, effect_context: EffectContext = null) -> int:
+	if not is_instance_valid(unit):
+		return 0
+	var converted_count := 0
+	if remove_status(unit, GameConstants.StatusType.PARALYZED, effect_context):
+		unit.current_move_range = maxi(unit.current_move_range, 2)
+		converted_count += 1
+	if remove_status(unit, GameConstants.StatusType.SLEEPING, effect_context):
+		unit.current_attack_range = maxi(unit.current_attack_range, 2)
+		converted_count += 1
+	if remove_status(unit, GameConstants.StatusType.GROUNDED, effect_context):
+		apply_status(unit, GameConstants.StatusType.INVISIBILITY, GameConstants.EffectDuration.PERMANENT, 1, effect_context)
+		converted_count += 1
+	if remove_status(unit, GameConstants.StatusType.BLINDNESS, effect_context):
+		apply_status(unit, GameConstants.StatusType.SACRED_SHIELD, GameConstants.EffectDuration.PERMANENT, 1, effect_context)
+		converted_count += 1
+	return converted_count
+
+
 func has_any_status(unit: BaseCard) -> bool:
 	return _unit_statuses.has(unit) and not _unit_statuses[unit].is_empty()
 

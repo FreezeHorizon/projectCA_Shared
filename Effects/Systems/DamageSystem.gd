@@ -10,16 +10,42 @@ var effect_manager: Variant = null
 # Optional registered redirection rule: Array of { "protector": BaseCard, "protected": BaseCard, "absorb_excess": bool }
 var _redirection_rules: Array = []
 
-# Optional minimum HP clamp rules: { unit: min_hp } (e.g., Indrajit keeps Emperor >= 1)
+# Optional minimum HP clamp rules: { unit: { "min_hp": int, "source": BaseCard } } (e.g., Indrajit keeps Emperor >= 1)
 var _min_hp_clamps: Dictionary = {}
 
 
-func add_redirection(protector: BaseCard, protected: BaseCard, absorb_excess: bool = true) -> void:
+func add_redirection(
+	protector: BaseCard,
+	protected: BaseCard,
+	absorb_excess: bool = true,
+	duration: int = GameConstants.EffectDuration.PERMANENT,
+	owner_player_id: int = 0
+) -> void:
 	_redirection_rules.append({
 		"protector": protector,
 		"protected": protected,
 		"absorb_excess": absorb_excess,
+		"duration": duration,
+		"owner_player_id": owner_player_id,
 	})
+
+
+func tick_turn_end(ending_player_id: int) -> void:
+	_redirection_rules = _redirection_rules.filter(
+		func(r):
+			if not is_instance_valid(r["protector"]) or not is_instance_valid(r["protected"]):
+				return false
+			return not (int(r.get("duration", -1)) == GameConstants.EffectDuration.UNTIL_END_OF_TURN and int(r.get("owner_player_id", 0)) == ending_player_id)
+	)
+
+
+func tick_turn_start(starting_player_id: int) -> void:
+	_redirection_rules = _redirection_rules.filter(
+		func(r):
+			if not is_instance_valid(r["protector"]) or not is_instance_valid(r["protected"]):
+				return false
+			return not (int(r.get("duration", -1)) == GameConstants.EffectDuration.UNTIL_NEXT_TURN and int(r.get("owner_player_id", 0)) == starting_player_id)
+	)
 
 
 func clear_redirections_for(unit: BaseCard) -> void:
@@ -28,12 +54,19 @@ func clear_redirections_for(unit: BaseCard) -> void:
 	)
 
 
-func set_min_hp_clamp(unit: BaseCard, min_hp: int) -> void:
-	_min_hp_clamps[unit] = min_hp
+func set_min_hp_clamp(unit: BaseCard, min_hp: int, source_card: BaseCard = null) -> void:
+	_min_hp_clamps[unit] = {"min_hp": min_hp, "source": source_card}
 
 
 func clear_min_hp_clamp(unit: BaseCard) -> void:
 	_min_hp_clamps.erase(unit)
+
+
+func clear_min_hp_clamps_from(source_card: BaseCard) -> void:
+	for clamped_unit in _min_hp_clamps.keys():
+		var info: Dictionary = _min_hp_clamps[clamped_unit]
+		if info.get("source") == source_card:
+			_min_hp_clamps.erase(clamped_unit)
 
 
 func apply_combat_damage(attacker: BaseCard, defender: BaseCard, amount: int, effect_context: EffectContext = null) -> DamageEvent:
@@ -65,16 +98,25 @@ func resolve_damage(
 		damage_event.prevent_reason = "INVALID_OR_ZERO"
 		return damage_event
 
-	# 1. Pre-Damage Immunity & Sacred Shield
+	# 1. Pre-Damage Immunity (with optional % dodge chance) & Sacred Shield
 	if status_system != null:
 		if status_system.has_status(target, GameConstants.StatusType.DAMAGE_IMMUNITY):
-			damage_event.prevented = true
-			damage_event.prevent_reason = "DAMAGE_IMMUNITY"
-			return damage_event
+			var immunity_chance: int = status_system.get_status_magnitude(target, GameConstants.StatusType.DAMAGE_IMMUNITY, 100)
+			if immunity_chance >= 100 or (randi() % 100) < immunity_chance:
+				damage_event.prevented = true
+				damage_event.prevent_reason = "DAMAGE_IMMUNITY"
+				return damage_event
 		if status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
 			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
 			damage_event.prevented = true
 			damage_event.prevent_reason = "SACRED_SHIELD"
+			return damage_event
+
+	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity)
+	if effect_manager != null and effect_manager.has_method("check_before_damaged_negated"):
+		if effect_manager.check_before_damaged_negated(target, source, damage_event.amount, effect_context):
+			damage_event.prevented = true
+			damage_event.prevent_reason = "ON_BEFORE_DAMAGED"
 			return damage_event
 
 	# 2. Damage Redirection (e.g., Preta / Bali)
@@ -99,7 +141,8 @@ func resolve_damage(
 	# 4. Apply HP Damage (respecting min HP clamp such as Indrajit)
 	if remaining > 0:
 		var pre_hp := actual_target.current_health
-		var min_hp: int = _min_hp_clamps.get(actual_target, 0)
+		var clamp_info: Variant = _min_hp_clamps.get(actual_target, null)
+		var min_hp: int = int(clamp_info.get("min_hp", 0)) if clamp_info is Dictionary else int(clamp_info if clamp_info != null else 0)
 		var raw_next := pre_hp - remaining
 		var clamped_next: int = max(min_hp, raw_next)
 		damage_event.excess_damage = max(0, -raw_next)

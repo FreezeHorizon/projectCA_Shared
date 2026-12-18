@@ -183,16 +183,94 @@ func trigger_spell_activation(spell_data: CardData, owner_player_id: int, select
 	drain_queue()
 
 
+func check_before_damaged_negated(target_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext) -> bool:
+	if not is_instance_valid(target_unit) or target_unit.card_data == null or target_unit.is_face_down:
+		return false
+	var before_ctx := build_context(target_unit, GameConstants.EffectTrigger.ON_BEFORE_DAMAGED, null, {
+		"attacker": attacker,
+		"damage_amount": amount,
+	})
+	for card_effect in target_unit.card_data.effects:
+		if card_effect == null or card_effect.trigger != GameConstants.EffectTrigger.ON_BEFORE_DAMAGED:
+			continue
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				action.execute(before_ctx, [])
+				if before_ctx.damage_negated:
+					return true
+	return false
+
+
+func unequip_artifact(unit: BaseCard) -> void:
+	if not is_instance_valid(unit) or unit.equipped_artifact == null:
+		return
+	unit.current_attack = maxi(0, unit.current_attack - unit.equipped_artifact.bonus_attack)
+	unit.equipped_artifact = null
+	unit._update_attack_visual()
+	unit._update_health_visual()
+
+
+func teleport_unit_random(
+	unit: BaseCard,
+	leave_token_id: String,
+	token_atk: int,
+	token_hp: int,
+	transfer_status: bool,
+	effect_context: EffectContext
+) -> bool:
+	if not is_instance_valid(unit) or game_board == null or not ("board_slots" in game_board):
+		return false
+	var incoming_status: GameConstants.StatusType = effect_context.status_applied if effect_context != null else GameConstants.StatusType.NONE
+	# Satan is effectively immune to incoming debuffs (status is removed from Satan even if board is full)
+	if transfer_status and incoming_status != GameConstants.StatusType.NONE and status_system != null:
+		status_system.remove_status(unit, incoming_status, null)
+
+	var empty_slots: Array = []
+	for col in game_board.board_slots:
+		for slot in col:
+			# Snares do not occupy slots (is_occupied stays false), so Snare tiles count as empty
+			if slot != null and not slot.is_occupied:
+				empty_slots.append(slot)
+
+	if empty_slots.is_empty():
+		return false
+
+	var old_slot: Variant = unit.card_is_in_slot
+	var dest_slot: Variant = empty_slots[randi() % empty_slots.size()]
+
+	if is_instance_valid(old_slot):
+		old_slot.is_occupied = false
+		old_slot.card_in_slot = null
+	dest_slot.is_occupied = true
+	dest_slot.card_in_slot = unit
+	unit.card_is_in_slot = dest_slot
+
+	if not leave_token_id.is_empty() and is_instance_valid(old_slot) and not old_slot.is_occupied:
+		var token_data := CardData.new()
+		token_data.id = leave_token_id
+		token_data.display_name = leave_token_id
+		token_data.card_type = GameConstants.CardType.HERO
+		token_data.attack = token_atk
+		token_data.health = token_hp
+		var owner_pid: int = unit.get_owner_player_id()
+		var spawned_token: BaseCard = summon_unit_on_slot(token_data, old_slot, owner_pid)
+		if is_instance_valid(spawned_token) and transfer_status and incoming_status != GameConstants.StatusType.NONE and status_system != null:
+			status_system.apply_status(spawned_token, incoming_status, GameConstants.EffectDuration.PERMANENT, 1, null)
+	return true
+
+
 func notify_unit_damaged(damaged_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext) -> void:
-	if not is_instance_valid(damaged_unit) or damaged_unit.card_data == null:
+	if not is_instance_valid(damaged_unit):
 		return
 	var effect_context := build_context(damaged_unit, GameConstants.EffectTrigger.ON_DAMAGED, null, {
 		"attacker": attacker,
 		"damage_amount": amount,
 	})
-	enqueue_card_data_effects(damaged_unit, damaged_unit.card_data, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
+	if damaged_unit.card_data != null:
+		enqueue_card_data_effects(damaged_unit, damaged_unit.card_data, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
 	if damaged_unit.equipped_artifact != null:
 		enqueue_artifact_effects(damaged_unit, damaged_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
+	drain_queue()
 
 
 func notify_status_applied(unit: BaseCard, status: GameConstants.StatusType, _parent_ctx: EffectContext) -> void:
@@ -202,6 +280,7 @@ func notify_status_applied(unit: BaseCard, status: GameConstants.StatusType, _pa
 		"status_applied": status,
 	})
 	enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_APPLIED, effect_context)
+	drain_queue()
 
 
 func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _parent_ctx: EffectContext) -> void:
@@ -224,11 +303,14 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 		dead_unit.card_is_in_slot.is_occupied = false
 		dead_unit.card_is_in_slot.card_in_slot = null
 		dead_unit.card_is_in_slot = null
+	damage_system.clear_redirections_for(dead_unit)
+	damage_system.clear_min_hp_clamps_from(dead_unit)
 	unregister_unit(dead_unit)
 
 
 func on_turn_start(player_id: int) -> void:
 	status_system.tick_turn_start(player_id)
+	damage_system.tick_turn_start(player_id)
 	expire_temporary_stat_buffs("turn_start", player_id)
 	process_delayed_turn_effects("turn_start", player_id)
 	for unit in _registered_units.duplicate():
@@ -242,6 +324,7 @@ func on_turn_end(player_id: int) -> void:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_END_TURN)
 	process_delayed_turn_effects("turn_end", player_id)
 	expire_temporary_stat_buffs("turn_end", player_id)
+	damage_system.tick_turn_end(player_id)
 	status_system.tick_turn_end(player_id)
 
 

@@ -16,6 +16,7 @@ func _init() -> void:
 func run_all() -> void:
 	run_test("all_veda_cards_compile_and_execute", test_all_veda_cards)
 	run_test("veda_signature_mechanics", test_veda_signature_mechanics)
+	run_test("veda_damage_interceptors", test_veda_damage_interceptors)
 	print("=== Veda's Deities Script Suite: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(1 if tests_failed > 0 else 0)
 
@@ -387,15 +388,15 @@ on_attacked(self):
 """,
 		"Vala": """
 on_enter(self):
-    custom("vala_emperor_dodge_50")
+    apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 """,
 		"Indrajit": """
 on_enter(self):
-    custom("indrajit_emperor_clamp_1")
+    clamp_hp(allied_emperor, 1)
 """,
 		"Preta": """
 on_enter(self):
-    custom("preta_redirect_emperor_damage")
+    redirect_damage(allied_emperor, self)
 """,
 		"Asura": """
 on_enter(self):
@@ -433,15 +434,18 @@ on_activate():
 """,
 		"Danava": """
 on_enter(self):
-    custom("danava_emperor_thorns", duration=UNTIL_NEXT_TURN)
+    equip_artifact(allied_emperor, "Thorns", atk=0, hp=0, thorns=true)
 """,
 		"Manibhadra": """
 on_enter(self):
     buff(allied_emperor, atk=1, hp=0)
 """,
 		"Shiva": """
+on_before_damaged(self):
+    if attacker.is_face_up and attacker.atk < self.atk:
+        negate_damage()
+
 on_enter(self):
-    custom("shiva_low_atk_immunity")
     force_attack(all(ENEMY, HERO, FACE_UP), source)
 """,
 		"Heart Devourer": """
@@ -472,7 +476,7 @@ on_damaged(ALLY, HERO, FACE_UP):
 """,
 		"Bali": """
 on_enter(self):
-    custom("bali_redirect_low_cost_to_emperor", duration=UNTIL_END_OF_TURN)
+    redirect_damage(all(ALLY, HERO, FACE_UP, where=(ap_cost <= 3)), allied_emperor, duration=UNTIL_END_OF_TURN)
 """,
 		"Daitya": """
 on_enter(self):
@@ -494,3 +498,116 @@ on_enter(self):
     force_attack(target, self)
 """,
 	}
+
+
+func test_veda_damage_interceptors() -> void:
+	tests_run += 1
+	var compiler := CardScriptCompiler.new()
+	var scripts: Dictionary = get_all_veda_card_scripts()
+	var test_script := preload("res://Shared/Tests/test_effect_system.gd")
+	var test_board = test_script.MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var player1_emperor = test_script.MockCard.new("EmpVeda", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var player2_emperor = test_script.MockCard.new("EmpEnemy", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var low_atk_enemy = test_script.MockCard.new("WeakEnemy", false, 2, 6)
+	var high_atk_enemy = test_script.MockCard.new("StrongEnemy", false, 6, 8)
+	var cheap_ally = test_script.MockCard.new("CheapAlly", true, 2, 4)
+	cheap_ally.current_cost = 2
+	test_board.place(player1_emperor, 0, 0)
+	test_board.place(player2_emperor, 3, 3)
+	test_board.place(low_atk_enemy, 2, 2)
+	test_board.place(high_atk_enemy, 3, 2)
+	test_board.place(cheap_ally, 0, 1)
+	effect_manager.register_unit(player1_emperor)
+	effect_manager.register_unit(player2_emperor)
+	effect_manager.register_unit(low_atk_enemy)
+	effect_manager.register_unit(high_atk_enemy)
+	effect_manager.register_unit(cheap_ally)
+
+	# 1. Vala: applies DAMAGE_IMMUNITY with 50% chance magnitude
+	var vala_data := CardData.new()
+	vala_data.id = "Vala"
+	compiler.compile_into_card(scripts["Vala"], vala_data)
+	var vala_unit = test_script.MockCard.new("Vala", true, 2, 3)
+	vala_unit.initialize_from_card_data(vala_data)
+	effect_manager.trigger_card_effects(vala_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	assert_true(
+		effect_manager.status_system.get_status_magnitude(player1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY, 0) == 50,
+		"Vala should set 50% DAMAGE_IMMUNITY chance on allied Emperor"
+	)
+	effect_manager.status_system.remove_status(player1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY)
+
+	# 2. Indrajit: clamps allied Emperor HP >= 1; clears when Indrajit dies
+	var indrajit_data := CardData.new()
+	indrajit_data.id = "Indrajit"
+	compiler.compile_into_card(scripts["Indrajit"], indrajit_data)
+	var indrajit_unit = test_script.MockCard.new("Indrajit", true, 2, 3)
+	indrajit_unit.initialize_from_card_data(indrajit_data)
+	effect_manager.trigger_card_effects(indrajit_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	var dmg_ctx := effect_manager.build_context(high_atk_enemy, GameConstants.EffectTrigger.ON_ATTACK)
+	effect_manager.damage_system.apply_effect_damage(high_atk_enemy, player1_emperor, 99, dmg_ctx)
+	assert_true(player1_emperor.current_health == 1, "Indrajit should clamp allied Emperor HP at 1")
+	effect_manager.handle_unit_lethal(indrajit_unit, dmg_ctx)
+	player1_emperor.current_health = 20
+
+	# 3. Preta: redirects Emperor damage to Preta without transferring excess lethal damage
+	var preta_data := CardData.new()
+	preta_data.id = "Preta"
+	preta_data.attack = 1
+	preta_data.health = 2
+	compiler.compile_into_card(scripts["Preta"], preta_data)
+	var preta_unit = test_script.MockCard.new("Preta", true, 1, 2)
+	preta_unit.initialize_from_card_data(preta_data)
+	effect_manager.trigger_card_effects(preta_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	effect_manager.damage_system.apply_effect_damage(high_atk_enemy, player1_emperor, 10, dmg_ctx)
+	assert_true(
+		preta_unit.current_health == 0 and player1_emperor.current_health == 20,
+		"Preta should absorb lethal damage meant for Emperor without excess carryover"
+	)
+
+	# 4. Danava: equips Thorns artifact on Emperor; attacker takes equal damage back
+	var danava_data := CardData.new()
+	danava_data.id = "Danava"
+	compiler.compile_into_card(scripts["Danava"], danava_data)
+	var danava_unit = test_script.MockCard.new("Danava", true, 2, 3)
+	danava_unit.initialize_from_card_data(danava_data)
+	effect_manager.trigger_card_effects(danava_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	assert_true(player1_emperor.equipped_artifact != null and player1_emperor.equipped_artifact.artifact_name == "Thorns", "Danava should equip Thorns artifact on Emperor")
+	effect_manager.damage_system.apply_effect_damage(low_atk_enemy, player1_emperor, 3, dmg_ctx)
+	assert_true(low_atk_enemy.current_health == 3, "Thorns artifact should reflect 3 damage back to attacker (6 -> 3)")
+	effect_manager.unequip_artifact(player1_emperor)
+
+	# 5. Shiva: ignores damage from face-up units with ATK < Shiva's ATK (5), takes damage from ATK >= 5
+	var shiva_data := CardData.new()
+	shiva_data.id = "Shiva"
+	shiva_data.attack = 5
+	shiva_data.health = 8
+	compiler.compile_into_card(scripts["Shiva"], shiva_data)
+	var shiva_unit = test_script.MockCard.new("Shiva", true, 5, 8)
+	shiva_unit.initialize_from_card_data(shiva_data)
+	effect_manager.register_unit(shiva_unit)
+	effect_manager.damage_system.apply_combat_damage(low_atk_enemy, shiva_unit, 2, dmg_ctx)
+	assert_true(shiva_unit.current_health == 8, "Shiva (5 ATK) should ignore damage from 2 ATK face-up unit")
+	effect_manager.damage_system.apply_combat_damage(high_atk_enemy, shiva_unit, 6, dmg_ctx)
+	assert_true(shiva_unit.current_health == 2, "Shiva (5 ATK) should take damage from 6 ATK unit (8 -> 2)")
+
+	# 6. Bali: redirects damage from <=3 AP allied heroes to Emperor UNTIL_END_OF_TURN
+	player1_emperor.current_health = 20
+	var bali_data := CardData.new()
+	bali_data.id = "Bali"
+	compiler.compile_into_card(scripts["Bali"], bali_data)
+	var bali_unit = test_script.MockCard.new("Bali", true, 2, 3)
+	bali_unit.initialize_from_card_data(bali_data)
+	effect_manager.trigger_card_effects(bali_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	effect_manager.damage_system.apply_effect_damage(low_atk_enemy, cheap_ally, 2, dmg_ctx)
+	assert_true(cheap_ally.current_health == 4 and player1_emperor.current_health == 18, "Bali should redirect 2 dmg from 2-AP ally to Emperor")
+	effect_manager.on_turn_end(1)
+	effect_manager.damage_system.apply_effect_damage(low_atk_enemy, cheap_ally, 2, dmg_ctx)
+	assert_true(cheap_ally.current_health == 2 and player1_emperor.current_health == 18, "Bali redirection should expire at end of turn")
+
+	test_board.cleanup()
+	for unit in [player1_emperor, player2_emperor, low_atk_enemy, high_atk_enemy, cheap_ally, vala_unit, indrajit_unit, preta_unit, danava_unit, shiva_unit, bali_unit]:
+		if is_instance_valid(unit):
+			unit.free()

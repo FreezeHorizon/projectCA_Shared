@@ -101,6 +101,8 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				return effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
 			if ident_name == "trigger_source" or ident_name == "trigger_unit":
 				return effect_context.trigger_unit
+			if ident_name == "damage_taken":
+				return effect_context.damage_amount
 			return ident_name
 		"member":
 			var obj: Variant = eval_expr(node.get("object"), effect_context, scope)
@@ -266,6 +268,10 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return exec_remove_status(raw_args, effect_context, scope)
 		"remove_all_statuses":
 			return exec_remove_all_statuses(raw_args, effect_context, scope)
+		"convert_debuffs":
+			return exec_convert_debuffs(raw_args, effect_context, scope)
+		"teleport_random":
+			return exec_teleport_random(raw_args, kwargs, effect_context, scope)
 		"destroy":
 			exec_destroy(raw_args, effect_context, scope)
 			return null
@@ -289,6 +295,18 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return null
 		"equip_artifact":
 			exec_equip_artifact(raw_args, kwargs, effect_context, scope)
+			return null
+		"unequip_artifact":
+			exec_unequip_artifact(raw_args, effect_context, scope)
+			return null
+		"clamp_hp":
+			exec_clamp_hp(raw_args, effect_context, scope)
+			return null
+		"redirect_damage":
+			exec_redirect_damage(raw_args, kwargs, effect_context, scope)
+			return null
+		"negate_damage":
+			effect_context.damage_negated = true
 			return null
 		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
@@ -453,7 +471,7 @@ func exec_buff(raw_args: Array, kwargs: Dictionary, effect_context: EffectContex
 	if kwargs.has("duration") and effect_context != null and effect_context.effect_manager != null:
 		var dur_node: Variant = kwargs["duration"]
 		var dur_mode: int = GameConstants.EffectDuration.PERMANENT
-		if dur_node is Dictionary and dur_node.get("type") == "ident":
+		if dur_node is Dictionary and dur_node.get("kind") == "ident":
 			var dur_name: String = str(dur_node.get("name", ""))
 			match dur_name:
 				"UNTIL_END_OF_TURN":
@@ -489,8 +507,11 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):
 			duration_val = GameConstants.EffectDuration[dur_name]
+	var magnitude_val: int = 100 if status_val == GameConstants.StatusType.DAMAGE_IMMUNITY else 1
+	if kwargs.has("chance"):
+		magnitude_val = clampi(int(eval_expr(kwargs["chance"], effect_context, scope)), 0, 100)
 	for unit in targets:
-		effect_context.status_system.apply_status(unit, status_val, duration_val, 1, effect_context)
+		effect_context.status_system.apply_status(unit, status_val, duration_val, magnitude_val, effect_context)
 
 
 func exec_apply_lp_status(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
@@ -619,8 +640,74 @@ func exec_equip_artifact(raw_args: Array, kwargs: Dictionary, effect_context: Ef
 	art.artifact_name = str(eval_expr(raw_args[1], effect_context, scope))
 	art.bonus_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
 	art.bonus_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 0
+	if kwargs.has("thorns") and bool(eval_expr(kwargs["thorns"], effect_context, scope)):
+		var thorns_compiler := CardScriptCompiler.new()
+		var thorns_res := thorns_compiler.compile("on_damaged(self):\n    damage(attacker, damage_taken)\n")
+		if thorns_res.success:
+			for eff in thorns_res.effects:
+				art.effects.append(eff)
 	for unit in targets:
 		effect_context.effect_manager.equip_artifact(unit, art)
+
+
+func exec_unequip_artifact(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty() or effect_context.effect_manager == null:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	for unit in targets:
+		effect_context.effect_manager.unequip_artifact(unit)
+
+
+func exec_convert_debuffs(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if raw_args.is_empty() or effect_context.status_system == null:
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var total := 0
+	for unit in targets:
+		total += effect_context.status_system.convert_debuffs(unit, effect_context)
+	return total
+
+
+func exec_teleport_random(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> bool:
+	if raw_args.is_empty() or effect_context.effect_manager == null:
+		return false
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var leave_token: String = str(eval_expr(kwargs["leave_token"], effect_context, scope)) if kwargs.has("leave_token") else ""
+	var token_atk: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 6
+	var token_hp: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 6
+	var transfer_status: bool = bool(eval_expr(kwargs["transfer_status"], effect_context, scope)) if kwargs.has("transfer_status") else false
+	var moved_any := false
+	for unit in targets:
+		if effect_context.effect_manager.teleport_unit_random(unit, leave_token, token_atk, token_hp, transfer_status, effect_context):
+			moved_any = true
+	return moved_any
+
+
+func exec_clamp_hp(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.damage_system == null:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var min_hp: int = int(eval_expr(raw_args[1], effect_context, scope))
+	for unit in targets:
+		effect_context.damage_system.set_min_hp_clamp(unit, min_hp, effect_context.source_card)
+
+
+func exec_redirect_damage(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.damage_system == null:
+		return
+	var protected_units := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var protectors := to_unit_array(eval_expr(raw_args[1], effect_context, scope))
+	if protectors.is_empty():
+		return
+	var protector: BaseCard = protectors[0]
+	var duration_val: int = GameConstants.EffectDuration.PERMANENT
+	if kwargs.has("duration"):
+		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
+		if GameConstants.EffectDuration.has(dur_name):
+			duration_val = GameConstants.EffectDuration[dur_name]
+	for protected_unit in protected_units:
+		if is_instance_valid(protected_unit) and protected_unit != protector:
+			effect_context.damage_system.add_redirection(protector, protected_unit, true, duration_val, effect_context.owner_player_id)
 
 
 func exec_meta_hook(fn: String, raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:

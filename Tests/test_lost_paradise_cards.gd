@@ -17,6 +17,7 @@ func run_all() -> void:
 	run_test("compiler_rejects_invalid_scripts", test_compiler_rejects_invalid_scripts)
 	run_test("decompiler_roundtrip_smoke", test_decompiler_roundtrip_smoke)
 	run_test("all_lost_paradise_cards_compile_and_execute", test_all_lost_paradise_cards)
+	run_test("lp_satan_dumuzid_and_insane_contract", test_lp_satan_dumuzid_and_insane_contract)
 	print("=== Lost Paradise Script Suite: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(1 if tests_failed > 0 else 0)
 
@@ -238,7 +239,7 @@ on_enter(self):
 """,
 		"Dumuzid": """
 on_status_applied(self):
-    custom("dumuzid_convert_debuff")
+    convert_debuffs(self)
 """,
 		"Cursed Mirror": """
 on_activate():
@@ -251,7 +252,7 @@ on_activate():
 """,
 		"Satan": """
 on_status_applied(self):
-    custom("satan_teleport_and_spawn_demon")
+    teleport_random(self, leave_token="Demon", atk=6, hp=6, transfer_status=true)
 """,
 		"Bunny Mastema": """
 on_enter(self):
@@ -267,11 +268,11 @@ on_status_applied(self):
 """,
 		"Insane Contract": """
 on_equip(self):
-    buff(self, atk=3, hp=3)
+    equip_artifact(self, "Insane Contract", atk=3, hp=3)
 
 on_turn_end(ally_turn):
     apply_lp_status(self)
-    custom("insane_contract_expire")
+    unequip_artifact(self)
 """,
 		"Soul Freeze": """
 on_activate():
@@ -338,7 +339,7 @@ on_death(self):
 """,
 		"Adrammelech": """
 on_enter(self):
-    custom("adrammelech_convert_all_ally_debuffs")
+    convert_debuffs(all(ALLY, HERO, FACE_UP))
 """,
 		"Belial": """
 on_enter(self):
@@ -471,3 +472,113 @@ on_ally_excess_damage(name="Demon"):
     heal(self, excess_damage)
 """,
 	}
+
+
+func test_lp_satan_dumuzid_and_insane_contract() -> void:
+	tests_run += 1
+	var compiler := CardScriptCompiler.new()
+	var lp_scripts: Dictionary = get_all_lp_card_scripts()
+	var test_script := preload("res://Shared/Tests/test_effect_system.gd")
+	var test_board = test_script.MockBoard.new(2, 2)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.status_system.set_lp_queue(1, StatusSystem.NEGATIVE_STATUSES)
+
+	var spawned_units: Array = []
+	effect_manager.summon_handler = func(template_data: CardData, slot_node: Variant, owner_pid: int) -> BaseCard:
+		var token = test_script.MockCard.new(template_data.id, owner_pid == 1, template_data.attack, template_data.health)
+		token.initialize_from_card_data(template_data)
+		test_board.place(token, slot_node.data.grid_position.x, slot_node.data.grid_position.y)
+		effect_manager.register_unit(token)
+		spawned_units.append(token)
+		return token
+
+	# 1. Dumuzid: converts all 4 LP debuffs into their exact positive buffs
+	var dumuzid_data := CardData.new()
+	dumuzid_data.id = "Dumuzid"
+	dumuzid_data.attack = 2
+	dumuzid_data.health = 4
+	compiler.compile_into_card(lp_scripts["Dumuzid"], dumuzid_data)
+	var dumuzid_unit = test_script.MockCard.new("Dumuzid", true, 2, 4)
+	dumuzid_unit.initialize_from_card_data(dumuzid_data)
+	test_board.place(dumuzid_unit, 0, 0)
+	effect_manager.register_unit(dumuzid_unit)
+	var status_ctx := effect_manager.build_context(dumuzid_unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED)
+	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.PARALYZED, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
+	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.SLEEPING, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
+	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.GROUNDED, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
+	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
+	assert_true(
+		not effect_manager.status_system.has_negative_status(dumuzid_unit)
+		and dumuzid_unit.current_move_range == 2
+		and dumuzid_unit.current_attack_range == 2
+		and effect_manager.status_system.has_status(dumuzid_unit, GameConstants.StatusType.INVISIBILITY)
+		and effect_manager.status_system.has_status(dumuzid_unit, GameConstants.StatusType.SACRED_SHIELD),
+		"Dumuzid should convert PARALYZED->move 2, SLEEPING->atk range 2, GROUNDED->INVISIBILITY, BLINDNESS->SACRED_SHIELD"
+	)
+
+	# 2. Satan: teleports to empty tile, leaves 6/6 Demon on old slot inheriting BLINDNESS
+	var satan_data := CardData.new()
+	satan_data.id = "Satan"
+	satan_data.attack = 4
+	satan_data.health = 5
+	compiler.compile_into_card(lp_scripts["Satan"], satan_data)
+	var satan_unit = test_script.MockCard.new("Satan", true, 4, 5)
+	satan_unit.initialize_from_card_data(satan_data)
+	test_board.place(satan_unit, 1, 0)
+	effect_manager.register_unit(satan_unit)
+	var old_satan_slot: Variant = satan_unit.card_is_in_slot
+	var satan_ctx := effect_manager.build_context(satan_unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED)
+	effect_manager.status_system.apply_status(satan_unit, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT, 1, satan_ctx)
+	assert_true(
+		satan_unit.card_is_in_slot != old_satan_slot
+		and not effect_manager.status_system.has_status(satan_unit, GameConstants.StatusType.BLINDNESS)
+		and spawned_units.size() == 1
+		and spawned_units[0].db_key == "Demon"
+		and spawned_units[0].card_is_in_slot == old_satan_slot
+		and effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.BLINDNESS),
+		"Satan should teleport, stay debuff-free, and spawn a 6/6 Demon on old tile inheriting BLINDNESS"
+	)
+
+	# 3. Satan on full board: stays in place, no Demon summoned, still debuff-free
+	var filler_unit = test_script.MockCard.new("Filler", true, 1, 1)
+	for col in test_board.board_slots:
+		for slot in col:
+			if not slot.is_occupied:
+				test_board.place(filler_unit, slot.data.grid_position.x, slot.data.grid_position.y)
+				break
+	var satan_slot_before_full: Variant = satan_unit.card_is_in_slot
+	effect_manager.status_system.apply_status(satan_unit, GameConstants.StatusType.GROUNDED, GameConstants.EffectDuration.PERMANENT, 1, satan_ctx)
+	assert_true(
+		satan_unit.card_is_in_slot == satan_slot_before_full
+		and spawned_units.size() == 1
+		and not effect_manager.status_system.has_status(satan_unit, GameConstants.StatusType.GROUNDED),
+		"Satan on a full board should stay in place, summon no Demon, and remain debuff-free"
+	)
+
+	# 4. Insane Contract (Artifact): +3/+3 on equip, then applies LP status & unequips on turn end
+	var contract_data := CardData.new()
+	contract_data.id = "Insane Contract"
+	contract_data.card_type = GameConstants.CardType.ARTIFACT
+	compiler.compile_into_card(lp_scripts["Insane Contract"], contract_data)
+	var holder_unit = test_script.MockCard.new("Holder", true, 2, 4)
+	holder_unit.initialize_from_card_data(contract_data)
+	effect_manager.register_unit(holder_unit)
+	effect_manager.trigger_card_effects(holder_unit, GameConstants.EffectTrigger.ON_EQUIP, holder_unit)
+	assert_true(
+		holder_unit.equipped_artifact != null and holder_unit.equipped_artifact.bonus_attack == 3,
+		"Insane Contract should equip a +3/+3 artifact"
+	)
+	effect_manager.on_turn_end(1)
+	assert_true(
+		holder_unit.equipped_artifact == null and effect_manager.status_system.has_negative_status(holder_unit),
+		"Insane Contract should apply an LP status and unequip at end of turn"
+	)
+
+	test_board.cleanup()
+	for unit in [dumuzid_unit, satan_unit, filler_unit, holder_unit]:
+		if is_instance_valid(unit):
+			unit.free()
+	for token in spawned_units:
+		if is_instance_valid(token):
+			token.free()

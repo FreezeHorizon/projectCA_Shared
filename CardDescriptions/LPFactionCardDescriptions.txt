@@ -169,7 +169,7 @@ Card Name: Satan
 Character Name: Hugo
 Type: Hero, Unit
 Trigger: Continuous
-Skill Description: Whenever this card will receive a Status Effect, Teleport it to a random space, then summon a 6/6 Demon in its place to get the Status Effect instead.
+Skill Description: Whenever this card would receive a Status Effect, teleport it to a random empty tile (tiles with Snares count as empty), then summon a 6/6 Demon on Satan's previous tile to inherit the Status Effect instead. If no empty tile exists, Satan stays in place and no Demon is summoned.
 Target: Random,
 Condition: Empty, (fallback is same slot, and no demon spawn), StatusApplied(self)
 Effect: SummonHero("Demon"), ApplyStats(AtkValue(6),HpValue(6)),ApplyTransferStatus(Self,Summon)
