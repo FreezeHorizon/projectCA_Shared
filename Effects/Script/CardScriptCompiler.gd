@@ -54,6 +54,7 @@ const KNOWN_FUNCTIONS := {
 	"split_damage": 2,
 	"heal": 2,
 	"buff": 1,
+	"set_range": 1,
 	"swap_stats": 1,
 	"apply_status": 2,
 	"apply_lp_status": 1,
@@ -81,7 +82,7 @@ const KNOWN_FUNCTIONS := {
 	"custom": 1,
 }
 
-const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "and", "or", "not", "true", "false"]
+const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "match", "and", "or", "not", "true", "false"]
 
 var tokens: Array = []
 var cursor: int = 0
@@ -417,6 +418,39 @@ func parse_statement() -> Variant:
 				return null
 			expect_newline_and_indent(line_num)
 			return {"kind": "while", "cond": while_cond, "body": parse_block()}
+
+		if kw == "match":
+			advance()
+			var subject_expr: Variant = parse_expr()
+			if not consume(":"):
+				add_error(line_num, "Expected ':' after 'match' expression.")
+				return null
+			expect_newline_and_indent(line_num)
+			var match_cases: Array = []
+			var default_body: Array = []
+			while not is_at_end():
+				skip_newlines()
+				if is_at_end() or peek().get("type") == "DEDENT":
+					break
+				var arm_tok := peek()
+				var arm_line: int = int(arm_tok.get("line", line_num))
+				if arm_tok.get("type") == "IDENT" and str(arm_tok.get("value", "")) in ["_", "default"]:
+					advance()
+					if not consume(":"):
+						add_error(arm_line, "Expected ':' after default match arm.")
+						return null
+					expect_newline_and_indent(arm_line)
+					default_body = parse_block()
+				else:
+					var arm_expr: Variant = parse_expr()
+					if not consume(":"):
+						add_error(arm_line, "Expected ':' after match case value.")
+						return null
+					expect_newline_and_indent(arm_line)
+					match_cases.append({"value": arm_expr, "body": parse_block()})
+			if not is_at_end() and peek().get("type") == "DEDENT":
+				advance()
+			return {"kind": "match", "subject": subject_expr, "cases": match_cases, "default": default_body}
 
 	if tok.get("type") == "IDENT" and tok.get("value") in ["on_next_turn_start", "on_next_turn_end", "on_this_turn_end"]:
 		var delayed_name: String = str(tok.get("value", ""))

@@ -88,12 +88,13 @@ Supported properties:
 ## 5. Control Flow & Actions
 
 - **Variables:** `target = select_one(...)`, `removed = remove_all_statuses(...)`
-- **Conditionals:** `if <expr>:` / `else:` (supports `and`, `or`, `not`, `==`, `!=`, `<`, `<=`, `>`, `>=`)
+- **Conditionals & Switch (`match`):** `if <expr>:` / `else:` (supports nested `if`, `and`, `or`, `not`, `==`, `!=`, `<`, `<=`, `>`, `>=`) and `match <expr>:` with case arms + `_:` / `default:` fallback (e.g., `match incoming_status:`).
 - **Loops:** `for item in <query>:`, `repeat(<count>):`, `while <expr>:`
 - **Actions:**
   - `damage(target, amount)` / `split_damage(targets, total_amount)`
   - `heal(target, amount)`
   - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
+  - `set_range(target, move=2, attack=2)` — Sets a unit's movement and/or attack range.
   - `swap_stats(target)` — Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_status(target, advance=true)`
@@ -123,6 +124,6 @@ Supported properties:
 ## 6. Two-Way Visual Block & Live Script Editor (`CardSandbox`)
 
 - **`CardData.card_script`** stores the card's script source directly inside its `.tres` resource.
-- **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Side / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, recursive **`+ Nested If`** sub-blocks with `Target Died`, per-action target overrides `Target`/`Self`/`Ally Emp`/`Enemy Emp`, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
+- **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Team / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, recursive **`+ Nested If`** sub-blocks with `Target Died`, per-action target overrides `Target`/`Self`/`Ally Emp`/`Enemy Emp`, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
 - **`Scenes/CardSandbox.tscn` + `Tools/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes, **▲ / ▼** effect reordering, and a 150 ms debounced live compiler with line-numbered error diagnostics.
 - Verified headlessly via `Tools/test_card_sandbox_ui.gd` (`7/7` UI & board-interaction tests passing).

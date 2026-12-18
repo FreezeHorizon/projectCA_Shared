@@ -86,3 +86,10 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
   3. **Tier 3 — Trained Policy/Value Model or LLM Playtester (Post-Beta):**
      - Small local neural net (ONNX / AlphaZero-lite) once card pools stabilize, for a fast, offline "Hard / Master AI" difficulty.
      - Optional dev-only LLM playtester reading our Card Script Language + board JSON to stress-test balance and find broken combos.
+
+---
+
+## 7. Range Keyword Naming Ideas (Move Range > 1 & Attack Range > 1)
+
+- **Move Range > 1 (e.g., 2-tile movers & Shuten-doji's 3-tile move):** Parametric **`Haste X`** (`Haste 2`, `Haste 3`) — or **`Stride X`** / **`Swift X`** if `Haste` is ever reserved for "attack on entry".
+- **Attack Range > 1 (e.g., 2-tile & 3-tile ranged units):** Parametric **`Reach X`**, **`Range X`**, **`Ranged X`**, or **`Longshot X`** (`Reach 2`, `Reach 3`).

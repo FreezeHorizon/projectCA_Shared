@@ -59,6 +59,19 @@ func execute_block(block: Array, effect_context: EffectContext, scope: Dictionar
 				while guard < 32 and to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope)):
 					guard += 1
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
+			"match":
+				var subject_val: Variant = eval_expr(stmt_dict.get("subject"), effect_context, scope)
+				var matched := false
+				for arm in stmt_dict.get("cases", []):
+					var arm_val: Variant = eval_expr(arm.get("value"), effect_context, scope)
+					if subject_val == arm_val or str(subject_val) == str(arm_val):
+						execute_block(arm.get("body", []), effect_context, scope)
+						matched = true
+						break
+				if not matched:
+					var def_body: Array = stmt_dict.get("default", [])
+					if not def_body.is_empty():
+						execute_block(def_body, effect_context, scope)
 			"delayed":
 				if effect_context != null and effect_context.effect_manager != null:
 					var event_name: String = str(stmt_dict.get("event", "turn_start"))
@@ -103,6 +116,10 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				return effect_context.trigger_unit
 			if ident_name == "damage_taken":
 				return effect_context.damage_amount
+			if ident_name == "incoming_status":
+				if effect_context.status_applied == GameConstants.StatusType.NONE:
+					return "NONE"
+				return str(GameConstants.StatusType.find_key(effect_context.status_applied))
 			return ident_name
 		"member":
 			var obj: Variant = eval_expr(node.get("object"), effect_context, scope)
@@ -254,6 +271,9 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return exec_heal(raw_args, effect_context, scope)
 		"buff":
 			exec_buff(raw_args, kwargs, effect_context, scope)
+			return null
+		"set_range":
+			exec_set_range(raw_args, kwargs, effect_context, scope)
 			return null
 		"swap_stats":
 			exec_swap_stats(raw_args, effect_context, scope)
@@ -719,6 +739,23 @@ func exec_meta_hook(fn: String, raw_args: Array, kwargs: Dictionary, effect_cont
 		eval_kwargs[k] = eval_expr(kwargs[k], effect_context, scope)
 	if effect_context.effect_manager != null and effect_context.effect_manager.has_method("record_script_hook"):
 		effect_context.effect_manager.record_script_hook(fn, eval_args, eval_kwargs, effect_context)
+
+
+func exec_set_range(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty():
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var has_move := kwargs.has("move")
+	var has_attack := kwargs.has("attack")
+	var move_val: int = int(eval_expr(kwargs["move"], effect_context, scope)) if has_move else 1
+	var attack_val: int = int(eval_expr(kwargs["attack"], effect_context, scope)) if has_attack else 1
+	for unit in targets:
+		if not is_instance_valid(unit):
+			continue
+		if has_move:
+			unit.current_move_range = maxi(1, move_val)
+		if has_attack:
+			unit.current_attack_range = maxi(1, attack_val)
 
 
 func exec_swap_stats(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:

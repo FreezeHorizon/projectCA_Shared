@@ -239,7 +239,19 @@ on_enter(self):
 """,
 		"Dumuzid": """
 on_status_applied(self):
-    convert_debuffs(self)
+    match incoming_status:
+        PARALYZED:
+            remove_status(self, PARALYZED)
+            set_range(self, move=2)
+        SLEEPING:
+            remove_status(self, SLEEPING)
+            set_range(self, attack=2)
+        GROUNDED:
+            remove_status(self, GROUNDED)
+            apply_status(self, INVISIBILITY)
+        BLINDNESS:
+            remove_status(self, BLINDNESS)
+            apply_status(self, SACRED_SHIELD)
 """,
 		"Cursed Mirror": """
 on_activate():
