@@ -117,3 +117,12 @@ Supported properties:
     - `on_next_turn_end(ally_turn):` *(or `enemy_turn`)* — Fires once at the end of the target player's next turn.
     - `on_this_turn_end():` — Fires once at the end of the current turn.
   - `custom("script_hook_name")` — Calls a registered custom GDScript handler for one-of-a-kind SSR cards.
+
+---
+
+## 6. Two-Way Visual Block & Live Script Editor (`CardSandbox`)
+
+- **`CardData.card_script`** stores the card's script source directly inside its `.tres` resource.
+- **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Side / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
+- **`Scenes/CardSandbox.tscn` + `Tools/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes with a 150 ms debounced live compiler and line-numbered error diagnostics.
+- Verified headlessly via `Tools/test_card_sandbox_ui.gd` (`6/6` UI & board-interaction tests passing).

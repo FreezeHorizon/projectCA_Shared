@@ -1,0 +1,451 @@
+class_name CardScriptBlockBuilder
+extends RefCounted
+
+## Pure-data Visual Block <-> Card Script generator for the Live Card Editor.
+## Keeps block-to-script generation deterministic and 100% unit-testable headlessly.
+
+const TRIGGERS: Array[String] = [
+	"on_enter",
+	"on_flip_up",
+	"on_death",
+	"on_attack",
+	"on_damaged",
+	"on_before_damaged",
+	"on_attacked",
+	"on_activate",
+	"on_player_skill",
+	"on_turn_start",
+	"on_turn_end",
+	"on_equip",
+	"on_status_applied",
+	"on_status_lost",
+]
+
+const TARGET_MODES: Array[String] = [
+	"select_one",
+	"select_n",
+	"random_one",
+	"random_n",
+	"all",
+	"around",
+	"adjacent",
+	"self",
+	"allied_emperor",
+	"enemy_emperor",
+]
+
+const SIDES: Array[String] = ["ANY", "ALLY", "ENEMY"]
+const TYPES: Array[String] = ["HERO", "EMPEROR", "PLOY", "UNIT"]
+const STATES: Array[String] = ["FACE_UP", "FACE_DOWN", "EITHER", "INJURED", "HAS_STATUS", "NO_STATUS"]
+const DELAYED_MODES: Array[String] = ["NONE", "on_next_turn_start", "on_next_turn_end", "on_this_turn_end"]
+
+const CONDITION_PRESETS: Array[Dictionary] = [
+	{"id": "emperor_hp_le", "label": "Allied Emperor HP <=", "has_value": true, "default_value": 10},
+	{"id": "emperor_injured", "label": "Allied Emperor is Injured", "has_value": false, "default_value": 0},
+	{"id": "target_injured", "label": "Target is Injured", "has_value": false, "default_value": 0},
+	{"id": "target_has_status", "label": "Target has Negative Status", "has_value": false, "default_value": 0},
+	{"id": "target_atk_le", "label": "Target ATK <=", "has_value": true, "default_value": 2},
+	{"id": "target_atk_gt", "label": "Target ATK >", "has_value": true, "default_value": 2},
+	{"id": "self_injured", "label": "Self is Injured", "has_value": false, "default_value": 0},
+	{"id": "attacker_atk_lt_self", "label": "Attacker ATK < Self ATK", "has_value": false, "default_value": 0},
+	{"id": "ally_injured_exists", "label": "Any Injured Ally Exists", "has_value": false, "default_value": 0},
+]
+
+const ACTION_TYPES: Array[String] = [
+	"damage",
+	"heal",
+	"buff",
+	"apply_status",
+	"apply_lp_status",
+	"remove_status",
+	"remove_all_statuses",
+	"convert_debuffs",
+	"destroy",
+	"swap_stats",
+	"summon",
+	"transform",
+	"force_attack",
+	"refresh_actions",
+	"equip_artifact",
+	"unequip_artifact",
+	"clamp_hp",
+	"redirect_damage",
+	"negate_damage",
+	"draw",
+]
+
+
+static func create_default_block() -> Dictionary:
+	return {
+		"trigger": "on_enter",
+		"target_mode": "select_one",
+		"target_count": 1,
+		"side": "ENEMY",
+		"card_type": "HERO",
+		"state": "FACE_UP",
+		"exclude_self": true,
+		"exclude_emperor": false,
+		"conditions": [],
+		"delayed": "NONE",
+		"actions": [create_default_action()],
+		"else_actions": [],
+	}
+
+
+static func create_default_condition() -> Dictionary:
+	return {
+		"joiner": "and",
+		"preset": "target_injured",
+		"value": 10,
+	}
+
+
+static func create_default_action(action_type: String = "damage") -> Dictionary:
+	return {
+		"type": action_type,
+		"amount": 1,
+		"secondary": 1,
+		"status": "TAUNT",
+		"duration": "PERMANENT",
+		"text": "Demon",
+		"chance": 100,
+	}
+
+
+static func generate_script(
+	innate_statuses: Array,
+	blocks: Array,
+	move_range: int = 1,
+	attack_range: int = 1,
+	can_retaliate: bool = true
+) -> String:
+	var sections: Array[String] = []
+
+	# 1. innate: block (only if non-default)
+	var innate_lines: Array[String] = []
+	if not innate_statuses.is_empty():
+		var kw_names: Array[String] = []
+		for status_val in innate_statuses:
+			var key_name: Variant = GameConstants.StatusType.find_key(int(status_val))
+			if key_name != null and str(key_name) != "NONE":
+				kw_names.append(str(key_name))
+		if not kw_names.is_empty():
+			innate_lines.append("    keywords = [%s]" % ", ".join(kw_names))
+	if move_range != 1:
+		innate_lines.append("    move_range = %d" % move_range)
+	if attack_range != 1:
+		innate_lines.append("    attack_range = %d" % attack_range)
+	if not can_retaliate:
+		innate_lines.append("    can_retaliate = false")
+	if not innate_lines.is_empty():
+		sections.append("innate:\n" + "\n".join(innate_lines))
+
+	# 2. Event blocks
+	for block_item in blocks:
+		if not (block_item is Dictionary):
+			continue
+		var block: Dictionary = block_item
+		var block_text := generate_single_block(block)
+		if not block_text.is_empty():
+			sections.append(block_text)
+
+	return "\n\n".join(sections) + ("\n" if not sections.is_empty() else "")
+
+
+static func generate_single_block(block: Dictionary) -> String:
+	var trigger_name: String = str(block.get("trigger", "on_enter"))
+	if trigger_name.is_empty() or trigger_name == "NONE":
+		return ""
+
+	var header: String = build_trigger_header(trigger_name)
+	var lines: Array[String] = [header]
+
+	var target_mode: String = str(block.get("target_mode", "select_one"))
+	var target_var := "target"
+	if target_mode == "self":
+		target_var = "self"
+	elif target_mode == "allied_emperor":
+		target_var = "allied_emperor"
+	elif target_mode == "enemy_emperor":
+		target_var = "enemy_emperor"
+	else:
+		var query_expr := build_target_query(block)
+		lines.append("    target = %s" % query_expr)
+
+	var indent := "    "
+	var delayed_mode: String = str(block.get("delayed", "NONE"))
+	if delayed_mode != "NONE" and not delayed_mode.is_empty():
+		if delayed_mode == "on_this_turn_end":
+			lines.append("%son_this_turn_end():" % indent)
+		else:
+			lines.append("%s%s(ally_turn):" % [indent, delayed_mode])
+		indent += "    "
+
+	var conditions: Array = block.get("conditions", [])
+	var actions: Array = block.get("actions", [])
+	var else_actions: Array = block.get("else_actions", [])
+
+	if not conditions.is_empty():
+		var cond_expr := build_compound_condition(conditions, target_var)
+		lines.append("%sif %s:" % [indent, cond_expr])
+		var inner_indent := indent + "    "
+		if actions.is_empty():
+			lines.append("%sdamage(%s, 1)" % [inner_indent, target_var])
+		else:
+			for action_dict in actions:
+				var act_line := build_action_line(action_dict, target_var)
+				if not act_line.is_empty():
+					lines.append("%s%s" % [inner_indent, act_line])
+		if not else_actions.is_empty():
+			lines.append("%selse:" % indent)
+			for else_act in else_actions:
+				var else_line := build_action_line(else_act, target_var)
+				if not else_line.is_empty():
+					lines.append("%s%s" % [inner_indent, else_line])
+	else:
+		if actions.is_empty():
+			lines.append("%sdamage(%s, 1)" % [indent, target_var])
+		else:
+			for action_dict in actions:
+				var act_line := build_action_line(action_dict, target_var)
+				if not act_line.is_empty():
+					lines.append("%s%s" % [indent, act_line])
+
+	return "\n".join(lines)
+
+
+static func build_trigger_header(trigger_name: String) -> String:
+	match trigger_name:
+		"on_activate", "on_player_skill":
+			return "%s():" % trigger_name
+		"on_turn_start", "on_turn_end":
+			return "%s(ally_turn):" % trigger_name
+		_:
+			return "%s(self):" % trigger_name
+
+
+static func build_target_query(block: Dictionary) -> String:
+	var mode: String = str(block.get("target_mode", "select_one"))
+	var args: Array[String] = []
+	if mode in ["select_n", "random_n", "around"]:
+		args.append(str(maxi(1, int(block.get("target_count", 1)))))
+	var side: String = str(block.get("side", "ANY"))
+	if side != "ANY":
+		args.append(side)
+	var card_type: String = str(block.get("card_type", "HERO"))
+	args.append(card_type)
+	var state: String = str(block.get("state", "FACE_UP"))
+	if state != "EITHER":
+		args.append(state)
+	var excludes: Array[String] = []
+	if bool(block.get("exclude_self", false)):
+		excludes.append("self")
+	if bool(block.get("exclude_emperor", false)):
+		excludes.append("EMPEROR")
+	if not excludes.is_empty():
+		args.append("exclude(%s)" % ", ".join(excludes))
+	return "%s(%s)" % [mode, ", ".join(args)]
+
+
+static func build_compound_condition(conditions: Array, target_var: String) -> String:
+	var parts: Array[String] = []
+	for idx in range(conditions.size()):
+		var cond: Dictionary = conditions[idx]
+		var preset: String = str(cond.get("preset", "target_injured"))
+		var val: int = int(cond.get("value", 10))
+		var expr := condition_preset_to_expr(preset, val, target_var)
+		if idx == 0:
+			parts.append(expr)
+		else:
+			var joiner: String = str(cond.get("joiner", "and"))
+			if joiner != "or":
+				joiner = "and"
+			parts.append("%s %s" % [joiner, expr])
+	return " ".join(parts)
+
+
+static func condition_preset_to_expr(preset: String, val: int, target_var: String) -> String:
+	match preset:
+		"emperor_hp_le":
+			return "allied_emperor.hp <= %d" % val
+		"emperor_injured":
+			return "allied_emperor.is_injured"
+		"target_injured":
+			return "%s.is_injured" % target_var
+		"target_has_status":
+			return "%s.has_negative_status" % target_var
+		"target_atk_le":
+			return "%s.atk <= %d" % [target_var, val]
+		"target_atk_gt":
+			return "%s.atk > %d" % [target_var, val]
+		"self_injured":
+			return "self.is_injured"
+		"attacker_atk_lt_self":
+			return "attacker.is_face_up and attacker.atk < self.atk"
+		"ally_injured_exists":
+			return "exists(ALLY, HERO, FACE_UP, INJURED)"
+		_:
+			return "%s.is_injured" % target_var
+
+
+static func build_action_line(action_dict: Dictionary, target_var: String) -> String:
+	var act_type: String = str(action_dict.get("type", "damage"))
+	var amount: int = int(action_dict.get("amount", 1))
+	var secondary: int = int(action_dict.get("secondary", 1))
+	var status_name: String = str(action_dict.get("status", "TAUNT"))
+	var dur_name: String = str(action_dict.get("duration", "PERMANENT"))
+	var text_val: String = str(action_dict.get("text", "Demon")).replace("\"", "")
+	var chance_val: int = clampi(int(action_dict.get("chance", 100)), 0, 100)
+
+	match act_type:
+		"damage":
+			return "damage(%s, %d)" % [target_var, amount]
+		"heal":
+			return "heal(%s, %d)" % [target_var, amount]
+		"buff":
+			if dur_name != "PERMANENT":
+				return "buff(%s, atk=%d, hp=%d, duration=%s)" % [target_var, amount, secondary, dur_name]
+			return "buff(%s, atk=%d, hp=%d)" % [target_var, amount, secondary]
+		"apply_status":
+			var extra_args: Array[String] = []
+			if dur_name != "PERMANENT":
+				extra_args.append("duration=%s" % dur_name)
+			if status_name == "DAMAGE_IMMUNITY" and chance_val < 100:
+				extra_args.append("chance=%d" % chance_val)
+			if extra_args.is_empty():
+				return "apply_status(%s, %s)" % [target_var, status_name]
+			return "apply_status(%s, %s, %s)" % [target_var, status_name, ", ".join(extra_args)]
+		"apply_lp_status":
+			return "apply_lp_status(%s)" % target_var
+		"remove_status":
+			return "remove_status(%s, %s)" % [target_var, status_name]
+		"remove_all_statuses":
+			return "remove_all_statuses(%s)" % target_var
+		"convert_debuffs":
+			return "convert_debuffs(%s)" % target_var
+		"destroy":
+			return "destroy(%s)" % target_var
+		"swap_stats":
+			return "swap_stats(%s)" % target_var
+		"summon":
+			return "summon(\"%s\", atk=%d, hp=%d)" % [text_val, amount, secondary]
+		"transform":
+			return "transform(%s, \"%s\", atk=%d, hp=%d)" % [target_var, text_val, amount, secondary]
+		"force_attack":
+			return "force_attack(%s, self)" % target_var
+		"refresh_actions":
+			return "refresh_actions(%s, move=true, attack=true)" % target_var
+		"equip_artifact":
+			return "equip_artifact(%s, \"%s\", atk=%d, hp=%d)" % [target_var, text_val, amount, secondary]
+		"unequip_artifact":
+			return "unequip_artifact(%s)" % target_var
+		"clamp_hp":
+			return "clamp_hp(%s, %d)" % [target_var, maxi(1, amount)]
+		"redirect_damage":
+			if dur_name != "PERMANENT":
+				return "redirect_damage(%s, self, duration=%s)" % [target_var, dur_name]
+			return "redirect_damage(%s, self)" % target_var
+		"negate_damage":
+			return "negate_damage()"
+		"draw":
+			return "draw(%d)" % maxi(1, amount)
+		_:
+			return "damage(%s, %d)" % [target_var, amount]
+
+
+static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
+	var blocks: Array[Dictionary] = []
+	if card_data == null:
+		return blocks
+	for card_effect in card_data.effects:
+		if card_effect == null:
+			continue
+		var block := create_default_block()
+		block["trigger"] = trigger_enum_to_name(card_effect.trigger)
+		var selector := card_effect.target_selector as BoardTargetSelector
+		if selector != null:
+			block["target_mode"] = selection_enum_to_name(selector.selection_mode)
+			block["target_count"] = maxi(1, selector.target_count)
+			block["side"] = str(GameConstants.TargetTeam.find_key(selector.team))
+			var type_key := str(GameConstants.TargetType.find_key(selector.target_type))
+			block["card_type"] = "UNIT" if type_key == "ANY_UNIT" else type_key
+			var state_key := str(GameConstants.TargetState.find_key(selector.state_filter))
+			block["state"] = "EITHER" if state_key == "ANY" else state_key
+			block["exclude_self"] = selector.exclude_self
+		else:
+			block["target_mode"] = "self"
+
+		var conds: Array = []
+		for cond in card_effect.conditions:
+			if cond is ConditionEmperorHp:
+				conds.append({"joiner": "and", "preset": "emperor_hp_le", "value": (cond as ConditionEmperorHp).max_hp_threshold})
+			elif cond is ConditionInjured:
+				conds.append({"joiner": "and", "preset": "target_injured", "value": 0})
+			elif cond is ConditionHasStatus:
+				conds.append({"joiner": "and", "preset": "target_has_status", "value": 0})
+		block["conditions"] = conds
+
+		var acts: Array = []
+		for act in card_effect.actions:
+			if act is DamageAction:
+				var dmg := act as DamageAction
+				var amt := (dmg.amount as FixedValue).amount if dmg.amount is FixedValue else 1
+				acts.append({"type": "damage", "amount": amt, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+			elif act is HealAction:
+				var h := act as HealAction
+				var amt := (h.amount as FixedValue).amount if h.amount is FixedValue else 1
+				acts.append({"type": "heal", "amount": amt, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+			elif act is ModifyStatsAction:
+				var ms := act as ModifyStatsAction
+				var a := (ms.atk_delta as FixedValue).amount if ms.atk_delta is FixedValue else 1
+				var hp := (ms.hp_delta as FixedValue).amount if ms.hp_delta is FixedValue else 1
+				acts.append({"type": "buff", "amount": a, "secondary": hp, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+			elif act is ApplyStatusAction:
+				var st := act as ApplyStatusAction
+				if st.use_lp_queue:
+					acts.append({"type": "apply_lp_status", "amount": 1, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+				else:
+					var st_key := str(GameConstants.StatusType.find_key(st.status_type))
+					acts.append({"type": "apply_status", "amount": 1, "secondary": 0, "status": st_key, "duration": "PERMANENT", "text": "", "chance": 100})
+			elif act is DestroyAction:
+				acts.append({"type": "destroy", "amount": 1, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+			elif act is EquipArtifactAction:
+				var ea := act as EquipArtifactAction
+				var art_name := ea.artifact_data.artifact_name if ea.artifact_data != null else "Katar"
+				var art_atk := ea.artifact_data.bonus_attack if ea.artifact_data != null else 1
+				var art_hp := ea.artifact_data.bonus_health if ea.artifact_data != null else 0
+				acts.append({"type": "equip_artifact", "amount": art_atk, "secondary": art_hp, "status": "TAUNT", "duration": "PERMANENT", "text": art_name, "chance": 100})
+		if acts.is_empty():
+			acts.append(create_default_action())
+		block["actions"] = acts
+		blocks.append(block)
+	return blocks
+
+
+static func trigger_enum_to_name(trigger: GameConstants.EffectTrigger) -> String:
+	match trigger:
+		GameConstants.EffectTrigger.ON_ENTER: return "on_enter"
+		GameConstants.EffectTrigger.ON_FLIP_UP: return "on_flip_up"
+		GameConstants.EffectTrigger.ON_DEATH: return "on_death"
+		GameConstants.EffectTrigger.ON_ATTACK: return "on_attack"
+		GameConstants.EffectTrigger.ON_DAMAGED: return "on_damaged"
+		GameConstants.EffectTrigger.ON_BEFORE_DAMAGED: return "on_before_damaged"
+		GameConstants.EffectTrigger.ON_ACTIVATE: return "on_activate"
+		GameConstants.EffectTrigger.PLAYER_ACTIVATION: return "on_player_skill"
+		GameConstants.EffectTrigger.ON_START_TURN: return "on_turn_start"
+		GameConstants.EffectTrigger.ON_END_TURN: return "on_turn_end"
+		GameConstants.EffectTrigger.ON_EQUIP: return "on_equip"
+		GameConstants.EffectTrigger.ON_STATUS_APPLIED: return "on_status_applied"
+		GameConstants.EffectTrigger.ON_STATUS_LOST: return "on_status_lost"
+		_: return "on_enter"
+
+
+static func selection_enum_to_name(mode: GameConstants.TargetSelection) -> String:
+	match mode:
+		GameConstants.TargetSelection.SELF: return "self"
+		GameConstants.TargetSelection.SELECTED: return "select_one"
+		GameConstants.TargetSelection.RANDOM: return "random_one"
+		GameConstants.TargetSelection.ALL: return "all"
+		GameConstants.TargetSelection.ADJACENT: return "adjacent"
+		GameConstants.TargetSelection.AROUND_1_TILE: return "around"
+		_: return "select_one"
