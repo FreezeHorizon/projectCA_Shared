@@ -1,0 +1,66 @@
+# 09 — Live Card Editor & Sandbox Guide
+
+A practical user guide for creating, editing, saving, and playtesting custom cards in `Scenes/CardSandbox.tscn` (also accessible in-app via the **`?`** button in the top-left search bar).
+
+---
+
+## 1. Layout Overview (3 Panels)
+
+1. **Left Panel — Card Editor & Live Preview**
+   - **Top Bar:** Fuzzy search (`FuzzySearch`), **New**, **Save `.tres`**, **Undo**, and **`?`** (in-app Help & Guide window).
+   - **Card Preview:** Real-time visual card preview with auto-shrinking title/description text.
+   - **Identity & Stats:** Card Name, Character Name *(flavor)*, ID (`db_key`), Card Type (`EMPEROR`, `HERO`, `PLOY`, `ARTIFACT`, `SPELL`), Faction, AP Cost, ATK, HP, Atlas selection + **Pick Region...** visual sprite picker, and Description.
+   - **Where Stats Are Saved:** All stats, art coordinates, description, `innate_statuses`, `card_script`, and compiled `effects` are saved together in `Shared/CardResources/<ID>.tres`.
+   - **Innate Keywords:** Toggleable traits/statuses the card spawns with (`Taunt`, `Sacred Shield`, `Invisibility`, `Untargetable`, `Ignore Retaliation`, `Can't Actively Attack`, `Dmg Immunity`, `Curse Immune`, `Debuff Immune`, `Silenced`, and the 4 LP Curses: `Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
+   - **Effects:** Toggle between **Visual Blocks**, **Script Code**, or **Both** (two-way live synced).
+
+2. **Center Panel — 4×4 Live Sandbox Board & Toolbar**
+   - **Side: P1 / P2** — Sets ownership for newly placed cards.
+   - **Place Up** — Click an empty tile to summon the card Face-Up (triggers `on_enter`), or click a unit to equip an Artifact.
+   - **Place Set** — Click an empty tile to place Face-Down (does **not** trigger `on_enter`).
+   - **Move** — Click a unit, then a highlighted blue destination tile (respects move range and `Grounded`/`Paralyzed`/`Sleeping`).
+   - **Attack** — Click an attacker, then a highlighted red target (enforces `Taunt`, attack range, retaliation, `on_retaliate`, `on_before_damaged`, and `is_retaliation`).
+   - **Flip** — Flip any non-Emperor unit Face-Up (1 AP) or Face-Down (clears temporary buffs & equipped artifact).
+   - **Inspect** — Click any unit to display live stats, action flags, artifact layer, and active statuses in the right panel.
+   - **Cast Spell** — Activates the active Spell card (prompts for a target if the script uses `select_one`).
+
+3. **Right Panel — Turn Flow, AP, LP Queue & Combat Log**
+   - Displays Active Turn, LP Curse Queue order, editable P1/P2 AP & Max AP, **Emperor Skill** + **Reset Skill**, **Next Turn** (ticks temporary buffs & delayed turn blocks), **Reset Board**, **Reset Actions**, **Unit Inspector**, and copyable **Effect & Combat Log**.
+
+---
+
+## 2. Visual Block Builder
+
+- **Header Controls:**
+  - **`▾` / `▸`** collapses/expands an Effect block (or inner `IF` block) to a 1-line summary.
+  - **`⠿` Drag Handle** (full floating card preview) or **`▲` / `▼`** reorders Effect blocks.
+  - **`Delete`** removes the block.
+- **WHEN & Timing:**
+  - `WHEN` automatically filters to triggers valid for the selected **Card Type** (e.g., `SPELL` shows `on_activate` only; `HERO` hides `on_activate`/`on_equip`/`on_slot_occupied`/`on_player_skill`).
+  - `Timing` supports `Immediate`, `Next Turn Start`, `Next Turn End`, and `This Turn End`.
+- **TARGET (`Team / Type / State`):**
+  - Pick single (`select_one`, `random_one`, `self`, `allied_emperor`, `enemy_emperor`) or multi-target (`all`, `around`, `adjacent`, `select_n`, `random_n`) selectors, filtered by **Team**, **Type**, **State**, and **Exclude Self / Exclude Emperor**.
+- **Compound `IF`, Nested `+ IF`, and `ELSE`:**
+  - Stack multiple conditions joined by **`AND` / `OR`**.
+  - When a list target mode (`all`, `around`, `adjacent`) has `IF` conditions, the builder automatically wraps it in `for target in ...:`.
+  - Click **`+ IF`** inside `DO` or `ELSE` to nest conditions visually (indented with a `↳` branch arrow), and use each action's target override (`Target / Self / Ally Emp / Enemy Emp`) to direct individual actions.
+  - Removing all actions cleanly emits `pass`.
+
+---
+
+## 3. Card Script Language & Guardrails
+
+- See [08_Card_Script_Language.md](08_Card_Script_Language.md) for the full language specification.
+- **Catalog Template Lookups:** `summon("Demon")`, `transform(target, "Demon")`, `equip_artifact(self, "Katar")`, `equip_artifact(allied_emperor, "Thorns")`, and `teleport_random(self, leave_token="Demon", transfer_status=true)` automatically pull stats and effects from `Shared/CardResources/*.tres`.
+- **Automatic Compiler Guardrails:**
+  - Rejects triggers incompatible with the card's `CardType`.
+  - Rejects impossible/dead rules (`self.is_injured` in `on_enter`, `self` in `on_activate`, `heal(self)` in `on_death`, `not target.is_alive` before any lethal action, `on_before_damaged` without `negate_damage()`, context-variable leaks, and reading member properties on a list without a `for` loop).
+
+---
+
+## 4. Key Status & Immunity Rules
+
+- **Curse Immune (`CURSE_IMMUNE`):** Blocks the 4 LP Curses (`Blindness`, `Grounded`, `Paralyzed`, `Sleeping`); still vulnerable to `Silence`.
+- **Debuff Immune (`NEGATIVE_EFFECT_IMMUNE`):** Blocks all negative statuses (Curses + `Silence`).
+- **Can't Actively Attack (`CANNOT_ATTACK`):** Cannot initiate attacks, still retaliates and obeys `force_attack`; negated by `Silence`.
+- **Full Silence (`SILENCED`):** Turns a unit into a pure statstick — strips all keywords/statuses/buffs/debuffs, resets ranges to 1 and `can_retaliate = true`, clears passive damage auras, and suppresses all triggered & pre-damage effects *(Equipped Artifacts remain in the artifact slot)*.
