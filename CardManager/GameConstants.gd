@@ -113,8 +113,9 @@ enum StatusType {
 	NEGATIVE_EFFECT_IMMUNE = 11,
 	BONUS_MOVE_RANGE = 12,
 	BONUS_ATTACK_RANGE = 13,
-	SILENCED = 14,            # Card text/effects suppressed while silenced
-	CANNOT_ATTACK = 15        # Cannot actively initiate attacks (can still retaliate)
+	SILENCED = 14,            # Full Silence: turns unit into pure statstick (leaves Equipped Artifacts)
+	CANNOT_ATTACK = 15,       # Cannot actively initiate attacks (can still retaliate)
+	CURSE_IMMUNE = 16         # Immune to the 4 LP Curses (Blindness/Grounded/Paralyzed/Sleeping)
 }
 
 enum TargetTeam {

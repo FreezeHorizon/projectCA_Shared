@@ -59,7 +59,10 @@ func apply_status(
 	if not is_instance_valid(unit) or status == GameConstants.StatusType.NONE:
 		return false
 
-	if is_negative_status(status) and has_status(unit, GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE):
+	if is_curse(status) and has_status(unit, GameConstants.StatusType.CURSE_IMMUNE):
+		return false
+
+	if is_debuff(status) and has_status(unit, GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE):
 		return false
 
 	if status == GameConstants.StatusType.SILENCED:
@@ -201,6 +204,14 @@ func has_negative_status(unit: BaseCard) -> bool:
 
 func is_negative_status(status: GameConstants.StatusType) -> bool:
 	return NEGATIVE_STATUSES.has(status)
+
+
+func is_curse(status: GameConstants.StatusType) -> bool:
+	return NEGATIVE_STATUSES.has(status)
+
+
+func is_debuff(status: GameConstants.StatusType) -> bool:
+	return is_curse(status) or status == GameConstants.StatusType.SILENCED
 
 
 func can_unit_move(unit: BaseCard) -> bool:
