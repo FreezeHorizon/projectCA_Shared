@@ -102,22 +102,30 @@ Supported properties:
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_status(target, advance=true)`
   - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZED→move 2, SLEEPING→atk range 2, GROUNDED→INVISIBILITY, BLINDNESS→SACRED_SHIELD)*
-  - `teleport_random(target, leave_token="Demon", atk=6, hp=6, transfer_status=true)` *(Snare tiles count as empty; stays in place if board is full)*
+  - `teleport_random(target, leave_token="Demon", transfer_status=true)` *(resolves `"Demon"` stats from `CardCatalog` automatically; optional `atk=`/`hp=` override; Snare tiles count as empty; stays in place if board is full)*
   - `destroy(target)`
-  - `summon(card_name, count=1, adjacent_emperor=false)`
-  - `transform(target, card_name, atk=6, hp=6)`
+  - `summon(card_name, count=1, adjacent_emperor=false)` *(resolves token stats & innate statuses from `CardCatalog` automatically; optional `atk=`/`hp=` override)*
+  - `transform(target, card_name)` *(resolves target card stats from `CardCatalog` automatically; optional `atk=`/`hp=` override)*
   - `duplicate(target, around_target=true)`
   - `force_attack(target, self|source)`
   - `refresh_actions(target, move=true, attack=true, emperor_skill=false)`
   - `replay(LAST_HERO_BATTLECRY | EMPEROR_SKILL)`
-  - `equip_artifact(target, name, atk=0, hp=0, thorns=false)` / `unequip_artifact(target)`
+  - `equip_artifact(target, name)` *(resolves stats, duration & effects from `CardCatalog` `.tres` automatically; optional `atk=`/`hp=`/`thorns=` override)* / `unequip_artifact(target)`
   - `clamp_hp(target, min_hp)` *(clears when source unit dies)*
   - `redirect_damage(from_targets, to_protector, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)`
   - `negate_damage()` *(valid directly inside `on_before_damaged` — compiler rejects it elsewhere or inside delayed blocks)*
-- **Compile-Time Grammar Checks:**
-  - `incoming_status` is restricted to `on_status_applied` / `on_status_lost`.
-  - `damage_taken` and `is_retaliation` are restricted to `on_damaged`, `on_attacked`, `on_before_damaged`, and `on_retaliate`.
-  - Reading member properties (like `.is_injured`) on a list variable (`all`, `around`, `adjacent`, `select_n`, `random_n`) without looping via `for unit in ...:` produces a compile error. (`CardScriptBlockBuilder` auto-wraps list modes + `IF` conditions in `for target in ...:`.)
+- **Compile-Time & UI Guardrails:**
+  - **Card-Type Trigger Filtering:** `CardScriptCompiler.get_allowed_triggers_for_card_type()` restricts triggers per card type (`SPELL` → `on_activate` only; `HERO` → no `on_activate`/`on_equip`/`on_slot_occupied`/`on_player_skill`; `EMPEROR` → no `on_activate`/`on_flip_up`/`on_death`; `ARTIFACT` → `on_equip` + combat/turn/continuous; `PLOY` → no `on_activate`/`on_attack`/`on_retaliate`). Enforced in both `CardSandbox` dropdowns and `compile_into_card(..., enforce_card_type=true)`.
+  - **Dead-Code & Impossible-State Rejections:**
+    - `self.is_injured` inside `on_enter` (units always enter at full HP).
+    - `self` inside `on_activate` (Spells are not board units).
+    - `heal(self)` / `buff(self)` / `apply_status(self)` / `set_range(self)` inside `on_death` (unit is already dead).
+    - `not <unit>.is_alive` checked before any `damage` / `destroy` / `force_attack` / `swap_stats` action.
+    - `on_before_damaged` block that never calls `negate_damage()`.
+    - `incoming_status` outside `on_status_applied` / `on_status_lost`.
+    - `attacker`, `damage_taken`, and `is_retaliation` outside `on_damaged` / `on_attacked` / `on_before_damaged` / `on_retaliate`.
+    - Reading member properties (like `.is_injured`) on a list variable (`all`, `around`, `adjacent`, `select_n`, `random_n`) without looping via `for unit in ...:`.
+- **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Debuff Immune`, `Silenced`, and innate curses).
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
   - **Delayed Turn Blocks (nested inside an event):**

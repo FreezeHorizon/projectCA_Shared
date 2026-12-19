@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mc8p7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_64odu"]
+
+[resource]
+script = ExtResource("2_64odu")
+id = "King Ashura"
+display_name = "King Ashura"
+character_name = "Jardin"
+card_type = 0
+faction = 4
+attack = 3
+health = 10
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(2, 1176, 207, 252)
+description = "At the end of your turn, deal 3 damage to a surrounding enemy Face-Up unit."

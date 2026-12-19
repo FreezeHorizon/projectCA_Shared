@@ -112,7 +112,8 @@ enum StatusType {
 	IGNORE_RETALIATION = 10,
 	NEGATIVE_EFFECT_IMMUNE = 11,
 	BONUS_MOVE_RANGE = 12,
-	BONUS_ATTACK_RANGE = 13
+	BONUS_ATTACK_RANGE = 13,
+	SILENCED = 14             # Card text/effects suppressed while silenced
 }
 
 enum TargetTeam {

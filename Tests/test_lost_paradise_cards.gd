@@ -264,7 +264,7 @@ on_activate():
 """,
 		"Satan": """
 on_status_applied(self):
-    teleport_random(self, leave_token="Demon", atk=6, hp=6, transfer_status=true)
+    teleport_random(self, leave_token="Demon", transfer_status=true)
 """,
 		"Bunny Mastema": """
 on_enter(self):

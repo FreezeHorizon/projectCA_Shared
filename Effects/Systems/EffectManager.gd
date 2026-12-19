@@ -267,12 +267,16 @@ func teleport_unit_random(
 	unit.card_is_in_slot = dest_slot
 
 	if not leave_token_id.is_empty() and is_instance_valid(old_slot) and not old_slot.is_occupied:
-		var token_data := CardData.new()
-		token_data.id = leave_token_id
-		token_data.display_name = leave_token_id
-		token_data.card_type = GameConstants.CardType.HERO
-		token_data.attack = token_atk
-		token_data.health = token_hp
+		var template := CardCatalog.find_card_template(leave_token_id)
+		var token_data: CardData = template.clone_for_match() if template != null else CardData.new()
+		if template == null:
+			token_data.id = leave_token_id
+			token_data.display_name = leave_token_id
+			token_data.card_type = GameConstants.CardType.HERO
+		if token_atk >= 0:
+			token_data.attack = token_atk
+		if token_hp >= 0:
+			token_data.health = token_hp
 		var owner_pid: int = unit.get_owner_player_id()
 		var spawned_token: BaseCard = summon_unit_on_slot(token_data, old_slot, owner_pid)
 		if is_instance_valid(spawned_token) and transfer_status and incoming_status != GameConstants.StatusType.NONE and status_system != null:
@@ -449,6 +453,8 @@ func build_context(
 
 
 func enqueue_card_data_effects(unit: BaseCard, data: CardData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> void:
+	if status_system != null and status_system.has_status(unit, GameConstants.StatusType.SILENCED):
+		return
 	for card_effect in data.effects:
 		if card_effect == null or card_effect.trigger != trigger:
 			continue

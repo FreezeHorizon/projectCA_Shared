@@ -587,12 +587,25 @@ func exec_summon(raw_args: Array, kwargs: Dictionary, effect_context: EffectCont
 		return
 	var act := SummonUnitAction.new()
 	act.token_id = str(eval_expr(raw_args[0], effect_context, scope))
-	act.token_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
-	act.token_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 1
+	var template := CardCatalog.find_card_template(act.token_id)
+	if template != null:
+		act.token_template = template.clone_for_match()
+		act.token_attack = template.attack
+		act.token_health = template.health
+		act.token_innate_statuses = template.innate_statuses.duplicate()
+	else:
+		act.token_attack = 0
+		act.token_health = 1
+	if kwargs.has("atk"):
+		act.token_attack = int(eval_expr(kwargs["atk"], effect_context, scope))
+		if act.token_template != null:
+			act.token_template.attack = act.token_attack
+	if kwargs.has("hp"):
+		act.token_health = int(eval_expr(kwargs["hp"], effect_context, scope))
+		if act.token_template != null:
+			act.token_template.health = act.token_health
 	act.summon_count = int(eval_expr(kwargs["count"], effect_context, scope)) if kwargs.has("count") else 1
 	act.adjacent_to_allied_emperor = bool(eval_expr(kwargs["adjacent_emperor"], effect_context, scope)) if kwargs.has("adjacent_emperor") else false
-	if act.token_id == "Mirror Familiars":
-		act.token_innate_statuses = [GameConstants.StatusType.TAUNT]
 	act.execute(effect_context, [])
 
 
@@ -602,8 +615,13 @@ func exec_transform(raw_args: Array, kwargs: Dictionary, effect_context: EffectC
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var act := TransformCardAction.new()
 	act.new_name = str(eval_expr(raw_args[1], effect_context, scope))
-	act.new_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 6
-	act.new_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 6
+	var template := CardCatalog.find_card_template(act.new_name)
+	act.new_attack = template.attack if template != null else 6
+	act.new_health = template.health if template != null else 6
+	if kwargs.has("atk"):
+		act.new_attack = int(eval_expr(kwargs["atk"], effect_context, scope))
+	if kwargs.has("hp"):
+		act.new_health = int(eval_expr(kwargs["hp"], effect_context, scope))
 	act.execute(effect_context, targets)
 
 
@@ -658,11 +676,19 @@ func exec_equip_artifact(raw_args: Array, kwargs: Dictionary, effect_context: Ef
 	if raw_args.size() < 2 or effect_context.effect_manager == null:
 		return
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
-	var art := ArtifactData.new()
-	art.artifact_name = str(eval_expr(raw_args[1], effect_context, scope))
-	art.bonus_attack = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
-	art.bonus_health = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 0
-	if kwargs.has("thorns") and bool(eval_expr(kwargs["thorns"], effect_context, scope)):
+	var art_name: String = str(eval_expr(raw_args[1], effect_context, scope))
+	var template := CardCatalog.find_card_template(art_name)
+	var art: ArtifactData = null
+	if template != null and template.artifact_data != null:
+		art = template.artifact_data.clone_for_match()
+	else:
+		art = ArtifactData.new()
+		art.artifact_name = art_name
+	if kwargs.has("atk"):
+		art.bonus_attack = int(eval_expr(kwargs["atk"], effect_context, scope))
+	if kwargs.has("hp"):
+		art.bonus_health = int(eval_expr(kwargs["hp"], effect_context, scope))
+	if kwargs.has("thorns") and bool(eval_expr(kwargs["thorns"], effect_context, scope)) and art.effects.is_empty():
 		var thorns_compiler := CardScriptCompiler.new()
 		var thorns_res := thorns_compiler.compile("on_damaged(self):\n    damage(attacker, damage_taken)\n")
 		if thorns_res.success:
@@ -695,8 +721,8 @@ func exec_teleport_random(raw_args: Array, kwargs: Dictionary, effect_context: E
 		return false
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var leave_token: String = str(eval_expr(kwargs["leave_token"], effect_context, scope)) if kwargs.has("leave_token") else ""
-	var token_atk: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 6
-	var token_hp: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 6
+	var token_atk: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else -1
+	var token_hp: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else -1
 	var transfer_status: bool = bool(eval_expr(kwargs["transfer_status"], effect_context, scope)) if kwargs.has("transfer_status") else false
 	var moved_any := false
 	for unit in targets:

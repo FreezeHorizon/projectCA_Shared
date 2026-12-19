@@ -55,6 +55,22 @@ static func save_card(card_data: CardData) -> String:
 	return file_path if error_code == OK else ""
 
 
+static func find_card_template(card_id: String) -> CardData:
+	var clean_id := card_id.strip_edges()
+	if clean_id.is_empty():
+		return null
+	var safe_name := clean_id.replace(" ", "_").replace(":", "").replace("'", "")
+	var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
+	if FileAccess.file_exists(file_path):
+		var loaded := ResourceLoader.load(file_path) as CardData
+		if loaded != null:
+			return loaded
+	for preset in _build_starter_presets():
+		if preset.id == clean_id or preset.display_name == clean_id:
+			return preset
+	return null
+
+
 static func _build_starter_presets() -> Array[CardData]:
 	var presets: Array[CardData] = []
 
@@ -241,6 +257,69 @@ static func _build_starter_presets() -> Array[CardData]:
 	mammon_effect.actions.append(mammon_action)
 	mammon.effects.append(mammon_effect)
 	presets.append(mammon)
+
+	# 10. Core Token & Artifact Templates (so scripts can write summon("Demon"), equip_artifact(self, "Katar"), etc.)
+	var demon_token := _make_card(
+		"Demon", "Demon", "", GameConstants.CardType.HERO, GameConstants.Faction.LP,
+		6, 6, 6, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		"6/6 Demon token."
+	)
+	presets.append(demon_token)
+
+	var mirror_token := _make_card(
+		"Mirror Familiars", "Mirror Familiars", "Rosemary", GameConstants.CardType.HERO, GameConstants.Faction.LP,
+		1, 0, 1, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		"Taunt."
+	)
+	mirror_token.innate_statuses.append(GameConstants.StatusType.TAUNT)
+	presets.append(mirror_token)
+
+	var frog_token := _make_card(
+		"Frog", "Frog", "", GameConstants.CardType.HERO, GameConstants.Faction.NEUTRAL,
+		1, 1, 1, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		"1/1 Frog token."
+	)
+	presets.append(frog_token)
+
+	var king_ashura := _make_card(
+		"King Ashura", "King Ashura", "Jardin", GameConstants.CardType.EMPEROR, GameConstants.Faction.VEDA,
+		0, 3, 10, "res://Assets/CardAtlas/VedaUnitAtlas.tres", Rect2i(2, 1176, 207, 252),
+		"At the end of your turn, deal 3 damage to a surrounding enemy Face-Up unit."
+	)
+	presets.append(king_ashura)
+
+	var thorns_artifact := ArtifactData.new()
+	thorns_artifact.artifact_name = "Thorns"
+	thorns_artifact.bonus_attack = 0
+	thorns_artifact.bonus_health = 0
+	thorns_artifact.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
+	thorns_artifact.custom_turns = 3
+	var thorns_compiler := CardScriptCompiler.new()
+	var thorns_res := thorns_compiler.compile("on_damaged(self):\n    damage(attacker, damage_taken)\n")
+	if thorns_res.success:
+		for eff in thorns_res.effects:
+			thorns_artifact.effects.append(eff)
+	var thorns_card := _make_card(
+		"Thorns", "Thorns", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.VEDA,
+		0, 0, 0, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
+		"When holder takes damage, deal equal damage back to the attacker."
+	)
+	thorns_card.artifact_data = thorns_artifact
+	presets.append(thorns_card)
+
+	var insane_contract_art := ArtifactData.new()
+	insane_contract_art.artifact_name = "Insane Contract"
+	insane_contract_art.bonus_attack = 3
+	insane_contract_art.bonus_health = 3
+	insane_contract_art.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
+	insane_contract_art.custom_turns = 3
+	var insane_contract_card := _make_card(
+		"Insane Contract", "Insane Contract", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.LP,
+		2, 3, 3, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
+		"Gain +3/+3. At end of turn, gain a Status Effect and unequip."
+	)
+	insane_contract_card.artifact_data = insane_contract_art
+	presets.append(insane_contract_card)
 
 	return presets
 

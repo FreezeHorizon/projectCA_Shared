@@ -235,11 +235,11 @@ func get_all_veda_card_scripts() -> Dictionary:
 	return {
 		"Emperor of Veda's Deities": """
 on_player_skill():
-    equip_artifact(self, "Katar", atk=1, hp=0)
+    equip_artifact(self, "Katar")
 """,
 		"Katar": """
 on_equip(self):
-    equip_artifact(allied_emperor, "Katar", atk=1, hp=0)
+    equip_artifact(allied_emperor, "Katar")
 """,
 		"Ganesa": """
 on_enter(self):
@@ -434,7 +434,7 @@ on_activate():
 """,
 		"Danava": """
 on_enter(self):
-    equip_artifact(allied_emperor, "Thorns", atk=0, hp=0, thorns=true)
+    equip_artifact(allied_emperor, "Thorns")
 """,
 		"Manibhadra": """
 on_enter(self):

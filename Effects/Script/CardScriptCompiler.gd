@@ -114,8 +114,48 @@ func compile(source_text: String) -> CompileResult:
 	return result
 
 
-func compile_into_card(source_text: String, card_data: CardData) -> CompileResult:
+static func get_allowed_triggers_for_card_type(card_type: GameConstants.CardType) -> Array[String]:
+	match card_type:
+		GameConstants.CardType.SPELL:
+			return ["on_activate"]
+		GameConstants.CardType.EMPEROR:
+			return [
+				"on_player_skill", "on_turn_start", "on_turn_end", "on_attack",
+				"on_damaged", "on_before_damaged", "on_attacked", "on_retaliate",
+				"on_status_applied", "on_status_lost", "continuous", "on_kill"
+			]
+		GameConstants.CardType.ARTIFACT:
+			return [
+				"on_equip", "on_attack", "on_damaged", "on_before_damaged",
+				"on_attacked", "on_retaliate", "on_turn_start", "on_turn_end",
+				"continuous", "on_kill"
+			]
+		GameConstants.CardType.PLOY:
+			return [
+				"on_enter", "on_flip_up", "on_death", "on_damaged",
+				"on_attacked", "on_slot_occupied", "on_turn_start", "on_turn_end", "continuous"
+			]
+		_: # HERO
+			return [
+				"on_enter", "on_flip_up", "on_death", "on_attack",
+				"on_damaged", "on_before_damaged", "on_attacked", "on_retaliate",
+				"on_turn_start", "on_turn_end", "on_status_applied", "on_status_lost",
+				"continuous", "on_kill", "on_ally_excess_damage"
+			]
+
+
+func compile_into_card(source_text: String, card_data: CardData, enforce_card_type: bool = false) -> CompileResult:
 	var result := compile(source_text)
+	if card_data != null and enforce_card_type and result.success:
+		var allowed := get_allowed_triggers_for_card_type(card_data.card_type)
+		var card_type_label := str(GameConstants.CardType.find_key(card_data.card_type))
+		for eff in result.effects:
+			if eff != null and not allowed.has(eff.effect_name):
+				result.errors.append("Trigger '%s' is not valid on a %s card (allowed: %s)." % [
+					eff.effect_name, card_type_label, ", ".join(allowed)
+				])
+		if not result.errors.is_empty():
+			result.success = false
 	if not result.success or card_data == null:
 		return result
 	card_data.innate_statuses = result.innate_statuses.duplicate()
@@ -278,7 +318,10 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 
 	expect_newline_and_indent(line_num)
 	var body: Array = parse_block()
-	validate_event_body(header_name, line_num, body, {}, false)
+	var state_flags: Dictionary = {"seen_lethal_action": false, "seen_negate_damage": false}
+	validate_event_body(header_name, line_num, body, {}, false, state_flags)
+	if header_name == "on_before_damaged" and not bool(state_flags["seen_negate_damage"]):
+		add_error(line_num, "'on_before_damaged' must call 'negate_damage()' (otherwise use 'on_damaged').")
 
 	var card_effect := CardEffect.new()
 	card_effect.effect_name = header_name
@@ -775,11 +818,14 @@ func validate_event_body(
 	line_num: int,
 	body: Array,
 	list_vars: Dictionary,
-	inside_delayed: bool
+	inside_delayed: bool,
+	state_flags: Dictionary
 ) -> void:
 	const DAMAGE_CONTEXT_EVENTS := ["on_damaged", "on_attacked", "on_before_damaged", "on_retaliate"]
 	const STATUS_CONTEXT_EVENTS := ["on_status_applied", "on_status_lost"]
 	const LIST_QUERY_FUNCS := ["all", "around", "adjacent", "select_n", "random_n"]
+	const LETHAL_FUNCS := ["damage", "split_damage", "destroy", "force_attack", "swap_stats"]
+	const SELF_ALIVE_ONLY_FUNCS := ["heal", "buff", "apply_status", "set_range", "equip_artifact"]
 
 	var local_lists := list_vars.duplicate()
 	for stmt in body:
@@ -790,35 +836,52 @@ func validate_event_body(
 			"assign":
 				var var_name: String = str(stmt.get("name", ""))
 				var rhs: Variant = stmt.get("expr")
-				validate_expr_for_event(header_name, line_num, rhs, local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_expr_for_event(header_name, line_num, rhs, local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
 				if rhs is Dictionary and rhs.get("kind") == "call" and str(rhs.get("name", "")) in LIST_QUERY_FUNCS:
 					local_lists[var_name] = true
 				else:
 					local_lists.erase(var_name)
 			"call":
-				validate_expr_for_event(header_name, line_num, stmt.get("expr"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_expr_for_event(header_name, line_num, stmt.get("expr"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
 			"if":
-				validate_expr_for_event(header_name, line_num, stmt.get("cond"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
-				validate_event_body(header_name, line_num, stmt.get("then", []), local_lists, inside_delayed)
-				validate_event_body(header_name, line_num, stmt.get("else", []), local_lists, inside_delayed)
+				var cond_node: Variant = stmt.get("cond")
+				if not bool(state_flags.get("seen_lethal_action", false)) and expr_checks_not_alive(cond_node):
+					add_error(line_num, "Checking 'not <unit>.is_alive' before any damage/destroy action is always false (board units start alive).")
+				validate_expr_for_event(header_name, line_num, cond_node, local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
+				validate_event_body(header_name, line_num, stmt.get("then", []), local_lists, inside_delayed, state_flags)
+				validate_event_body(header_name, line_num, stmt.get("else", []), local_lists, inside_delayed, state_flags)
 			"for":
-				validate_expr_for_event(header_name, line_num, stmt.get("iter"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_expr_for_event(header_name, line_num, stmt.get("iter"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
 				var loop_lists := local_lists.duplicate()
 				loop_lists.erase(str(stmt.get("var", "")))
-				validate_event_body(header_name, line_num, stmt.get("body", []), loop_lists, inside_delayed)
+				validate_event_body(header_name, line_num, stmt.get("body", []), loop_lists, inside_delayed, state_flags)
 			"repeat":
-				validate_expr_for_event(header_name, line_num, stmt.get("count"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
-				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed)
+				validate_expr_for_event(header_name, line_num, stmt.get("count"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed, state_flags)
 			"while":
-				validate_expr_for_event(header_name, line_num, stmt.get("cond"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
-				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed)
+				validate_expr_for_event(header_name, line_num, stmt.get("cond"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed, state_flags)
 			"delayed":
-				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, true)
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, true, state_flags)
 			"match":
-				validate_expr_for_event(header_name, line_num, stmt.get("subject"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_expr_for_event(header_name, line_num, stmt.get("subject"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS, LETHAL_FUNCS, SELF_ALIVE_ONLY_FUNCS, state_flags)
 				for arm in stmt.get("cases", []):
-					validate_event_body(header_name, line_num, arm.get("body", []), local_lists, inside_delayed)
-				validate_event_body(header_name, line_num, stmt.get("default", []), local_lists, inside_delayed)
+					validate_event_body(header_name, line_num, arm.get("body", []), local_lists, inside_delayed, state_flags)
+				validate_event_body(header_name, line_num, stmt.get("default", []), local_lists, inside_delayed, state_flags)
+
+
+func expr_checks_not_alive(expr: Variant) -> bool:
+	if not (expr is Dictionary):
+		return false
+	var node: Dictionary = expr
+	var kind: String = str(node.get("kind", ""))
+	if kind == "unary" and str(node.get("op", "")) == "not":
+		var operand: Variant = node.get("operand")
+		if operand is Dictionary and operand.get("kind") == "member" and str(operand.get("property", "")) == "is_alive":
+			return true
+	if kind == "binary":
+		return expr_checks_not_alive(node.get("left")) or expr_checks_not_alive(node.get("right"))
+	return false
 
 
 func validate_expr_for_event(
@@ -828,7 +891,10 @@ func validate_expr_for_event(
 	list_vars: Dictionary,
 	inside_delayed: bool,
 	damage_events: Array,
-	status_events: Array
+	status_events: Array,
+	lethal_funcs: Array,
+	self_alive_funcs: Array,
+	state_flags: Dictionary
 ) -> void:
 	if not (expr is Dictionary):
 		return
@@ -837,30 +903,47 @@ func validate_expr_for_event(
 	match kind:
 		"call":
 			var fn_name: String = str(node.get("name", ""))
-			if fn_name == "negate_damage" and (header_name != "on_before_damaged" or inside_delayed):
-				add_error(line_num, "'negate_damage()' can only be used directly inside 'on_before_damaged(self):'.")
-			for arg in node.get("args", []):
-				validate_expr_for_event(header_name, line_num, arg, list_vars, inside_delayed, damage_events, status_events)
+			var args: Array = node.get("args", [])
+			if fn_name in lethal_funcs:
+				state_flags["seen_lethal_action"] = true
+			if fn_name == "negate_damage":
+				state_flags["seen_negate_damage"] = true
+				if header_name != "on_before_damaged" or inside_delayed:
+					add_error(line_num, "'negate_damage()' can only be used directly inside 'on_before_damaged(self):'.")
+			if header_name == "on_death" and fn_name in self_alive_funcs and not args.is_empty():
+				if args[0] is Dictionary and args[0].get("kind") == "ident" and str(args[0].get("name", "")) == "self":
+					add_error(line_num, "Cannot call '%s(self, ...)' inside 'on_death' (this unit is already dead)." % fn_name)
+			for idx in range(args.size()):
+				# force_attack(target, self) uses 'self' as a mode flag ("attack itself"), valid on Spells too
+				if fn_name == "force_attack" and idx == 1 and args[idx] is Dictionary and str(args[idx].get("name", "")) == "self":
+					continue
+				validate_expr_for_event(header_name, line_num, args[idx], list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
 			var kwargs: Dictionary = node.get("kwargs", {})
 			for k in kwargs.keys():
-				validate_expr_for_event(header_name, line_num, kwargs[k], list_vars, inside_delayed, damage_events, status_events)
+				validate_expr_for_event(header_name, line_num, kwargs[k], list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
 		"ident":
 			var ident_name: String = str(node.get("name", ""))
+			if ident_name == "self" and header_name == "on_activate":
+				add_error(line_num, "'self' is not a board unit inside 'on_activate()' (Spell). Target a unit, 'allied_emperor', or 'enemy_emperor' instead.")
 			if ident_name == "incoming_status" and not (header_name in status_events):
 				add_error(line_num, "'incoming_status' is only available inside 'on_status_applied' or 'on_status_lost'.")
-			if ident_name in ["damage_taken", "is_retaliation"] and not (header_name in damage_events):
+			if ident_name in ["attacker", "damage_taken", "is_retaliation"] and not (header_name in damage_events):
 				add_error(line_num, "'%s' is only available inside damage/retaliate events (on_damaged, on_attacked, on_before_damaged, on_retaliate)." % ident_name)
 		"member":
 			var obj: Variant = node.get("object")
 			var prop: String = str(node.get("property", ""))
-			if obj is Dictionary and obj.get("kind") == "ident" and list_vars.has(str(obj.get("name", ""))):
-				add_error(line_num, "'%s' is a list of units — loop with 'for unit in %s:' before reading '.%s'." % [str(obj.get("name", "")), str(obj.get("name", "")), prop])
-			validate_expr_for_event(header_name, line_num, obj, list_vars, inside_delayed, damage_events, status_events)
+			if obj is Dictionary and obj.get("kind") == "ident":
+				var obj_name: String = str(obj.get("name", ""))
+				if obj_name == "self" and prop == "is_injured" and header_name == "on_enter" and not inside_delayed:
+					add_error(line_num, "'self.is_injured' is always false inside 'on_enter' (a unit enters the board at full HP).")
+				if list_vars.has(obj_name):
+					add_error(line_num, "'%s' is a list of units — loop with 'for unit in %s:' before reading '.%s'." % [obj_name, obj_name, prop])
+			validate_expr_for_event(header_name, line_num, obj, list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
 		"unary":
-			validate_expr_for_event(header_name, line_num, node.get("operand"), list_vars, inside_delayed, damage_events, status_events)
+			validate_expr_for_event(header_name, line_num, node.get("operand"), list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
 		"binary":
-			validate_expr_for_event(header_name, line_num, node.get("left"), list_vars, inside_delayed, damage_events, status_events)
-			validate_expr_for_event(header_name, line_num, node.get("right"), list_vars, inside_delayed, damage_events, status_events)
+			validate_expr_for_event(header_name, line_num, node.get("left"), list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
+			validate_expr_for_event(header_name, line_num, node.get("right"), list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)
 		"list":
 			for item in node.get("items", []):
-				validate_expr_for_event(header_name, line_num, item, list_vars, inside_delayed, damage_events, status_events)
+				validate_expr_for_event(header_name, line_num, item, list_vars, inside_delayed, damage_events, status_events, lethal_funcs, self_alive_funcs, state_flags)

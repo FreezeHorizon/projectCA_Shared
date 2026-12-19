@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_hesev"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_lvrya"]
+
+[resource]
+script = ExtResource("2_lvrya")
+id = "Frog"
+display_name = "Frog"
+ap_cost = 1
+attack = 1
+atlas_path = "res://Assets/CardAtlas/LPUnitAtlas.tres"
+description = "1/1 Frog token."
