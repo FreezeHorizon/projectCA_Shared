@@ -12,6 +12,9 @@ const TRIGGERS: Array[String] = [
 	"on_damaged",
 	"on_before_damaged",
 	"on_attacked",
+	"on_retaliate",
+	"on_slot_occupied",
+	"continuous",
 	"on_activate",
 	"on_player_skill",
 	"on_turn_start",
@@ -49,6 +52,7 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "target_atk_gt", "label": "Target ATK >", "has_value": true, "default_value": 2},
 	{"id": "self_injured", "label": "Self is Injured", "has_value": false, "default_value": 0},
 	{"id": "attacker_atk_lt_self", "label": "Attacker ATK < Self ATK", "has_value": false, "default_value": 0},
+	{"id": "is_retaliation", "label": "Damage is Retaliation", "has_value": false, "default_value": 0},
 	{"id": "ally_injured_exists", "label": "Any Injured Ally Exists", "has_value": false, "default_value": 0},
 ]
 
@@ -172,7 +176,14 @@ static func generate_single_block(block: Dictionary) -> String:
 	var lines: Array[String] = [header]
 
 	var target_mode: String = str(block.get("target_mode", "select_one"))
+	var conditions: Array = block.get("conditions", [])
+	var actions: Array = block.get("actions", [])
+	var else_actions: Array = block.get("else_actions", [])
+	var is_list_mode: bool = target_mode in ["all", "around", "adjacent", "select_n", "random_n"]
 	var target_var := "target"
+	var indent := "    "
+	var use_for_loop := is_list_mode and not conditions.is_empty()
+
 	if target_mode == "self":
 		target_var = "self"
 	elif target_mode == "allied_emperor":
@@ -181,9 +192,12 @@ static func generate_single_block(block: Dictionary) -> String:
 		target_var = "enemy_emperor"
 	else:
 		var query_expr := build_target_query(block)
-		lines.append("    target = %s" % query_expr)
+		if use_for_loop:
+			lines.append("    for target in %s:" % query_expr)
+			indent = "        "
+		else:
+			lines.append("    target = %s" % query_expr)
 
-	var indent := "    "
 	var delayed_mode: String = str(block.get("delayed", "NONE"))
 	if delayed_mode != "NONE" and not delayed_mode.is_empty():
 		if delayed_mode == "on_this_turn_end":
@@ -191,10 +205,6 @@ static func generate_single_block(block: Dictionary) -> String:
 		else:
 			lines.append("%s%s(ally_turn):" % [indent, delayed_mode])
 		indent += "    "
-
-	var conditions: Array = block.get("conditions", [])
-	var actions: Array = block.get("actions", [])
-	var else_actions: Array = block.get("else_actions", [])
 
 	if not conditions.is_empty():
 		var cond_expr := build_compound_condition(conditions, target_var)
@@ -303,6 +313,8 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "self.is_injured"
 		"attacker_atk_lt_self":
 			return "attacker.is_face_up and attacker.atk < self.atk"
+		"is_retaliation":
+			return "is_retaliation"
 		"ally_injured_exists":
 			return "exists(ALLY, HERO, FACE_UP, INJURED)"
 		_:
@@ -453,6 +465,9 @@ static func trigger_enum_to_name(trigger: GameConstants.EffectTrigger) -> String
 		GameConstants.EffectTrigger.ON_ATTACK: return "on_attack"
 		GameConstants.EffectTrigger.ON_DAMAGED: return "on_damaged"
 		GameConstants.EffectTrigger.ON_BEFORE_DAMAGED: return "on_before_damaged"
+		GameConstants.EffectTrigger.ON_RETALIATE: return "on_retaliate"
+		GameConstants.EffectTrigger.ON_SLOT_OCCUPIED: return "on_slot_occupied"
+		GameConstants.EffectTrigger.CONTINUOUS: return "continuous"
 		GameConstants.EffectTrigger.ON_ACTIVATE: return "on_activate"
 		GameConstants.EffectTrigger.PLAYER_ACTIVATION: return "on_player_skill"
 		GameConstants.EffectTrigger.ON_START_TURN: return "on_turn_start"

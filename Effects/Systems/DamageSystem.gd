@@ -69,12 +69,18 @@ func clear_min_hp_clamps_from(source_card: BaseCard) -> void:
 			_min_hp_clamps.erase(clamped_unit)
 
 
-func apply_combat_damage(attacker: BaseCard, defender: BaseCard, amount: int, effect_context: EffectContext = null) -> DamageEvent:
-	return resolve_damage(attacker, defender, amount, true, false, effect_context)
+func apply_combat_damage(
+	attacker: BaseCard,
+	defender: BaseCard,
+	amount: int,
+	effect_context: EffectContext = null,
+	is_retaliation: bool = false
+) -> DamageEvent:
+	return resolve_damage(attacker, defender, amount, true, false, effect_context, is_retaliation)
 
 
 func apply_effect_damage(source: BaseCard, target: BaseCard, amount: int, effect_context: EffectContext = null, is_reflected: bool = false) -> DamageEvent:
-	return resolve_damage(source, target, amount, false, is_reflected, effect_context)
+	return resolve_damage(source, target, amount, false, is_reflected, effect_context, false)
 
 
 func resolve_damage(
@@ -83,7 +89,8 @@ func resolve_damage(
 	amount: int,
 	is_combat: bool,
 	is_reflected: bool,
-	effect_context: EffectContext
+	effect_context: EffectContext,
+	is_retaliation: bool = false
 ) -> DamageEvent:
 	var damage_event := DamageEvent.new()
 	damage_event.source_card = source
@@ -112,9 +119,9 @@ func resolve_damage(
 			damage_event.prevent_reason = "SACRED_SHIELD"
 			return damage_event
 
-	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity)
+	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity, anti-retaliation)
 	if effect_manager != null and effect_manager.has_method("check_before_damaged_negated"):
-		if effect_manager.check_before_damaged_negated(target, source, damage_event.amount, effect_context):
+		if effect_manager.check_before_damaged_negated(target, source, damage_event.amount, effect_context, is_retaliation):
 			damage_event.prevented = true
 			damage_event.prevent_reason = "ON_BEFORE_DAMAGED"
 			return damage_event

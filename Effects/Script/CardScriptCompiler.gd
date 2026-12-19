@@ -34,6 +34,9 @@ const EVENT_MAP := {
 	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ATTACK,
 	"on_attacked": GameConstants.EffectTrigger.ON_DAMAGED,
 	"on_before_damaged": GameConstants.EffectTrigger.ON_BEFORE_DAMAGED,
+	"on_retaliate": GameConstants.EffectTrigger.ON_RETALIATE,
+	"on_slot_occupied": GameConstants.EffectTrigger.ON_SLOT_OCCUPIED,
+	"continuous": GameConstants.EffectTrigger.CONTINUOUS,
 	"on_kill": GameConstants.EffectTrigger.ON_ATTACK,
 }
 
@@ -275,6 +278,7 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 
 	expect_newline_and_indent(line_num)
 	var body: Array = parse_block()
+	validate_event_body(header_name, line_num, body, {}, false)
 
 	var card_effect := CardEffect.new()
 	card_effect.effect_name = header_name
@@ -764,3 +768,99 @@ func is_digit_char(ch: String) -> bool:
 
 func is_alpha_char(ch: String) -> bool:
 	return (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") or ch == "_"
+
+
+func validate_event_body(
+	header_name: String,
+	line_num: int,
+	body: Array,
+	list_vars: Dictionary,
+	inside_delayed: bool
+) -> void:
+	const DAMAGE_CONTEXT_EVENTS := ["on_damaged", "on_attacked", "on_before_damaged", "on_retaliate"]
+	const STATUS_CONTEXT_EVENTS := ["on_status_applied", "on_status_lost"]
+	const LIST_QUERY_FUNCS := ["all", "around", "adjacent", "select_n", "random_n"]
+
+	var local_lists := list_vars.duplicate()
+	for stmt in body:
+		if not (stmt is Dictionary):
+			continue
+		var kind: String = str(stmt.get("kind", ""))
+		match kind:
+			"assign":
+				var var_name: String = str(stmt.get("name", ""))
+				var rhs: Variant = stmt.get("expr")
+				validate_expr_for_event(header_name, line_num, rhs, local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				if rhs is Dictionary and rhs.get("kind") == "call" and str(rhs.get("name", "")) in LIST_QUERY_FUNCS:
+					local_lists[var_name] = true
+				else:
+					local_lists.erase(var_name)
+			"call":
+				validate_expr_for_event(header_name, line_num, stmt.get("expr"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+			"if":
+				validate_expr_for_event(header_name, line_num, stmt.get("cond"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_event_body(header_name, line_num, stmt.get("then", []), local_lists, inside_delayed)
+				validate_event_body(header_name, line_num, stmt.get("else", []), local_lists, inside_delayed)
+			"for":
+				validate_expr_for_event(header_name, line_num, stmt.get("iter"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				var loop_lists := local_lists.duplicate()
+				loop_lists.erase(str(stmt.get("var", "")))
+				validate_event_body(header_name, line_num, stmt.get("body", []), loop_lists, inside_delayed)
+			"repeat":
+				validate_expr_for_event(header_name, line_num, stmt.get("count"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed)
+			"while":
+				validate_expr_for_event(header_name, line_num, stmt.get("cond"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, inside_delayed)
+			"delayed":
+				validate_event_body(header_name, line_num, stmt.get("body", []), local_lists, true)
+			"match":
+				validate_expr_for_event(header_name, line_num, stmt.get("subject"), local_lists, inside_delayed, DAMAGE_CONTEXT_EVENTS, STATUS_CONTEXT_EVENTS)
+				for arm in stmt.get("cases", []):
+					validate_event_body(header_name, line_num, arm.get("body", []), local_lists, inside_delayed)
+				validate_event_body(header_name, line_num, stmt.get("default", []), local_lists, inside_delayed)
+
+
+func validate_expr_for_event(
+	header_name: String,
+	line_num: int,
+	expr: Variant,
+	list_vars: Dictionary,
+	inside_delayed: bool,
+	damage_events: Array,
+	status_events: Array
+) -> void:
+	if not (expr is Dictionary):
+		return
+	var node: Dictionary = expr
+	var kind: String = str(node.get("kind", ""))
+	match kind:
+		"call":
+			var fn_name: String = str(node.get("name", ""))
+			if fn_name == "negate_damage" and (header_name != "on_before_damaged" or inside_delayed):
+				add_error(line_num, "'negate_damage()' can only be used directly inside 'on_before_damaged(self):'.")
+			for arg in node.get("args", []):
+				validate_expr_for_event(header_name, line_num, arg, list_vars, inside_delayed, damage_events, status_events)
+			var kwargs: Dictionary = node.get("kwargs", {})
+			for k in kwargs.keys():
+				validate_expr_for_event(header_name, line_num, kwargs[k], list_vars, inside_delayed, damage_events, status_events)
+		"ident":
+			var ident_name: String = str(node.get("name", ""))
+			if ident_name == "incoming_status" and not (header_name in status_events):
+				add_error(line_num, "'incoming_status' is only available inside 'on_status_applied' or 'on_status_lost'.")
+			if ident_name in ["damage_taken", "is_retaliation"] and not (header_name in damage_events):
+				add_error(line_num, "'%s' is only available inside damage/retaliate events (on_damaged, on_attacked, on_before_damaged, on_retaliate)." % ident_name)
+		"member":
+			var obj: Variant = node.get("object")
+			var prop: String = str(node.get("property", ""))
+			if obj is Dictionary and obj.get("kind") == "ident" and list_vars.has(str(obj.get("name", ""))):
+				add_error(line_num, "'%s' is a list of units — loop with 'for unit in %s:' before reading '.%s'." % [str(obj.get("name", "")), str(obj.get("name", "")), prop])
+			validate_expr_for_event(header_name, line_num, obj, list_vars, inside_delayed, damage_events, status_events)
+		"unary":
+			validate_expr_for_event(header_name, line_num, node.get("operand"), list_vars, inside_delayed, damage_events, status_events)
+		"binary":
+			validate_expr_for_event(header_name, line_num, node.get("left"), list_vars, inside_delayed, damage_events, status_events)
+			validate_expr_for_event(header_name, line_num, node.get("right"), list_vars, inside_delayed, damage_events, status_events)
+		"list":
+			for item in node.get("items", []):
+				validate_expr_for_event(header_name, line_num, item, list_vars, inside_delayed, damage_events, status_events)

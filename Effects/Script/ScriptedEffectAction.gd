@@ -116,6 +116,8 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				return effect_context.trigger_unit
 			if ident_name == "damage_taken":
 				return effect_context.damage_amount
+			if ident_name == "is_retaliation":
+				return effect_context.is_retaliation
 			if ident_name == "incoming_status":
 				if effect_context.status_applied == GameConstants.StatusType.NONE:
 					return "NONE"
@@ -168,7 +170,7 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 
 
 func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> Variant:
-	if obj == null or not is_instance_valid(obj):
+	if obj == null or not (obj is Object) or not is_instance_valid(obj):
 		return false if prop.begins_with("is_") or prop.begins_with("has_") else 0
 	if obj is BaseCard:
 		var card: BaseCard = obj as BaseCard

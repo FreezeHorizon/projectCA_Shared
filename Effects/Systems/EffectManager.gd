@@ -183,12 +183,19 @@ func trigger_spell_activation(spell_data: CardData, owner_player_id: int, select
 	drain_queue()
 
 
-func check_before_damaged_negated(target_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext) -> bool:
+func check_before_damaged_negated(
+	target_unit: BaseCard,
+	attacker: BaseCard,
+	amount: int,
+	_parent_ctx: EffectContext,
+	is_retaliation: bool = false
+) -> bool:
 	if not is_instance_valid(target_unit) or target_unit.card_data == null or target_unit.is_face_down:
 		return false
 	var before_ctx := build_context(target_unit, GameConstants.EffectTrigger.ON_BEFORE_DAMAGED, null, {
 		"attacker": attacker,
 		"damage_amount": amount,
+		"is_retaliation": is_retaliation,
 	})
 	for card_effect in target_unit.card_data.effects:
 		if card_effect == null or card_effect.trigger != GameConstants.EffectTrigger.ON_BEFORE_DAMAGED:
@@ -199,6 +206,20 @@ func check_before_damaged_negated(target_unit: BaseCard, attacker: BaseCard, amo
 				if before_ctx.damage_negated:
 					return true
 	return false
+
+
+func notify_unit_retaliated(defender: BaseCard, attacker: BaseCard, amount: int) -> void:
+	if not is_instance_valid(defender) or defender.card_data == null:
+		return
+	var retaliate_ctx := build_context(defender, GameConstants.EffectTrigger.ON_RETALIATE, attacker, {
+		"attacker": attacker,
+		"damage_amount": amount,
+		"is_retaliation": true,
+	})
+	enqueue_card_data_effects(defender, defender.card_data, GameConstants.EffectTrigger.ON_RETALIATE, retaliate_ctx)
+	if defender.equipped_artifact != null:
+		enqueue_artifact_effects(defender, defender.equipped_artifact, GameConstants.EffectTrigger.ON_RETALIATE, retaliate_ctx)
+	drain_queue()
 
 
 func unequip_artifact(unit: BaseCard) -> void:
@@ -420,6 +441,8 @@ func build_context(
 		effect_context.trigger_unit = extra["trigger_unit"]
 	if extra.has("damage_amount"):
 		effect_context.damage_amount = extra["damage_amount"]
+	if extra.has("is_retaliation"):
+		effect_context.is_retaliation = bool(extra["is_retaliation"])
 	if extra.has("status_applied"):
 		effect_context.status_applied = extra["status_applied"]
 	return effect_context

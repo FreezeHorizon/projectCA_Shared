@@ -87,7 +87,8 @@ enum EffectTrigger {
 	ON_SLOT_OCCUPIED = 12,    # Snare trigger when a unit is placed/moved onto slot
 	CONTINUOUS = 13,
 	PLAYER_ACTIVATION = 14,   # Emperor skill button / manual unit activation
-	ON_BEFORE_DAMAGED = 15    # Pre-damage interceptor (e.g. Shiva low-ATK immunity)
+	ON_BEFORE_DAMAGED = 15,   # Pre-damage interceptor (e.g. Shiva low-ATK immunity)
+	ON_RETALIATE = 16         # Fires on defender when it deals retaliation damage
 }
 
 enum EffectDuration {

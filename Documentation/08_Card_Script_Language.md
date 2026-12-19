@@ -48,8 +48,11 @@ Supported properties:
 | `on_death(self):` | `ON_DEATH` | Deathrattle |
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
 | `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage (`attacker`, `damage_taken` available) |
-| `on_before_damaged(self):` | `ON_BEFORE_DAMAGED` | Pre-damage interceptor; call `negate_damage()` to zero incoming damage |
-| `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker` available) |
+| `on_before_damaged(self):` | `ON_BEFORE_DAMAGED` | Pre-damage interceptor (`attacker`, `damage_taken`, `is_retaliation` available); call `negate_damage()` to zero incoming damage |
+| `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker`, `damage_taken`, `is_retaliation` available) |
+| `on_retaliate(self):` | `ON_RETALIATE` | Fires on the defender when it deals retaliation damage |
+| `on_slot_occupied(self):` | `ON_SLOT_OCCUPIED` | Snare trigger when a unit is placed or moved onto the slot |
+| `continuous(self):` | `CONTINUOUS` | Passive aura/effect active while face-up on board *(use this, NOT `on_activate` — `on_activate` is Spell cast only)* |
 | `on_kill(self):` | `ON_ATTACK` | When this unit destroys a target |
 | `on_activate():` | `ON_ACTIVATE` | Spell activation |
 | `on_player_skill():` | `PLAYER_ACTIVATION` | Emperor skill button |
@@ -110,7 +113,11 @@ Supported properties:
   - `equip_artifact(target, name, atk=0, hp=0, thorns=false)` / `unequip_artifact(target)`
   - `clamp_hp(target, min_hp)` *(clears when source unit dies)*
   - `redirect_damage(from_targets, to_protector, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)`
-  - `negate_damage()` *(valid inside `on_before_damaged`)*
+  - `negate_damage()` *(valid directly inside `on_before_damaged` — compiler rejects it elsewhere or inside delayed blocks)*
+- **Compile-Time Grammar Checks:**
+  - `incoming_status` is restricted to `on_status_applied` / `on_status_lost`.
+  - `damage_taken` and `is_retaliation` are restricted to `on_damaged`, `on_attacked`, `on_before_damaged`, and `on_retaliate`.
+  - Reading member properties (like `.is_injured`) on a list variable (`all`, `around`, `adjacent`, `select_n`, `random_n`) without looping via `for unit in ...:` produces a compile error. (`CardScriptBlockBuilder` auto-wraps list modes + `IF` conditions in `for target in ...:`.)
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
   - **Delayed Turn Blocks (nested inside an event):**
