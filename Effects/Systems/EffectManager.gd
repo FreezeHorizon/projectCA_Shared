@@ -192,6 +192,8 @@ func check_before_damaged_negated(
 ) -> bool:
 	if not is_instance_valid(target_unit) or target_unit.card_data == null or target_unit.is_face_down:
 		return false
+	if status_system != null and status_system.has_status(target_unit, GameConstants.StatusType.SILENCED):
+		return false
 	var before_ctx := build_context(target_unit, GameConstants.EffectTrigger.ON_BEFORE_DAMAGED, null, {
 		"attacker": attacker,
 		"damage_amount": amount,

@@ -62,6 +62,17 @@ func apply_status(
 	if is_negative_status(status) and has_status(unit, GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE):
 		return false
 
+	if status == GameConstants.StatusType.SILENCED:
+		# Silence turns a unit into a pure statstick: strip all other keywords/statuses,
+		# restore default 1-tile move/attack/retaliate, and clear passive damage auras.
+		_unit_statuses[unit] = {}
+		unit.current_move_range = 1
+		unit.current_attack_range = 1
+		unit.can_retaliate = true
+		if effect_manager != null and effect_manager.damage_system != null:
+			effect_manager.damage_system.clear_redirections_for(unit)
+			effect_manager.damage_system.clear_min_hp_clamps_from(unit)
+
 	if not _unit_statuses.has(unit):
 		_unit_statuses[unit] = {}
 
