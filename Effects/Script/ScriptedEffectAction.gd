@@ -89,6 +89,8 @@ func execute_block(block: Array, effect_context: EffectContext, scope: Dictionar
 						effect_context,
 						scope
 					)
+			"pass":
+				pass
 			"call":
 				eval_expr(stmt_dict.get("expr"), effect_context, scope)
 

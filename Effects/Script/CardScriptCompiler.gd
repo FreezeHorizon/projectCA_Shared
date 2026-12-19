@@ -85,7 +85,7 @@ const KNOWN_FUNCTIONS := {
 	"custom": 1,
 }
 
-const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "match", "and", "or", "not", "true", "false"]
+const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "match", "pass", "and", "or", "not", "true", "false"]
 
 var tokens: Array = []
 var cursor: int = 0
@@ -403,6 +403,11 @@ func parse_statement() -> Variant:
 
 	if tok.get("type") == "KEYWORD":
 		var kw: String = str(tok.get("value", ""))
+		if kw == "pass":
+			advance()
+			skip_newlines()
+			return {"kind": "pass"}
+
 		if kw == "if":
 			advance()
 			var cond_expr: Variant = parse_expr()

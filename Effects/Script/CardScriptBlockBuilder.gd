@@ -222,7 +222,7 @@ static func generate_single_block(block: Dictionary) -> String:
 
 static func emit_action_list(lines: Array[String], action_list: Array, target_var: String, indent: String) -> void:
 	if action_list.is_empty():
-		lines.append("%sdamage(%s, 1)" % [indent, target_var])
+		lines.append("%spass" % indent)
 		return
 	for action_dict in action_list:
 		if not (action_dict is Dictionary):
