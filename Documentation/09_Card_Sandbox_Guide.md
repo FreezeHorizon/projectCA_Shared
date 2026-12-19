@@ -11,10 +11,10 @@ The sandbox adapts automatically to any window size or aspect ratio (compact `80
 1. **Left Panel — Card Editor & Live Preview**
    - **Top Bar:** Fuzzy search (`FuzzySearch`), **New**, **Save `.tres`**, **Undo**, and **`?`** (in-app Help & Guide window).
    - **Card Preview:** Real-time visual card preview with auto-shrinking title/description text.
-   - **Identity & Stats:** Card Name, Character Name *(flavor)*, ID (`db_key`), Card Type (`EMPEROR`, `HERO`, `PLOY`, `ARTIFACT`, `SPELL`), Faction, AP Cost, ATK, HP, Atlas selection + **Pick Region...** visual sprite picker, and Description.
-   - **Where Stats Are Saved:** All stats, art coordinates, description, `innate_statuses`, `card_script`, and compiled `effects` are saved together in `Shared/CardResources/<ID>.tres`.
+   - **Identity & Stats:** Card Name, Character Name *(flavor)*, ID (`db_key`), Card Type (`EMPEROR`, `HERO`, `PLOY`, `ARTIFACT`, `SPELL`), Faction, AP Cost, ATK, HP, **Mov** (Move Range), **Rng** (Attack Range), **Retaliate**, Atlas selection + **Pick Region...** visual sprite picker, and Description.
+   - **Where Stats Are Saved:** All stats, art coordinates, description, `innate_statuses`, `card_script`, and compiled `effects` are saved together in `Shared/CardResources/<ID>.tres` (**Save** blocks saving if the active script has compile errors).
    - **Innate Keywords:** Toggleable traits/statuses the card spawns with (`Taunt`, `Sacred Shield`, `Invisibility`, `Untargetable`, `Ignore Retaliation`, `Can't Actively Attack`, `Dmg Immunity`, `Curse Immune`, `Debuff Immune`, `Silenced`, and the 4 LP Curses: `Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
-   - **Effects:** Toggle between **Visual Blocks**, **Script Code**, or **Both** (two-way live synced).
+   - **Effects:** Toggle between **Visual Blocks**, **Script Code**, or **Both** (full two-way sync: edits in Script Code or reloaded `.tres` cards decode their AST back into `IF` / `SWITCH` / `delayed` Visual Blocks, and advanced custom scripts show a safe read-only banner so they are never overwritten).
 
 2. **Center Panel — 4×4 Live Sandbox Board & Toolbar**
    - **Side: P1 / P2** — Sets ownership for newly placed cards.

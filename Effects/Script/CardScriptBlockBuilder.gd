@@ -486,6 +486,10 @@ static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
 	for card_effect in card_data.effects:
 		if card_effect == null:
 			continue
+		if card_effect.actions.size() == 1 and card_effect.actions[0] is ScriptedEffectAction:
+			var scripted_act := card_effect.actions[0] as ScriptedEffectAction
+			blocks.append(decode_scripted_effect_to_block(card_effect.trigger, scripted_act.statements, scripted_act.source_script))
+			continue
 		var block := create_default_block()
 		block["trigger"] = trigger_enum_to_name(card_effect.trigger)
 		var selector := card_effect.target_selector as BoardTargetSelector
@@ -578,3 +582,319 @@ static func selection_enum_to_name(mode: GameConstants.TargetSelection) -> Strin
 		GameConstants.TargetSelection.ADJACENT: return "adjacent"
 		GameConstants.TargetSelection.AROUND_1_TILE: return "around"
 		_: return "select_one"
+
+
+static func decode_scripted_effect_to_block(trigger: GameConstants.EffectTrigger, statements: Array, raw_source: String = "") -> Dictionary:
+	var block := create_default_block()
+	block["trigger"] = trigger_enum_to_name(trigger)
+	block["target_mode"] = "self"
+	block["exclude_self"] = false
+	block["exclude_emperor"] = false
+	block["conditions"] = []
+	block["actions"] = []
+	block["else_actions"] = []
+	block["delayed"] = "NONE"
+
+	var stmts: Array = statements.duplicate()
+	var target_var := "self"
+	var custom_flag := [false]
+
+	# Unwrap leading target assignment or `for target in <query>:`
+	if not stmts.is_empty() and stmts[0] is Dictionary:
+		var first_stmt: Dictionary = stmts[0]
+		var first_kind: String = str(first_stmt.get("kind", ""))
+		if first_kind == "assign" and str(first_stmt.get("name", "")) == "target":
+			if parse_target_query_ast(first_stmt.get("expr"), block):
+				target_var = "target"
+				stmts.remove_at(0)
+			else:
+				custom_flag[0] = true
+		elif first_kind == "for" and str(first_stmt.get("var", "")) == "target" and stmts.size() == 1:
+			if parse_target_query_ast(first_stmt.get("iter"), block):
+				target_var = "target"
+				stmts = (first_stmt.get("body", []) as Array).duplicate()
+			else:
+				custom_flag[0] = true
+
+	# Unwrap optional delayed wrapper
+	if stmts.size() == 1 and stmts[0] is Dictionary and str((stmts[0] as Dictionary).get("kind", "")) == "delayed":
+		var d_stmt: Dictionary = stmts[0]
+		var d_event: String = str(d_stmt.get("event", "turn_start"))
+		var d_turns: int = int(d_stmt.get("turns", 1))
+		if d_event == "turn_start":
+			block["delayed"] = "on_next_turn_start"
+		elif d_turns <= 0:
+			block["delayed"] = "on_this_turn_end"
+		else:
+			block["delayed"] = "on_next_turn_end"
+		stmts = (d_stmt.get("body", []) as Array).duplicate()
+
+	# Unwrap top-level IF/ELSE if it's the sole statement
+	if stmts.size() == 1 and stmts[0] is Dictionary and str((stmts[0] as Dictionary).get("kind", "")) == "if":
+		var if_stmt: Dictionary = stmts[0]
+		var parsed_conds := decode_condition_ast(if_stmt.get("cond"), target_var, custom_flag)
+		if not parsed_conds.is_empty():
+			block["conditions"] = parsed_conds
+			block["actions"] = decode_action_list_ast(if_stmt.get("then", []), target_var, custom_flag)
+			block["else_actions"] = decode_action_list_ast(if_stmt.get("else", []), target_var, custom_flag)
+			stmts.clear()
+
+	if not stmts.is_empty():
+		block["actions"] = decode_action_list_ast(stmts, target_var, custom_flag)
+
+	# Detect implicit allied_emperor / enemy_emperor target when no selector was assigned
+	if target_var == "self" and not (block["actions"] as Array).is_empty():
+		var first_act: Variant = (block["actions"] as Array)[0]
+		if first_act is Dictionary:
+			var ov: String = str((first_act as Dictionary).get("target_override", ""))
+			if ov in ["allied_emperor", "enemy_emperor"] and (block["actions"] as Array).size() == 1:
+				block["target_mode"] = ov
+				(first_act as Dictionary)["target_override"] = ""
+
+	if custom_flag[0]:
+		block["is_custom_script"] = true
+		block["custom_source"] = raw_source
+	return block
+
+
+static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
+	if not (expr is Dictionary):
+		return false
+	var node: Dictionary = expr
+	if str(node.get("kind", "")) != "call":
+		return false
+	var fn_name: String = str(node.get("name", ""))
+	if not TARGET_MODES.has(fn_name):
+		return false
+	block["target_mode"] = fn_name
+	block["side"] = "ANY"
+	block["card_type"] = "UNIT"
+	block["state"] = "EITHER"
+	block["exclude_self"] = false
+	block["exclude_emperor"] = false
+	block["target_count"] = 1
+
+	for arg in node.get("args", []):
+		if not (arg is Dictionary):
+			continue
+		var a_dict: Dictionary = arg
+		var a_kind: String = str(a_dict.get("kind", ""))
+		if a_kind == "literal" and (a_dict.get("value") is int or a_dict.get("value") is float):
+			block["target_count"] = maxi(1, int(a_dict.get("value", 1)))
+		elif a_kind == "ident":
+			var tok: String = str(a_dict.get("name", ""))
+			if SIDES.has(tok):
+				block["side"] = tok
+			elif TYPES.has(tok):
+				block["card_type"] = tok
+			elif STATES.has(tok):
+				block["state"] = tok
+		elif a_kind == "call" and str(a_dict.get("name", "")) == "exclude":
+			for ex_arg in a_dict.get("args", []):
+				if ex_arg is Dictionary and str((ex_arg as Dictionary).get("kind", "")) == "ident":
+					var ex_name: String = str((ex_arg as Dictionary).get("name", ""))
+					if ex_name == "self":
+						block["exclude_self"] = true
+					elif ex_name == "EMPEROR":
+						block["exclude_emperor"] = true
+	return true
+
+
+static func decode_condition_ast(cond_node: Variant, target_var: String, custom_flag: Array) -> Array:
+	if not (cond_node is Dictionary):
+		custom_flag[0] = true
+		return []
+	var node: Dictionary = cond_node
+	var kind: String = str(node.get("kind", ""))
+	if kind == "binary" and str(node.get("op", "")) in ["and", "or"]:
+		var op: String = str(node.get("op", "and"))
+		# Special single preset: attacker.is_face_up and attacker.atk < self.atk
+		if op == "and" and expr_to_simple_str(node.get("left")) == "attacker.is_face_up" and expr_to_simple_str(node.get("right")) == "attacker.atk < self.atk":
+			return [{"joiner": "and", "preset": "attacker_atk_lt_self", "value": 0}]
+		var left_conds := decode_condition_ast(node.get("left"), target_var, custom_flag)
+		var right_conds := decode_condition_ast(node.get("right"), target_var, custom_flag)
+		if not right_conds.is_empty():
+			right_conds[0]["joiner"] = op
+		left_conds.append_array(right_conds)
+		return left_conds
+
+	var expr_str := expr_to_simple_str(node)
+	if expr_str == "allied_emperor.is_injured":
+		return [{"joiner": "and", "preset": "emperor_injured", "value": 0}]
+	if expr_str == "self.is_injured":
+		return [{"joiner": "and", "preset": "self_injured", "value": 0}]
+	if expr_str == "is_retaliation":
+		return [{"joiner": "and", "preset": "is_retaliation", "value": 0}]
+	if expr_str == ("%s.is_injured" % target_var) or expr_str == "target.is_injured":
+		return [{"joiner": "and", "preset": "target_injured", "value": 0}]
+	if expr_str == ("not %s.is_alive" % target_var) or expr_str == "not target.is_alive":
+		return [{"joiner": "and", "preset": "target_died", "value": 0}]
+	if expr_str == ("%s.has_negative_status" % target_var) or expr_str == "target.has_negative_status":
+		return [{"joiner": "and", "preset": "target_has_status", "value": 0}]
+	if expr_str.begins_with("exists("):
+		return [{"joiner": "and", "preset": "ally_injured_exists", "value": 0}]
+	if kind == "binary":
+		var lhs := expr_to_simple_str(node.get("left"))
+		var op := str(node.get("op", ""))
+		var rhs_node: Variant = node.get("right")
+		if rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "literal":
+			var num_val: int = int((rhs_node as Dictionary).get("value", 0))
+			if lhs == "allied_emperor.hp" and op == "<=":
+				return [{"joiner": "and", "preset": "emperor_hp_le", "value": num_val}]
+			if (lhs == ("%s.atk" % target_var) or lhs == "target.atk") and op == "<=":
+				return [{"joiner": "and", "preset": "target_atk_le", "value": num_val}]
+			if (lhs == ("%s.atk" % target_var) or lhs == "target.atk") and op == ">":
+				return [{"joiner": "and", "preset": "target_atk_gt", "value": num_val}]
+	custom_flag[0] = true
+	return []
+
+
+static func decode_action_list_ast(stmts: Array, target_var: String, custom_flag: Array) -> Array:
+	var result: Array = []
+	for stmt in stmts:
+		if not (stmt is Dictionary):
+			continue
+		var s_dict: Dictionary = stmt
+		var kind: String = str(s_dict.get("kind", ""))
+		match kind:
+			"pass":
+				continue
+			"if":
+				var sub_conds := decode_condition_ast(s_dict.get("cond"), target_var, custom_flag)
+				result.append({
+					"type": "nested_if",
+					"conditions": sub_conds,
+					"actions": decode_action_list_ast(s_dict.get("then", []), target_var, custom_flag),
+					"else_actions": decode_action_list_ast(s_dict.get("else", []), target_var, custom_flag),
+				})
+			"match":
+				var subj_str := expr_to_simple_str(s_dict.get("subject"))
+				var normalized_subj := "target." + subj_str.substr(subj_str.find(".") + 1) if subj_str.contains(".") else subj_str
+				var cases_out: Array = []
+				for arm in s_dict.get("cases", []):
+					if arm is Dictionary:
+						var arm_dict: Dictionary = arm
+						cases_out.append({
+							"value": expr_to_simple_str(arm_dict.get("value")),
+							"actions": decode_action_list_ast(arm_dict.get("body", []), target_var, custom_flag),
+						})
+				result.append({
+					"type": "match",
+					"subject": normalized_subj,
+					"cases": cases_out,
+					"default_actions": decode_action_list_ast(s_dict.get("default", []), target_var, custom_flag),
+				})
+			"call":
+				var call_node: Variant = s_dict.get("expr")
+				var decoded_act := decode_call_action_ast(call_node, target_var, custom_flag)
+				if not decoded_act.is_empty():
+					result.append(decoded_act)
+			_:
+				custom_flag[0] = true
+	return result
+
+
+static func decode_call_action_ast(call_node: Variant, target_var: String, custom_flag: Array) -> Dictionary:
+	if not (call_node is Dictionary) or str((call_node as Dictionary).get("kind", "")) != "call":
+		custom_flag[0] = true
+		return {}
+	var node: Dictionary = call_node
+	var fn_name: String = str(node.get("name", ""))
+	if not ACTION_TYPES.has(fn_name):
+		custom_flag[0] = true
+		return {}
+	var act := create_default_action(fn_name)
+	var args: Array = node.get("args", [])
+	var kwargs: Dictionary = node.get("kwargs", {})
+
+	if fn_name in ["draw"]:
+		if not args.is_empty():
+			act["amount"] = extract_int_literal(args[0], 1, custom_flag)
+		return act
+	if fn_name == "negate_damage":
+		return act
+	if fn_name == "summon":
+		if not args.is_empty():
+			act["text"] = extract_str_literal(args[0], "Demon")
+		if kwargs.has("atk"):
+			act["amount"] = extract_int_literal(kwargs["atk"], 6, custom_flag)
+		if kwargs.has("hp"):
+			act["secondary"] = extract_int_literal(kwargs["hp"], 6, custom_flag)
+		return act
+
+	# First arg is target for all remaining actions
+	if not args.is_empty():
+		var t_str := expr_to_simple_str(args[0])
+		if t_str != target_var and t_str in ["self", "allied_emperor", "enemy_emperor"]:
+			act["target_override"] = t_str
+		elif t_str != target_var and t_str != "target":
+			custom_flag[0] = true
+
+	match fn_name:
+		"damage", "heal", "clamp_hp":
+			if args.size() >= 2:
+				act["amount"] = extract_int_literal(args[1], 1, custom_flag)
+		"buff":
+			act["amount"] = extract_int_literal(kwargs.get("atk", 0), 0, custom_flag) if kwargs.has("atk") else 0
+			act["secondary"] = extract_int_literal(kwargs.get("hp", 0), 0, custom_flag) if kwargs.has("hp") else 0
+			if kwargs.has("duration"):
+				act["duration"] = expr_to_simple_str(kwargs["duration"])
+		"apply_status", "remove_status":
+			if args.size() >= 2:
+				act["status"] = expr_to_simple_str(args[1])
+			if kwargs.has("duration"):
+				act["duration"] = expr_to_simple_str(kwargs["duration"])
+			if kwargs.has("chance"):
+				act["chance"] = extract_int_literal(kwargs["chance"], 100, custom_flag)
+		"set_range":
+			act["amount"] = extract_int_literal(kwargs["move"], 0, custom_flag) if kwargs.has("move") else 0
+			act["secondary"] = extract_int_literal(kwargs["attack"], 0, custom_flag) if kwargs.has("attack") else 0
+		"transform", "equip_artifact":
+			if args.size() >= 2:
+				act["text"] = extract_str_literal(args[1], "Demon")
+			if kwargs.has("atk"):
+				act["amount"] = extract_int_literal(kwargs["atk"], 1, custom_flag)
+			if kwargs.has("hp"):
+				act["secondary"] = extract_int_literal(kwargs["hp"], 0, custom_flag)
+		"redirect_damage":
+			if kwargs.has("duration"):
+				act["duration"] = expr_to_simple_str(kwargs["duration"])
+	return act
+
+
+static func extract_int_literal(node: Variant, fallback: int, custom_flag: Array) -> int:
+	if node is Dictionary:
+		var d: Dictionary = node
+		if str(d.get("kind", "")) == "literal" and (d.get("value") is int or d.get("value") is float):
+			return int(d.get("value", fallback))
+		if str(d.get("kind", "")) == "unary" and str(d.get("op", "")) == "-":
+			return -extract_int_literal(d.get("operand"), fallback, custom_flag)
+	custom_flag[0] = true
+	return fallback
+
+
+static func extract_str_literal(node: Variant, fallback: String) -> String:
+	if node is Dictionary and str((node as Dictionary).get("kind", "")) == "literal":
+		return str((node as Dictionary).get("value", fallback))
+	return fallback
+
+
+static func expr_to_simple_str(node: Variant) -> String:
+	if not (node is Dictionary):
+		return str(node)
+	var d: Dictionary = node
+	match str(d.get("kind", "")):
+		"literal":
+			return str(d.get("value", ""))
+		"ident":
+			return str(d.get("name", ""))
+		"member":
+			return "%s.%s" % [expr_to_simple_str(d.get("object")), str(d.get("property", ""))]
+		"unary":
+			var op: String = str(d.get("op", ""))
+			return ("%s %s" % [op, expr_to_simple_str(d.get("operand"))]) if op == "not" else ("%s%s" % [op, expr_to_simple_str(d.get("operand"))])
+		"binary":
+			return "%s %s %s" % [expr_to_simple_str(d.get("left")), str(d.get("op", "")), expr_to_simple_str(d.get("right"))]
+		"call":
+			return "%s(...)" % str(d.get("name", ""))
+	return ""
