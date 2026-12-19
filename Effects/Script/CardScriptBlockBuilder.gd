@@ -76,8 +76,59 @@ const ACTION_TYPES: Array[String] = [
 	"clamp_hp",
 	"redirect_damage",
 	"negate_damage",
+	"set_range",
 	"draw",
 ]
+
+const SWITCH_SUBJECTS: Array[Dictionary] = [
+	{"id": "incoming_status", "label": "Incoming Status", "triggers": ["on_status_applied", "on_status_lost"]},
+	{"id": "target.card_type", "label": "Target Card Type", "triggers": []},
+	{"id": "target.faction", "label": "Target Faction", "triggers": []},
+]
+
+
+static func get_switch_subjects_for_trigger(trigger_name: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry in SWITCH_SUBJECTS:
+		var allowed: Array = entry.get("triggers", [])
+		if allowed.is_empty() or allowed.has(trigger_name):
+			result.append(entry)
+	return result
+
+
+static func get_switch_case_values(subject_id: String) -> Array[String]:
+	match subject_id:
+		"incoming_status":
+			var statuses: Array[String] = ["PARALYZED", "SLEEPING", "GROUNDED", "BLINDNESS"]
+			for st_key in GameConstants.StatusType.keys():
+				var st_name := str(st_key)
+				if st_name != "NONE" and not statuses.has(st_name):
+					statuses.append(st_name)
+			return statuses
+		"target.card_type":
+			return ["HERO", "EMPEROR", "PLOY", "ARTIFACT", "SPELL"]
+		"target.faction":
+			var factions: Array[String] = []
+			for f_key in GameConstants.Faction.keys():
+				factions.append(str(f_key))
+			return factions
+		_:
+			return ["HERO", "EMPEROR"]
+
+
+static func create_switch_action(trigger_name: String = "on_enter") -> Dictionary:
+	var subjects := get_switch_subjects_for_trigger(trigger_name)
+	var default_subject: String = str(subjects[0]["id"]) if not subjects.is_empty() else "target.card_type"
+	var case_values := get_switch_case_values(default_subject)
+	var first_case: String = case_values[0] if not case_values.is_empty() else "HERO"
+	return {
+		"type": "match",
+		"subject": default_subject,
+		"cases": [
+			{"value": first_case, "actions": [create_default_action("damage")]}
+		],
+		"default_actions": [],
+	}
 
 
 static func create_default_block() -> Dictionary:
@@ -182,7 +233,7 @@ static func generate_single_block(block: Dictionary) -> String:
 	var is_list_mode: bool = target_mode in ["all", "around", "adjacent", "select_n", "random_n"]
 	var target_var := "target"
 	var indent := "    "
-	var use_for_loop := is_list_mode and not conditions.is_empty()
+	var use_for_loop := is_list_mode and (not conditions.is_empty() or actions_require_unit_loop(actions))
 
 	if target_mode == "self":
 		target_var = "self"
@@ -220,6 +271,18 @@ static func generate_single_block(block: Dictionary) -> String:
 	return "\n".join(lines)
 
 
+static func actions_require_unit_loop(action_list: Array) -> bool:
+	for act in action_list:
+		if not (act is Dictionary):
+			continue
+		var act_type: String = str(act.get("type", ""))
+		if act_type == "nested_if":
+			return true
+		if act_type == "match" and str(act.get("subject", "")).begins_with("target."):
+			return true
+	return false
+
+
 static func emit_action_list(lines: Array[String], action_list: Array, target_var: String, indent: String) -> void:
 	if action_list.is_empty():
 		lines.append("%spass" % indent)
@@ -237,6 +300,25 @@ static func emit_action_list(lines: Array[String], action_list: Array, target_va
 			if not sub_else.is_empty():
 				lines.append("%selse:" % indent)
 				emit_action_list(lines, sub_else, target_var, indent + "    ")
+		elif str(action_dict.get("type", "")) == "match":
+			var subject_raw: String = str(action_dict.get("subject", "target.card_type"))
+			var subject_expr: String = subject_raw.replace("target.", "%s." % target_var) if subject_raw.begins_with("target.") else subject_raw
+			lines.append("%smatch %s:" % [indent, subject_expr])
+			var cases_arr: Array = action_dict.get("cases", [])
+			var def_acts: Array = action_dict.get("default_actions", [])
+			if cases_arr.is_empty() and def_acts.is_empty():
+				lines.append("%s    _:" % indent)
+				lines.append("%s        pass" % indent)
+			else:
+				for case_item in cases_arr:
+					if not (case_item is Dictionary):
+						continue
+					var case_val: String = str(case_item.get("value", "_"))
+					lines.append("%s    %s:" % [indent, case_val])
+					emit_action_list(lines, case_item.get("actions", []), target_var, indent + "        ")
+				if not def_acts.is_empty():
+					lines.append("%s    _:" % indent)
+					emit_action_list(lines, def_acts, target_var, indent + "        ")
 		else:
 			var act_line := build_action_line(action_dict, target_var)
 			if not act_line.is_empty():
@@ -382,6 +464,15 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			return "redirect_damage(%s, self)" % effective_target
 		"negate_damage":
 			return "negate_damage()"
+		"set_range":
+			var range_args: Array[String] = []
+			if amount > 0:
+				range_args.append("move=%d" % amount)
+			if secondary > 0:
+				range_args.append("attack=%d" % secondary)
+			if range_args.is_empty():
+				range_args.append("move=2")
+			return "set_range(%s, %s)" % [effective_target, ", ".join(range_args)]
 		"draw":
 			return "draw(%d)" % maxi(1, amount)
 		_:

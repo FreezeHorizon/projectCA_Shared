@@ -42,10 +42,11 @@ The sandbox adapts automatically to any window size or aspect ratio (compact `80
   - `Timing` supports `Immediate`, `Next Turn Start`, `Next Turn End`, and `This Turn End`.
 - **TARGET (`Team / Type / State`):**
   - Pick single (`select_one`, `random_one`, `self`, `allied_emperor`, `enemy_emperor`) or multi-target (`all`, `around`, `adjacent`, `select_n`, `random_n`) selectors, filtered by **Team**, **Type**, **State**, and **Exclude Self / Exclude Emperor**.
-- **Compound `IF`, Nested `+ IF`, and `ELSE`:**
+- **Compound `IF`, Nested `+ IF`, `+ Switch`, and `ELSE`:**
   - Stack multiple conditions joined by **`AND` / `OR`**.
-  - When a list target mode (`all`, `around`, `adjacent`) has `IF` conditions, the builder automatically wraps it in `for target in ...:`.
+  - When a list target mode (`all`, `around`, `adjacent`) has `IF` conditions or a `target.*` `SWITCH`, the builder automatically wraps it in `for target in ...:`.
   - Click **`+ IF`** inside `DO` or `ELSE` to nest conditions visually (indented with a `↳` branch arrow), and use each action's target override (`Target / Self / Ally Emp / Enemy Emp`) to direct individual actions.
+  - Click **`+ Switch`** inside `DO` or `ELSE` to insert a collapsible purple `SWITCH` (`match`) block branching on `Incoming Status` (on `on_status_applied` / `on_status_lost`), `Target Card Type`, or `Target Faction`, with filtered case dropdowns and an optional `DEFAULT (_)` branch.
   - Removing all actions cleanly emits `pass`.
 
 ---

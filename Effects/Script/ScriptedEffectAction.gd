@@ -187,6 +187,15 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 			"is_face_down": return card.is_face_down
 			"is_face_up": return not card.is_face_down
 			"name": return card.card_name
+			"card_type":
+				var type_key: Variant = GameConstants.CardType.find_key(card.card_type_enum)
+				return str(type_key) if type_key != null else "HERO"
+			"faction":
+				if card.card_data != null:
+					var faction_key: Variant = GameConstants.Faction.find_key(card.card_data.faction)
+					if faction_key != null:
+						return str(faction_key)
+				return "NEUTRAL"
 			"is_enemy": return effect_context.get_owner_for_card(card) != effect_context.owner_player_id
 			"is_ally": return effect_context.get_owner_for_card(card) == effect_context.owner_player_id
 			"has_status", "has_negative_status":
