@@ -125,7 +125,7 @@ Supported properties:
     - `incoming_status` outside `on_status_applied` / `on_status_lost`.
     - `attacker`, `damage_taken`, and `is_retaliation` outside `on_damaged` / `on_attacked` / `on_before_damaged` / `on_retaliate`.
     - Reading member properties (like `.is_injured`) on a list variable (`all`, `around`, `adjacent`, `select_n`, `random_n`) without looping via `for unit in ...:`.
-- **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Debuff Immune`, `Can't Attack` / `CANNOT_ATTACK`, `Silenced`, and innate curses).
+- **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Debuff Immune`, `Can't Actively Attack` / `CANNOT_ATTACK` *(retaliates & forced attacks still work; negated by `SILENCED`)*, `Silenced`, and innate curses).
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
   - **Delayed Turn Blocks (nested inside an event):**

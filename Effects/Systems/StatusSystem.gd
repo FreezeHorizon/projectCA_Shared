@@ -207,7 +207,7 @@ func can_unit_move(unit: BaseCard) -> bool:
 func can_unit_attack(unit: BaseCard) -> bool:
 	if not is_instance_valid(unit):
 		return false
-	if has_status(unit, GameConstants.StatusType.CANNOT_ATTACK):
+	if has_status(unit, GameConstants.StatusType.CANNOT_ATTACK) and not has_status(unit, GameConstants.StatusType.SILENCED):
 		return false
 	if has_status(unit, GameConstants.StatusType.BLINDNESS):
 		return false
