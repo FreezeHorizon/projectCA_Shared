@@ -4,7 +4,9 @@ A practical user guide for creating, editing, saving, and playtesting custom car
 
 ---
 
-## 1. Layout Overview (3 Panels)
+## 1. Layout Overview (3 Responsive Panels)
+
+The sandbox adapts automatically to any window size or aspect ratio (compact `800×600`, half-screen snaps, `1200×720`, `1920×1080`, ultrawide, and portrait windows): the 4×4 board centers and scales dynamically inside the center pane, keyword checkboxes adapt between 1–2 columns, and narrow portrait windows automatically stack the 3 panels vertically.
 
 1. **Left Panel — Card Editor & Live Preview**
    - **Top Bar:** Fuzzy search (`FuzzySearch`), **New**, **Save `.tres`**, **Undo**, and **`?`** (in-app Help & Guide window).
