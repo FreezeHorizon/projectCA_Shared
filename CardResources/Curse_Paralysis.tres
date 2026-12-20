@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_qyrb8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_tfxau"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_k04yu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jnotv"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_b4fbb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_cfku8"]
+
+[sub_resource type="Resource" id="Resource_kysfn"]
+script = ExtResource("3_k04yu")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "PARALYZED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    apply_status(target, PARALYZED)"
+
+[sub_resource type="Resource" id="Resource_sqbre"]
+script = ExtResource("5_b4fbb")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_bgsnk"]
+script = ExtResource("1_qyrb8")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_sqbre")
+actions = Array[ExtResource("2_tfxau")]([SubResource("Resource_kysfn")])
+
+[resource]
+script = ExtResource("6_cfku8")
+id = "Curse: Paralysis"
+display_name = "Curse: Paralysis"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Give 1 FaceUp hero Paralysis."
+effects = Array[ExtResource("1_qyrb8")]([SubResource("Resource_bgsnk")])

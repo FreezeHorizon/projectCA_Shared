@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_4px1c"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_22lh7"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_027hg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_l5877"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_noxix"]
+
+[sub_resource type="Resource" id="Resource_r5df8"]
+script = ExtResource("3_027hg")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "targets"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "targets"
+}, {
+"kind": "ident",
+"name": "NEGATIVE_EFFECT_IMMUNE"
+}],
+"kind": "call",
+"kwargs": {
+"duration": {
+"kind": "ident",
+"name": "UNTIL_END_OF_TURN"
+}
+},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    targets = all(ALLY, HERO, FACE_UP)
+    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)"
+
+[sub_resource type="Resource" id="Resource_gn8jf"]
+script = ExtResource("1_4px1c")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_22lh7")]([SubResource("Resource_r5df8")])
+
+[resource]
+script = ExtResource("5_noxix")
+id = "Odd Cube"
+display_name = "Odd Cube"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Allied FaceUp heroes will not be affected by Status Effects this turn."
+effects = Array[ExtResource("1_4px1c")]([SubResource("Resource_gn8jf")])

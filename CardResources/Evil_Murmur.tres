@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_m63i6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_fdjdg"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_t7y23"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_bgyr2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_afbmg"]
+
+[sub_resource type="Resource" id="Resource_w244p"]
+script = ExtResource("3_t7y23")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "targets"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "targets"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    targets = all(HERO, FACE_UP)
+    apply_lp_curse(targets, 0, true)"
+
+[sub_resource type="Resource" id="Resource_jg4av"]
+script = ExtResource("1_m63i6")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_fdjdg")]([SubResource("Resource_w244p")])
+
+[resource]
+script = ExtResource("5_afbmg")
+id = "Evil Murmur"
+display_name = "Evil Murmur"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Give all FaceUp heroes on the board a Status Effect."
+effects = Array[ExtResource("1_m63i6")]([SubResource("Resource_jg4av")])

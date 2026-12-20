@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_xmset"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bab6k"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_l0u8d"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_nkfrn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_bhwbd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_jnka6"]
+
+[sub_resource type="Resource" id="Resource_pt7cb"]
+script = ExtResource("3_l0u8d")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "EMPEROR"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 5
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}, {
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 10
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}],
+"event": "turn_start",
+"kind": "delayed",
+"turn_target": "ally",
+"turns": 1
+}]
+source_script = "on_activate():
+    target = select_one(EMPEROR)
+    damage(target, 5)
+    on_next_turn_start(ally_turn):
+        heal(target, 10)"
+
+[sub_resource type="Resource" id="Resource_8veo6"]
+script = ExtResource("5_bhwbd")
+target_type = 2
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_cn5ej"]
+script = ExtResource("1_xmset")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_8veo6")
+actions = Array[ExtResource("2_bab6k")]([SubResource("Resource_pt7cb")])
+
+[resource]
+script = ExtResource("6_jnka6")
+id = "Sacrificial Heal"
+display_name = "Sacrificial Heal"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Deal 5 damage to an emperor. At the start of your turn, heal the targeted emperor by 10HP."
+effects = Array[ExtResource("1_xmset")]([SubResource("Resource_cn5ej")])

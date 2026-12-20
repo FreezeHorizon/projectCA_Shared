@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_7r7g8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_t82rc"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_8pgm7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_23bew"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_kky2g"]
+
+[sub_resource type="Resource" id="Resource_yndyn"]
+script = ExtResource("3_8pgm7")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "LP_SPELL"
+}],
+"kind": "call",
+"kwargs": {
+"cost_delta": {
+"kind": "unary",
+"op": "-",
+"operand": {
+"kind": "literal",
+"value": 1
+}
+},
+"count": {
+"kind": "literal",
+"value": 3
+}
+},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    add_to_hand(\"LP_SPELL\", count=3, cost_delta=-1)"
+
+[sub_resource type="Resource" id="Resource_c8x4a"]
+script = ExtResource("1_7r7g8")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_t82rc")]([SubResource("Resource_yndyn")])
+
+[resource]
+script = ExtResource("5_kky2g")
+id = "Vicious Wish"
+display_name = "Vicious Wish"
+character_name = "Add 3 Lost Paradise Spell cards to your hand, and reduce their cost by 1."
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+effects = Array[ExtResource("1_7r7g8")]([SubResource("Resource_c8x4a")])

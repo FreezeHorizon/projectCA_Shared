@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_qv5u6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_5bw7w"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_34w8x"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_omwy7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3wgll"]
+
+[sub_resource type="Resource" id="Resource_qv5u6"]
+script = ExtResource("3_34w8x")
+statements = [{
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"kind": "ident",
+"name": "INJURED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exists"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"kind": "pass"
+}]
+}]
+source_script = "on_enter(self):
+    if exists(ALLY, HERO, FACE_UP, INJURED):
+        pass
+"
+
+[sub_resource type="Resource" id="Resource_5bw7w"]
+script = ExtResource("1_qv5u6")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_5bw7w")]([SubResource("Resource_qv5u6")])
+
+[resource]
+script = ExtResource("5_3wgll")
+id = "Remmon"
+display_name = "Remmon"
+character_name = "Bell"
+faction = 1
+ap_cost = 4
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(629, 1484, 207, 252)
+description = "Battlecry: If there's an allied {face_up} Face Up Demon on the board, remove all allied units' Status Effects. For each Status Effect removed, give a random enemy {face_up} unit a Status Effect."
+card_script = "on_enter(self):
+    if exists(ALLY, HERO, FACE_UP, INJURED):
+        pass
+"
+effects = Array[ExtResource("1_qv5u6")]([SubResource("Resource_5bw7w")])

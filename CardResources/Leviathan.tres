@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_tnge4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_e5mpa"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_3pj2s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ksjgk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3lbjw"]
+
+[sub_resource type="Resource" id="Resource_nq0b3"]
+script = ExtResource("3_3pj2s")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_turn_end(ally_turn):
+    target = random_one(ENEMY, HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)"
+
+[sub_resource type="Resource" id="Resource_tkmql"]
+script = ExtResource("1_tnge4")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_e5mpa")]([SubResource("Resource_nq0b3")])
+
+[resource]
+script = ExtResource("5_3lbjw")
+id = "Leviathan"
+display_name = "Leviathan"
+character_name = "Cecilia"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "At the end of your turn, give a random enemy FaceUp hero a Status Effect."
+effects = Array[ExtResource("1_tnge4")]([SubResource("Resource_tkmql")])

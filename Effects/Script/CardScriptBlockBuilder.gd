@@ -55,6 +55,9 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "attacker_atk_lt_self", "label": "Attacker ATK < Self ATK", "has_value": false, "default_value": 0},
 	{"id": "is_retaliation", "label": "Damage is Retaliation", "has_value": false, "default_value": 0},
 	{"id": "ally_injured_exists", "label": "Any Injured Ally Exists", "has_value": false, "default_value": 0},
+	{"id": "ally_card_id_exists", "label": "Allied Card Exists (ID)", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
+	{"id": "enemy_card_id_exists", "label": "Enemy Card Exists (ID)", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
+	{"id": "target_card_id_eq", "label": "Target Card ID ==", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
 ]
 
 const ACTION_TYPES: Array[String] = [
@@ -155,6 +158,7 @@ static func create_default_condition() -> Dictionary:
 		"joiner": "and",
 		"preset": "target_injured",
 		"value": 10,
+		"card_id": "Demon",
 	}
 
 
@@ -369,7 +373,8 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 		var cond: Dictionary = conditions[idx]
 		var preset: String = str(cond.get("preset", "target_injured"))
 		var val: int = int(cond.get("value", 10))
-		var expr := condition_preset_to_expr(preset, val, target_var)
+		var card_id: String = str(cond.get("card_id", "Demon"))
+		var expr := condition_preset_to_expr(preset, val, target_var, card_id)
 		if idx == 0:
 			parts.append(expr)
 		else:
@@ -380,7 +385,8 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 	return " ".join(parts)
 
 
-static func condition_preset_to_expr(preset: String, val: int, target_var: String) -> String:
+static func condition_preset_to_expr(preset: String, val: int, target_var: String, card_id: String = "Demon") -> String:
+	var safe_id := card_id.replace("\"", "")
 	match preset:
 		"emperor_hp_le":
 			return "allied_emperor.hp <= %d" % val
@@ -404,6 +410,12 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "is_retaliation"
 		"ally_injured_exists":
 			return "exists(ALLY, HERO, FACE_UP, INJURED)"
+		"ally_card_id_exists":
+			return "exists(ALLY, UNIT, FACE_UP, id=\"%s\")" % safe_id
+		"enemy_card_id_exists":
+			return "exists(ENEMY, UNIT, FACE_UP, id=\"%s\")" % safe_id
+		"target_card_id_eq":
+			return "%s.id == \"%s\"" % [target_var, safe_id]
 		_:
 			return "%s.is_injured" % target_var
 
@@ -745,14 +757,26 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 		return [{"joiner": "and", "preset": "target_died", "value": 0}]
 	if expr_str == ("%s.has_negative_status" % target_var) or expr_str == "target.has_negative_status":
 		return [{"joiner": "and", "preset": "target_has_status", "value": 0}]
-	if expr_str.begins_with("exists("):
+	if kind == "call" and str(node.get("name", "")) == "exists":
+		var ex_kwargs: Dictionary = node.get("kwargs", {})
+		var id_kw: Variant = ex_kwargs.get("id", ex_kwargs.get("name", null))
+		if id_kw != null:
+			var lookup_id := extract_str_literal(id_kw, "Demon")
+			var is_enemy_lookup := false
+			for ex_a in node.get("args", []):
+				if ex_a is Dictionary and str((ex_a as Dictionary).get("kind", "")) == "ident" and str((ex_a as Dictionary).get("name", "")) == "ENEMY":
+					is_enemy_lookup = true
+			return [{"joiner": "and", "preset": "enemy_card_id_exists" if is_enemy_lookup else "ally_card_id_exists", "value": 0, "card_id": lookup_id}]
 		return [{"joiner": "and", "preset": "ally_injured_exists", "value": 0}]
 	if kind == "binary":
 		var lhs := expr_to_simple_str(node.get("left"))
 		var op := str(node.get("op", ""))
 		var rhs_node: Variant = node.get("right")
 		if rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "literal":
-			var num_val: int = int((rhs_node as Dictionary).get("value", 0))
+			var raw_rhs: Variant = (rhs_node as Dictionary).get("value", 0)
+			if raw_rhs is String and op == "==" and (lhs == ("%s.id" % target_var) or lhs == "target.id" or lhs == ("%s.name" % target_var) or lhs == "target.name"):
+				return [{"joiner": "and", "preset": "target_card_id_eq", "value": 0, "card_id": str(raw_rhs)}]
+			var num_val: int = int(raw_rhs)
 			if lhs == "allied_emperor.hp" and op == "<=":
 				return [{"joiner": "and", "preset": "emperor_hp_le", "value": num_val}]
 			if (lhs == ("%s.atk" % target_var) or lhs == "target.atk") and op == "<=":

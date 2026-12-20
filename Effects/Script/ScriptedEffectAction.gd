@@ -188,6 +188,7 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 			"is_alive": return card.current_health > 0
 			"is_face_down": return card.is_face_down
 			"is_face_up": return not card.is_face_down
+			"id": return card.card_data.id if (card.card_data != null and not card.card_data.id.is_empty()) else card.db_key
 			"name": return card.card_name
 			"card_type":
 				var type_key: Variant = GameConstants.CardType.find_key(card.card_type_enum)
@@ -414,7 +415,9 @@ func query_board(
 				"VERTICAL": selector.direction_filter = GameConstants.DirectionFilter.VERTICAL
 				"DIAGONAL": selector.direction_filter = GameConstants.DirectionFilter.DIAGONAL
 
-	if kwargs.has("name"):
+	if kwargs.has("id"):
+		selector.required_card_name = str(eval_expr(kwargs["id"], effect_context, scope))
+	elif kwargs.has("name"):
 		selector.required_card_name = str(eval_expr(kwargs["name"], effect_context, scope))
 	if kwargs.has("from"):
 		var anchor_val: Variant = eval_expr(kwargs["from"], effect_context, scope)

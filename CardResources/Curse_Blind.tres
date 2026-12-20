@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_0xs3l"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_vbwct"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_jlnwh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fedog"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_v6c3j"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_d2323"]
+
+[sub_resource type="Resource" id="Resource_gpl06"]
+script = ExtResource("3_jlnwh")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "BLINDNESS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    apply_status(target, BLINDNESS)"
+
+[sub_resource type="Resource" id="Resource_8g43b"]
+script = ExtResource("5_v6c3j")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_jxui0"]
+script = ExtResource("1_0xs3l")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_8g43b")
+actions = Array[ExtResource("2_vbwct")]([SubResource("Resource_gpl06")])
+
+[resource]
+script = ExtResource("6_d2323")
+id = "Curse: Blind"
+display_name = "Curse: Blind"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Give 1 FaceUp hero Blind."
+effects = Array[ExtResource("1_0xs3l")]([SubResource("Resource_jxui0")])

@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_snnmx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_f6rvg"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_spixm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_aiieh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_10105"]
+
+[sub_resource type="Resource" id="Resource_ci5gf"]
+script = ExtResource("3_spixm")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    keywords = [SACRED_SHIELD]
+
+on_status_lost(self):
+    apply_lp_curse(random_one(ENEMY, UNIT), 0, true)"
+
+[sub_resource type="Resource" id="Resource_pv6pd"]
+script = ExtResource("1_snnmx")
+effect_name = "on_status_lost"
+trigger = 10
+actions = Array[ExtResource("2_f6rvg")]([SubResource("Resource_ci5gf")])
+
+[resource]
+script = ExtResource("5_10105")
+id = "Moloch"
+display_name = "Moloch"
+character_name = "Meryl"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "{sacred_shield} Sacred Shield; When Moloch loses {sacred_shield} Sacred Shield, give a random enemy {face_up} unit a Status Effect."
+innate_statuses = Array[int]([6])
+effects = Array[ExtResource("1_snnmx")]([SubResource("Resource_pv6pd")])

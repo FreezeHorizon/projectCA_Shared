@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_lrka0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_jlngo"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_m2275"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sxie0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_jjqqk"]
+
+[sub_resource type="Resource" id="Resource_awfng"]
+script = ExtResource("3_m2275")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "targets"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "targets"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {
+"duration": {
+"kind": "ident",
+"name": "UNTIL_END_OF_TURN"
+}
+},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    targets = all(ALLY, HERO)
+    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)"
+
+[sub_resource type="Resource" id="Resource_sok8g"]
+script = ExtResource("1_lrka0")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_jlngo")]([SubResource("Resource_awfng")])
+
+[resource]
+script = ExtResource("5_jjqqk")
+id = "Pipedream Reverb"
+display_name = "Pipedream Reverb"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Give all allied {face_up} heroes a Status Effect. Will be removed at the end of your turn."
+effects = Array[ExtResource("1_lrka0")]([SubResource("Resource_sok8g")])

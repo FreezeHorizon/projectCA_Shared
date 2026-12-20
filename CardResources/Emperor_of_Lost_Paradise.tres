@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_xlvtp"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_yvli0"]
 
-[sub_resource type="Resource" id="Resource_jn0km"]
+[sub_resource type="Resource" id="Resource_l8egt"]
 script = ExtResource("3_l8egt")
 statements = [{
 "expr": {
@@ -47,17 +47,17 @@ source_script = "on_player_skill():
     apply_lp_curse(target, 0, true)
 "
 
-[sub_resource type="Resource" id="Resource_5ud7l"]
+[sub_resource type="Resource" id="Resource_jn0km"]
 script = ExtResource("5_xlvtp")
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_7ns17"]
+[sub_resource type="Resource" id="Resource_5ud7l"]
 script = ExtResource("1_l8egt")
 effect_name = "on_player_skill"
 trigger = 14
-target_selector = SubResource("Resource_5ud7l")
-actions = Array[ExtResource("2_jn0km")]([SubResource("Resource_jn0km")])
+target_selector = SubResource("Resource_jn0km")
+actions = Array[ExtResource("2_jn0km")]([SubResource("Resource_l8egt")])
 
 [resource]
 script = ExtResource("6_yvli0")
@@ -69,9 +69,9 @@ faction = 1
 health = 20
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(211, 1444, 207, 252)
-description = "Skill: Give a Face-Up unit the next Curse Effect in your Curse queue and advance the queue."
+description = "Skill: Give a Face Up unit the next Curse Effect in your Curse queue and advance the queue."
 card_script = "on_player_skill():
     target = select_one(UNIT, FACE_UP)
     apply_lp_curse(target, 0, true)
 "
-effects = Array[ExtResource("1_l8egt")]([SubResource("Resource_7ns17")])
+effects = Array[ExtResource("1_l8egt")]([SubResource("Resource_5ud7l")])

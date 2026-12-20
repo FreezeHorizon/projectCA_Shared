@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_fon5f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_68jee"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ml3mf"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_j12pa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ccfli"]
+
+[sub_resource type="Resource" id="Resource_q1llf"]
+script = ExtResource("3_ml3mf")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "trigger_unit"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "refresh_actions"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    keywords = [SACRED_SHIELD]
+
+on_status_lost(ALLY, HERO):
+    refresh_actions(trigger_unit)"
+
+[sub_resource type="Resource" id="Resource_6gtn7"]
+script = ExtResource("1_fon5f")
+effect_name = "on_status_lost"
+trigger = 10
+actions = Array[ExtResource("2_68jee")]([SubResource("Resource_q1llf")])
+
+[resource]
+script = ExtResource("5_ccfli")
+id = "Abdiel"
+display_name = "Abdiel"
+character_name = "Josephine"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "{sacred_shield} Sacred Shield; When an allied {face_up} hero loses Sacred Shield, they can take one action."
+innate_statuses = Array[int]([6])
+effects = Array[ExtResource("1_fon5f")]([SubResource("Resource_6gtn7")])

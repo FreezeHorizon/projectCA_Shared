@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_7rh43"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_28n84"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_47g23"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_eougf"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6pkew"]
+
+[sub_resource type="Resource" id="Resource_oot6a"]
+script = ExtResource("3_47g23")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "enemy_target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "ally_target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_target"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ally_target"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    enemy_target = random_one(ENEMY, HERO, FACE_UP)
+    ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    apply_lp_curse(enemy_target, 0, true)
+    apply_lp_curse(ally_target, 0, true)"
+
+[sub_resource type="Resource" id="Resource_ufss0"]
+script = ExtResource("1_7rh43")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_28n84")]([SubResource("Resource_oot6a")])
+
+[resource]
+script = ExtResource("5_6pkew")
+id = "Asmodeus"
+display_name = "Asmodeus"
+character_name = "Nikki"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect."
+effects = Array[ExtResource("1_7rh43")]([SubResource("Resource_ufss0")])

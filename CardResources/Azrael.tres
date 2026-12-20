@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_rk3q2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_ugv7n"]
+
+[resource]
+script = ExtResource("2_ugv7n")
+id = "Azrael"
+display_name = "Azrael"
+character_name = "Oscar"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Taunt. Is not affected by Status Effects."
+innate_statuses = Array[int]([5, 11])

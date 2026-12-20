@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mmwqm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_jwln0"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gtr3s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0leln"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_e6bey"]
+
+[sub_resource type="Resource" id="Resource_314uk"]
+script = ExtResource("3_gtr3s")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Demon"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "add_to_deck"
+},
+"kind": "call"
+}]
+source_script = "on_status_applied(self):
+    add_to_deck(\"Demon\")"
+
+[sub_resource type="Resource" id="Resource_0i70x"]
+script = ExtResource("1_mmwqm")
+effect_name = "on_status_applied"
+trigger = 9
+actions = Array[ExtResource("2_jwln0")]([SubResource("Resource_314uk")])
+
+[resource]
+script = ExtResource("5_e6bey")
+id = "Nisroch"
+display_name = "Nisroch"
+character_name = "Roxanne"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "When this card is given a Status Effect, add 1 Demon to your deck."
+effects = Array[ExtResource("1_mmwqm")]([SubResource("Resource_0i70x")])

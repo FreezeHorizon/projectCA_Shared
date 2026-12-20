@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_nxy28"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_p8qsq"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mmomu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_7stju"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_0ohdm"]
+
+[sub_resource type="Resource" id="Resource_v3vfn"]
+script = ExtResource("3_mmomu")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"leave_token": {
+"kind": "literal",
+"value": "Demon"
+},
+"transfer_status": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "teleport_random"
+},
+"kind": "call"
+}]
+source_script = "on_status_applied(self):
+    teleport_random(self, leave_token=\"Demon\", transfer_status=true)"
+
+[sub_resource type="Resource" id="Resource_grmbi"]
+script = ExtResource("1_nxy28")
+effect_name = "on_status_applied"
+trigger = 9
+actions = Array[ExtResource("2_p8qsq")]([SubResource("Resource_v3vfn")])
+
+[resource]
+script = ExtResource("5_0ohdm")
+id = "Satan"
+display_name = "Satan"
+character_name = "Hugo"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Whenever this card would receive a Status Effect, teleport it to a random empty tile (tiles with Snares count as empty), then summon a 6/6 Demon on Satan's previous tile to inherit the Status Effect instead. If no empty tile exists, Satan stays in place and no Demon is summoned."
+effects = Array[ExtResource("1_nxy28")]([SubResource("Resource_grmbi")])

@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_egkrm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3duum"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_jq3qa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_wok6g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_0dweg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_tvd5p"]
+
+[sub_resource type="Resource" id="Resource_gewkq"]
+script = ExtResource("3_jq3qa")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "atk"
+},
+"op": ">",
+"right": {
+"kind": "literal",
+"value": 2
+}
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    if target.atk > 2:
+        damage(target, 2)
+    else:
+        buff(target, atk=1, hp=1)"
+
+[sub_resource type="Resource" id="Resource_s3doi"]
+script = ExtResource("5_0dweg")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_h86jq"]
+script = ExtResource("1_egkrm")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_s3doi")
+actions = Array[ExtResource("2_3duum")]([SubResource("Resource_gewkq")])
+
+[resource]
+script = ExtResource("6_tvd5p")
+id = "Bunny Mastema"
+display_name = "Bunny Mastema"
+character_name = "Snow Rabbit Expat-Layla"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Select 1 FaceUp Hero, if the target's ATK is more than 2, deal 2 damage to the target. If not, grant +1/+1 to the target"
+effects = Array[ExtResource("1_egkrm")]([SubResource("Resource_h86jq")])

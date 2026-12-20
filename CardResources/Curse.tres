@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_c8as0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_lx1no"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_qk1gb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_odkja"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_fvqbu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_kans5"]
+
+[sub_resource type="Resource" id="Resource_c8as0"]
+script = ExtResource("3_qk1gb")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)
+"
+
+[sub_resource type="Resource" id="Resource_lx1no"]
+script = ExtResource("5_fvqbu")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_qk1gb"]
+script = ExtResource("1_c8as0")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_lx1no")
+actions = Array[ExtResource("2_lx1no")]([SubResource("Resource_c8as0")])
+
+[resource]
+script = ExtResource("6_kans5")
+id = "Curse"
+display_name = "Curse"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(2, 294, 207, 252)
+description = "Give a FaceUp hero a Status Effect. (if using rework, Increment Status Counter)"
+card_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)
+"
+effects = Array[ExtResource("1_c8as0")]([SubResource("Resource_qk1gb")])

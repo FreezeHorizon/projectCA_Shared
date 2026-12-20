@@ -1,0 +1,209 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_1isii"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_hpykt"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_k7amj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3661q"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_w775c"]
+
+[sub_resource type="Resource" id="Resource_1isii"]
+script = ExtResource("3_k7amj")
+statements = [{
+"cases": [{
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "PARALYZED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"move": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "set_range"
+},
+"kind": "call"
+}],
+"value": {
+"kind": "ident",
+"name": "PARALYZED"
+}
+}, {
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "SLUMBER"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"attack": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "set_range"
+},
+"kind": "call"
+}],
+"value": {
+"kind": "ident",
+"name": "SLUMBER"
+}
+}, {
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "GROUNDED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "INVISIBILITY"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}],
+"value": {
+"kind": "ident",
+"name": "GROUNDED"
+}
+}, {
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "BLINDNESS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "SACRED_SHIELD"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}],
+"value": {
+"kind": "ident",
+"name": "BLINDNESS"
+}
+}],
+"default": [],
+"kind": "match",
+"subject": {
+"kind": "ident",
+"name": "incoming_status"
+}
+}]
+source_script = "on_status_applied(self):
+    match incoming_status:
+        PARALYZED:
+            remove_status(self, PARALYZED)
+            set_range(self, move=2)
+        SLUMBER:
+            remove_status(self, SLUMBER)
+            set_range(self, attack=2)
+        GROUNDED:
+            remove_status(self, GROUNDED)
+            apply_status(self, INVISIBILITY)
+        BLINDNESS:
+            remove_status(self, BLINDNESS)
+            apply_status(self, SACRED_SHIELD)
+"
+
+[sub_resource type="Resource" id="Resource_hpykt"]
+script = ExtResource("1_1isii")
+effect_name = "on_status_applied"
+trigger = 9
+actions = Array[ExtResource("2_hpykt")]([SubResource("Resource_1isii")])
+
+[resource]
+script = ExtResource("5_w775c")
+id = "Dumuzid"
+display_name = "Dumuzid"
+character_name = "Fox"
+faction = 1
+ap_cost = 6
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(309, 2, 207, 252)
+description = "When gaining a Status Effect, Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces, Grounded becomes Invisibility, and Blind becomes Sacred Shield."
+card_script = "on_status_applied(self):
+    match incoming_status:
+        PARALYZED:
+            remove_status(self, PARALYZED)
+            set_range(self, move=2)
+        SLUMBER:
+            remove_status(self, SLUMBER)
+            set_range(self, attack=2)
+        GROUNDED:
+            remove_status(self, GROUNDED)
+            apply_status(self, INVISIBILITY)
+        BLINDNESS:
+            remove_status(self, BLINDNESS)
+            apply_status(self, SACRED_SHIELD)
+"
+effects = Array[ExtResource("1_1isii")]([SubResource("Resource_hpykt")])

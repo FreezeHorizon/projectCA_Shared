@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ipylc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_b2lwe"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_812jv"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0xtc2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qil5s"]
+
+[sub_resource type="Resource" id="Resource_hke24"]
+script = ExtResource("3_812jv")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Demon"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "summon_from_deck"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    summon_from_deck(\"Demon\")"
+
+[sub_resource type="Resource" id="Resource_c0nof"]
+script = ExtResource("1_ipylc")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_b2lwe")]([SubResource("Resource_hke24")])
+
+[resource]
+script = ExtResource("5_qil5s")
+id = "Ariel"
+display_name = "Ariel"
+character_name = "Helio"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Deathrattle: Summon Demon from your deck."
+effects = Array[ExtResource("1_ipylc")]([SubResource("Resource_c0nof")])

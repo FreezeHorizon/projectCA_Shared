@@ -1,19 +1,22 @@
 extends Node
 
 const atlas_path = {
-	ARTIFACT ="res://Assets/CardAtlas/ArtifactAtlas.tres",
+	ARTIFACT = "res://Assets/CardAtlas/ArtifactAtlas.tres",
 	LP = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres",
-	NEUTRAL_1 ="res://Assets/CardAtlas/Neutral1UnitAtlas.tres",
-	NEUTRAL_2 = "res://Assets/CardAtlas/Neutral2UnitAtlas2.tres",
+	NEUTRAL_1 = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres",
+	NEUTRAL_2 = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres",
 	ONMYODO_1 = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres",
 	ONMYODO_2 = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres",
-	PHARAOH = "res://Assets/CardAtlas/PharaohUnitAtlas.tres",
-	SKIN = "res://Assets/CardAtlas/SkinListAtlas.tres",
-	ARS = "res://Assets/CardAtlas/ArsGeotiaUnitAtlas.tres",
-	SPELL_1 = "res://Assets/CardAtlas/SpellAtlas.tres",
+	PHARAOH = "res://Assets/CardAtlas/PharoahUnitAtlas.tres",
+	PLOY = "res://Assets/CardAtlas/PloyAtlas.tres",
+	SKIN = "res://Assets/CardAtlas/SkinListAtlasMenu.tres",
+	ARS = "res://Assets/CardAtlas/ArsGoetiaUnitAtlas.tres",
+	CTHULHU = "res://Assets/CardAtlas/CthulhuUnitAtlas.tres",
+	SPELL_1 = "res://Assets/CardAtlas/SpellAtlas1.tres",
 	SPELL_2 = "res://Assets/CardAtlas/SpellAtlas2.tres",
 	SPELL_3 = "res://Assets/CardAtlas/SpellAtlas3.tres",
 	VEDA = "res://Assets/CardAtlas/VedaUnitAtlas.tres",
+	VEDA_2 = "res://Assets/CardAtlas/VedaUnitAtlas2.tres",
 }
 
 const CARDS = { #Attack,Health,#ApCost,#Type #AtlasRegion #Faction

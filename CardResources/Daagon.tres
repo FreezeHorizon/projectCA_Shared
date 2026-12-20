@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_fmigy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3gb2d"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_tw8dl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_4t4sg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ccloj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_luond"]
+
+[sub_resource type="Resource" id="Resource_8en3l"]
+script = ExtResource("3_tw8dl")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "HAS_STATUS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+},
+"kind": "assign",
+"name": "bonus"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "binary",
+"left": {
+"kind": "literal",
+"value": 1
+},
+"op": "+",
+"right": {
+"kind": "ident",
+"name": "bonus"
+}
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP)
+    bonus = count(UNIT, HAS_STATUS)
+    damage(target, 1 + bonus)"
+
+[sub_resource type="Resource" id="Resource_cwcx7"]
+script = ExtResource("5_ccloj")
+team = 2
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_i6die"]
+script = ExtResource("1_fmigy")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_cwcx7")
+actions = Array[ExtResource("2_3gb2d")]([SubResource("Resource_8en3l")])
+
+[resource]
+script = ExtResource("6_luond")
+id = "Daagon"
+display_name = "Daagon"
+character_name = "Sean"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero."
+effects = Array[ExtResource("1_fmigy")]([SubResource("Resource_i6die")])

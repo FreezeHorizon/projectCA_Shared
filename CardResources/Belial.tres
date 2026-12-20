@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_d6xiu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_u8gcj"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ox2yk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_yss2r"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_3liia"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_hb8jr"]
+
+[sub_resource type="Resource" id="Resource_hr3e2"]
+script = ExtResource("3_ox2yk")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "HAS_STATUS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": "Demon"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 6
+},
+"hp": {
+"kind": "literal",
+"value": 6
+}
+},
+"name": "transform"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ALLY, HERO, HAS_STATUS)
+    transform(target, \"Demon\", atk=6, hp=6)"
+
+[sub_resource type="Resource" id="Resource_tm70c"]
+script = ExtResource("5_3liia")
+team = 1
+target_type = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_2dm1h"]
+script = ExtResource("1_d6xiu")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_tm70c")
+actions = Array[ExtResource("2_u8gcj")]([SubResource("Resource_hr3e2")])
+
+[resource]
+script = ExtResource("6_hb8jr")
+id = "Belial"
+display_name = "Belial"
+character_name = "Jasper"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Transform an allied {face_up} hero with a Status Effect into a 6/6 Demon"
+effects = Array[ExtResource("1_d6xiu")]([SubResource("Resource_2dm1h")])

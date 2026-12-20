@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_oqpr6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_5jmxj"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_j7syj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ghi8v"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_4lhom"]
+
+[sub_resource type="Resource" id="Resource_v6wwa"]
+script = ExtResource("3_j7syj")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Mirror Familiars"
+}],
+"kind": "call",
+"kwargs": {
+"adjacent_emperor": {
+"kind": "literal",
+"value": true
+},
+"atk": {
+"kind": "literal",
+"value": 0
+},
+"count": {
+"kind": "literal",
+"value": 4
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    summon(\"Mirror Familiars\", atk=0, hp=1, count=4, adjacent_emperor=true)"
+
+[sub_resource type="Resource" id="Resource_bxupc"]
+script = ExtResource("1_oqpr6")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_5jmxj")]([SubResource("Resource_v6wwa")])
+
+[resource]
+script = ExtResource("5_4lhom")
+id = "Cursed Mirror"
+display_name = "Cursed Mirror"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Summon a \"Mirror Familiars\" (0/1) with {face_up} Taunt to all spaces adjacent to the allied emperor."
+effects = Array[ExtResource("1_oqpr6")]([SubResource("Resource_bxupc")])

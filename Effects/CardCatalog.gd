@@ -41,8 +41,32 @@ static func load_all_cards() -> Array[CardData]:
 
 	if cards.is_empty():
 		return ensure_starter_cards()
-	cards.sort_custom(func(a: CardData, b: CardData) -> bool: return a.id < b.id)
+	cards.sort_custom(compare_cards_by_faction)
 	return cards
+
+
+static func get_faction_sort_rank(faction: GameConstants.Faction) -> int:
+	match faction:
+		GameConstants.Faction.LP:
+			return 0
+		GameConstants.Faction.VEDA:
+			return 1
+		GameConstants.Faction.NEUTRAL:
+			return 99
+		_:
+			return 10 + int(faction)
+
+
+static func compare_cards_by_faction(a: CardData, b: CardData) -> bool:
+	var rank_a := get_faction_sort_rank(a.faction)
+	var rank_b := get_faction_sort_rank(b.faction)
+	if rank_a != rank_b:
+		return rank_a < rank_b
+	var emp_a := 0 if a.card_type == GameConstants.CardType.EMPEROR else 1
+	var emp_b := 0 if b.card_type == GameConstants.CardType.EMPEROR else 1
+	if emp_a != emp_b:
+		return emp_a < emp_b
+	return a.display_name.to_lower() < b.display_name.to_lower()
 
 
 static func save_card(card_data: CardData) -> String:

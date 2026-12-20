@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_4fkni"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_yrkkq"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_w0j0m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0vxgw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_f8jku"]
+
+[sub_resource type="Resource" id="Resource_4fkni"]
+script = ExtResource("3_w0j0m")
+statements = [{
+"body": [{
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "has_negative_status"
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}],
+"iter": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "for",
+"var": "target"
+}]
+source_script = "on_activate():
+    for target in all(HERO, FACE_UP):
+        if target.has_negative_status:
+            damage(target, 3)
+        else:
+            damage(target, 1)
+"
+
+[sub_resource type="Resource" id="Resource_yrkkq"]
+script = ExtResource("1_4fkni")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_yrkkq")]([SubResource("Resource_4fkni")])
+
+[resource]
+script = ExtResource("5_f8jku")
+id = "Soul Freeze"
+display_name = "Soul Freeze"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(420, 1272, 207, 252)
+description = "Deal 1 damage to all FaceUp heroes. Deal 2 additional damage to targets with Status Effects"
+card_script = "on_activate():
+    for target in all(HERO, FACE_UP):
+        if target.has_negative_status:
+            damage(target, 3)
+        else:
+            damage(target, 1)
+"
+effects = Array[ExtResource("1_4fkni")]([SubResource("Resource_yrkkq")])

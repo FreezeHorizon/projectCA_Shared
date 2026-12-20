@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_seswa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_wumlq"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gvrn7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ffx1f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_t5dva"]
+
+[sub_resource type="Resource" id="Resource_d6tmt"]
+script = ExtResource("3_gvrn7")
+statements = [{
+"body": [{
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "has_negative_status"
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}],
+"iter": {
+"args": [{
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "for",
+"var": "target"
+}]
+source_script = "on_enter(self):
+    for target in all(UNIT, FACE_UP, exclude(self)):
+        if target.has_negative_status:
+            damage(target, 2)
+        else:
+            damage(target, 1)"
+
+[sub_resource type="Resource" id="Resource_rhebd"]
+script = ExtResource("1_seswa")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_wumlq")]([SubResource("Resource_d6tmt")])
+
+[resource]
+script = ExtResource("5_t5dva")
+id = "Beelzebub"
+display_name = "Beelzebub"
+character_name = "Bianca"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Deal 1 damage to all other FaceUp units. If the target has a Status Effect, deal 2 damage instead."
+effects = Array[ExtResource("1_seswa")]([SubResource("Resource_rhebd")])

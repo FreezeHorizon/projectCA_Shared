@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6khji"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pssxp"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ic1f5"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_mkeks"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_5ibg8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_fc05g"]
+
+[sub_resource type="Resource" id="Resource_gjqgf"]
+script = ExtResource("3_ic1f5")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "ap_cost"
+},
+"kind": "assign",
+"name": "saved_cost"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "saved_cost"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "reduce_next_spell_cost"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    target = select_one(HERO)
+    saved_cost = target.ap_cost
+    destroy(target)
+    reduce_next_spell_cost(target, saved_cost)"
+
+[sub_resource type="Resource" id="Resource_2fp7v"]
+script = ExtResource("5_5ibg8")
+target_type = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_o2b4g"]
+script = ExtResource("1_6khji")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_2fp7v")
+actions = Array[ExtResource("2_pssxp")]([SubResource("Resource_gjqgf")])
+
+[resource]
+script = ExtResource("6_fc05g")
+id = "Double-Edged Sword"
+display_name = "Double-Edged Sword"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Destroy a {face_up} hero. For the player whose hero is destroyed, reduce the cost of the next Spell card played by the cost of the destroyed hero."
+effects = Array[ExtResource("1_6khji")]([SubResource("Resource_o2b4g")])

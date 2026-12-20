@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_rmvo8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_jl20s"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_okqdr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_k453m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_2hemx"]
+
+[sub_resource type="Resource" id="Resource_0uo10"]
+script = ExtResource("3_okqdr")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "enemies"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemies"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "assign",
+"name": "dealt"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "ident",
+"name": "dealt"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    enemies = all(ENEMY, HERO)
+    dealt = damage(enemies, 1)
+    heal(allied_emperor, dealt)"
+
+[sub_resource type="Resource" id="Resource_105ay"]
+script = ExtResource("1_rmvo8")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_jl20s")]([SubResource("Resource_0uo10")])
+
+[resource]
+script = ExtResource("5_2hemx")
+id = "Dice"
+display_name = "Dice"
+character_name = "Mimi"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Deal 1 damage to all enemy {face_up} heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt."
+effects = Array[ExtResource("1_rmvo8")]([SubResource("Resource_105ay")])

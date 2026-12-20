@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_33wrk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3x4o0"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_swgct"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3ypeg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ebqiq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_d16fj"]
+
+[sub_resource type="Resource" id="Resource_ytr7s"]
+script = ExtResource("3_swgct")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "HAS_STATUS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_all_statuses"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Curse"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(UNIT, HAS_STATUS)
+    remove_all_statuses(target)
+    add_to_hand(\"Curse\")"
+
+[sub_resource type="Resource" id="Resource_l3wn8"]
+script = ExtResource("5_ebqiq")
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_3l35g"]
+script = ExtResource("1_33wrk")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_l3wn8")
+actions = Array[ExtResource("2_3x4o0")]([SubResource("Resource_ytr7s")])
+
+[resource]
+script = ExtResource("6_d16fj")
+id = "Chemosh"
+display_name = "Chemosh"
+character_name = "Lennon"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+description = "Battlecry: Remove 1 {face_up} unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand."
+effects = Array[ExtResource("1_33wrk")]([SubResource("Resource_3l35g")])

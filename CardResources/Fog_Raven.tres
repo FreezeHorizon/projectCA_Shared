@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_g7frr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_rr46e"]
+
+[resource]
+script = ExtResource("2_rr46e")
+id = "Fog Raven"
+display_name = "Fog Raven"
+character_name = "Wagner"
+faction = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(629, 976, 207, 252)
+description = "Is not affected by Status Effects."
+card_script = "innate:
+    keywords = [NEGATIVE_EFFECT_IMMUNE]
+"
+innate_statuses = Array[int]([11])

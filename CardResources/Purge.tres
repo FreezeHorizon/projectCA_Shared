@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_t2jmh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_xg1fm"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_b14li"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_nfq70"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_0bb4n"]
+
+[sub_resource type="Resource" id="Resource_bgt18"]
+script = ExtResource("3_b14li")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "enemies"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemies"
+}, {
+"kind": "literal",
+"value": 5
+}],
+"kind": "call",
+"kwargs": {},
+"name": "split_damage"
+},
+"kind": "assign",
+"name": "hit_targets"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "hit_targets"
+}, {
+"kind": "literal",
+"value": 0
+}, {
+"kind": "literal",
+"value": true
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_lp_curse"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    enemies = all(ENEMY, HERO)
+    hit_targets = split_damage(enemies, 5)
+    apply_lp_curse(hit_targets, 0, true)"
+
+[sub_resource type="Resource" id="Resource_qlxme"]
+script = ExtResource("1_t2jmh")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_xg1fm")]([SubResource("Resource_bgt18")])
+
+[resource]
+script = ExtResource("5_0bb4n")
+id = "Purge"
+display_name = "Purge"
+card_type = 4
+faction = 1
+ap_cost = 2
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Deal 5 damage randomly split between all enemy {face_up} heroes. All damaged targets get a Status Effect."
+effects = Array[ExtResource("1_t2jmh")]([SubResource("Resource_qlxme")])
