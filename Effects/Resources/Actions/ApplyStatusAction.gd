@@ -3,6 +3,7 @@ extends EffectAction
 
 @export var status_type: GameConstants.StatusType = GameConstants.StatusType.NONE
 @export var use_lp_queue: bool = false
+@export var lp_queue_offset: int = 0
 @export var advance_lp_queue: bool = true
 @export var duration_mode: GameConstants.EffectDuration = GameConstants.EffectDuration.PERMANENT
 @export var custom_turns: int = 3
@@ -23,7 +24,7 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 			continue
 		var chosen := status_type
 		if use_lp_queue:
-			chosen = effect_context.status_system.peek_lp_queue(effect_context.owner_player_id)
+			chosen = effect_context.status_system.peek_lp_queue(effect_context.owner_player_id, lp_queue_offset)
 		if chosen == GameConstants.StatusType.NONE:
 			continue
 		if effect_context.status_system.apply_status(unit, chosen, effective_duration, magnitude, effect_context):

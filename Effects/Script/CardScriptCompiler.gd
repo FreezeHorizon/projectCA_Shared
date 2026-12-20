@@ -60,7 +60,6 @@ const KNOWN_FUNCTIONS := {
 	"set_range": 1,
 	"swap_stats": 1,
 	"apply_status": 2,
-	"apply_lp_status": 1,
 	"apply_lp_curse": 1,
 	"advance_curse_queue": 0,
 	"remove_status": 2,

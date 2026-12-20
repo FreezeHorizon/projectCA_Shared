@@ -294,8 +294,8 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"apply_status":
 			exec_apply_status(raw_args, kwargs, effect_context, scope)
 			return null
-		"apply_lp_status", "apply_lp_curse":
-			exec_apply_lp_status(raw_args, kwargs, effect_context, scope)
+		"apply_lp_curse":
+			exec_apply_lp_curse(raw_args, kwargs, effect_context, scope)
 		"advance_curse_queue":
 			exec_advance_curse_queue(raw_args, kwargs, effect_context, scope)
 			return null
@@ -549,12 +549,13 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 		effect_context.status_system.apply_status(unit, status_val, duration_val, magnitude_val, effect_context)
 
 
-func exec_apply_lp_status(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+func exec_apply_lp_curse(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
 	if effect_context.status_system == null or raw_args.is_empty():
 		return
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var act := ApplyStatusAction.new()
 	act.use_lp_queue = true
+	act.lp_queue_offset = int(eval_expr(kwargs["offset"], effect_context, scope)) if kwargs.has("offset") else 0
 	act.advance_lp_queue = bool(eval_expr(kwargs["advance"], effect_context, scope)) if kwargs.has("advance") else true
 	if kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
@@ -568,10 +569,11 @@ func exec_advance_curse_queue(raw_args: Array, kwargs: Dictionary, effect_contex
 		return
 	var steps := 1
 	if not raw_args.is_empty():
-		steps = maxi(1, int(eval_expr(raw_args[0], effect_context, scope)))
+		steps = int(eval_expr(raw_args[0], effect_context, scope))
 	elif kwargs.has("steps"):
-		steps = maxi(1, int(eval_expr(kwargs["steps"], effect_context, scope)))
-	effect_context.status_system.advance_lp_queue(effect_context.owner_player_id, steps)
+		steps = int(eval_expr(kwargs["steps"], effect_context, scope))
+	if steps != 0:
+		effect_context.status_system.advance_lp_queue(effect_context.owner_player_id, steps)
 
 
 func exec_remove_status(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:

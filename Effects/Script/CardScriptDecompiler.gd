@@ -116,7 +116,7 @@ func action_to_call(act: EffectAction) -> String:
 	if act is ApplyStatusAction:
 		var st := act as ApplyStatusAction
 		if st.use_lp_queue:
-			return "apply_lp_status(targets)"
+			return "apply_lp_curse(targets)"
 		return "apply_status(targets, %s)" % str(GameConstants.StatusType.find_key(st.status_type))
 	if act is RemoveStatusAction:
 		var rem := act as RemoveStatusAction

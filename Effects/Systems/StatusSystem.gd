@@ -28,14 +28,14 @@ func set_lp_queue(player_id: int, order: Array) -> void:
 	_lp_queues[player_id] = {"order": typed_order, "index": 0}
 
 
-func peek_lp_queue(player_id: int) -> GameConstants.StatusType:
+func peek_lp_queue(player_id: int, offset: int = 0) -> GameConstants.StatusType:
 	if not _lp_queues.has(player_id):
 		set_lp_queue(player_id, NEGATIVE_STATUSES)
 	var q: Dictionary = _lp_queues[player_id]
 	var order: Array = q["order"]
 	if order.is_empty():
 		return GameConstants.StatusType.NONE
-	return order[q["index"] % order.size()]
+	return order[posmod(int(q["index"]) + offset, order.size())]
 
 
 func advance_lp_queue(player_id: int, steps: int = 1) -> GameConstants.StatusType:
@@ -45,7 +45,7 @@ func advance_lp_queue(player_id: int, steps: int = 1) -> GameConstants.StatusTyp
 	var order: Array = q["order"]
 	if order.is_empty():
 		return GameConstants.StatusType.NONE
-	q["index"] = (q["index"] + steps) % order.size()
+	q["index"] = posmod(int(q["index"]) + steps, order.size())
 	return order[q["index"]]
 
 

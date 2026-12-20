@@ -168,7 +168,7 @@ func get_all_lp_card_scripts() -> Dictionary:
 		"Emperor of Lost Paradise": """
 on_player_skill():
     target = select_one(UNIT, FACE_UP)
-    apply_lp_status(target)
+    apply_lp_curse(target)
 """,
 		"Fog Raven": """
 innate:
@@ -187,7 +187,7 @@ innate:
 		"Curse": """
 on_activate():
     target = select_one(HERO, FACE_UP)
-    apply_lp_status(target)
+    apply_lp_curse(target)
 """,
 		"Curse: Paralysis": """
 on_activate():
@@ -220,14 +220,14 @@ on_activate():
 		"Evil Murmur": """
 on_activate():
     targets = all(HERO, FACE_UP)
-    apply_lp_status(targets)
+    apply_lp_curse(targets)
 """,
 		"Asmodeus": """
 on_enter(self):
     enemy_target = random_one(ENEMY, HERO, FACE_UP)
     ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
-    apply_lp_status(enemy_target)
-    apply_lp_status(ally_target)
+    apply_lp_curse(enemy_target)
+    apply_lp_curse(ally_target)
 """,
 		"Beelzebub": """
 on_enter(self):
@@ -283,7 +283,7 @@ on_equip(self):
     equip_artifact(self, "Insane Contract", atk=3, hp=3)
 
 on_turn_end(ally_turn):
-    apply_lp_status(self)
+    apply_lp_curse(self)
     unequip_artifact(self)
 """,
 		"Soul Freeze": """
@@ -326,7 +326,7 @@ on_enter(self):
 		"Leviathan": """
 on_turn_end(ally_turn):
     target = random_one(ENEMY, HERO, FACE_UP)
-    apply_lp_status(target)
+    apply_lp_curse(target)
 """,
 		"Fair Trade": """
 on_activate():
@@ -347,7 +347,7 @@ on_enter(self):
 		"Mammon": """
 on_death(self):
     targets = all(HERO, FACE_UP)
-    apply_lp_status(targets)
+    apply_lp_curse(targets)
 """,
 		"Adrammelech": """
 on_enter(self):
@@ -363,13 +363,13 @@ innate:
     move_range = 2
 
 on_enter(self):
-    apply_lp_status(self)
+    apply_lp_curse(self)
 """,
 		"Purge": """
 on_activate():
     enemies = all(ENEMY, HERO)
     hit_targets = split_damage(enemies, 5)
-    apply_lp_status(hit_targets)
+    apply_lp_curse(hit_targets)
 """,
 		"Grim Reaper": """
 on_activate():
@@ -428,14 +428,14 @@ on_activate():
 		"Pipedream Reverb": """
 on_activate():
     targets = all(ALLY, HERO)
-    apply_lp_status(targets, duration=UNTIL_END_OF_TURN)
+    apply_lp_curse(targets, duration=UNTIL_END_OF_TURN)
 """,
 		"Moloch": """
 innate:
     keywords = [SACRED_SHIELD]
 
 on_status_lost(self):
-    apply_lp_status(random_one(ENEMY, UNIT))
+    apply_lp_curse(random_one(ENEMY, UNIT))
 """,
 		"Double-Edged Sword": """
 on_activate():
@@ -455,7 +455,7 @@ on_enter(self):
     if exists(ALLY, name="Demon"):
         removed = remove_all_statuses(all(ALLY, UNIT))
         repeat(removed):
-            apply_lp_status(random_one(ENEMY, UNIT))
+            apply_lp_curse(random_one(ENEMY, UNIT))
 """,
 		"Abdiel": """
 innate:
