@@ -1,6 +1,14 @@
 # 09 — Live Card Editor & Sandbox Guide
 
-A practical user guide for creating, editing, saving, and playtesting custom cards in `Scenes/CardSandbox.tscn` (also accessible in-app via the **`?`** button in the top-left search bar).
+A practical user guide for creating, editing, saving, and playtesting custom cards in `CardSandbox/CardSandbox.tscn` (also accessible in-app via the **`?`** / **`? Help`** buttons).
+
+### Folder Structure (`CardSandbox/`)
+- `CardSandbox/CardSandbox.tscn` — Main sandbox scene (press **F6** to run standalone).
+- `CardSandbox/CardSandbox.gd` — Core controller (card editor fields, board rules, combat, zoom, Emperor selectors, Board Undo).
+- `CardSandbox/CardSandboxEffectBlocksUI.gd` — Visual Block Builder UI (`Effect` cards, drag-and-drop, compound `IF`, `SWITCH`, actions).
+- `CardSandbox/CardSandboxAtlasPicker.gd` — Visual Atlas Region Picker popup & checkbox icon generator.
+- `CardSandbox/CardSandboxHelpWindow.gd` — In-app 4-tab Help Window & guide copy.
+- `CardSandbox/test_card_sandbox_ui.gd` — Headless UI & gameplay test suite.
 
 ---
 
