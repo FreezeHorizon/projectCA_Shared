@@ -206,7 +206,7 @@ func is_negative_status(status: GameConstants.StatusType) -> bool:
 	return NEGATIVE_STATUSES.has(status)
 
 
-func is_curse(status: GameConstants.StatusType) -> bool:
+static func is_curse(status: GameConstants.StatusType) -> bool:
 	return NEGATIVE_STATUSES.has(status)
 
 

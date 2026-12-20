@@ -6,6 +6,7 @@ extends EffectAction
 @export var lp_queue_offset: int = 0
 @export var advance_lp_queue: bool = true
 @export var duration_mode: GameConstants.EffectDuration = GameConstants.EffectDuration.PERMANENT
+@export var force_permanent: bool = false
 @export var custom_turns: int = 3
 @export var magnitude: int = 1
 
@@ -16,6 +17,8 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 	var effective_duration := int(duration_mode)
 	if duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS:
 		effective_duration = max(1, custom_turns)
+	elif (use_lp_queue or StatusSystem.is_curse(status_type)) and duration_mode == GameConstants.EffectDuration.PERMANENT and not force_permanent:
+		effective_duration = int(GameConstants.EffectDuration.UNTIL_NEXT_TURN)
 
 	var applied_any := false
 	for target in targets:

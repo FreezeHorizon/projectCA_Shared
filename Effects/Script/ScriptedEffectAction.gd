@@ -537,7 +537,7 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 	if not GameConstants.StatusType.has(status_name):
 		return
 	var status_val: GameConstants.StatusType = GameConstants.StatusType[status_name]
-	var duration_val: int = GameConstants.EffectDuration.PERMANENT
+	var duration_val: int = GameConstants.EffectDuration.UNTIL_NEXT_TURN if StatusSystem.is_curse(status_val) else GameConstants.EffectDuration.PERMANENT
 	if kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):
@@ -557,10 +557,13 @@ func exec_apply_lp_curse(raw_args: Array, kwargs: Dictionary, effect_context: Ef
 	act.use_lp_queue = true
 	act.lp_queue_offset = int(eval_expr(raw_args[1], effect_context, scope))
 	act.advance_lp_queue = to_bool(eval_expr(raw_args[2], effect_context, scope))
+	act.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
 	if kwargs.has("duration"):
-		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
+		var dur_name: String = str(kwargs["duration"].get("name", "UNTIL_NEXT_TURN"))
 		if GameConstants.EffectDuration.has(dur_name):
 			act.duration_mode = GameConstants.EffectDuration[dur_name]
+			if act.duration_mode == GameConstants.EffectDuration.PERMANENT:
+				act.force_permanent = true
 	act.execute(effect_context, targets)
 
 
