@@ -100,7 +100,7 @@ Supported properties:
   - `set_range(target, move=2, attack=2)` â€” Sets a unit's movement and/or attack range.
   - `swap_stats(target)` â€” Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
-  - `apply_lp_curse(target, offset=0, advance=true, duration=PERMANENT)` (`offset=0` = front of Curse Queue, `offset=-1` = end of Curse Queue)
+  - `apply_lp_curse(target, offset, advance, duration=PERMANENT)` — **3 required arguments**: `target`, `offset` (`0` = front of Curse Queue, `-1` = end of Curse Queue), and `advance` (`true` / `false`)
   - `advance_curse_queue(steps)` (`+N` moves forward, `-N` moves backward, e.g. `-2` steps back 2)
   - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZEDâ†’move 2, SLEEPINGâ†’atk range 2, GROUNDEDâ†’INVISIBILITY, BLINDNESSâ†’SACRED_SHIELD)*
   - `teleport_random(target, leave_token="Demon", transfer_status=true)` *(resolves `"Demon"` stats from `CardCatalog` automatically; optional `atk=`/`hp=` override; Snare tiles count as empty; stays in place if board is full)*

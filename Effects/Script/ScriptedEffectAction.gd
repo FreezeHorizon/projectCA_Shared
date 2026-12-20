@@ -550,13 +550,13 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 
 
 func exec_apply_lp_curse(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
-	if effect_context.status_system == null or raw_args.is_empty():
+	if effect_context.status_system == null or raw_args.size() < 3:
 		return
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var act := ApplyStatusAction.new()
 	act.use_lp_queue = true
-	act.lp_queue_offset = int(eval_expr(kwargs["offset"], effect_context, scope)) if kwargs.has("offset") else 0
-	act.advance_lp_queue = bool(eval_expr(kwargs["advance"], effect_context, scope)) if kwargs.has("advance") else true
+	act.lp_queue_offset = int(eval_expr(raw_args[1], effect_context, scope))
+	act.advance_lp_queue = to_bool(eval_expr(raw_args[2], effect_context, scope))
 	if kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):

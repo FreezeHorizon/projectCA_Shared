@@ -161,9 +161,10 @@ static func create_default_action(action_type: String = "damage") -> Dictionary:
 	return {
 		"type": action_type,
 		"target_override": "",
-		"amount": 1,
+		"amount": 0 if action_type == "apply_lp_curse" else 1,
 		"secondary": 1,
 		"status": "TAUNT",
+		"advance": true,
 		"duration": "PERMANENT",
 		"text": "Demon",
 		"chance": 100,
@@ -434,9 +435,8 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 				return "apply_status(%s, %s)" % [effective_target, status_name]
 			return "apply_status(%s, %s, %s)" % [effective_target, status_name, ", ".join(extra_args)]
 		"apply_lp_curse":
-			if amount != 0:
-				return "apply_lp_curse(%s, offset=%d)" % [effective_target, amount]
-			return "apply_lp_curse(%s)" % effective_target
+			var should_advance: bool = bool(action_dict.get("advance", true))
+			return "apply_lp_curse(%s, %d, %s)" % [effective_target, amount, "true" if should_advance else "false"]
 		"advance_curse_queue":
 			return "advance_curse_queue(%d)" % amount
 		"remove_status":
@@ -538,7 +538,7 @@ static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
 			elif act is ApplyStatusAction:
 				var st := act as ApplyStatusAction
 				if st.use_lp_queue:
-					acts.append({"type": "apply_lp_curse", "amount": st.lp_queue_offset, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+					acts.append({"type": "apply_lp_curse", "amount": st.lp_queue_offset, "secondary": 0, "status": "TAUNT", "advance": st.advance_lp_queue, "duration": "PERMANENT", "text": "", "chance": 100})
 				else:
 					var st_key := str(GameConstants.StatusType.find_key(st.status_type))
 					acts.append({"type": "apply_status", "amount": 1, "secondary": 0, "status": st_key, "duration": "PERMANENT", "text": "", "chance": 100})
@@ -845,7 +845,8 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 			if kwargs.has("duration"):
 				act["duration"] = expr_to_simple_str(kwargs["duration"])
 		"apply_lp_curse":
-			act["amount"] = extract_int_literal(kwargs["offset"], 0, custom_flag) if kwargs.has("offset") else 0
+			act["amount"] = extract_int_literal(args[1], 0, custom_flag) if args.size() >= 2 else 0
+			act["advance"] = (expr_to_simple_str(args[2]) != "false") if args.size() >= 3 else true
 		"apply_status", "remove_status":
 			if args.size() >= 2:
 				act["status"] = expr_to_simple_str(args[1])
