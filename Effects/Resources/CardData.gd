@@ -57,7 +57,8 @@ func validate_schema() -> Array[String]:
 			continue
 		if card_effect.trigger == GameConstants.EffectTrigger.NONE:
 			issues.append("Effect %d has trigger NONE." % i)
-		if card_effect.target_selector == null:
+		var has_scripted_action := card_effect.actions.size() == 1 and card_effect.actions[0] is ScriptedEffectAction
+		if card_effect.target_selector == null and not has_scripted_action:
 			issues.append("Effect %d has no TargetSelector." % i)
 		if card_effect.actions.is_empty():
 			issues.append("Effect %d has no EffectActions." % i)

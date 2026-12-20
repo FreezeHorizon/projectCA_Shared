@@ -61,7 +61,8 @@ const ACTION_TYPES: Array[String] = [
 	"heal",
 	"buff",
 	"apply_status",
-	"apply_lp_status",
+	"apply_lp_curse",
+	"advance_curse_queue",
 	"remove_status",
 	"remove_all_statuses",
 	"convert_debuffs",
@@ -432,8 +433,10 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			if extra_args.is_empty():
 				return "apply_status(%s, %s)" % [effective_target, status_name]
 			return "apply_status(%s, %s, %s)" % [effective_target, status_name, ", ".join(extra_args)]
-		"apply_lp_status":
-			return "apply_lp_status(%s)" % effective_target
+		"apply_lp_curse", "apply_lp_status":
+			return "apply_lp_curse(%s)" % effective_target
+		"advance_curse_queue":
+			return "advance_curse_queue(%d)" % maxi(1, amount)
 		"remove_status":
 			return "remove_status(%s, %s)" % [effective_target, status_name]
 		"remove_all_statuses":
@@ -533,7 +536,7 @@ static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
 			elif act is ApplyStatusAction:
 				var st := act as ApplyStatusAction
 				if st.use_lp_queue:
-					acts.append({"type": "apply_lp_status", "amount": 1, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
+					acts.append({"type": "apply_lp_curse", "amount": 1, "secondary": 0, "status": "TAUNT", "duration": "PERMANENT", "text": "", "chance": 100})
 				else:
 					var st_key := str(GameConstants.StatusType.find_key(st.status_type))
 					acts.append({"type": "apply_status", "amount": 1, "secondary": 0, "status": st_key, "duration": "PERMANENT", "text": "", "chance": 100})
@@ -800,6 +803,8 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 		return {}
 	var node: Dictionary = call_node
 	var fn_name: String = str(node.get("name", ""))
+	if fn_name == "apply_lp_status":
+		fn_name = "apply_lp_curse"
 	if not ACTION_TYPES.has(fn_name):
 		custom_flag[0] = true
 		return {}
@@ -807,7 +812,7 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 	var args: Array = node.get("args", [])
 	var kwargs: Dictionary = node.get("kwargs", {})
 
-	if fn_name in ["draw"]:
+	if fn_name in ["draw", "advance_curse_queue"]:
 		if not args.is_empty():
 			act["amount"] = extract_int_literal(args[0], 1, custom_flag)
 		return act

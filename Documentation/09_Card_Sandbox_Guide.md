@@ -11,23 +11,23 @@ The sandbox adapts automatically to any window size or aspect ratio (compact `80
 1. **Left Panel — Card Editor & Live Preview**
    - **Top Bar:** Fuzzy search (`FuzzySearch`), **New**, **Save `.tres`**, **Undo**, and **`?`** (in-app Help & Guide window).
    - **Card Preview:** Real-time visual card preview with auto-shrinking title/description text.
-   - **Identity & Stats:** Card Name, Character Name *(flavor)*, ID (`db_key`), Card Type (`EMPEROR`, `HERO`, `PLOY`, `ARTIFACT`, `SPELL`), Faction, AP Cost, ATK, HP, **Mov** (Move Range), **Rng** (Attack Range), **Retaliate**, Atlas selection + **Pick Region...** visual sprite picker, and Description.
+   - **Identity & Stats:** Card Name, Character Name *(flavor)*, read-only ID (`db_key` — auto-synced in real time from Card Name), Card Type (`EMPEROR`, `HERO`, `PLOY`, `ARTIFACT`, `SPELL`), Faction, AP Cost, ATK, HP, `move_range`, `atk_range`, **Can Retaliate**, Atlas selection + **Pick Region...** visual sprite picker, and Description.
    - **Where Stats Are Saved:** All stats, art coordinates, description, `innate_statuses`, `card_script`, and compiled `effects` are saved together in `Shared/CardResources/<ID>.tres` (**Save** blocks saving if the active script has compile errors).
-   - **Innate Keywords:** Toggleable traits/statuses the card spawns with (`Taunt`, `Sacred Shield`, `Invisibility`, `Untargetable`, `Ignore Retaliation`, `Can't Actively Attack`, `Dmg Immunity`, `Curse Immune`, `Debuff Immune`, `Silenced`, and the 4 LP Curses: `Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
-   - **Effects:** Toggle between **Visual Blocks**, **Script Code**, or **Both** (full two-way sync: edits in Script Code or reloaded `.tres` cards decode their AST back into `IF` / `SWITCH` / `delayed` Visual Blocks, and advanced custom scripts show a safe read-only banner so they are never overwritten).
+   - **Innate Keywords:** Toggleable traits/statuses the card spawns with (`Taunt`, `Sacred Shield`, `Invisibility`, `Untargetable`, `Ignore Retaliation`, `Can't Actively Attack`, `Damage Immune`, `Curse Immune`, `Debuff Immune`, `Silenced`, and the 4 LP Curses: `Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
+   - **Effects:** Toggle between **Visual Blocks**, **Script Code**, or **Both** (full two-way sync: edits in Script Code or reloaded `.tres` cards decode their AST back into `IF` / `SWITCH` / `delayed` Visual Blocks, and advanced custom scripts show a safe read-only banner so they are never overwritten). Includes `apply_lp_curse` and `advance_curse_queue`.
 
 2. **Center Panel — 4×4 Live Sandbox Board & Toolbar**
    - **Side: P1 / P2** — Sets ownership for newly placed cards.
-   - **Place Up** — Click an empty tile to summon the card Face-Up (triggers `on_enter`), or click a unit to equip an Artifact.
-   - **Place Set** — Click an empty tile to place Face-Down (does **not** trigger `on_enter`).
-   - **Move** — Click a unit, then a highlighted blue destination tile (respects move range and `Grounded`/`Paralyzed`/`Sleeping`).
-   - **Attack** — Click an attacker, then a highlighted red target (enforces `Taunt`, attack range, retaliation, `on_retaliate`, `on_before_damaged`, and `is_retaliation`).
+   - **Place Face Up** — Click an empty tile to summon the card Face-Up (triggers `on_enter`), or click a unit to equip an Artifact. Emperors cannot be spawned directly (use the P1/P2 Emperor selectors in the right panel).
+   - **Place Set Down** — Click an empty tile to place Face-Down (does **not** trigger `on_enter`).
+   - **Move** — Click a unit, then a highlighted blue destination tile (respects `move_range` and `Grounded`/`Paralyzed`/`Sleeping`).
+   - **Attack** — Click an attacker, then a highlighted red target (enforces `Taunt`, `atk_range`, retaliation, `on_retaliate`, `on_before_damaged`, and `is_retaliation`).
    - **Flip** — Flip any non-Emperor unit Face-Up (1 AP) or Face-Down (clears temporary buffs & equipped artifact).
    - **Inspect** — Click any unit to display live stats, action flags, artifact layer, and active statuses in the right panel.
-   - **Cast Spell** — Activates the active Spell card (prompts for a target if the script uses `select_one`).
+   - **Cast Spell / Zoom (`-` / `100%` / `+`):** Activates the active Spell card (valid targets highlight with animated pointers above occupied units), or zooms the board in/out (also supported via mouse scroll wheel).
 
-3. **Right Panel — Turn Flow, AP, LP Queue & Combat Log**
-   - Displays Active Turn, LP Curse Queue order, editable P1/P2 AP & Max AP, **Emperor Skill** + **Reset Skill**, **Next Turn** (ticks temporary buffs & delayed turn blocks), **Reset Board**, **Reset Actions**, **Unit Inspector**, and copyable **Effect & Combat Log**.
+3. **Right Panel — Turn Flow, Curse Queue, Emperors, AP & Combat Log**
+   - Displays Active Turn, **Curse Queue** order, **P1 / P2 Emperor** selectors, editable P1/P2 AP & Max AP, **Emperor Skill** + **Reset Skill**, **Next Turn** (ticks temporary buffs & delayed turn blocks), **Reset Board**, **Undo Board** (step-by-step board state undo), **Reset Actions**, **Unit Inspector**, and copyable **Effect & Combat Log**.
 
 ---
 

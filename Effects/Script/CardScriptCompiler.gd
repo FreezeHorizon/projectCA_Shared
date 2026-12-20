@@ -61,6 +61,8 @@ const KNOWN_FUNCTIONS := {
 	"swap_stats": 1,
 	"apply_status": 2,
 	"apply_lp_status": 1,
+	"apply_lp_curse": 1,
+	"advance_curse_queue": 0,
 	"remove_status": 2,
 	"remove_all_statuses": 1,
 	"convert_debuffs": 1,
