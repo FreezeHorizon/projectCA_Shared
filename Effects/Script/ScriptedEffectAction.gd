@@ -154,7 +154,7 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 					return int(left_val) + int(right_val)
 				"-": return int(left_val) - int(right_val)
 				"*": return int(left_val) * int(right_val)
-				"/": return int(left_val) / maxi(1, int(right_val))
+				"/": return int(floor(float(left_val) / float(maxi(1, int(right_val)))))
 				"==": return left_val == right_val
 				"!=": return left_val != right_val
 				"<": return int(left_val) < int(right_val)
@@ -173,7 +173,9 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 
 func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> Variant:
 	if obj == null or not (obj is Object) or not is_instance_valid(obj):
-		return false if prop.begins_with("is_") or prop.begins_with("has_") else 0
+		if prop.begins_with("is_") or prop.begins_with("has_"):
+			return false
+		return 0
 	if obj is BaseCard:
 		var card: BaseCard = obj as BaseCard
 		match prop:

@@ -49,7 +49,7 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 ## 3. Faction Mechanics Notes
 
 - **Lost Paradise (Status Queue Rework):**
-  - Player configures an ordered queue of 4 negative statuses in the Deck Editor (`Blindness`, `Grounded`, `Paralyzed`, `Sleeping`).
+  - Player configures an ordered queue of 4 negative statuses in the Deck Editor (`Blindness`, `Grounded`, `Paralyzed`, `Slumber`).
   - Both players see the *current* active status icon/badge, and must remember the remaining order. Applying a status advances the queue index.
   - Dedicated Emperor Skill UI button beside `PlayerHand` displaying the chosen Emperor texture.
 - **Veda's Deities:**

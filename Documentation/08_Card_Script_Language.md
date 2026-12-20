@@ -102,7 +102,7 @@ Supported properties:
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_curse(target, offset, advance, duration=UNTIL_NEXT_TURN)` — **3 required arguments**: `target`, `offset` (`0` = front of Curse Queue, `-1` = end of Curse Queue), and `advance` (`true` / `false`). Curses default to 1 turn (expire at the start of the applier's next turn).
   - `advance_curse_queue(steps)` (`+N` moves forward, `-N` moves backward, e.g. `-2` steps back 2)
-  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZEDâ†’move 2, SLEEPINGâ†’atk range 2, GROUNDEDâ†’INVISIBILITY, BLINDNESSâ†’SACRED_SHIELD)*
+  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZEDâ†’move 2, SLUMBERâ†’atk range 2, GROUNDEDâ†’INVISIBILITY, BLINDNESSâ†’SACRED_SHIELD)*
   - `teleport_random(target, leave_token="Demon", transfer_status=true)` *(resolves `"Demon"` stats from `CardCatalog` automatically; optional `atk=`/`hp=` override; Snare tiles count as empty; stays in place if board is full)*
   - `destroy(target)`
   - `summon(card_name, count=1, adjacent_emperor=false)` *(resolves token stats & innate statuses from `CardCatalog` automatically; optional `atk=`/`hp=` override)*

@@ -7,7 +7,7 @@ const NEGATIVE_STATUSES := [
 	GameConstants.StatusType.BLINDNESS,
 	GameConstants.StatusType.GROUNDED,
 	GameConstants.StatusType.PARALYZED,
-	GameConstants.StatusType.SLEEPING,
+	GameConstants.StatusType.SLUMBER,
 ]
 
 # { card: { StatusType: { "duration": int, "owner": int, "magnitude": int } } }
@@ -179,7 +179,7 @@ func convert_debuffs(unit: BaseCard, effect_context: EffectContext = null) -> in
 	if remove_status(unit, GameConstants.StatusType.PARALYZED, effect_context):
 		unit.current_move_range = maxi(unit.current_move_range, 2)
 		converted_count += 1
-	if remove_status(unit, GameConstants.StatusType.SLEEPING, effect_context):
+	if remove_status(unit, GameConstants.StatusType.SLUMBER, effect_context):
 		unit.current_attack_range = maxi(unit.current_attack_range, 2)
 		converted_count += 1
 	if remove_status(unit, GameConstants.StatusType.GROUNDED, effect_context):
@@ -211,7 +211,7 @@ static func is_curse(status: GameConstants.StatusType) -> bool:
 
 
 func is_debuff(status: GameConstants.StatusType) -> bool:
-	return is_curse(status) or status == GameConstants.StatusType.SILENCED
+	return is_curse(status) or status == GameConstants.StatusType.SILENCED or status == GameConstants.StatusType.CRIPPLED
 
 
 func can_unit_move(unit: BaseCard) -> bool:
@@ -221,7 +221,7 @@ func can_unit_move(unit: BaseCard) -> bool:
 		return false
 	if has_status(unit, GameConstants.StatusType.PARALYZED):
 		return false
-	if has_status(unit, GameConstants.StatusType.SLEEPING):
+	if has_status(unit, GameConstants.StatusType.SLUMBER):
 		return false
 	return unit.can_perform_action(BaseCard.ActionType.MOVE)
 
@@ -235,9 +235,28 @@ func can_unit_attack(unit: BaseCard) -> bool:
 		return false
 	if has_status(unit, GameConstants.StatusType.PARALYZED):
 		return false
-	if has_status(unit, GameConstants.StatusType.SLEEPING):
+	if has_status(unit, GameConstants.StatusType.SLUMBER):
 		return false
 	return unit.can_perform_action(BaseCard.ActionType.ATTACK)
+
+
+func has_charge(unit: BaseCard) -> bool:
+	if not is_instance_valid(unit):
+		return false
+	return has_status(unit, GameConstants.StatusType.CHARGE) and not has_status(unit, GameConstants.StatusType.SILENCED)
+
+
+func apply_charge_if_eligible(unit: BaseCard, trigger_source: GameConstants.TriggerSource = GameConstants.TriggerSource.PLAYER_CHOICE) -> bool:
+	if not is_instance_valid(unit) or unit.is_face_down:
+		return false
+	if trigger_source != GameConstants.TriggerSource.PLAYER_CHOICE:
+		return false
+	if not has_charge(unit):
+		return false
+	unit.has_move_action_available = true
+	unit.has_attack_action_available = true
+	unit._reset_action_visuals()
+	return true
 
 
 func can_use_emperor_skill(emperor: BaseCard) -> bool:
@@ -245,7 +264,7 @@ func can_use_emperor_skill(emperor: BaseCard) -> bool:
 		return false
 	if has_status(emperor, GameConstants.StatusType.PARALYZED):
 		return false
-	if has_status(emperor, GameConstants.StatusType.SLEEPING):
+	if has_status(emperor, GameConstants.StatusType.SLUMBER):
 		return false
 	return true
 
@@ -323,4 +342,4 @@ func get_valid_attack_targets(attacker: BaseCard, game_board: Variant) -> Array:
 
 
 func wake_on_damage(unit: BaseCard, effect_context: EffectContext = null) -> bool:
-	return remove_status(unit, GameConstants.StatusType.SLEEPING, effect_context)
+	return remove_status(unit, GameConstants.StatusType.SLUMBER, effect_context)

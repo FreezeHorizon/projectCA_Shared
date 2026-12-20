@@ -7,9 +7,10 @@
 script = ExtResource("2_5hwyk")
 id = "Demon"
 display_name = "Demon"
+character_name = "Demon"
 faction = 1
 ap_cost = 6
 attack = 6
 health = 6
-atlas_path = "res://Assets/CardAtlas/LPUnitAtlas.tres"
-description = "6/6 Demon token."
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(1145, 2, 207, 252)

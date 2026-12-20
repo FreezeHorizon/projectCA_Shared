@@ -105,6 +105,12 @@ func resolve_damage(
 		damage_event.prevent_reason = "INVALID_OR_ZERO"
 		return damage_event
 
+	if is_instance_valid(source) and status_system != null and status_system.has_status(source, GameConstants.StatusType.CRIPPLED):
+		damage_event.amount = 0
+		damage_event.prevented = true
+		damage_event.prevent_reason = "CRIPPLED"
+		return damage_event
+
 	# 1. Pre-Damage Immunity (with optional % dodge chance) & Sacred Shield
 	if status_system != null:
 		if status_system.has_status(target, GameConstants.StatusType.DAMAGE_IMMUNITY):
@@ -160,7 +166,7 @@ func resolve_damage(
 		if actual_target.current_health <= 0:
 			damage_event.target_died = true
 
-	# 5. Wake Sleeping on hit & Post-Damage Triggers
+	# 5. Wake Slumber on hit & Post-Damage Triggers
 	if status_system != null and (damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0):
 		if status_system.wake_on_damage(actual_target, effect_context):
 			damage_event.woke_from_sleep = true

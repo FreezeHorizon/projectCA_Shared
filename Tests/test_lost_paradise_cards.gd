@@ -197,7 +197,7 @@ on_activate():
 		"Curse: Slumber": """
 on_activate():
     target = select_one(HERO, FACE_UP)
-    apply_status(target, SLEEPING)
+    apply_status(target, SLUMBER)
 """,
 		"Curse: Grounded": """
 on_activate():
@@ -243,8 +243,8 @@ on_status_applied(self):
         PARALYZED:
             remove_status(self, PARALYZED)
             set_range(self, move=2)
-        SLEEPING:
-            remove_status(self, SLEEPING)
+        SLUMBER:
+            remove_status(self, SLUMBER)
             set_range(self, attack=2)
         GROUNDED:
             remove_status(self, GROUNDED)
@@ -517,7 +517,7 @@ func test_lp_satan_dumuzid_and_insane_contract() -> void:
 	effect_manager.register_unit(dumuzid_unit)
 	var status_ctx := effect_manager.build_context(dumuzid_unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED)
 	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.PARALYZED, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
-	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.SLEEPING, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
+	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.SLUMBER, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
 	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.GROUNDED, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
 	effect_manager.status_system.apply_status(dumuzid_unit, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT, 1, status_ctx)
 	assert_true(
@@ -526,7 +526,7 @@ func test_lp_satan_dumuzid_and_insane_contract() -> void:
 		and dumuzid_unit.current_attack_range == 2
 		and effect_manager.status_system.has_status(dumuzid_unit, GameConstants.StatusType.INVISIBILITY)
 		and effect_manager.status_system.has_status(dumuzid_unit, GameConstants.StatusType.SACRED_SHIELD),
-		"Dumuzid should convert PARALYZED->move 2, SLEEPING->atk range 2, GROUNDED->INVISIBILITY, BLINDNESS->SACRED_SHIELD"
+		"Dumuzid should convert PARALYZED->move 2, SLUMBER->atk range 2, GROUNDED->INVISIBILITY, BLINDNESS->SACRED_SHIELD"
 	)
 
 	# 2. Satan: teleports to empty tile, leaves 6/6 Demon on old slot inheriting BLINDNESS

@@ -100,7 +100,7 @@ static func get_switch_subjects_for_trigger(trigger_name: String) -> Array[Dicti
 static func get_switch_case_values(subject_id: String) -> Array[String]:
 	match subject_id:
 		"incoming_status":
-			var statuses: Array[String] = ["PARALYZED", "SLEEPING", "GROUNDED", "BLINDNESS"]
+			var statuses: Array[String] = ["PARALYZED", "SLUMBER", "GROUNDED", "BLINDNESS"]
 			for st_key in GameConstants.StatusType.keys():
 				var st_name := str(st_key)
 				if st_name != "NONE" and not statuses.has(st_name):

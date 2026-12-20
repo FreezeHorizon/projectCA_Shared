@@ -328,7 +328,7 @@ func test_lp_status_queue_and_immunity() -> void:
 		GameConstants.StatusType.BLINDNESS,
 		GameConstants.StatusType.GROUNDED,
 		GameConstants.StatusType.PARALYZED,
-		GameConstants.StatusType.SLEEPING,
+		GameConstants.StatusType.SLUMBER,
 	])
 
 	var emperor_unit := MockCard.new("LPEmperor", true, 0, 20, GameConstants.CardType.EMPEROR)
@@ -381,7 +381,7 @@ func test_lp_status_queue_and_immunity() -> void:
 		"GROUNDED blocks move, allows attack"
 	)
 
-	# 3rd status: PARALYZED, 4th status: SLEEPING
+	# 3rd status: PARALYZED, 4th status: SLUMBER
 	apply_status_action.execute(effect_context, [target_hero])
 	assert_true(
 		status_system.has_status(target_hero, GameConstants.StatusType.PARALYZED),
@@ -389,16 +389,16 @@ func test_lp_status_queue_and_immunity() -> void:
 	)
 	apply_status_action.execute(effect_context, [target_hero])
 	assert_true(
-		status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING),
-		"4th queued status should be SLEEPING"
+		status_system.has_status(target_hero, GameConstants.StatusType.SLUMBER),
+		"4th queued status should be SLUMBER"
 	)
 
-	# Hit wakes SLEEPING
+	# Hit wakes SLUMBER
 	var damage_event := effect_manager.damage_system.apply_effect_damage(emperor_unit, target_hero, 1, effect_context)
 	assert_true(
 		damage_event.woke_from_sleep
-		and not status_system.has_status(target_hero, GameConstants.StatusType.SLEEPING),
-		"Damage should wake SLEEPING unit"
+		and not status_system.has_status(target_hero, GameConstants.StatusType.SLUMBER),
+		"Damage should wake SLUMBER unit"
 	)
 
 	test_board.cleanup()

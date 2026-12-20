@@ -127,8 +127,8 @@ func action_to_call(act: EffectAction) -> String:
 		var sum := act as SummonUnitAction
 		return "summon(\"%s\", count=%d)" % [sum.token_id, sum.summon_count]
 	if act is TransformCardAction:
-		var tr := act as TransformCardAction
-		return "transform(targets, \"%s\", atk=%d, hp=%d)" % [tr.new_name, tr.new_attack, tr.new_health]
+		var transform_action := act as TransformCardAction
+		return "transform(targets, \"%s\", atk=%d, hp=%d)" % [transform_action.new_name, transform_action.new_attack, transform_action.new_health]
 	if act is ForceAttackAction:
 		var fa := act as ForceAttackAction
 		return "force_attack(targets, %s)" % ("self" if fa.attack_self else "source")

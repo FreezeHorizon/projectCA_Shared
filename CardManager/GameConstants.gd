@@ -103,7 +103,7 @@ enum StatusType {
 	BLINDNESS = 1,            # Can move, cannot attack
 	GROUNDED = 2,             # Cannot move, can attack
 	PARALYZED = 3,            # Cannot move, cannot attack, cannot use Emperor skill
-	SLEEPING = 4,             # Cannot move/attack/Emperor skill; wakes when hit
+	SLUMBER = 4,             # Cannot move/attack/Emperor skill; wakes when hit
 	TAUNT = 5,
 	SACRED_SHIELD = 6,        # Blocks 1 damage instance
 	INVISIBILITY = 7,         # Cannot be targeted by spells/attacks; does not retaliate
@@ -115,7 +115,9 @@ enum StatusType {
 	BONUS_ATTACK_RANGE = 13,
 	SILENCED = 14,            # Full Silence: turns unit into pure statstick (leaves Equipped Artifacts)
 	CANNOT_ATTACK = 15,       # Cannot actively initiate attacks (can still retaliate)
-	CURSE_IMMUNE = 16         # Immune to the 4 LP Curses (Blindness/Grounded/Paralyzed/Sleeping)
+	CURSE_IMMUNE = 16,        # Immune to the 4 LP Curses (Blindness/Grounded/Paralyzed/Slumber)
+	CHARGE = 17,              # When played face-up or actively flipped face-up, can immediately act
+	CRIPPLED = 18             # Deals 0 damage from attacks, retaliation, and card effects
 }
 
 enum TargetTeam {
