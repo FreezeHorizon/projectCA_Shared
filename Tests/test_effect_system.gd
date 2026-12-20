@@ -103,6 +103,7 @@ func run_all() -> void:
 	run_test("multi_target_selector_count", test_multi_target_selector_count)
 	run_test("summon_transform_force_attack_refresh_and_replay", test_summon_transform_force_attack_refresh_and_replay)
 	run_test("delayed_turn_triggers_and_buff_durations", test_delayed_turn_triggers_and_buff_durations)
+	run_test("spatial_range_direction_and_anchor_queries", test_spatial_range_direction_and_anchor_queries)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -915,3 +916,81 @@ on_activate():
 
 	test_board.cleanup()
 	cleanup_units([player1_emperor, player2_emperor, ally_hero, spell_card])
+
+
+func test_spatial_range_direction_and_anchor_queries() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(5, 5)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	# Source at (1, 1)
+	var source_unit := MockCard.new("Caster", true, 3, 5)
+	# Horizontal neighbor of source at (2, 1), HP 5
+	var horiz_target := MockCard.new("HorizEnemy", false, 2, 5)
+	# Diagonal neighbor of horiz_target at (3, 2) -> also Chebyshev 2, Manhattan 3 from source; HP 3
+	var diag_of_target := MockCard.new("DiagOfTarget", false, 2, 3)
+	# Vertical neighbor of horiz_target at (2, 0) -> also diagonal 1 from source; HP 4
+	var vert_of_target := MockCard.new("VertOfTarget", false, 2, 4)
+	# 2 diagonal steps from source at (3, 3) -> Chebyshev 2, Manhattan 4; HP 5
+	var far_diag := MockCard.new("FarDiag", false, 2, 5)
+	# Out of range at (4, 4) -> Chebyshev 3, Manhattan 6; HP 3
+	var very_far := MockCard.new("VeryFar", false, 2, 3)
+
+	test_board.place(source_unit, 1, 1)
+	test_board.place(horiz_target, 2, 1)
+	test_board.place(diag_of_target, 3, 2)
+	test_board.place(vert_of_target, 2, 0)
+	test_board.place(far_diag, 3, 3)
+	test_board.place(very_far, 4, 4)
+	for unit in [source_unit, horiz_target, diag_of_target, vert_of_target, far_diag, very_far]:
+		effect_manager.register_unit(unit)
+
+	# Script tests:
+	# 1) within(3, ENEMY, FACE_UP, where=hp == 3) -> matches diag_of_target (Manhattan 3), NOT very_far (Manhattan 6)
+	# 2) diagonal(2, ENEMY) -> matches vert_of_target (1,1)->(2,0) and far_diag (1,1)->(3,3) (both dx==dy<=2)
+	# 3) target = random_one(adjacent(ENEMY, HORIZONTAL)) -> picks horiz_target (2,1)
+	#    damage(target, 1)
+	#    damage(diagonal(ENEMY, from=target), 1) -> hits diag_of_target (3,2)
+	#    damage(adjacent(ENEMY, VERTICAL, from=target), 1) -> hits vert_of_target (2,0)
+	var script_source := """
+on_enter(self):
+    if within(3, ENEMY, FACE_UP, where=hp == 3):
+        damage(diagonal(2, ENEMY), 1)
+    target = random_one(adjacent(ENEMY, HORIZONTAL))
+    damage(target, 1)
+    damage(diagonal(ENEMY, from=target), 1)
+    damage(adjacent(ENEMY, VERTICAL, from=target), 1)
+"""
+	var card_data := CardData.new()
+	card_data.id = "SpatialTester"
+	var compiler := CardScriptCompiler.new()
+	var compile_result := compiler.compile_into_card(script_source, card_data)
+	assert_true(compile_result.success, "Spatial query script must compile cleanly: %s" % str(compile_result.errors))
+	source_unit.initialize_from_card_data(card_data)
+
+	effect_manager.trigger_card_effects(source_unit, GameConstants.EffectTrigger.ON_ENTER)
+
+	# Expected HP changes:
+	# - horiz_target (2,1): 5 -> 4 (hit by damage(target, 1))
+	# - diag_of_target (3,2): 3 -> 2 (hit by diagonal(ENEMY, from=target))
+	# - vert_of_target (2,0): 4 -> 2 (hit by diagonal(2, ENEMY) from source AND adjacent(VERTICAL, from=target))
+	# - far_diag (3,3): 5 -> 4 (hit by diagonal(2, ENEMY) from source)
+	# - very_far (4,4): 3 -> 3 (out of diagonal(2) and within(3))
+	assert_true(horiz_target.current_health == 4, "Horizontally adjacent target should take 1 dmg (5 -> 4), got %d" % horiz_target.current_health)
+	assert_true(diag_of_target.current_health == 2, "Diagonal neighbor of target should take 1 dmg (3 -> 2), got %d" % diag_of_target.current_health)
+	assert_true(vert_of_target.current_health == 2, "Unit that is diagonal-1 from source and vertical-1 from target should take 2 dmg (4 -> 2), got %d" % vert_of_target.current_health)
+	assert_true(far_diag.current_health == 4, "Unit 2 diagonal steps from source should take 1 dmg (5 -> 4), got %d" % far_diag.current_health)
+	assert_true(very_far.current_health == 3, "Unit 3 diagonal steps / Manhattan 6 away should be untouched (3), got %d" % very_far.current_health)
+
+	# Also verify around(3, ENEMY) reaches very_far (Chebyshev 3) now that max_range isn't clamped to 1
+	var around3_data := CardData.new()
+	around3_data.id = "Around3Tester"
+	var a3_res := compiler.compile_into_card("on_enter(self):\n    damage(around(3, ENEMY), 1)\n", around3_data)
+	assert_true(a3_res.success, "around(3, ENEMY) must compile cleanly")
+	source_unit.initialize_from_card_data(around3_data)
+	effect_manager.trigger_card_effects(source_unit, GameConstants.EffectTrigger.ON_ENTER)
+	assert_true(very_far.current_health == 2, "around(3, ENEMY) must reach Chebyshev distance 3 unit (3 -> 2), got %d" % very_far.current_health)
+
+	test_board.cleanup()
+	cleanup_units([source_unit, horiz_target, diag_of_target, vert_of_target, far_diag, very_far])

@@ -264,8 +264,18 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"around":
 			var radius: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
 			return query_board(raw_args.slice(1), kwargs, effect_context, scope, GameConstants.TargetSelection.AROUND_1_TILE, radius)
+		"within":
+			var max_dist: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
+			return query_board(raw_args.slice(1), kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, max_dist)
 		"adjacent":
 			return query_board(raw_args, kwargs, effect_context, scope, GameConstants.TargetSelection.ADJACENT, 1)
+		"diagonal":
+			var diag_range: int = 1
+			var diag_args: Array = raw_args
+			if not raw_args.is_empty() and raw_args[0] is Dictionary and raw_args[0].get("kind") == "literal" and (raw_args[0].get("value") is int or raw_args[0].get("value") is float):
+				diag_range = int(eval_expr(raw_args[0], effect_context, scope))
+				diag_args = raw_args.slice(1)
+			return query_board(diag_args, kwargs, effect_context, scope, GameConstants.TargetSelection.AROUND_1_TILE, diag_range, GameConstants.DirectionFilter.DIAGONAL)
 		"exists":
 			return not query_board(raw_args, kwargs, effect_context, scope).is_empty()
 		"count":
@@ -365,10 +375,12 @@ func query_board(
 	effect_context: EffectContext,
 	scope: Dictionary,
 	selection_override: GameConstants.TargetSelection = GameConstants.TargetSelection.ALL,
-	range_override: int = -1
+	range_override: int = -1,
+	direction_override: GameConstants.DirectionFilter = GameConstants.DirectionFilter.ANY
 ) -> Array:
 	var selector := BoardTargetSelector.new()
 	selector.selection_mode = selection_override
+	selector.direction_filter = direction_override
 	if range_override >= 0:
 		selector.max_range = range_override
 		if selection_override == GameConstants.TargetSelection.AROUND_1_TILE:
@@ -398,9 +410,18 @@ func query_board(
 				"INJURED": selector.state_filter = GameConstants.TargetState.INJURED
 				"HAS_STATUS": selector.state_filter = GameConstants.TargetState.HAS_NEGATIVE_STATUS
 				"NO_STATUS": selector.state_filter = GameConstants.TargetState.NO_NEGATIVE_STATUS
+				"HORIZONTAL": selector.direction_filter = GameConstants.DirectionFilter.HORIZONTAL
+				"VERTICAL": selector.direction_filter = GameConstants.DirectionFilter.VERTICAL
+				"DIAGONAL": selector.direction_filter = GameConstants.DirectionFilter.DIAGONAL
 
 	if kwargs.has("name"):
 		selector.required_card_name = str(eval_expr(kwargs["name"], effect_context, scope))
+	if kwargs.has("from"):
+		var anchor_val: Variant = eval_expr(kwargs["from"], effect_context, scope)
+		if is_instance_valid(anchor_val) and anchor_val is BaseCard:
+			selector.anchor_card = anchor_val as BaseCard
+		else:
+			return []
 
 	var candidates: Array = selector.get_candidates(effect_context)
 	var filtered: Array = []

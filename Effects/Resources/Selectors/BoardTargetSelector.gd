@@ -12,6 +12,9 @@ extends TargetSelector
 @export var is_targeted_spell_or_skill: bool = false
 @export var max_range: int = -1
 @export var include_diagonals: bool = false
+@export var direction_filter: GameConstants.DirectionFilter = GameConstants.DirectionFilter.ANY
+
+var anchor_card: BaseCard = null
 
 
 func get_candidates(effect_context: EffectContext) -> Array:
@@ -92,19 +95,33 @@ func matches_type(unit: BaseCard) -> bool:
 
 func matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
 	var effective_range := max_range
-	if selection_mode == GameConstants.TargetSelection.ADJACENT:
-		effective_range = 1
-	elif selection_mode == GameConstants.TargetSelection.AROUND_1_TILE:
-		effective_range = 1
-
 	if effective_range < 0:
+		if selection_mode == GameConstants.TargetSelection.ADJACENT or selection_mode == GameConstants.TargetSelection.AROUND_1_TILE:
+			effective_range = 1
+
+	if effective_range < 0 and direction_filter == GameConstants.DirectionFilter.ANY:
 		return true
-	if not is_instance_valid(effect_context.source_card) or effect_context.source_card.card_is_in_slot == null or unit.card_is_in_slot == null:
+
+	var anchor: BaseCard = anchor_card if is_instance_valid(anchor_card) else effect_context.source_card
+	if not is_instance_valid(anchor) or anchor.card_is_in_slot == null or unit.card_is_in_slot == null:
 		return false
 
-	var use_diag := include_diagonals or selection_mode == GameConstants.TargetSelection.AROUND_1_TILE
-	var dist := effect_context.get_chebyshev_distance(effect_context.source_card.card_is_in_slot, unit.card_is_in_slot) if use_diag else effect_context.get_manhattan_distance(effect_context.source_card.card_is_in_slot, unit.card_is_in_slot)
-	return dist > 0 and dist <= effective_range
+	var pos_a: Vector2i = anchor.card_is_in_slot.data.grid_position
+	var pos_b: Vector2i = unit.card_is_in_slot.data.grid_position
+	var dx: int = absi(pos_a.x - pos_b.x)
+	var dy: int = absi(pos_a.y - pos_b.y)
+
+	match direction_filter:
+		GameConstants.DirectionFilter.HORIZONTAL:
+			return dy == 0 and dx > 0 and (effective_range < 0 or dx <= effective_range)
+		GameConstants.DirectionFilter.VERTICAL:
+			return dx == 0 and dy > 0 and (effective_range < 0 or dy <= effective_range)
+		GameConstants.DirectionFilter.DIAGONAL:
+			return dx == dy and dx > 0 and (effective_range < 0 or dx <= effective_range)
+		_:
+			var use_diag := include_diagonals or selection_mode == GameConstants.TargetSelection.AROUND_1_TILE
+			var dist: int = maxi(dx, dy) if use_diag else (dx + dy)
+			return dist > 0 and dist <= effective_range
 
 
 func matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:

@@ -31,6 +31,7 @@ const TARGET_MODES: Array[String] = [
 	"random_n",
 	"all",
 	"around",
+	"random_around",
 	"adjacent",
 	"self",
 	"allied_emperor",
@@ -340,7 +341,7 @@ static func build_trigger_header(trigger_name: String) -> String:
 static func build_target_query(block: Dictionary) -> String:
 	var mode: String = str(block.get("target_mode", "select_one"))
 	var args: Array[String] = []
-	if mode in ["select_n", "random_n", "around"]:
+	if mode in ["select_n", "random_n", "around", "random_around"]:
 		args.append(str(maxi(1, int(block.get("target_count", 1)))))
 	var side: String = str(block.get("side", "ANY"))
 	if side != "ANY":
@@ -357,6 +358,8 @@ static func build_target_query(block: Dictionary) -> String:
 		excludes.append("EMPEROR")
 	if not excludes.is_empty():
 		args.append("exclude(%s)" % ", ".join(excludes))
+	if mode == "random_around":
+		return "random_one(around(%s))" % ", ".join(args)
 	return "%s(%s)" % [mode, ", ".join(args)]
 
 
@@ -669,6 +672,12 @@ static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
 	if str(node.get("kind", "")) != "call":
 		return false
 	var fn_name: String = str(node.get("name", ""))
+	var query_args: Array = node.get("args", [])
+	if fn_name == "random_one" and query_args.size() == 1 and query_args[0] is Dictionary:
+		var inner_call: Dictionary = query_args[0]
+		if str(inner_call.get("kind", "")) == "call" and str(inner_call.get("name", "")) == "around":
+			fn_name = "random_around"
+			query_args = inner_call.get("args", [])
 	if not TARGET_MODES.has(fn_name):
 		return false
 	block["target_mode"] = fn_name
@@ -679,7 +688,7 @@ static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
 	block["exclude_emperor"] = false
 	block["target_count"] = 1
 
-	for arg in node.get("args", []):
+	for arg in query_args:
 		if not (arg is Dictionary):
 			continue
 		var a_dict: Dictionary = arg

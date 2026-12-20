@@ -1,4 +1,4 @@
-# 08 â€” Card Script Language Specification
+# 08 — Card Script Language Specification
 
 Python/GDScript-like DSL for ProjectCA card abilities. Compiles strictly into `CardData` / `CardEffect` Resources (`Shared/Effects/`) with line-accurate error reporting, and decompiles back to readable text.
 
@@ -52,7 +52,7 @@ Supported properties:
 | `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker`, `damage_taken`, `is_retaliation` available) |
 | `on_retaliate(self):` | `ON_RETALIATE` | Fires on the defender when it deals retaliation damage |
 | `on_slot_occupied(self):` | `ON_SLOT_OCCUPIED` | Snare trigger when a unit is placed or moved onto the slot |
-| `continuous(self):` | `CONTINUOUS` | Passive aura/effect active while face-up on board *(use this, NOT `on_activate` â€” `on_activate` is Spell cast only)* |
+| `continuous(self):` | `CONTINUOUS` | Passive aura/effect active while face-up on board *(use this, NOT `on_activate` — `on_activate` is Spell cast only)* |
 | `on_kill(self):` | `ON_ATTACK` | When this unit destroys a target |
 | `on_activate():` | `ON_ACTIVATE` | Spell activation |
 | `on_player_skill():` | `PLAYER_ACTIVATION` | Emperor skill button |
@@ -68,20 +68,24 @@ Supported properties:
 
 ## 4. Board Queries & Filters
 
-- `select_one(<filters>)` â€” Player selects 1 matching unit.
-- `select_n(<count>, <filters>)` â€” Player selects up to N matching units.
-- `random_one(<filters>)` / `random_one(<list>)` â€” Picks 1 random matching unit (or 1 random unit from an evaluated query list, e.g., `random_one(around(1, ENEMY, UNIT, FACE_UP))`).
-- `random_n(<count>, <filters>)` â€” Picks up to N random matching units.
-- `all(<filters>)` â€” All matching units on the board.
-- `around(1, <filters>)` â€” All matching units within 1 tile (including diagonals).
-- `adjacent(<filters>)` â€” All matching orthogonally adjacent units.
-- `exists(<filters>)` â€” Returns `true` if at least 1 matching unit exists.
-- `count(<filters>)` â€” Returns the integer count of matching units.
+- `select_one(<filters>)` — Player selects 1 matching unit.
+- `select_n(<count>, <filters>)` — Player selects up to N matching units.
+- `random_one(<filters>)` / `random_one(<list>)` — Picks 1 random matching unit (or 1 random unit from an evaluated query list, e.g., `random_one(around(1, ENEMY, UNIT, FACE_UP))`).
+- `random_n(<count>, <filters>)` — Picks up to N random matching units.
+- `all(<filters>)` — All matching units on the board.
+- `around(<radius>, <filters>)` — All matching units within `<radius>` tiles (Chebyshev / square radius, including diagonals).
+- `within(<distance>, <filters>)` — All matching units within Manhattan distance `<distance>` (diamond shape, like movement/Emperor placement).
+- `adjacent(<filters>)` — All matching orthogonally adjacent units (distance 1).
+- `diagonal([steps], <filters>)` — All matching units on a diagonal line (defaults to `1` = the 4 diagonal corners; pass an integer like `diagonal(2, ENEMY)` for multi-tile diagonal rays).
+- `exists(<filters>)` — Returns `true` if at least 1 matching unit exists.
+- `count(<filters>)` — Returns the integer count of matching units.
 
 ### Filter Tags & Keyword Arguments
 - **Team:** `ALLY`, `ENEMY`, `ANY` *(default `ANY`)*
 - **Type:** `HERO`, `EMPEROR`, `PLOY`, `UNIT` *(default `ANY_UNIT`)*
 - **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_STATUS`, `NO_STATUS` *(omitting `FACE_UP`/`FACE_DOWN` matches both)*
+- **Direction:** `HORIZONTAL` (same row), `VERTICAL` (same column), `DIAGONAL` (`abs(dx) == abs(dy)`)
+- **Anchor:** `from=<unit>` — Measure range/direction from `<unit>` instead of `self` (e.g., `diagonal(ENEMY, from=target)` or `adjacent(ENEMY, VERTICAL, from=target)`). Whiffs safely (`[]`) if `<unit>` is `null`.
 - **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, or `exclude(self, EMPEROR)`
 - **Name Match:** `name="Demon"`
 - **Condition Filter:** `where=(atk <= 2)` or `where=(ap_cost <= 3 and hp <= 5)` or `where=(has_taunt)`
@@ -97,12 +101,12 @@ Supported properties:
   - `damage(target, amount)` / `split_damage(targets, total_amount)`
   - `heal(target, amount)`
   - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
-  - `set_range(target, move=2, attack=2)` â€” Sets a unit's movement and/or attack range.
-  - `swap_stats(target)` â€” Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
+  - `set_range(target, move=2, attack=2)` — Sets a unit's movement and/or attack range.
+  - `swap_stats(target)` — Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_curse(target, offset, advance, duration=UNTIL_NEXT_TURN)` — **3 required arguments**: `target`, `offset` (`0` = front of Curse Queue, `-1` = end of Curse Queue), and `advance` (`true` / `false`). Curses default to 1 turn (expire at the start of the applier's next turn).
   - `advance_curse_queue(steps)` (`+N` moves forward, `-N` moves backward, e.g. `-2` steps back 2)
-  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZEDâ†’move 2, SLUMBERâ†’atk range 2, GROUNDEDâ†’INVISIBILITY, BLINDNESSâ†’SACRED_SHIELD)*
+  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZED→move 2, SLUMBER→atk range 2, GROUNDED→INVISIBILITY, BLINDNESS→SACRED_SHIELD)*
   - `teleport_random(target, leave_token="Demon", transfer_status=true)` *(resolves `"Demon"` stats from `CardCatalog` automatically; optional `atk=`/`hp=` override; Snare tiles count as empty; stays in place if board is full)*
   - `destroy(target)`
   - `summon(card_name, count=1, adjacent_emperor=false)` *(resolves token stats & innate statuses from `CardCatalog` automatically; optional `atk=`/`hp=` override)*
@@ -114,9 +118,9 @@ Supported properties:
   - `equip_artifact(target, name)` *(resolves stats, duration & effects from `CardCatalog` `.tres` automatically; optional `atk=`/`hp=`/`thorns=` override)* / `unequip_artifact(target)`
   - `clamp_hp(target, min_hp)` *(clears when source unit dies)*
   - `redirect_damage(from_targets, to_protector, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)`
-  - `negate_damage()` *(valid directly inside `on_before_damaged` â€” compiler rejects it elsewhere or inside delayed blocks)*
+  - `negate_damage()` *(valid directly inside `on_before_damaged` — compiler rejects it elsewhere or inside delayed blocks)*
 - **Compile-Time & UI Guardrails:**
-  - **Card-Type Trigger Filtering:** `CardScriptCompiler.get_allowed_triggers_for_card_type()` restricts triggers per card type (`SPELL` â†’ `on_activate` only; `HERO` â†’ no `on_activate`/`on_equip`/`on_slot_occupied`/`on_player_skill`; `EMPEROR` â†’ no `on_activate`/`on_flip_up`/`on_death`; `ARTIFACT` â†’ `on_equip` + combat/turn/continuous; `PLOY` â†’ no `on_activate`/`on_attack`/`on_retaliate`). Enforced in both `CardSandbox` dropdowns and `compile_into_card(..., enforce_card_type=true)`.
+  - **Card-Type Trigger Filtering:** `CardScriptCompiler.get_allowed_triggers_for_card_type()` restricts triggers per card type (`SPELL` → `on_activate` only; `HERO` → no `on_activate`/`on_equip`/`on_slot_occupied`/`on_player_skill`; `EMPEROR` → no `on_activate`/`on_flip_up`/`on_death`; `ARTIFACT` → `on_equip` + combat/turn/continuous; `PLOY` → no `on_activate`/`on_attack`/`on_retaliate`). Enforced in both `CardSandbox` dropdowns and `compile_into_card(..., enforce_card_type=true)`.
   - **Dead-Code & Impossible-State Rejections:**
     - `self.is_injured` inside `on_enter` (units always enter at full HP).
     - `self` inside `on_activate` (Spells are not board units).
@@ -126,14 +130,14 @@ Supported properties:
     - `incoming_status` outside `on_status_applied` / `on_status_lost`.
     - `attacker`, `damage_taken`, and `is_retaliation` outside `on_damaged` / `on_attacked` / `on_before_damaged` / `on_retaliate`.
     - Reading member properties (like `.is_injured`) on a list variable (`all`, `around`, `adjacent`, `select_n`, `random_n`) without looping via `for unit in ...:`.
-- **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Curse Immune` / `CURSE_IMMUNE` *(blocks the 4 LP Curses only)*, `Debuff Immune` / `NEGATIVE_EFFECT_IMMUNE` *(blocks Curses + Silence + debuffs)*, `Can't Actively Attack` / `CANNOT_ATTACK` *(retaliates & forced attacks still work; negated by `SILENCED`)*, `Silenced` *(Full Silence: turns the unit into a pure statstick â€” strips all keywords/statuses/buffs/debuffs, resets ranges/retaliate, clears passive damage auras, suppresses all triggered effects, while leaving Equipped Artifacts intact)*, and innate curses).
+- **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Curse Immune` / `CURSE_IMMUNE` *(blocks the 4 LP Curses only)*, `Debuff Immune` / `NEGATIVE_EFFECT_IMMUNE` *(blocks Curses + Silence + debuffs)*, `Can't Actively Attack` / `CANNOT_ATTACK` *(retaliates & forced attacks still work; negated by `SILENCED`)*, `Silenced` *(Full Silence: turns the unit into a pure statstick — strips all keywords/statuses/buffs/debuffs, resets ranges/retaliate, clears passive damage auras, suppresses all triggered effects, while leaving Equipped Artifacts intact)*, and innate curses).
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
   - **Delayed Turn Blocks (nested inside an event):**
-    - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* â€” Fires once at the start of the target player's next turn.
-    - `on_next_turn_end(ally_turn):` *(or `enemy_turn`)* â€” Fires once at the end of the target player's next turn.
-    - `on_this_turn_end():` â€” Fires once at the end of the current turn.
-  - `custom("script_hook_name")` â€” Calls a registered custom GDScript handler for one-of-a-kind SSR cards.
+    - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* — Fires once at the start of the target player's next turn.
+    - `on_next_turn_end(ally_turn):` *(or `enemy_turn`)* — Fires once at the end of the target player's next turn.
+    - `on_this_turn_end():` — Fires once at the end of the current turn.
+  - `custom("script_hook_name")` — Calls a registered custom GDScript handler for one-of-a-kind SSR cards.
 
 ---
 
@@ -141,5 +145,5 @@ Supported properties:
 
 - **`CardData.card_script`** stores the card's script source directly inside its `.tres` resource.
 - **`CardScriptBlockBuilder`** (`Shared/Effects/Script/CardScriptBlockBuilder.gd`) converts Visual Blocks (labeled **Team / Type / State**, `Exclude Self` / `Exclude Emperor`, compound **`AND` / `OR`** conditions, recursive **`+ Nested If`** sub-blocks with `Target Died`, per-action target overrides `Target`/`Self`/`Ally Emp`/`Enemy Emp`, **`IF / ELSE`** branches, and delayed turn blocks) directly into valid Card Script source.
-- **`CardSandbox/CardSandbox.tscn` + `CardSandbox/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes, **â–² / â–¼** effect reordering, and a 150 ms debounced live compiler with line-numbered error diagnostics.
+- **`CardSandbox/CardSandbox.tscn` + `CardSandbox/CardSandbox.gd`** provides **Visual Blocks**, **Script Code**, and **Both** view modes, **▲ / ▼** effect reordering, and a 150 ms debounced live compiler with line-numbered error diagnostics.
 - Verified headlessly via `CardSandbox/test_card_sandbox_ui.gd` (`7/7` UI & board-interaction tests passing).

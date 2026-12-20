@@ -16,6 +16,7 @@ var _is_resolving: bool = false
 var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
+var death_animation_defer_handler: Callable = Callable()
 var script_hook_log: Array = []
 var _delayed_turn_effects: Array = []
 var _temporary_stat_buffs: Array = []
@@ -323,9 +324,22 @@ func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _paren
 func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void:
 	if not is_instance_valid(dead_unit):
 		return
-	if dead_unit.card_data != null and not dead_unit.is_face_down:
+	var death_slot: Variant = dead_unit.card_is_in_slot
+	var has_deathrattle := dead_unit.card_data != null and not dead_unit.is_face_down and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+	if has_deathrattle:
 		var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
-		enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+		if death_animation_defer_handler.is_valid():
+			var fire_deathrattle := func() -> void:
+				if not is_instance_valid(dead_unit) or dead_unit.card_data == null:
+					return
+				var prev_slot: Variant = dead_unit.card_is_in_slot
+				dead_unit.card_is_in_slot = death_slot
+				enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+				drain_queue()
+				dead_unit.card_is_in_slot = prev_slot
+			death_animation_defer_handler.call(dead_unit, fire_deathrattle)
+		else:
+			enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 	if is_instance_valid(dead_unit.card_is_in_slot):
 		dead_unit.card_is_in_slot.is_occupied = false
 		dead_unit.card_is_in_slot.card_in_slot = null
@@ -333,6 +347,15 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 	damage_system.clear_redirections_for(dead_unit)
 	damage_system.clear_min_hp_clamps_from(dead_unit)
 	unregister_unit(dead_unit)
+
+
+func has_trigger_effects(card_data: CardData, trigger: GameConstants.EffectTrigger) -> bool:
+	if card_data == null:
+		return false
+	for card_effect in card_data.effects:
+		if card_effect != null and card_effect.trigger == trigger:
+			return true
+	return false
 
 
 func on_turn_start(player_id: int) -> void:

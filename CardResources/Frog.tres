@@ -7,7 +7,8 @@
 script = ExtResource("2_lvrya")
 id = "Frog"
 display_name = "Frog"
+character_name = "Frog"
 ap_cost = 1
 attack = 1
-atlas_path = "res://Assets/CardAtlas/LPUnitAtlas.tres"
-description = "1/1 Frog token."
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(513, 256, 207, 252)

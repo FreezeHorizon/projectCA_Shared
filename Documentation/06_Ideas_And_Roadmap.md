@@ -1,4 +1,4 @@
-# 06 â€” Ideas, Design Notes & Roadmap
+# 06 — Ideas, Design Notes & Roadmap
 
 Living document for tracking architecture ideas, Phase 1+ feature designs, future scaling options, and low-priority cleanup backlog items.
 
@@ -15,9 +15,9 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
   - `CardData` (base stats, faction, type, `Array[CardEffect]`, optional `ArtifactData`)
   - `ArtifactData` (bonus ATK, HP shield layer that absorbs damage first, turn duration, allowed target filter, `Array[CardEffect]`; flipping a unit face-down removes/resets its `equipped_artifact`)
   - `CardEffect` (`EffectTrigger`, `requires_face_up`, `duration_mode` / `duration_turns`, `Array[EffectCondition]`, `TargetSelector`, `Array[EffectAction]`)
-  - `@abstract TargetSelector` (`get_targets(ctx) -> Array`) â€” queries `game_board.board_slots` / slot adjacency dynamically (never hardcodes `0..3`)
+  - `@abstract TargetSelector` (`get_targets(ctx) -> Array`) — queries `game_board.board_slots` / slot adjacency dynamically (never hardcodes `0..3`)
   - `@abstract EffectCondition` (`is_met(ctx, target) -> bool`)
-  - `@abstract ValueProvider` (`get_value(ctx, target) -> int` â€” fixed, `MISSING_HP`, `COUNT_INJURED`, `STAT_VALUE`, `CONDITIONAL`)
+  - `@abstract ValueProvider` (`get_value(ctx, target) -> int` — fixed, `MISSING_HP`, `COUNT_INJURED`, `STAT_VALUE`, `CONDITIONAL`)
   - `@abstract EffectAction` (`execute(ctx, targets) -> void`)
 - **Naming & Conventions:**
   - **Snare Trigger:** `ON_SLOT_OCCUPIED` (fires when a unit moves onto *or* is placed/summoned onto the Snare's slot).
@@ -78,12 +78,12 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 ## 6. AI Opponent, MCTS / Trained Models & GDExtension Decision (Future)
 
 - **GDExtension Decision (For Now):** **Stay in pure GDScript** for `CardScriptCompiler` and the gameplay rules engine.
-  - Benchmarked `CardScriptCompiler.compile()` at `~0.845 ms` per card (`84.47 ms` for 100 compiles) â€” instant for the local Live Card Editor and `< 1s` at startup even for 1,000 cards (with caching/pre-compiled `.tres` making startup `~0 ms`).
+  - Benchmarked `CardScriptCompiler.compile()` at `~0.845 ms` per card (`84.47 ms` for 100 compiles) — instant for the local Live Card Editor and `< 1s` at startup even for 1,000 cards (with caching/pre-compiled `.tres` making startup `~0 ms`).
   - Only revisit a **C++ / Rust GDExtension** if we later need a high-throughput headless match simulator (1,000+ simulated games/sec) for heavy ISMCTS or RL self-play training.
 - **Tiered PvE Bot Roadmap:**
-  1. **Tier 1 â€” Heuristic / Score-Based Bot (GDScript):** Scores legal plays/moves/attacks/flips (lethal check, Emperor HP, board presence, range) in `< 5 ms`. Adapts automatically to new cards with zero retraining.
-  2. **Tier 2 â€” Depth-Limited ISMCTS / Beam Search (GDScript):** Looks 2â€“3 turns ahead with a board evaluation function, using **Information Set MCTS** (sampling opponent hidden hand & face-down Set cards from `Opponent Faction + Neutral` + AP clues) over a lightweight headless state snapshot (no `Node2D` cloning).
-  3. **Tier 3 â€” Trained Policy/Value Model or LLM Playtester (Post-Beta):**
+  1. **Tier 1 — Heuristic / Score-Based Bot (GDScript):** Scores legal plays/moves/attacks/flips (lethal check, Emperor HP, board presence, range) in `< 5 ms`. Adapts automatically to new cards with zero retraining.
+  2. **Tier 2 — Depth-Limited ISMCTS / Beam Search (GDScript):** Looks 2–3 turns ahead with a board evaluation function, using **Information Set MCTS** (sampling opponent hidden hand & face-down Set cards from `Opponent Faction + Neutral` + AP clues) over a lightweight headless state snapshot (no `Node2D` cloning).
+  3. **Tier 3 — Trained Policy/Value Model or LLM Playtester (Post-Beta):**
      - Small local neural net (ONNX / AlphaZero-lite) once card pools stabilize, for a fast, offline "Hard / Master AI" difficulty.
      - Optional dev-only LLM playtester reading our Card Script Language + board JSON to stress-test balance and find broken combos.
 
@@ -91,5 +91,5 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 
 ## 7. Range Keyword Naming Ideas (Move Range > 1 & Attack Range > 1)
 
-- **Move Range > 1 (e.g., 2-tile movers & Shuten-doji's 3-tile move):** Parametric **`Haste X`** (`Haste 2`, `Haste 3`) â€” or **`Stride X`** / **`Swift X`** if `Haste` is ever reserved for "attack on entry".
+- **Move Range > 1 (e.g., 2-tile movers & Shuten-doji's 3-tile move):** Parametric **`Haste X`** (`Haste 2`, `Haste 3`) — or **`Stride X`** / **`Swift X`** if `Haste` is ever reserved for "attack on entry".
 - **Attack Range > 1 (e.g., 2-tile & 3-tile ranged units):** Parametric **`Reach X`**, **`Range X`**, **`Ranged X`**, or **`Longshot X`** (`Reach 2`, `Reach 3`).

@@ -1,7 +1,72 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mc8p7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_1d7cy"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_64odu"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_senws"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_05hjl"]
+
+[sub_resource type="Resource" id="Resource_w6n7v"]
+script = ExtResource("3_senws")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "around"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_turn_end(ally_turn):
+    target = random_one(around(1, ENEMY, UNIT, FACE_UP, exclude(self)))
+    damage(target, 3)
+"
+
+[sub_resource type="Resource" id="Resource_tvw43"]
+script = ExtResource("1_mc8p7")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_1d7cy")]([SubResource("Resource_w6n7v")])
 
 [resource]
 script = ExtResource("2_64odu")
@@ -12,6 +77,11 @@ card_type = 0
 faction = 4
 attack = 3
 health = 10
-atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
-atlas_region = Rect2i(2, 1176, 207, 252)
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
+atlas_region = Rect2i(2, 1696, 207, 252)
 description = "At the end of your turn, deal 3 damage to a surrounding enemy Face-Up unit."
+card_script = "on_turn_end(ally_turn):
+    target = random_one(around(1, ENEMY, UNIT, FACE_UP, exclude(self)))
+    damage(target, 3)
+"
+effects = Array[ExtResource("1_mc8p7")]([SubResource("Resource_tvw43")])

@@ -155,6 +155,13 @@ enum TargetSelection {
 	AROUND_1_TILE = 6
 }
 
+enum DirectionFilter {
+	ANY = 0,
+	HORIZONTAL = 1,
+	VERTICAL = 2,
+	DIAGONAL = 3
+}
+
 enum ValueSource {
 	FIXED = 0,
 	MISSING_HP = 1,
