@@ -213,7 +213,7 @@ func _enter_state(state: State) -> void:
 			card.z_index = state_config[State.IN_HAND]["z_index"]
 			var area_2d_shape = card.get_node_or_null("Area2D/CollisionShape2D")
 			if is_instance_valid(area_2d_shape):
-				area_2d_shape.disabled = false
+				area_2d_shape.disabled = not card.is_player_card
 		State.DRAGGING:
 			#print("Dragging")
 			_start_drag()
@@ -280,9 +280,9 @@ func _place_on_board() -> void:
 
 func _enable_board_collision() -> void:
 	if not _is_server():
-	# Re-enable collision for board interactions
+	# Re-enable collision for board interactions (player cards only)
 		if card.get_node_or_null("Area2D/CollisionShape2D"):
-			card.get_node("Area2D/CollisionShape2D").disabled = false
+			card.get_node("Area2D/CollisionShape2D").disabled = not card.is_player_card
 
 func _idle_on_board() -> void:
 	if not _is_server():
