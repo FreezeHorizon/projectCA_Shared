@@ -401,6 +401,26 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "gain_ap", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
 			return null
+		"set_face_down":
+			if effect_context.effect_manager != null and not raw_args.is_empty():
+				var fd_targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+				for fd_unit in fd_targets:
+					effect_context.effect_manager.set_face_down(fd_unit)
+			return null
+		"flip_up":
+			if effect_context.effect_manager != null and not raw_args.is_empty():
+				var fu_targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+				var is_silent := bool(eval_expr(kwargs["silent"], effect_context, scope)) if kwargs.has("silent") else false
+				for fu_unit in fu_targets:
+					var flip_src := GameConstants.TriggerSource.EFFECT_ALLY if effect_context.owner_player_id == fu_unit.get_owner_player_id() else GameConstants.TriggerSource.EFFECT_ENEMY
+					effect_context.effect_manager.resolve_card_entry_or_flip(fu_unit, false, flip_src, null, is_silent)
+			return null
+		"peek":
+			if effect_context.effect_manager != null and not raw_args.is_empty():
+				var pk_targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+				for pk_unit in pk_targets:
+					effect_context.effect_manager.peek_unit(pk_unit, effect_context.owner_player_id)
+			return null
 	return null
 
 

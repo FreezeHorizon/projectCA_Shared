@@ -100,12 +100,12 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 
 Audited all 9 tabs of the original game wiki (`BasicRule`, `LP`, `AG`, `VD`, `OM`, `SZ`, `CC`, `PC`, `NF`). All 8 faction reference descriptions (including all 52 **Pharaoh's Curse** cards) are saved under `Shared/CardDescriptions/WikiReference/`.
 
-### Milestone A — Core Rules & Ploy/Flip Completeness (`BasicRule` + `AG` + `NF`)
-- **`Ambush` vs. `Face-up Entry` vs. `Battlecry` split:** Separate `ON_ACTIVE_FLIP` (Ambush / Switch — active flip only) from `ON_ENTER` (played face-up only) and `ON_FLIP_UP` (both).
-- **`Trap` (`ON_PASSIVE_FLIP`) & `Switch` (`ON_ACTIVE_FLIP`) Ploy lifecycle:** Auto-remove Switch/Trap Ploys after flipping; add **3-turn auto-expiry** for timed Ploy units (`OM`, `CC`, `PC`).
-- **Face-down `Deathrattle`:** Allow `ON_DEATH` to fire even while `is_face_down` (per `BasicRule`; needed by `CC` `Halluc Nyarlathotep` and others).
-- **Set/Face-down counterplay:** `SEALED` status (blocks active flip), forced `set()` (flip face-down), silent flip (no flip trigger), and one-player-only **See-Through / Peek** (`AG`, `NF`).
-- **Multi-attack (`attacks_per_turn = 2`):** Wire real runtime counter (currently no-op in `CardScriptCompiler`; needed by `OM` `Shuten Douji`, `Tengu Feathers`) + `CANNOT_MOVE` innate flag (`OM` `Katakirauwa`).
+### Milestone A — Core Rules & Ploy/Flip Completeness (`BasicRule` + `AG` + `NF`) *(Done)*
+- [x] **`Ambush` vs. `Face-up Entry` vs. `Battlecry` split:** Added `ON_FACE_UP_ENTRY`, `ON_ACTIVE_FLIP` (Ambush / Switch — active flip only), and `ON_PASSIVE_FLIP` (Trap — passive flip) alongside `ON_ENTER` and `ON_FLIP_UP`.
+- [x] **`Trap` (`ON_PASSIVE_FLIP`) & `Switch` (`ON_ACTIVE_FLIP`) Ploy lifecycle:** Auto-removes Switch/Trap Ploys after flipping; added **3-turn auto-expiry** for timed `PLOY_UNIT` cards via `register_timed_ploy()` / `tick_timed_ploys()`.
+- [x] **Face-down `Deathrattle`:** `ON_DEATH` now fires even while `is_face_down` (per `BasicRule`).
+- [x] **Set/Face-down counterplay:** Added `SEALED` status (`can_unit_flip()`), `set_face_down()`, `flip_up(target, silent=true/false)`, and one-player-only `peek()` (`revealed_to_players`).
+- [x] **Multi-attack (`attacks_per_turn = 2`):** Wired real runtime `attacks_remaining` counter on `BaseCard` + `CANNOT_MOVE` status (cancelled by Silence).
 
 ### Milestone B — Hand, Deck, Banish & AP Runtime (All Factions)
 - Replace `EffectManager.script_hook_log` stubs (`draw`, `add_to_hand`, `add_to_deck`, `summon_from_deck`, `reduce_next_spell_cost`) with real server/sandbox zone mutations.

@@ -51,9 +51,12 @@ Supported properties:
 
 | Header | Maps to `EffectTrigger` | Meaning |
 | :--- | :--- | :--- |
-| `on_enter(self):` | `ON_ENTER` | Battlecry (placed face-up from hand) |
-| `on_flip_up(self):` | `ON_FLIP_UP` | Face-up entry (placed face-up OR owner flips face-up) |
-| `on_death(self):` | `ON_DEATH` | Deathrattle |
+| `on_enter(self):` | `ON_ENTER` | Battlecry (placed face-up from hand OR active player flip) |
+| `on_face_up_entry(self):` | `ON_FACE_UP_ENTRY` | Face-up Entry ONLY (placed face-up from hand; does not fire when flipped later) |
+| `on_active_flip(self):` | `ON_ACTIVE_FLIP` | Ambush / Switch (active player flip ONLY; auto-removes `SWITCH` Ploys) |
+| `on_passive_flip(self):` | `ON_PASSIVE_FLIP` | Trap (passive flip by combat or effect; auto-removes `TRAP` Ploys) |
+| `on_flip_up(self):` | `ON_FLIP_UP` | Any flip-up (active or passive) |
+| `on_death(self):` | `ON_DEATH` | Deathrattle (fires whether face-up OR face-down) |
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
 | `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage (`attacker`, `damage_taken` available) |
 | `on_before_damaged(self):` | `ON_BEFORE_DAMAGED` | Pre-damage interceptor (`attacker`, `damage_taken`, `is_retaliation` available); call `negate_damage()` to zero incoming damage |
@@ -142,6 +145,9 @@ Supported properties:
 - **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Curse Immune` / `CURSE_IMMUNE` *(blocks the 4 LP Curses only)*, `Debuff Immune` / `NEGATIVE_EFFECT_IMMUNE` *(blocks Curses + Silence + debuffs)*, `Can't Actively Attack` / `CANNOT_ATTACK` *(retaliates & forced attacks still work; negated by `SILENCED`)*, `Silenced` *(Full Silence: turns the unit into a pure statstick — strips all keywords/statuses/buffs/debuffs, resets ranges/retaliate, clears passive damage auras, suppresses all triggered effects, while leaving Equipped Artifacts intact)*, and innate curses).
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
+  - `set_face_down(target)` — flips a unit face-down (resets stats/buffs/artifact)
+  - `flip_up(target, silent=false)` — flips a unit face-up (`silent=true` skips flip triggers)
+  - `peek(target)` — reveals a face-down unit to the caster's owner only
   - `gain_ap(amount)` (grants additional AP this turn; used by `Belief Crystal` and `100 Evils`)
   - **Delayed Turn Blocks (nested inside an event):**
     - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* — Fires once at the start of the target player's next turn.

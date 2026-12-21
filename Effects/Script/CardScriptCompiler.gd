@@ -24,6 +24,9 @@ class CompileResult:
 
 const EVENT_MAP := {
 	"on_enter": GameConstants.EffectTrigger.ON_ENTER,
+	"on_face_up_entry": GameConstants.EffectTrigger.ON_FACE_UP_ENTRY,
+	"on_active_flip": GameConstants.EffectTrigger.ON_ACTIVE_FLIP,
+	"on_passive_flip": GameConstants.EffectTrigger.ON_PASSIVE_FLIP,
 	"on_flip_up": GameConstants.EffectTrigger.ON_FLIP_UP,
 	"on_death": GameConstants.EffectTrigger.ON_DEATH,
 	"on_attack": GameConstants.EffectTrigger.ON_ATTACK,
@@ -92,6 +95,9 @@ const KNOWN_FUNCTIONS := {
 	"summon_from_deck": 1,
 	"reduce_next_spell_cost": 2,
 	"gain_ap": 1,
+	"set_face_down": 1,
+	"flip_up": 1,
+	"peek": 1,
 	"custom": 1,
 }
 
@@ -142,12 +148,14 @@ static func get_allowed_triggers_for_card_type(card_type: GameConstants.CardType
 			]
 		GameConstants.CardType.PLOY:
 			return [
-				"on_enter", "on_flip_up", "on_death", "on_damaged",
+				"on_enter", "on_face_up_entry", "on_active_flip", "on_passive_flip",
+				"on_flip_up", "on_death", "on_damaged",
 				"on_attacked", "on_slot_occupied", "on_turn_start", "on_turn_end", "continuous"
 			]
 		_: # HERO
 			return [
-				"on_enter", "on_flip_up", "on_death", "on_attack",
+				"on_enter", "on_face_up_entry", "on_active_flip", "on_passive_flip",
+				"on_flip_up", "on_death", "on_attack",
 				"on_damaged", "on_before_damaged", "on_attacked", "on_retaliate",
 				"on_turn_start", "on_turn_end", "on_status_applied", "on_status_lost",
 				"continuous", "on_kill", "on_ally_excess_damage"

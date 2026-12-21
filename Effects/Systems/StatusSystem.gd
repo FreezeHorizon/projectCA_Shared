@@ -21,6 +21,7 @@ const DEBUFF_STATUSES := [
 	GameConstants.StatusType.SLUMBER,
 	GameConstants.StatusType.SILENCED,
 	GameConstants.StatusType.CRIPPLED,
+	GameConstants.StatusType.SEALED,
 ]
 
 # { card: { StatusType: { "duration": int, "owner": int, "magnitude": int } } }
@@ -249,6 +250,8 @@ static func is_debuff(status: GameConstants.StatusType) -> bool:
 func can_unit_move(unit: BaseCard) -> bool:
 	if not is_instance_valid(unit):
 		return false
+	if has_status(unit, GameConstants.StatusType.CANNOT_MOVE) and not has_status(unit, GameConstants.StatusType.SILENCED):
+		return false
 	if has_status(unit, GameConstants.StatusType.GROUNDED):
 		return false
 	if has_status(unit, GameConstants.StatusType.PARALYZED):
@@ -256,6 +259,14 @@ func can_unit_move(unit: BaseCard) -> bool:
 	if has_status(unit, GameConstants.StatusType.SLUMBER):
 		return false
 	return unit.can_perform_action(BaseCard.ActionType.MOVE)
+
+
+func can_unit_flip(unit: BaseCard) -> bool:
+	if not is_instance_valid(unit) or not unit.is_face_down:
+		return false
+	if has_status(unit, GameConstants.StatusType.SEALED):
+		return false
+	return unit.can_perform_action(BaseCard.ActionType.FLIP)
 
 
 func can_unit_attack(unit: BaseCard) -> bool:

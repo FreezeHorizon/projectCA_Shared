@@ -88,7 +88,10 @@ enum EffectTrigger {
 	CONTINUOUS = 13,
 	PLAYER_ACTIVATION = 14,   # Emperor skill button / manual unit activation
 	ON_BEFORE_DAMAGED = 15,   # Pre-damage interceptor (e.g. Shiva low-ATK immunity)
-	ON_RETALIATE = 16         # Fires on defender when it deals retaliation damage
+	ON_RETALIATE = 16,        # Fires on defender when it deals retaliation damage
+	ON_FACE_UP_ENTRY = 17,    # Fires ONLY when entering board face-up (not flipped later)
+	ON_ACTIVE_FLIP = 18,      # Ambush / Switch: active player flip only (PLAYER_CHOICE)
+	ON_PASSIVE_FLIP = 19      # Trap: flipped passively by combat or effect
 }
 
 enum EffectDuration {
@@ -117,7 +120,9 @@ enum StatusType {
 	CANNOT_ATTACK = 15,       # Cannot actively initiate attacks (can still retaliate)
 	CURSE_IMMUNE = 16,        # Immune to the 4 LP Curses (Blindness/Grounded/Paralyzed/Slumber)
 	CHARGE = 17,              # When played face-up or actively flipped face-up, can immediately act
-	CRIPPLED = 18             # Deals 0 damage from attacks, retaliation, and card effects
+	CRIPPLED = 18,            # Deals 0 damage from attacks, retaliation, and card effects
+	SEALED = 19,              # Cannot be actively flipped face-up by its owner
+	CANNOT_MOVE = 20          # Cannot move (cancelled by Silence)
 }
 
 enum TargetTeam {

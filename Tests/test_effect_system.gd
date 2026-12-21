@@ -106,6 +106,7 @@ func run_all() -> void:
 	run_test("spatial_range_direction_and_anchor_queries", test_spatial_range_direction_and_anchor_queries)
 	run_test("curse_vs_debuff_and_specific_status_matching", test_curse_vs_debuff_and_specific_status_matching)
 	run_test("untargetable_emperor_only_attacks_per_turn_and_gain_ap", test_untargetable_emperor_only_attacks_per_turn_and_gain_ap)
+	run_test("milestone_a_flips_ploys_deathrattle_seal_and_multi_attack", test_milestone_a_flips_ploys_deathrattle_seal_and_multi_attack)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1135,3 +1136,118 @@ func test_untargetable_emperor_only_attacks_per_turn_and_gain_ap() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, niva, other_enemy])
+
+
+func test_milestone_a_flips_ploys_deathrattle_seal_and_multi_attack() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var compiler := CardScriptCompiler.new()
+
+	var p1_emperor := MockCard.new("EmpP1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpP2", false, 0, 20, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(p2_emperor, 3, 3)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	# 1. ON_FACE_UP_ENTRY vs ON_ACTIVE_FLIP (Ambush) vs ON_PASSIVE_FLIP (Trap) vs silent flip
+	var split_data := CardData.new()
+	split_data.id = "SplitTester"
+	split_data.card_type = GameConstants.CardType.HERO
+	var split_src := """
+on_face_up_entry(self):
+    damage(enemy_emperor, 1)
+on_active_flip(self):
+    damage(enemy_emperor, 2)
+on_passive_flip(self):
+    damage(enemy_emperor, 4)
+"""
+	assert_true(compiler.compile_into_card(split_src, split_data).success, "Split flip triggers must compile")
+	var split_unit := MockCard.new("SplitTester", true, 2, 4)
+	split_unit.initialize_from_card_data(split_data)
+	test_board.place(split_unit, 1, 0)
+	effect_manager.resolve_card_entry_or_flip(split_unit, true, GameConstants.TriggerSource.PLAYER_CHOICE)
+	assert_true(p2_emperor.current_health == 19, "Face-up entry should deal 1 dmg (20 -> 19)")
+
+	effect_manager.set_face_down(split_unit)
+	assert_true(split_unit.is_face_down, "set_face_down must mark unit face-down")
+	effect_manager.resolve_card_entry_or_flip(split_unit, false, GameConstants.TriggerSource.PLAYER_CHOICE)
+	assert_true(p2_emperor.current_health == 17, "Active flip should deal 2 dmg (19 -> 17)")
+
+	effect_manager.set_face_down(split_unit)
+	effect_manager.resolve_card_entry_or_flip(split_unit, false, GameConstants.TriggerSource.COMBAT_REVEAL)
+	assert_true(p2_emperor.current_health == 13, "Passive flip should deal 4 dmg (17 -> 13)")
+
+	effect_manager.set_face_down(split_unit)
+	effect_manager.resolve_card_entry_or_flip(split_unit, false, GameConstants.TriggerSource.EFFECT_ENEMY, null, true)
+	assert_true(p2_emperor.current_health == 13 and not split_unit.is_face_down, "Silent flip must reveal without firing triggers")
+
+	# 2. TRAP auto-remove after passive flip + 3-turn PLOY_UNIT expiry
+	var trap_data := CardData.new()
+	trap_data.id = "TrapPloy"
+	trap_data.card_type = GameConstants.CardType.PLOY
+	trap_data.ploy_subtype = GameConstants.PloySubtype.TRAP
+	assert_true(compiler.compile_into_card("on_passive_flip(self):\n    damage(enemy_emperor, 2)\n", trap_data, true).success, "Trap Ploy script must compile")
+	var trap_unit := MockCard.new("TrapPloy", true, 0, 1, GameConstants.CardType.PLOY)
+	trap_unit.initialize_from_card_data(trap_data)
+	test_board.place(trap_unit, 2, 0)
+	trap_unit.is_face_down = true
+	effect_manager.resolve_card_entry_or_flip(trap_unit, false, GameConstants.TriggerSource.COMBAT_REVEAL)
+	assert_true(p2_emperor.current_health == 11 and trap_unit.card_is_in_slot == null, "Trap Ploy must trigger and auto-remove after passive flip")
+
+	var timed_ploy_data := CardData.new()
+	timed_ploy_data.id = "TimedPloy"
+	timed_ploy_data.card_type = GameConstants.CardType.PLOY
+	timed_ploy_data.ploy_subtype = GameConstants.PloySubtype.PLOY_UNIT
+	timed_ploy_data.health = 2
+	var timed_ploy := MockCard.new("TimedPloy", true, 0, 2, GameConstants.CardType.PLOY)
+	timed_ploy.initialize_from_card_data(timed_ploy_data)
+	test_board.place(timed_ploy, 2, 1)
+	effect_manager.resolve_card_entry_or_flip(timed_ploy, true, GameConstants.TriggerSource.PLAYER_CHOICE)
+	effect_manager.on_turn_end(1)
+	effect_manager.on_turn_end(1)
+	assert_true(timed_ploy.current_health == 2, "Timed Ploy must still be alive after 2 owner turns")
+	effect_manager.on_turn_end(1)
+	assert_true(timed_ploy.current_health == 0 and timed_ploy.card_is_in_slot == null, "Timed Ploy must auto-expire after 3 owner turns")
+
+	# 3. Face-down Deathrattle fires on lethal
+	var fd_dr_data := CardData.new()
+	fd_dr_data.id = "FaceDownDR"
+	assert_true(compiler.compile_into_card("on_death(self):\n    damage(enemy_emperor, 3)\n", fd_dr_data).success, "Deathrattle script must compile")
+	var fd_dr := MockCard.new("FaceDownDR", true, 1, 1)
+	fd_dr.initialize_from_card_data(fd_dr_data)
+	test_board.place(fd_dr, 1, 1)
+	fd_dr.is_face_down = true
+	effect_manager.handle_unit_lethal(fd_dr, effect_manager.build_context(fd_dr, GameConstants.EffectTrigger.ON_DEATH))
+	assert_true(p2_emperor.current_health == 8, "Face-down Deathrattle must fire (11 -> 8)")
+
+	# 4. SEALED blocks flip, CANNOT_MOVE blocks move (until SILENCED), peek reveals to viewer only
+	effect_manager.set_face_down(split_unit)
+	effect_manager.status_system.apply_status(split_unit, GameConstants.StatusType.SEALED)
+	assert_true(not effect_manager.status_system.can_unit_flip(split_unit), "SEALED must block active flip")
+	effect_manager.peek_unit(split_unit, 2)
+	assert_true(split_unit.revealed_to_players.has(2) and not split_unit.revealed_to_players.has(1), "peek_unit must reveal only to the peeking player")
+
+	effect_manager.status_system.apply_status(split_unit, GameConstants.StatusType.CANNOT_MOVE)
+	assert_true(not effect_manager.status_system.can_unit_move(split_unit), "CANNOT_MOVE must block movement")
+	effect_manager.status_system.apply_status(split_unit, GameConstants.StatusType.SILENCED)
+	assert_true(effect_manager.status_system.can_unit_move(split_unit), "SILENCED must cancel CANNOT_MOVE")
+
+	# 5. Multi-attack (attacks_per_turn = 2)
+	var multi_data := CardData.new()
+	multi_data.id = "ShutenDouble"
+	multi_data.attacks_per_turn = 2
+	var multi_unit := MockCard.new("ShutenDouble", true, 3, 4)
+	multi_unit.initialize_from_card_data(multi_data)
+	test_board.place(multi_unit, 1, 2)
+	multi_unit.reset_action()
+	assert_true(multi_unit.attacks_remaining == 2, "reset_action must restore attacks_remaining to 2")
+	multi_unit.use_action(BaseCard.ActionType.ATTACK, GameConstants.TriggerSource.PLAYER_CHOICE)
+	assert_true(multi_unit.attacks_remaining == 1 and multi_unit.has_attack_action_available, "First attack must leave 1 attack available")
+	multi_unit.use_action(BaseCard.ActionType.ATTACK, GameConstants.TriggerSource.PLAYER_CHOICE)
+	assert_true(multi_unit.attacks_remaining == 0 and not multi_unit.has_attack_action_available, "Second attack must exhaust attack action")
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, split_unit, trap_unit, timed_ploy, fd_dr, multi_unit])

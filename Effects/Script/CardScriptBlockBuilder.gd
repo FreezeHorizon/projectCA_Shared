@@ -6,6 +6,9 @@ extends RefCounted
 
 const TRIGGERS: Array[String] = [
 	"on_enter",
+	"on_face_up_entry",
+	"on_active_flip",
+	"on_passive_flip",
 	"on_flip_up",
 	"on_death",
 	"on_attack",
@@ -93,6 +96,9 @@ const ACTION_TYPES: Array[String] = [
 	"gain_ap",
 	"add_to_hand",
 	"add_to_deck",
+	"set_face_down",
+	"flip_up",
+	"peek",
 ]
 
 const SWITCH_SUBJECTS: Array[Dictionary] = [
@@ -545,6 +551,12 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			return "add_to_hand(\"%s\", count=%d)" % [text_val, maxi(1, amount)]
 		"add_to_deck":
 			return "add_to_deck(\"%s\", count=%d)" % [text_val, maxi(1, amount)]
+		"set_face_down":
+			return "set_face_down(%s)" % effective_target
+		"flip_up":
+			return "flip_up(%s)" % effective_target
+		"peek":
+			return "peek(%s)" % effective_target
 		_:
 			return "damage(%s, %d)" % [effective_target, amount]
 
@@ -625,6 +637,9 @@ static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
 static func trigger_enum_to_name(trigger: GameConstants.EffectTrigger) -> String:
 	match trigger:
 		GameConstants.EffectTrigger.ON_ENTER: return "on_enter"
+		GameConstants.EffectTrigger.ON_FACE_UP_ENTRY: return "on_face_up_entry"
+		GameConstants.EffectTrigger.ON_ACTIVE_FLIP: return "on_active_flip"
+		GameConstants.EffectTrigger.ON_PASSIVE_FLIP: return "on_passive_flip"
 		GameConstants.EffectTrigger.ON_FLIP_UP: return "on_flip_up"
 		GameConstants.EffectTrigger.ON_DEATH: return "on_death"
 		GameConstants.EffectTrigger.ON_ATTACK: return "on_attack"

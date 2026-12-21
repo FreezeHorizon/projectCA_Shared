@@ -85,6 +85,8 @@ func to_legacy_dict() -> Dictionary:
 		"moveRange": move_range,
 		"attackRange": attack_range,
 		"canRetaliate": can_retaliate,
+		"attacksPerTurn": attacks_per_turn,
+		"emperorOnly": emperor_only,
 	}
 
 

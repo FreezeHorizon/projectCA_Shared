@@ -20,6 +20,7 @@ var death_animation_defer_handler: Callable = Callable()
 var script_hook_log: Array = []
 var _delayed_turn_effects: Array = []
 var _temporary_stat_buffs: Array = []
+var _timed_ploys: Array = []
 
 
 func _init() -> void:
@@ -83,6 +84,109 @@ func on_flip_down(unit: BaseCard) -> void:
 	remove_equipped_artifact(unit)
 	status_system.clear_temporary_on_flip_down(unit)
 	unit.reset_dynamic_stats_to_base()
+	unit.revealed_to_players.clear()
+
+
+func set_face_down(unit: BaseCard) -> void:
+	if not is_instance_valid(unit):
+		return
+	on_flip_down(unit)
+	unit.is_face_down = true
+
+
+func peek_unit(unit: BaseCard, viewer_player_id: int) -> void:
+	if not is_instance_valid(unit) or not unit.is_face_down:
+		return
+	if not unit.revealed_to_players.has(viewer_player_id):
+		unit.revealed_to_players.append(viewer_player_id)
+
+
+func silent_flip_up(unit: BaseCard) -> void:
+	if not is_instance_valid(unit) or not unit.is_face_down:
+		return
+	unit.revealed_to_players.clear()
+	unit.is_face_down = false
+
+
+func resolve_card_entry_or_flip(
+	unit: BaseCard,
+	is_entering_board: bool,
+	trigger_source: GameConstants.TriggerSource,
+	selected_target: Variant = null,
+	is_silent: bool = false
+) -> void:
+	if not is_instance_valid(unit) or unit.card_data == null:
+		return
+	register_unit(unit)
+	if unit.card_type_enum == GameConstants.CardType.PLOY and unit.card_data.ploy_subtype == GameConstants.PloySubtype.PLOY_UNIT and is_entering_board:
+		register_timed_ploy(unit, unit.get_owner_player_id(), 3)
+
+	if is_entering_board:
+		if unit.is_face_down:
+			return
+		apply_innate_statuses(unit)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FACE_UP_ENTRY, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target)
+		return
+
+	# Flipping from face-down -> face-up
+	unit.revealed_to_players.clear()
+	unit.is_face_down = false
+	if is_silent:
+		return
+
+	var is_active_flip := (trigger_source == GameConstants.TriggerSource.PLAYER_CHOICE)
+	apply_innate_statuses(unit)
+	if is_active_flip:
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ACTIVE_FLIP, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target)
+	else:
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_PASSIVE_FLIP, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target)
+
+	# Auto-remove Switch / Trap Ploys after their flip resolves
+	if unit.card_type_enum == GameConstants.CardType.PLOY:
+		var subtype := unit.card_data.ploy_subtype
+		if (subtype == GameConstants.PloySubtype.SWITCH and is_active_flip) or (subtype == GameConstants.PloySubtype.TRAP and not is_active_flip):
+			unit.current_health = 0
+			handle_unit_lethal(unit, build_context(unit, GameConstants.EffectTrigger.ON_DEATH))
+
+
+func register_timed_ploy(unit: BaseCard, owner_player_id: int, turns_remaining: int = 3) -> void:
+	if not is_instance_valid(unit):
+		return
+	for entry in _timed_ploys:
+		if entry["unit"] == unit:
+			entry["turns_remaining"] = maxi(1, turns_remaining)
+			return
+	_timed_ploys.append({
+		"unit": unit,
+		"owner_player_id": owner_player_id,
+		"turns_remaining": maxi(1, turns_remaining),
+	})
+
+
+func tick_timed_ploys(ending_player_id: int) -> void:
+	var remaining: Array = []
+	var expired: Array[BaseCard] = []
+	for entry in _timed_ploys:
+		var ploy_unit: BaseCard = entry["unit"]
+		if not is_instance_valid(ploy_unit):
+			continue
+		if int(entry["owner_player_id"]) == ending_player_id:
+			entry["turns_remaining"] = int(entry["turns_remaining"]) - 1
+			if int(entry["turns_remaining"]) <= 0:
+				expired.append(ploy_unit)
+			else:
+				remaining.append(entry)
+		else:
+			remaining.append(entry)
+	_timed_ploys = remaining
+	for expired_ploy in expired:
+		if is_instance_valid(expired_ploy):
+			expired_ploy.current_health = 0
+			handle_unit_lethal(expired_ploy, build_context(expired_ploy, GameConstants.EffectTrigger.ON_DEATH))
 
 
 func needs_target_selection(card_data: CardData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> bool:
@@ -325,7 +429,8 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 	if not is_instance_valid(dead_unit):
 		return
 	var death_slot: Variant = dead_unit.card_is_in_slot
-	var has_deathrattle := dead_unit.card_data != null and not dead_unit.is_face_down and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+	# BasicRule: Deathrattle fires whether the unit dies face-up OR face-down.
+	var has_deathrattle := dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
 	if has_deathrattle:
 		var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
 		if death_animation_defer_handler.is_valid():
@@ -340,6 +445,7 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 			death_animation_defer_handler.call(dead_unit, fire_deathrattle)
 		else:
 			enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+			drain_queue()
 	if is_instance_valid(dead_unit.card_is_in_slot):
 		dead_unit.card_is_in_slot.is_occupied = false
 		dead_unit.card_is_in_slot.card_in_slot = null
@@ -374,6 +480,7 @@ func on_turn_end(player_id: int) -> void:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_END_TURN)
 	process_delayed_turn_effects("turn_end", player_id)
 	expire_temporary_stat_buffs("turn_end", player_id)
+	tick_timed_ploys(player_id)
 	damage_system.tick_turn_end(player_id)
 	status_system.tick_turn_end(player_id)
 
@@ -483,7 +590,7 @@ func enqueue_card_data_effects(unit: BaseCard, data: CardData, trigger: GameCons
 	for card_effect in data.effects:
 		if card_effect == null or card_effect.trigger != trigger:
 			continue
-		if card_effect.requires_face_up and unit.is_face_down:
+		if card_effect.requires_face_up and unit.is_face_down and trigger != GameConstants.EffectTrigger.ON_DEATH:
 			continue
 		_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
 
@@ -492,7 +599,7 @@ func enqueue_artifact_effects(unit: BaseCard, artifact_instance: ArtifactData, t
 	for card_effect in artifact_instance.effects:
 		if card_effect == null or card_effect.trigger != trigger:
 			continue
-		if card_effect.requires_face_up and unit.is_face_down:
+		if card_effect.requires_face_up and unit.is_face_down and trigger != GameConstants.EffectTrigger.ON_DEATH:
 			continue
 		_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
 

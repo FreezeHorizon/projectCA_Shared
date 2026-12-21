@@ -46,6 +46,9 @@ var has_move_action_available: bool = true
 var has_attack_action_available: bool = true
 var has_flip_action_available: bool = true
 var has_flipped_up_this_turn: bool = false
+var base_attacks_per_turn: int = 1
+var attacks_remaining: int = 1
+var revealed_to_players: Array[int] = []
 var pending_hp_target: int = -1
 
 # 'performed_action_type' might become less central, or track the *last* major board action.
@@ -107,6 +110,8 @@ func initialize_card_from_database(database_key: String, card_data_dict: Diction
 	base_move_range = card_data_dict.get("moveRange", 1)
 	base_attack_range = card_data_dict.get("attackRange", 1)
 	can_retaliate = card_data_dict.get("canRetaliate", true) # Get from data if specified, else default
+	base_attacks_per_turn = maxi(1, int(card_data_dict.get("attacksPerTurn", 1)))
+	attacks_remaining = base_attacks_per_turn
 	card_type_enum = card_data_dict.get("type", GameConstants.CardType.HERO) # MODIFIED with default
 	faction_enum = card_data_dict.get("faction", GameConstants.Faction.NEUTRAL) # MODIFIED with default
 	atlas_path_info = card_data_dict.get("atlasPath", "") 
@@ -227,10 +232,12 @@ func use_action(action: ActionType, trigger_source: GameConstants.TriggerSource)
 			has_flip_action_available = false
 
 		ActionType.ATTACK:
-			# Attacking is the ultimate commitment and consumes all remaining action potential.
-			has_attack_action_available = false
-			has_move_action_available = false
-			has_flip_action_available = false
+			# Multi-attack support: decrement remaining attacks; only exhaust all actions when 0 remain.
+			attacks_remaining = maxi(0, attacks_remaining - 1)
+			if attacks_remaining <= 0:
+				has_attack_action_available = false
+				has_move_action_available = false
+				has_flip_action_available = false
 
 	# After any action, apply the visual cue if all actions are now used up.
 	if not OS.has_feature("server"):
@@ -254,7 +261,10 @@ func flip_card(face_up: bool, trigger_source: GameConstants.TriggerSource):
 			
 			# RULE: If a card is flipped up for the first time this turn, 
 			# it gains/resets its Attack Action.
-			has_attack_action_available = true 
+			has_attack_action_available = true
+			if attacks_remaining <= 0:
+				attacks_remaining = maxi(1, base_attacks_per_turn)
+			revealed_to_players.clear()
 			
 			# Note: We do NOT reset 'has_move_action_available' because 
 			# you said "a card can only realistically move once per turn".
@@ -285,6 +295,7 @@ func reset_action() -> void:
 	has_attack_action_available = true
 	has_flip_action_available = true
 	has_flipped_up_this_turn = false
+	attacks_remaining = maxi(1, base_attacks_per_turn)
 	print(name, " actions reset. Move:", has_move_action_available, "Attack:", has_attack_action_available, "Flip:", has_flip_action_available)
 
 	if card_is_in_slot and state_machine and is_instance_valid(state_machine):
@@ -308,6 +319,8 @@ func can_perform_action(action_to_check: ActionType) -> bool:
 			if is_face_down:
 				return false
 			return has_attack_action_available and card_is_in_slot != null
+		ActionType.FLIP:
+			return is_face_down and has_flip_action_available and card_is_in_slot != null
 		ActionType.SPELL_CAST:
 			# Add specific spell logic here when spells are implemented
 			return true # Placeholder
