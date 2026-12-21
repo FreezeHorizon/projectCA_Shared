@@ -156,8 +156,10 @@ func start_drag(card: Node2D) -> void:
 		selection.deselect_all_cards()
 		print("CardManager: Starting drag for ", card.name)
 
-		# Visual Hand Logic
-		if player_hand_reference and player_hand_reference.has_method("remove_card_from_hand"):
+		# Visual Hand Logic (leave grayed shadow in place so hand stays still while dragging)
+		if player_hand_reference and player_hand_reference.has_method("begin_card_drag"):
+			player_hand_reference.begin_card_drag(card)
+		elif player_hand_reference and player_hand_reference.has_method("remove_card_from_hand"):
 			player_hand_reference.remove_card_from_hand(card)
 		else:
 			print("  ERROR: player_hand_reference missing or invalid")
