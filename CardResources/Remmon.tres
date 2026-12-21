@@ -9,6 +9,24 @@
 [sub_resource type="Resource" id="Resource_qv5u6"]
 script = ExtResource("3_34w8x")
 statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "target"
+}, {
 "cond": {
 "args": [{
 "kind": "ident",
@@ -33,28 +51,9 @@ statements = [{
 "kind": "if",
 "then": [{
 "expr": {
-"kind": "literal",
-"value": 0
-},
-"kind": "assign",
-"name": "removed"
-}, {
-"body": [{
-"cond": {
-"kind": "member",
-"object": {
-"kind": "ident",
-"name": "ally"
-},
-"property": "has_curse"
-},
-"else": [],
-"kind": "if",
-"then": [{
-"expr": {
 "args": [{
 "kind": "ident",
-"name": "ally"
+"name": "target"
 }],
 "kind": "call",
 "kwargs": {},
@@ -63,41 +62,7 @@ statements = [{
 "kind": "call"
 }, {
 "expr": {
-"kind": "binary",
-"left": {
-"kind": "ident",
-"name": "removed"
-},
-"op": "+",
-"right": {
-"kind": "literal",
-"value": 1
-}
-},
-"kind": "assign",
-"name": "removed"
-}]
-}],
-"iter": {
 "args": [{
-"kind": "ident",
-"name": "ALLY"
-}, {
-"kind": "ident",
-"name": "UNIT"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "all"
-},
-"kind": "for",
-"var": "ally"
-}, {
-"body": [{
-"expr": {
 "args": [{
 "kind": "ident",
 "name": "ENEMY"
@@ -111,14 +76,6 @@ statements = [{
 "kind": "call",
 "kwargs": {},
 "name": "random_one"
-},
-"kind": "assign",
-"name": "target"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "target"
 }, {
 "kind": "literal",
 "value": 0
@@ -127,29 +84,24 @@ statements = [{
 "value": true
 }],
 "kind": "call",
-"kwargs": {},
+"kwargs": {
+"times": {
+"kind": "ident",
+"name": "removed_count"
+}
+},
 "name": "apply_lp_curse"
 },
 "kind": "call"
-}],
-"count": {
-"kind": "ident",
-"name": "removed"
-},
-"kind": "repeat"
 }]
 }]
 source_script = "on_enter(self):
+    target = all(ALLY, UNIT, FACE_UP)
     if exists(ALLY, UNIT, FACE_UP, id=\"Demon\"):
-        removed = 0
-        for ally in all(ALLY, UNIT, FACE_UP):
-            if ally.has_curse:
-                remove_all_curses(ally)
-                removed = removed + 1
-        repeat(removed):
-            target = random_one(ENEMY, UNIT, FACE_UP)
-            apply_lp_curse(target, 0, true)
+        remove_all_curses(target)
+        apply_lp_curse(random_one(ENEMY, UNIT, FACE_UP), 0, true, times=removed_count)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_5bw7w"]
 script = ExtResource("1_qv5u6")
@@ -170,14 +122,9 @@ atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(629, 1484, 207, 252)
 description = "Battlecry: If there's an allied {face_up} Face Up Demon on the board, remove all allied units' Status Effects. For each Status Effect removed, give a random enemy {face_up} unit a Status Effect."
 card_script = "on_enter(self):
+    target = all(ALLY, UNIT, FACE_UP)
     if exists(ALLY, UNIT, FACE_UP, id=\"Demon\"):
-        removed = 0
-        for ally in all(ALLY, UNIT, FACE_UP):
-            if ally.has_curse:
-                remove_all_curses(ally)
-                removed = removed + 1
-        repeat(removed):
-            target = random_one(ENEMY, UNIT, FACE_UP)
-            apply_lp_curse(target, 0, true)
+        remove_all_curses(target)
+        apply_lp_curse(random_one(ENEMY, UNIT, FACE_UP), 0, true, times=removed_count)
 "
 effects = Array[ExtResource("1_qv5u6")]([SubResource("Resource_5bw7w")])

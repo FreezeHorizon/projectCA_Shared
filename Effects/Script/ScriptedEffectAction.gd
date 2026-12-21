@@ -15,13 +15,21 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		"trigger_unit": effect_context.trigger_unit,
 		"attacker": effect_context.attacker,
 		"damage_amount": effect_context.damage_amount,
+		"damage_taken": effect_context.damage_amount,
 		"total_damage_dealt": 0,
-		"excess_damage": 0,
+		"removed_count": 0,
+		"excess_damage": effect_context.excess_damage,
+		"last_removed_curse_card": "Curse",
 	}
 	# Bind explicit `as (unit, status)` / `as (attacker, dmg)` declarations into scope.
 	if not event_bindings.is_empty():
+		var is_self_event := watch_filters.is_empty() or (watch_filters.size() == 1 and watch_filters[0] in ["self", "ally_turn", "enemy_turn"])
 		var primary_unit: Variant = effect_context.trigger_unit if is_instance_valid(effect_context.trigger_unit) else effect_context.attacker
-		if effect_context.trigger == GameConstants.EffectTrigger.ON_DAMAGED or effect_context.trigger == GameConstants.EffectTrigger.ON_BEFORE_DAMAGED:
+		if is_self_event and effect_context.trigger in [
+			GameConstants.EffectTrigger.ON_DAMAGED,
+			GameConstants.EffectTrigger.ON_BEFORE_DAMAGED,
+			GameConstants.EffectTrigger.ON_ATTACKED,
+		]:
 			primary_unit = effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
 		if event_bindings.size() >= 1:
 			scope[event_bindings[0]] = primary_unit
@@ -131,7 +139,7 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				return effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
 			if ident_name == "trigger_source" or ident_name == "trigger_unit":
 				return effect_context.trigger_unit
-			if ident_name == "damage_taken":
+			if ident_name == "damage_taken" or ident_name == "incoming_damage":
 				return effect_context.damage_amount
 			if ident_name == "is_retaliation":
 				return effect_context.is_retaliation
@@ -139,6 +147,55 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				if effect_context.status_applied == GameConstants.StatusType.NONE:
 					return "NONE"
 				return str(GameConstants.StatusType.find_key(effect_context.status_applied))
+			if ident_name == "is_ally_turn":
+				return effect_context.effect_manager == null or int(effect_context.effect_manager.active_turn_player_id) == effect_context.owner_player_id
+			if ident_name == "is_enemy_turn":
+				return effect_context.effect_manager != null and int(effect_context.effect_manager.active_turn_player_id) != effect_context.owner_player_id
+			if ident_name == "current_ap":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return int(effect_context.effect_manager.zone_manager.player_ap.get(effect_context.owner_player_id, 0))
+				return 0
+			if ident_name == "max_ap":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return int(effect_context.effect_manager.zone_manager.player_max_ap.get(effect_context.owner_player_id, 0))
+				return 0
+			if ident_name == "ally_hand_count":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.hands.get(effect_context.owner_player_id, []) as Array).size()
+				return 0
+			if ident_name == "enemy_hand_count":
+				var enemy_hand_owner := 2 if effect_context.owner_player_id == 1 else 1
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.hands.get(enemy_hand_owner, []) as Array).size()
+				return 0
+			if ident_name == "ally_deck_count":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.decks.get(effect_context.owner_player_id, []) as Array).size()
+				return 0
+			if ident_name == "enemy_deck_count":
+				var enemy_deck_owner := 2 if effect_context.owner_player_id == 1 else 1
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.decks.get(enemy_deck_owner, []) as Array).size()
+				return 0
+			if ident_name == "ally_graveyard_count":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.graveyards.get(effect_context.owner_player_id, []) as Array).size()
+				return 0
+			if ident_name == "enemy_graveyard_count":
+				var enemy_grave_owner := 2 if effect_context.owner_player_id == 1 else 1
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.graveyards.get(enemy_grave_owner, []) as Array).size()
+				return 0
+			if ident_name == "ally_banish_count":
+				if effect_context.effect_manager != null and effect_context.effect_manager.zone_manager != null:
+					return (effect_context.effect_manager.zone_manager.banished.get(effect_context.owner_player_id, []) as Array).size()
+				return 0
+			if ident_name == "empty_slots_count":
+				var empty_count := 0
+				for board_slot in effect_context.get_all_board_slots():
+					if board_slot != null and not board_slot.is_occupied:
+						empty_count += 1
+				return empty_count
 			return ident_name
 		"member":
 			var obj: Variant = eval_expr(node.get("object"), effect_context, scope)
@@ -198,7 +255,10 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 			"max_hp": return card.base_health
 			"missing_hp": return maxi(0, card.base_health - card.current_health)
 			"atk", "attack": return card.current_attack
+			"base_atk", "base_attack": return card.base_attack
 			"ap_cost", "cost": return card.current_cost
+			"move_range": return card.current_move_range
+			"attack_range": return card.current_attack_range
 			"is_injured": return card.current_health < card.base_health
 			"is_alive": return card.current_health > 0
 			"is_face_down": return card.is_face_down
@@ -332,7 +392,7 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"damage":
 			return exec_damage(raw_args, effect_context, scope)
 		"split_damage":
-			return exec_split_damage(raw_args, effect_context, scope)
+			return exec_split_damage(raw_args, kwargs, effect_context, scope)
 		"heal":
 			return exec_heal(raw_args, effect_context, scope)
 		"buff":
@@ -469,6 +529,7 @@ func query_board(
 			selector.include_diagonals = true
 
 	var exclude_emperor := false
+	var exclude_selected := false
 	for arg in raw_args:
 		if arg is Dictionary and arg.get("kind") == "call" and arg.get("name") == "exclude":
 			for ex_arg in arg.get("args", []):
@@ -477,6 +538,8 @@ func query_board(
 					selector.exclude_self = true
 				elif ex_name == "EMPEROR":
 					exclude_emperor = true
+				elif ex_name == "selected":
+					exclude_selected = true
 		elif arg is Dictionary and arg.get("kind") == "ident":
 			var tag: String = str(arg.get("name", ""))
 			match tag:
@@ -510,9 +573,12 @@ func query_board(
 			return []
 
 	var candidates: Array = selector.get_candidates(effect_context)
+	var excluded_selected_unit: Variant = scope.get("selected", null)
 	var filtered: Array = []
 	for unit in candidates:
 		if exclude_emperor and unit.card_type_enum == GameConstants.CardType.EMPEROR:
+			continue
+		if exclude_selected and is_instance_valid(excluded_selected_unit) and unit == excluded_selected_unit:
 			continue
 		if kwargs.has("where"):
 			var prev_unit: Variant = scope.get("it", null)
@@ -569,18 +635,26 @@ func exec_damage(raw_args: Array, effect_context: EffectContext, scope: Dictiona
 	return dealt_total
 
 
-func exec_split_damage(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> Array:
+func exec_split_damage(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> Array:
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var total_hits: int = int(eval_expr(raw_args[1], effect_context, scope))
 	var damaged: Array = []
 	for _i in range(total_hits):
-		var alive: Array = targets.filter(func(u: BaseCard) -> bool: return is_instance_valid(u) and u.current_health > 0)
+		# Filter to living units before picking each random 1-damage bounce.
+		var alive: Array = targets.filter(func(candidate: BaseCard) -> bool: return is_instance_valid(candidate) and candidate.current_health > 0)
 		if alive.is_empty():
 			break
 		var picked: BaseCard = alive[randi() % alive.size()]
-		var evt: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, picked, 1, effect_context)
-		if evt.hp_damage_dealt > 0 and not damaged.has(picked):
+		var damage_event: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, picked, 1, effect_context)
+		if damage_event.hp_damage_dealt > 0 and not damaged.has(picked):
 			damaged.append(picked)
+	if kwargs.has("apply_lp_curse") and to_bool(eval_expr(kwargs["apply_lp_curse"], effect_context, scope)) and not damaged.is_empty():
+		var curse_action := ApplyStatusAction.new()
+		curse_action.use_lp_queue = true
+		curse_action.lp_queue_offset = 0
+		curse_action.advance_lp_queue = true
+		curse_action.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
+		curse_action.execute(effect_context, damaged)
 	return damaged
 
 
@@ -595,6 +669,8 @@ func exec_heal(raw_args: Array, effect_context: EffectContext, scope: Dictionary
 			if is_instance_valid(unit):
 				unit.heal(amount)
 				healed_total += amount
+	if healed_total > 0 and effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager.has_method("refresh_continuous_auras"):
+		effect_context.effect_manager.refresh_continuous_auras()
 	return healed_total
 
 
@@ -604,6 +680,38 @@ func exec_buff(raw_args: Array, kwargs: Dictionary, effect_context: EffectContex
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var atk_delta: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else (int(eval_expr(raw_args[1], effect_context, scope)) if raw_args.size() > 1 else 0)
 	var hp_delta: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else (int(eval_expr(raw_args[2], effect_context, scope)) if raw_args.size() > 2 else 0)
+	if effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager._is_collecting_aura:
+		for aura_target in targets:
+			if is_instance_valid(aura_target):
+				effect_context.effect_manager.record_aura_entry({
+					"kind": "stat",
+					"target": aura_target,
+					"atk": atk_delta,
+					"hp": hp_delta,
+				})
+		return
+	# When an equipped artifact modifies its holder's attack (e.g., Mystical Bell losing 1 ATK on kill),
+	# adjust the artifact's bonus_attack so unequipping restores the holder's exact base attack.
+	if (
+		effect_context != null
+		and effect_context.active_artifact_source != null
+		and not kwargs.has("duration")
+		and hp_delta == 0
+		and atk_delta < 0
+		and targets.size() == 1
+		and targets[0] == effect_context.source_card
+		and is_instance_valid(effect_context.source_card)
+		and effect_context.source_card.equipped_artifact == effect_context.active_artifact_source
+	):
+		var holder := effect_context.source_card
+		var equipped := holder.equipped_artifact
+		var old_bonus := equipped.bonus_attack
+		var new_bonus := maxi(0, old_bonus + atk_delta)
+		var actual_delta := new_bonus - old_bonus
+		equipped.bonus_attack = new_bonus
+		holder.current_attack = maxi(0, holder.current_attack + actual_delta)
+		holder._update_attack_visual()
+		return
 	var mod := ModifyStatsAction.new()
 	var atk_fv := FixedValue.new()
 	atk_fv.amount = atk_delta
@@ -654,6 +762,23 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 	var magnitude_val: int = 100 if status_val == GameConstants.StatusType.DAMAGE_IMMUNITY else 1
 	if kwargs.has("chance"):
 		magnitude_val = clampi(int(eval_expr(kwargs["chance"], effect_context, scope)), 0, 100)
+	if effect_context.effect_manager != null and effect_context.effect_manager._is_collecting_aura:
+		for aura_target in targets:
+			if not is_instance_valid(aura_target):
+				continue
+			if status_val == GameConstants.StatusType.DAMAGE_IMMUNITY and magnitude_val < 100:
+				effect_context.effect_manager.record_aura_entry({
+					"kind": "dodge",
+					"target": aura_target,
+					"chance": magnitude_val,
+				})
+			else:
+				effect_context.effect_manager.record_aura_entry({
+					"kind": "status",
+					"target": aura_target,
+					"status": status_val,
+				})
+		return
 	for unit in targets:
 		effect_context.status_system.apply_status(unit, status_val, duration_val, magnitude_val, effect_context)
 
@@ -661,19 +786,24 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 func exec_apply_lp_curse(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
 	if effect_context.status_system == null or raw_args.size() < 3:
 		return
-	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
-	var act := ApplyStatusAction.new()
-	act.use_lp_queue = true
-	act.lp_queue_offset = int(eval_expr(raw_args[1], effect_context, scope))
-	act.advance_lp_queue = to_bool(eval_expr(raw_args[2], effect_context, scope))
-	act.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
+	var repeat_count := 1
+	if kwargs.has("times"):
+		repeat_count = maxi(0, mini(int(eval_expr(kwargs["times"], effect_context, scope)), 32))
+	var curse_action := ApplyStatusAction.new()
+	curse_action.use_lp_queue = true
+	curse_action.lp_queue_offset = int(eval_expr(raw_args[1], effect_context, scope))
+	curse_action.advance_lp_queue = to_bool(eval_expr(raw_args[2], effect_context, scope))
+	curse_action.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
 	if kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "UNTIL_NEXT_TURN"))
 		if GameConstants.EffectDuration.has(dur_name):
-			act.duration_mode = GameConstants.EffectDuration[dur_name]
-			if act.duration_mode == GameConstants.EffectDuration.PERMANENT:
-				act.force_permanent = true
-	act.execute(effect_context, targets)
+			curse_action.duration_mode = GameConstants.EffectDuration[dur_name]
+			if curse_action.duration_mode == GameConstants.EffectDuration.PERMANENT:
+				curse_action.force_permanent = true
+	for _iteration in range(repeat_count):
+		var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+		if not targets.is_empty():
+			curse_action.execute(effect_context, targets)
 
 
 func exec_advance_curse_queue(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
@@ -708,7 +838,11 @@ func exec_remove_all_statuses(raw_args: Array, effect_context: EffectContext, sc
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var removed := 0
 	for unit in targets:
+		var first_curse: GameConstants.StatusType = effect_context.status_system.get_first_active_curse(unit)
+		if first_curse != GameConstants.StatusType.NONE:
+			scope["last_removed_curse_card"] = StatusSystem.get_curse_card_id_for_status(first_curse)
 		removed += effect_context.status_system.remove_all_negative_statuses(unit, effect_context)
+	scope["removed_count"] = int(scope.get("removed_count", 0)) + removed
 	return removed
 
 
@@ -718,7 +852,11 @@ func exec_remove_all_curses(raw_args: Array, effect_context: EffectContext, scop
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var removed := 0
 	for unit in targets:
+		var first_curse: GameConstants.StatusType = effect_context.status_system.get_first_active_curse(unit)
+		if first_curse != GameConstants.StatusType.NONE:
+			scope["last_removed_curse_card"] = StatusSystem.get_curse_card_id_for_status(first_curse)
 		removed += effect_context.status_system.remove_all_curses(unit, effect_context)
+	scope["removed_count"] = int(scope.get("removed_count", 0)) + removed
 	return removed
 
 
@@ -842,8 +980,19 @@ func exec_equip_artifact(raw_args: Array, kwargs: Dictionary, effect_context: Ef
 		if thorns_res.success:
 			for eff in thorns_res.effects:
 				art.effects.append(eff)
+	var artifact_innate_statuses: Array = []
+	if template != null:
+		artifact_innate_statuses = template.innate_statuses.duplicate()
+		if artifact_template_needs_effects(art, template):
+			for template_effect in template.effects:
+				if template_effect != null and template_effect.trigger != GameConstants.EffectTrigger.ON_EQUIP:
+					art.effects.append(template_effect.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardEffect)
 	for unit in targets:
-		effect_context.effect_manager.equip_artifact(unit, art)
+		effect_context.effect_manager.equip_artifact(unit, art, artifact_innate_statuses)
+
+
+func artifact_template_needs_effects(artifact_instance: ArtifactData, template_card: CardData) -> bool:
+	return artifact_instance != null and artifact_instance.effects.is_empty() and template_card != null and not template_card.effects.is_empty()
 
 
 func exec_unequip_artifact(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
@@ -910,6 +1059,8 @@ func exec_meta_hook(fn: String, raw_args: Array, kwargs: Dictionary, effect_cont
 	var eval_args: Array = []
 	for a in raw_args:
 		eval_args.append(eval_expr(a, effect_context, scope))
+	if fn == "add_to_hand" and not eval_args.is_empty() and str(eval_args[0]) == "MATCHING_CURSE":
+		eval_args[0] = str(scope.get("last_removed_curse_card", "Curse"))
 	var eval_kwargs: Dictionary = {}
 	for k in kwargs.keys():
 		eval_kwargs[k] = eval_expr(kwargs[k], effect_context, scope)

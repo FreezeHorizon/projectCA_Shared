@@ -9,6 +9,21 @@
 [sub_resource type="Resource" id="Resource_3wu37"]
 script = ExtResource("3_hlqya")
 statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "target"
+}, {
 "cond": {
 "kind": "binary",
 "left": {
@@ -28,16 +43,8 @@ statements = [{
 "else": [{
 "expr": {
 "args": [{
-"args": [{
 "kind": "ident",
-"name": "HERO"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "all"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 1
@@ -52,16 +59,8 @@ statements = [{
 "then": [{
 "expr": {
 "args": [{
-"args": [{
 "kind": "ident",
-"name": "HERO"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "all"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 3
@@ -73,12 +72,12 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "
-on_activate():
+source_script = "on_activate():
+    target = all(HERO, FACE_UP)
     if allied_emperor.hp <= 10:
-        damage(all(HERO, FACE_UP), 3)
+        damage(target, 3)
     else:
-        damage(all(HERO, FACE_UP), 1)
+        damage(target, 1)
 "
 
 [sub_resource type="Resource" id="Resource_m67h0"]
@@ -100,11 +99,11 @@ can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(211, 256, 207, 252)
 description = "Deal 1 damage to all {face_up} heroes. If the allied emperor has 10 or less HP, deal 3 damage instead."
-card_script = "
-on_activate():
+card_script = "on_activate():
+    target = all(HERO, FACE_UP)
     if allied_emperor.hp <= 10:
-        damage(all(HERO, FACE_UP), 3)
+        damage(target, 3)
     else:
-        damage(all(HERO, FACE_UP), 1)
+        damage(target, 1)
 "
 effects = Array[ExtResource("1_3wu37")]([SubResource("Resource_m67h0")])

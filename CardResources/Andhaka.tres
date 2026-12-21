@@ -18,7 +18,11 @@ statements = [{
 "kwargs": {
 "atk": {
 "kind": "ident",
-"name": "incoming_damage"
+"name": "damage_taken"
+},
+"hp": {
+"kind": "literal",
+"value": 0
 }
 },
 "name": "buff"
@@ -26,7 +30,7 @@ statements = [{
 "kind": "call"
 }]
 source_script = "on_damaged(self):
-    buff(self, atk=incoming_damage)
+    buff(self, atk=damage_taken, hp=0)
 "
 watch_filters = Array[String](["self"])
 
@@ -50,6 +54,6 @@ atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1135, 256, 207, 252)
 description = "For every 1 HP Andhaka loses, gain +1 ATK."
 card_script = "on_damaged(self):
-    buff(self, atk=incoming_damage)
+    buff(self, atk=damage_taken, hp=0)
 "
 effects = Array[ExtResource("1_drltb")]([SubResource("Resource_yu20c")])

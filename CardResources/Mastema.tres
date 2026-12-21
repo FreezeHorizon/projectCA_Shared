@@ -21,31 +21,25 @@ statements = [{
 "name": "FACE_UP"
 }],
 "kind": "call",
-"kwargs": {},
-"name": "random_one"
-},
-"kind": "assign",
-"name": "target"
-}, {
-"cond": {
+"kwargs": {
+"where": {
 "kind": "binary",
 "left": {
-"kind": "member",
-"object": {
 "kind": "ident",
-"name": "target"
-},
-"property": "atk"
+"name": "atk"
 },
 "op": "<=",
 "right": {
 "kind": "literal",
 "value": 2
 }
+}
 },
-"else": [],
-"kind": "if",
-"then": [{
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
 "expr": {
 "args": [{
 "kind": "ident",
@@ -57,11 +51,9 @@ statements = [{
 },
 "kind": "call"
 }]
-}]
 source_script = "on_enter(self):
-    target = random_one(ENEMY, HERO, FACE_UP)
-    if target.atk <= 2:
-        destroy(target)
+    target = random_one(ENEMY, HERO, FACE_UP, where=(atk <= 2))
+    destroy(target)
 "
 watch_filters = Array[String](["self"])
 
@@ -83,8 +75,7 @@ atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(420, 1440, 207, 252)
 description = "Battlecry: Destroy a random enemy FaceUp hero with an ATK of 2 or less."
 card_script = "on_enter(self):
-    target = random_one(ENEMY, HERO, FACE_UP)
-    if target.atk <= 2:
-        destroy(target)
+    target = random_one(ENEMY, HERO, FACE_UP, where=(atk <= 2))
+    destroy(target)
 "
 effects = Array[ExtResource("1_w4mp0")]([SubResource("Resource_i6e11")])

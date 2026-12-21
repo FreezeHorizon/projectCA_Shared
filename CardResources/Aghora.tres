@@ -6,10 +6,17 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_euow2"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ncr0s"]
 
-[sub_resource type="Resource" id="Resource_b7n5g"]
+[sub_resource type="Resource" id="Resource_8ovb2"]
 script = ExtResource("3_gqwiq")
 statements = [{
 "expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
 "args": [{
 "kind": "ident",
 "name": "ALLY"
@@ -27,23 +34,23 @@ statements = [{
 "kwargs": {},
 "name": "count"
 },
-"kind": "assign",
-"name": "injured_count"
-}, {
-"expr": {
+"hp": {
 "args": [{
 "kind": "ident",
-"name": "self"
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"kind": "ident",
+"name": "INJURED"
 }],
 "kind": "call",
-"kwargs": {
-"atk": {
-"kind": "ident",
-"name": "injured_count"
-},
-"hp": {
-"kind": "ident",
-"name": "injured_count"
+"kwargs": {},
+"name": "count"
 }
 },
 "name": "buff"
@@ -51,15 +58,14 @@ statements = [{
 "kind": "call"
 }]
 source_script = "on_enter(self):
-    injured_count = count(ALLY, HERO, FACE_UP, INJURED)
-    buff(self, atk=injured_count, hp=injured_count)
+    buff(self, atk=count(ALLY, HERO, FACE_UP, INJURED), hp=count(ALLY, HERO, FACE_UP, INJURED))
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_gl4yr"]
+[sub_resource type="Resource" id="Resource_d7rr0"]
 script = ExtResource("1_8ovb2")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_d7rr0")]([SubResource("Resource_b7n5g")])
+actions = Array[ExtResource("2_d7rr0")]([SubResource("Resource_8ovb2")])
 
 [resource]
 script = ExtResource("5_ncr0s")
@@ -75,7 +81,6 @@ atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1762, 256, 207, 252)
 description = "Battlecry: Gain +1/+1 for each injured allied hero."
 card_script = "on_enter(self):
-    injured_count = count(ALLY, HERO, FACE_UP, INJURED)
-    buff(self, atk=injured_count, hp=injured_count)
+    buff(self, atk=count(ALLY, HERO, FACE_UP, INJURED), hp=count(ALLY, HERO, FACE_UP, INJURED))
 "
-effects = Array[ExtResource("1_8ovb2")]([SubResource("Resource_gl4yr")])
+effects = Array[ExtResource("1_8ovb2")]([SubResource("Resource_d7rr0")])

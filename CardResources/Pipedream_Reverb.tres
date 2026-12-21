@@ -16,18 +16,21 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
 "name": "all"
 },
 "kind": "assign",
-"name": "targets"
+"name": "target"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "targets"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 0
@@ -46,10 +49,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    targets = all(ALLY, HERO)
-    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)
+source_script = "on_activate():
+    target = all(ALLY, HERO, FACE_UP)
+    apply_lp_curse(target, 0, true, duration=UNTIL_END_OF_TURN)
 "
 
 [sub_resource type="Resource" id="Resource_jlngo"]
@@ -64,15 +66,13 @@ id = "Pipedream Reverb"
 display_name = "Pipedream Reverb"
 card_type = 4
 faction = 1
-rarity = 0
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(1256, 510, 207, 252)
 description = "Give all allied {face_up} heroes a Status Effect. Will be removed at the end of your turn. "
-card_script = "
-on_activate():
-    targets = all(ALLY, HERO)
-    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)
+card_script = "on_activate():
+    target = all(ALLY, HERO, FACE_UP)
+    apply_lp_curse(target, 0, true, duration=UNTIL_END_OF_TURN)
 "
 effects = Array[ExtResource("1_lrka0")]([SubResource("Resource_jlngo")])

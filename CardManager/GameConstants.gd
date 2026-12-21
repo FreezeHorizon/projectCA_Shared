@@ -92,9 +92,12 @@ enum EffectTrigger {
 	ON_FACE_UP_ENTRY = 17,    # Fires ONLY when entering board face-up (not flipped later)
 	ON_ACTIVE_FLIP = 18,      # Ambush / Switch: active player flip only (PLAYER_CHOICE)
 	ON_PASSIVE_FLIP = 19,     # Trap: flipped passively by combat or effect
-	ON_DRAWN = 20,            # Fires automatically when drawn from deck
-	ON_RETURN_TO_HAND = 21,   # Fires when bounced back to owner's hand
-	ON_BANISHED = 22          # Fires when removed from game (banished, not destroyed)
+	ON_DRAWN = 20,            # Executes automatically when drawn from deck
+	ON_RETURN_TO_HAND = 21,   # Executes when bounced back to owner's hand
+	ON_BANISHED = 22,         # Executes when removed from game (banished, not destroyed)
+	ON_ATTACKED = 23,         # Executes on defender when directly attacked (before combat damage)
+	ON_KILL = 24,             # Executes on killer when it destroys another unit
+	ON_ALLY_EXCESS_DAMAGE = 25 # Executes on watchers when an allied unit deals combat excess damage
 }
 
 enum EffectDuration {

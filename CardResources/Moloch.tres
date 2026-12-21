@@ -9,6 +9,21 @@
 [sub_resource type="Resource" id="Resource_snnmx"]
 script = ExtResource("3_spixm")
 statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "status"
+},
+"op": "==",
+"right": {
+"kind": "ident",
+"name": "SACRED_SHIELD"
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
 "args": [{
@@ -17,6 +32,9 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
@@ -34,13 +52,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-innate:
+}]
+source_script = "innate:
     keywords = [SACRED_SHIELD]
 
-on_status_lost(self):
-    apply_lp_curse(random_one(ENEMY, UNIT), 0, true)
+on_status_lost(self) as (unit, status):
+    if status == SACRED_SHIELD:
+        apply_lp_curse(random_one(ENEMY, UNIT, FACE_UP), 0, true)
 "
+watch_filters = Array[String](["self"])
+event_bindings = Array[String](["unit", "status"])
 
 [sub_resource type="Resource" id="Resource_f6rvg"]
 script = ExtResource("1_snnmx")
@@ -61,12 +82,12 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(420, 1694, 207, 252)
 description = "{sacred_shield} Sacred Shield; When Moloch loses {sacred_shield} Sacred Shield, give a random enemy {face_up} unit a Status Effect."
-card_script = "
-innate:
+card_script = "innate:
     keywords = [SACRED_SHIELD]
 
-on_status_lost(self):
-    apply_lp_curse(random_one(ENEMY, UNIT), 0, true)
+on_status_lost(self) as (unit, status):
+    if status == SACRED_SHIELD:
+        apply_lp_curse(random_one(ENEMY, UNIT, FACE_UP), 0, true)
 "
 innate_statuses = Array[int]([6])
 effects = Array[ExtResource("1_snnmx")]([SubResource("Resource_f6rvg")])

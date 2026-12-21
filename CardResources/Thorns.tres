@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="5_oynkr"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_7jvv3"]
 
-[sub_resource type="Resource" id="Resource_m0k2b"]
+[sub_resource type="Resource" id="Resource_llr4n"]
 script = ExtResource("3_aykku")
 statements = [{
 "expr": {
@@ -27,17 +27,48 @@ statements = [{
 source_script = "on_damaged(self):
     damage(attacker, damage_taken)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_ap4yf"]
+[sub_resource type="Resource" id="Resource_twck2"]
 script = ExtResource("1_llr4n")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_twck2")]([SubResource("Resource_m0k2b")])
+actions = Array[ExtResource("2_twck2")]([SubResource("Resource_llr4n")])
 
 [sub_resource type="Resource" id="Resource_dl7ev"]
 script = ExtResource("5_oynkr")
 artifact_name = "Thorns"
-effects = Array[ExtResource("1_llr4n")]([SubResource("Resource_ap4yf")])
+duration_mode = 1
+custom_turns = 1
+effects = Array[ExtResource("1_llr4n")]([SubResource("Resource_twck2")])
+
+[sub_resource type="Resource" id="Resource_aykku"]
+script = ExtResource("3_aykku")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "attacker"
+}, {
+"kind": "ident",
+"name": "damage_taken"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_damaged(self):
+    damage(attacker, damage_taken)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_isuc4"]
+script = ExtResource("1_llr4n")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_twck2")]([SubResource("Resource_aykku")])
 
 [resource]
 script = ExtResource("6_7jvv3")
@@ -45,7 +76,12 @@ id = "Thorns"
 display_name = "Thorns"
 card_type = 3
 faction = 4
+is_token = true
 health = 0
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 description = "When holder takes damage, deal equal damage back to the attacker."
+card_script = "on_damaged(self):
+    damage(attacker, damage_taken)
+"
+effects = Array[ExtResource("1_llr4n")]([SubResource("Resource_isuc4")])
 artifact_data = SubResource("Resource_dl7ev")

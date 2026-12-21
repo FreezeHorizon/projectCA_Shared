@@ -61,7 +61,8 @@ func draw_cards(
 	player_id: int,
 	count: int = 1,
 	card_type_filter: int = -1,
-	card_id_filter: String = ""
+	card_id_filter: String = "",
+	status_filter: int = -1
 ) -> Array[CardData]:
 	ensure_player_entry(player_id)
 	var drawn_list: Array[CardData] = []
@@ -69,7 +70,7 @@ func draw_cards(
 	var hand_array: Array = hands[player_id]
 
 	for _step in range(maxi(0, count)):
-		var match_index := find_deck_card_index(deck_array, card_type_filter, card_id_filter)
+		var match_index := find_deck_card_index(deck_array, card_type_filter, card_id_filter, status_filter)
 		if match_index < 0:
 			break
 		var drawn_card: CardData = deck_array.pop_at(match_index)
@@ -84,8 +85,8 @@ func draw_cards(
 	return drawn_list
 
 
-func find_deck_card_index(deck_array: Array, card_type_filter: int, card_id_filter: String) -> int:
-	if card_type_filter < 0 and card_id_filter.is_empty():
+func find_deck_card_index(deck_array: Array, card_type_filter: int, card_id_filter: String, status_filter: int = -1) -> int:
+	if card_type_filter < 0 and card_id_filter.is_empty() and status_filter < 0:
 		return 0 if not deck_array.is_empty() else -1
 	for index in range(deck_array.size()):
 		var candidate := deck_array[index] as CardData
@@ -95,6 +96,8 @@ func find_deck_card_index(deck_array: Array, card_type_filter: int, card_id_filt
 			continue
 		if not card_id_filter.is_empty() and candidate.id != card_id_filter:
 			continue
+		if status_filter >= 0 and not candidate.innate_statuses.has(status_filter as GameConstants.StatusType):
+			continue
 		return index
 	return -1
 
@@ -102,11 +105,17 @@ func find_deck_card_index(deck_array: Array, card_type_filter: int, card_id_filt
 func add_card_to_hand(player_id: int, card_id_or_data: Variant, count: int = 1, cost_delta: int = 0) -> Array[CardData]:
 	ensure_player_entry(player_id)
 	var added_cards: Array[CardData] = []
-	var template: CardData = card_id_or_data if card_id_or_data is CardData else CardCatalog.find_card_template(str(card_id_or_data))
-	if template == null:
-		return added_cards
+	var is_pool_request := (card_id_or_data is String) and CardCatalog.is_random_pool_key(str(card_id_or_data))
+	var fixed_template: CardData = null
+	if not is_pool_request:
+		fixed_template = card_id_or_data if card_id_or_data is CardData else CardCatalog.find_card_template(str(card_id_or_data))
+		if fixed_template == null:
+			return added_cards
 	var hand_array: Array = hands[player_id]
 	for _step in range(maxi(1, count)):
+		var template: CardData = CardCatalog.pick_random_card_for_pool(str(card_id_or_data)) if is_pool_request else fixed_template
+		if template == null:
+			break
 		var instance_data := template.clone_for_match()
 		if cost_delta != 0:
 			instance_data.ap_cost = maxi(0, instance_data.ap_cost + cost_delta)
@@ -119,11 +128,17 @@ func add_card_to_hand(player_id: int, card_id_or_data: Variant, count: int = 1, 
 func add_card_to_deck(player_id: int, card_id_or_data: Variant, count: int = 1) -> Array[CardData]:
 	ensure_player_entry(player_id)
 	var added_cards: Array[CardData] = []
-	var template: CardData = card_id_or_data if card_id_or_data is CardData else CardCatalog.find_card_template(str(card_id_or_data))
-	if template == null:
-		return added_cards
+	var is_pool_request := (card_id_or_data is String) and CardCatalog.is_random_pool_key(str(card_id_or_data))
+	var fixed_template: CardData = null
+	if not is_pool_request:
+		fixed_template = card_id_or_data if card_id_or_data is CardData else CardCatalog.find_card_template(str(card_id_or_data))
+		if fixed_template == null:
+			return added_cards
 	var deck_array: Array = decks[player_id]
 	for _step in range(maxi(1, count)):
+		var template: CardData = CardCatalog.pick_random_card_for_pool(str(card_id_or_data)) if is_pool_request else fixed_template
+		if template == null:
+			break
 		var instance_data := template.clone_for_match()
 		deck_array.append(instance_data)
 		added_cards.append(instance_data)

@@ -251,7 +251,7 @@ on_activate():
     damage(all(HERO, FACE_UP), 1)
 """,
 		"Nivatakavaca": """
-on_damaged(self):
+continuous(self):
     if self.is_injured:
         apply_status(self, UNTARGETABLE)
 """,
@@ -267,7 +267,7 @@ on_equip(self):
     equip_artifact(allied_emperor, "Jade Sphere", atk=1, hp=3)
 """,
 		"Alambusa": """
-on_damaged(self):
+continuous(self):
     if self.is_injured:
         buff(self, atk=2, hp=0)
 """,
@@ -359,7 +359,7 @@ on_equip(self):
     equip_artifact(allied_emperor, "Kaumodaki", atk=2, hp=1)
 
 on_attack(self):
-    damage(adjacent(ENEMY, UNIT), self.atk)
+    damage(adjacent(ENEMY, UNIT, from=selected), self.atk)
 """,
 		"Andhaka": """
 on_enter(self):
@@ -367,7 +367,7 @@ on_enter(self):
     buff(self, atk=injured_count, hp=injured_count)
 """,
 		"Hariti": """
-on_damaged(self):
+continuous(self):
     if self.is_injured:
         buff(self, atk=1, hp=0)
         apply_status(self, TAUNT)
@@ -387,7 +387,7 @@ on_attacked(self):
     damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
 """,
 		"Vala": """
-on_enter(self):
+continuous(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 """,
 		"Indrajit": """
@@ -468,11 +468,13 @@ on_equip(self):
     equip_artifact(allied_emperor, "Prickly Robe", atk=1, hp=4)
 
 on_attacked(self):
-    damage(enemy_emperor, 2)
+    if is_ally_turn:
+        damage(enemy_emperor, 2)
 """,
 		"Kubera": """
-on_damaged(ALLY, HERO, FACE_UP):
-    heal(trigger_source, 1)
+on_damaged(ALLY, HERO, FACE_UP, exclude(self)):
+    if is_ally_turn:
+        heal(trigger_source, 1)
 """,
 		"Bali": """
 on_enter(self):
@@ -526,18 +528,22 @@ func test_veda_damage_interceptors() -> void:
 	effect_manager.register_unit(high_atk_enemy)
 	effect_manager.register_unit(cheap_ally)
 
-	# 1. Vala: applies DAMAGE_IMMUNITY with 50% chance magnitude
+	# 1. Vala: applies 50% continuous dodge aura on allied Emperor while alive, and clears when Vala dies
 	var vala_data := CardData.new()
 	vala_data.id = "Vala"
 	compiler.compile_into_card(scripts["Vala"], vala_data)
 	var vala_unit = test_script.MockCard.new("Vala", true, 2, 3)
 	vala_unit.initialize_from_card_data(vala_data)
-	effect_manager.trigger_card_effects(vala_unit, GameConstants.EffectTrigger.ON_ENTER, null)
+	effect_manager.register_unit(vala_unit)
 	assert_true(
-		effect_manager.status_system.get_status_magnitude(player1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY, 0) == 50,
-		"Vala should set 50% DAMAGE_IMMUNITY chance on allied Emperor"
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 50,
+		"Vala should grant 50% continuous dodge aura on allied Emperor"
 	)
-	effect_manager.status_system.remove_status(player1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY)
+	effect_manager.unregister_unit(vala_unit)
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 0,
+		"Vala dodge aura should detach when Vala leaves the board"
+	)
 
 	# 2. Indrajit: clamps allied Emperor HP >= 1; clears when Indrajit dies
 	var indrajit_data := CardData.new()

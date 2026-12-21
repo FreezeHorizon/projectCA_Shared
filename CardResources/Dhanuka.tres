@@ -58,6 +58,7 @@ watch_filters = Array[String](["self"])
 script = ExtResource("5_e677j")
 target_type = 1
 state_filter = 1
+exclude_self = true
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_nubh8"]
@@ -72,7 +73,6 @@ id = "Dhanuka"
 display_name = "Dhanuka"
 character_name = "Simran"
 faction = 4
-rarity = 0
 ap_cost = 2
 attack = 3
 health = 2

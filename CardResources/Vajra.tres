@@ -7,11 +7,6 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_tadf5"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_cs0f5"]
 
-[sub_resource type="Resource" id="Resource_tkh0j"]
-script = ExtResource("2_rdnks")
-artifact_name = "Vajra"
-allowed_target_type = 2
-
 [sub_resource type="Resource" id="Resource_rdnks"]
 script = ExtResource("4_20a2s")
 statements = [{
@@ -41,13 +36,47 @@ effect_name = "on_attack"
 trigger = 3
 actions = Array[ExtResource("3_lpeqt")]([SubResource("Resource_rdnks")])
 
+[sub_resource type="Resource" id="Resource_tkh0j"]
+script = ExtResource("2_rdnks")
+artifact_name = "Vajra"
+allowed_target_type = 2
+effects = Array[ExtResource("1_tkh0j")]([SubResource("Resource_lpeqt")])
+
+[sub_resource type="Resource" id="Resource_20a2s"]
+script = ExtResource("4_20a2s")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "selected"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+on_attack(self):
+    damage(selected, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_tadf5"]
+script = ExtResource("1_tkh0j")
+effect_name = "on_attack"
+trigger = 3
+actions = Array[ExtResource("3_lpeqt")]([SubResource("Resource_20a2s")])
+
 [resource]
 script = ExtResource("6_cs0f5")
 id = "Vajra"
 display_name = "Vajra"
 card_type = 3
 faction = 4
-rarity = 0
 ap_cost = 1
 health = 0
 can_retaliate = false
@@ -59,5 +88,5 @@ card_script = "
 on_attack(self):
     damage(selected, 2)
 "
-effects = Array[ExtResource("1_tkh0j")]([SubResource("Resource_lpeqt")])
+effects = Array[ExtResource("1_tkh0j")]([SubResource("Resource_tadf5")])
 artifact_data = SubResource("Resource_tkh0j")

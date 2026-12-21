@@ -16,18 +16,21 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
 "name": "all"
 },
 "kind": "assign",
-"name": "enemies"
+"name": "target"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "enemies"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 1
@@ -36,8 +39,7 @@ statements = [{
 "kwargs": {},
 "name": "damage"
 },
-"kind": "assign",
-"name": "dealt"
+"kind": "call"
 }, {
 "expr": {
 "args": [{
@@ -45,7 +47,7 @@ statements = [{
 "name": "allied_emperor"
 }, {
 "kind": "ident",
-"name": "dealt"
+"name": "total_damage_dealt"
 }],
 "kind": "call",
 "kwargs": {},
@@ -53,11 +55,10 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
-    enemies = all(ENEMY, HERO)
-    dealt = damage(enemies, 1)
-    heal(allied_emperor, dealt)
+source_script = "on_enter(self):
+    target = all(ENEMY, HERO, FACE_UP)
+    damage(target, 1)
+    heal(allied_emperor, total_damage_dealt)
 "
 watch_filters = Array[String](["self"])
 
@@ -78,10 +79,9 @@ attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1354, 2, 207, 252)
 description = "Battlecry: Deal 1 damage to all enemy {face_up} heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt."
-card_script = "
-on_enter(self):
-    enemies = all(ENEMY, HERO)
-    dealt = damage(enemies, 1)
-    heal(allied_emperor, dealt)
+card_script = "on_enter(self):
+    target = all(ENEMY, HERO, FACE_UP)
+    damage(target, 1)
+    heal(allied_emperor, total_damage_dealt)
 "
 effects = Array[ExtResource("1_rmvo8")]([SubResource("Resource_jl20s")])

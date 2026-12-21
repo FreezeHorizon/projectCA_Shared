@@ -18,9 +18,11 @@ var trigger: GameConstants.EffectTrigger = GameConstants.EffectTrigger.NONE
 var trigger_unit: BaseCard = null
 var attacker: BaseCard = null
 var damage_amount: int = 0
+var excess_damage: int = 0
 var damage_negated: bool = false
 var is_retaliation: bool = false
 var status_applied: GameConstants.StatusType = GameConstants.StatusType.NONE
+var active_artifact_source: ArtifactData = null
 var extra_units: Array[BaseCard] = []
 
 

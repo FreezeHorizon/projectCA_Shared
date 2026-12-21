@@ -22,12 +22,12 @@ statements = [{
 "name": "all"
 },
 "kind": "assign",
-"name": "targets"
+"name": "target"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "targets"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 0
@@ -41,10 +41,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_death(self):
-    targets = all(HERO, FACE_UP)
-    apply_lp_curse(targets, 0, true)
+source_script = "on_death(self):
+    target = all(HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)
 "
 watch_filters = Array[String](["self"])
 
@@ -67,9 +66,8 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(678, 510, 207, 252)
 description = "Deathrattle: Give all Face-Up Heroes on the board a Status Effect."
-card_script = "
-on_death(self):
-    targets = all(HERO, FACE_UP)
-    apply_lp_curse(targets, 0, true)
+card_script = "on_death(self):
+    target = all(HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)
 "
 effects = Array[ExtResource("1_sojwl")]([SubResource("Resource_sojwl")])

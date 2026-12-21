@@ -35,8 +35,7 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "
-on_damaged(self):
+source_script = "continuous(self):
     if self.is_injured:
         apply_status(self, UNTARGETABLE)
 "
@@ -44,8 +43,8 @@ watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_bscmt"]
 script = ExtResource("1_uwrxi")
-effect_name = "on_damaged"
-trigger = 4
+effect_name = "continuous"
+trigger = 13
 actions = Array[ExtResource("2_bscmt")]([SubResource("Resource_uwrxi")])
 
 [resource]
@@ -54,15 +53,13 @@ id = "Nivatakavaca"
 display_name = "Nivatakavaca"
 character_name = "Bhanudas"
 faction = 4
-rarity = 0
 ap_cost = 2
 attack = 2
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(211, 1430, 207, 252)
 description = "When injured, Nivatakavaca can't be targeted by spells or targeted effects."
-card_script = "
-on_damaged(self):
+card_script = "continuous(self):
     if self.is_injured:
         apply_status(self, UNTARGETABLE)
 "

@@ -90,7 +90,6 @@ id = "Best Defense"
 display_name = "Best Defense"
 card_type = 4
 faction = 4
-rarity = 0
 ap_cost = 2
 health = 0
 can_retaliate = false

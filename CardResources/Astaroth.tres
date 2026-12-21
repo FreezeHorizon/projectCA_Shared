@@ -11,16 +11,26 @@ script = ExtResource("3_ufqhu")
 statements = [{
 "expr": {
 "args": [{
-"args": [{
 "kind": "ident",
 "name": "ALLY"
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
 "name": "all"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
 }],
 "kind": "call",
 "kwargs": {},
@@ -28,9 +38,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_turn_end(ally_turn):
-    remove_all_statuses(all(ALLY, HERO))
+source_script = "on_turn_end(ally_turn):
+    target = all(ALLY, HERO, FACE_UP)
+    remove_all_statuses(target)
 "
 watch_filters = Array[String](["ally_turn"])
 
@@ -53,8 +63,8 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(2, 1190, 207, 252)
 description = "At the end of your turn, remove all allied {face_up} heroes' Status Effects."
-card_script = "
-on_turn_end(ally_turn):
-    remove_all_statuses(all(ALLY, HERO))
+card_script = "on_turn_end(ally_turn):
+    target = all(ALLY, HERO, FACE_UP)
+    remove_all_statuses(target)
 "
 effects = Array[ExtResource("1_mlcns")]([SubResource("Resource_ikvvk")])

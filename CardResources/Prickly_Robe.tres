@@ -7,12 +7,55 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_fr6h4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_j1xjx"]
 
+[sub_resource type="Resource" id="Resource_n538w"]
+script = ExtResource("4_k4iti")
+statements = [{
+"cond": {
+"kind": "ident",
+"name": "is_ally_turn"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_equip(self):
+    equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
+
+on_attacked(self):
+    if is_ally_turn:
+        damage(enemy_emperor, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_u4geu"]
+script = ExtResource("1_m0ofj")
+effect_name = "on_attacked"
+trigger = 23
+actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_n538w")])
+
 [sub_resource type="Resource" id="Resource_m0ofj"]
 script = ExtResource("2_n538w")
 artifact_name = "Prickly Robe"
+bonus_attack = 1
+bonus_health = 4
 allowed_target_type = 2
+effects = Array[ExtResource("1_m0ofj")]([SubResource("Resource_u4geu")])
 
-[sub_resource type="Resource" id="Resource_n538w"]
+[sub_resource type="Resource" id="Resource_k4iti"]
 script = ExtResource("4_k4iti")
 statements = [{
 "expr": {
@@ -38,24 +81,31 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_equip(self):
+source_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
 
 on_attacked(self):
-    damage(enemy_emperor, 2)
+    if is_ally_turn:
+        damage(enemy_emperor, 2)
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_u4geu"]
+[sub_resource type="Resource" id="Resource_fr6h4"]
 script = ExtResource("1_m0ofj")
 effect_name = "on_equip"
 trigger = 8
-actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_n538w")])
+actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_k4iti")])
 
-[sub_resource type="Resource" id="Resource_k4iti"]
+[sub_resource type="Resource" id="Resource_j1xjx"]
 script = ExtResource("4_k4iti")
 statements = [{
+"cond": {
+"kind": "ident",
+"name": "is_ally_turn"
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
 "kind": "ident",
@@ -70,20 +120,21 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_equip(self):
+}]
+source_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
 
 on_attacked(self):
-    damage(enemy_emperor, 2)
+    if is_ally_turn:
+        damage(enemy_emperor, 2)
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_fr6h4"]
+[sub_resource type="Resource" id="Resource_o1e2q"]
 script = ExtResource("1_m0ofj")
 effect_name = "on_attacked"
-trigger = 4
-actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_k4iti")])
+trigger = 23
+actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_j1xjx")])
 
 [resource]
 script = ExtResource("6_j1xjx")
@@ -91,20 +142,20 @@ id = "Prickly Robe"
 display_name = "Prickly Robe"
 card_type = 3
 faction = 4
-rarity = 0
 ap_cost = 3
-health = 0
+attack = 1
+health = 4
 can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(712, 2, 207, 252)
 description = "Can only be equipped to the emperor, gain +1/+4. When the emperor is attacked during your turn, deal 2 damage to the enemy emperor."
-card_script = "
-on_equip(self):
+card_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
 
 on_attacked(self):
-    damage(enemy_emperor, 2)
+    if is_ally_turn:
+        damage(enemy_emperor, 2)
 "
-effects = Array[ExtResource("1_m0ofj")]([SubResource("Resource_u4geu"), SubResource("Resource_fr6h4")])
+effects = Array[ExtResource("1_m0ofj")]([SubResource("Resource_fr6h4"), SubResource("Resource_o1e2q")])
 artifact_data = SubResource("Resource_m0ofj")

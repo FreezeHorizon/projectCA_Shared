@@ -109,6 +109,10 @@ func run_all() -> void:
 	run_test("milestone_a_flips_ploys_deathrattle_seal_and_multi_attack", test_milestone_a_flips_ploys_deathrattle_seal_and_multi_attack)
 	run_test("milestone_b_zones_banish_bounce_and_ap", test_milestone_b_zones_banish_bounce_and_ap)
 	run_test("card_database_tres_lookup_and_lethal_idempotency", test_card_database_tres_lookup_and_lethal_idempotency)
+	run_test("all_base_tres_cards_visual_blocks_and_durations", test_all_base_tres_cards_visual_blocks_and_durations)
+	run_test("card_pools_chemosh_katar_and_dynamic_zone_values", test_card_pools_chemosh_katar_and_dynamic_zone_values)
+	run_test("combat_triggers_kaumodaki_mystical_bell_and_prickly_robe", test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe)
+	run_test("continuous_auras_and_bystander_watchers", test_continuous_auras_and_bystander_watchers)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1429,3 +1433,492 @@ func test_card_database_tres_lookup_and_lethal_idempotency() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, p2_emperor, bomber_unit, killer_unit])
+
+
+func test_all_base_tres_cards_visual_blocks_and_durations() -> void:
+	_tests_run += 1
+	var compiler := CardScriptCompiler.new()
+	var all_cards := CardCatalog.load_all_cards()
+	assert_true(all_cards.size() >= 112, "Expected at least 112 base .tres cards, got %d" % all_cards.size())
+
+	var custom_card_ids: Array[String] = []
+	for card_template in all_cards:
+		if card_template.card_script.strip_edges().is_empty():
+			continue
+		var compile_result := compiler.compile_into_card(card_template.card_script, card_template.clone_for_match(), true)
+		assert_true(compile_result.success, "Card '%s' must compile cleanly: %s" % [card_template.id, ", ".join(compile_result.errors)])
+		var decoded_blocks := CardScriptBlockBuilder.blocks_from_card_data(card_template)
+		for block in decoded_blocks:
+			if bool(block.get("is_custom_script", false)):
+				custom_card_ids.append(card_template.id)
+		var regenerated_script := CardScriptBlockBuilder.generate_script(
+			card_template.innate_statuses,
+			decoded_blocks,
+			card_template.move_range,
+			card_template.attack_range,
+			card_template.can_retaliate,
+			card_template.attacks_per_turn
+		)
+		var regen_result := compiler.compile_into_card(regenerated_script, card_template.clone_for_match(), true)
+		assert_true(regen_result.success, "Regenerated Visual Block script for '%s' must compile cleanly: %s" % [card_template.id, ", ".join(regen_result.errors)])
+
+	assert_true(custom_card_ids.is_empty(), "Zero base .tres cards may fall back to Custom Script; found: %s" % ", ".join(custom_card_ids))
+
+	# Verify artifact durations and fixed card mechanics at runtime
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.status_system.set_lp_queue(1, StatusSystem.NEGATIVE_STATUSES)
+	effect_manager.status_system.set_lp_queue(2, StatusSystem.NEGATIVE_STATUSES)
+
+	var p1_emperor := MockCard.new("VedaEmperor1", true, 1, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("LP_Emp", false, 0, 20, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 3)
+	test_board.place(p2_emperor, 3, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	# Insane Contract: +3/+3, applies LP curse and unequips at end of turn 1
+	var insane_card := CardCatalog.find_card_template("Insane Contract")
+	assert_true(insane_card != null and insane_card.artifact_data != null, "Insane Contract must have artifact_data")
+	assert_true(insane_card.artifact_data.duration_mode == GameConstants.EffectDuration.UNTIL_END_OF_TURN, "Insane Contract must last UNTIL_END_OF_TURN (1 turn)")
+	var holder := MockCard.new("Holder", true, 2, 4)
+	test_board.place(holder, 1, 3)
+	effect_manager.register_unit(holder)
+	effect_manager.equip_artifact(holder, insane_card.artifact_data)
+	assert_true(holder.equipped_artifact != null and holder.current_attack == 5, "Insane Contract must grant +3 ATK on equip")
+	effect_manager.on_turn_end(1)
+	assert_true(holder.equipped_artifact == null and effect_manager.status_system.has_negative_status(holder), "Insane Contract must apply curse and unequip at end of turn 1")
+
+	# Katar: lasts 3 turns and expires at end of turn 3
+	var katar_card := CardCatalog.find_card_template("Katar")
+	assert_true(katar_card != null and katar_card.artifact_data.duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS and katar_card.artifact_data.custom_turns == 3, "Katar must last 3 turns")
+	assert_true(effect_manager.equip_artifact(p1_emperor, katar_card.artifact_data), "Veda Emperor must be able to equip Katar")
+	effect_manager.on_turn_end(1)
+	assert_true(p1_emperor.equipped_artifact != null, "Katar must remain after turn 1")
+	effect_manager.on_turn_end(1)
+	assert_true(p1_emperor.equipped_artifact != null, "Katar must remain after turn 2")
+	effect_manager.on_turn_end(1)
+	assert_true(p1_emperor.equipped_artifact == null, "Katar must expire after turn 3")
+
+	# Thorns: expires at start of next turn
+	var thorns_card := CardCatalog.find_card_template("Thorns")
+	assert_true(thorns_card != null and thorns_card.artifact_data.duration_mode == GameConstants.EffectDuration.UNTIL_NEXT_TURN, "Thorns must last UNTIL_NEXT_TURN")
+	assert_true(effect_manager.equip_artifact(p1_emperor, thorns_card.artifact_data), "Veda Emperor must be able to equip Thorns")
+	effect_manager.on_turn_end(1)
+	assert_true(p1_emperor.equipped_artifact != null, "Thorns must stay active during opponent turn")
+	effect_manager.on_turn_start(1)
+	assert_true(p1_emperor.equipped_artifact == null, "Thorns must expire at start of next allied turn")
+
+	# Blood Offering: destroys non-cursed face-up heroes ONLY
+	var cursed_hero := MockCard.new("CursedHero", false, 2, 4)
+	var clean_hero := MockCard.new("CleanHero", false, 2, 4)
+	test_board.place(cursed_hero, 2, 1)
+	test_board.place(clean_hero, 2, 2)
+	effect_manager.register_unit(cursed_hero)
+	effect_manager.register_unit(clean_hero)
+	effect_manager.status_system.apply_status(cursed_hero, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT)
+	var blood_offering := CardCatalog.find_card_template("Blood Offering")
+	effect_manager.trigger_spell_activation(blood_offering, 1)
+	assert_true(cursed_hero.current_health > 0 and clean_hero.current_health <= 0, "Blood Offering must spare debuffed hero and destroy clean hero")
+
+	# Mad Nightmare: destroys debuffed hero via .has_negative_status
+	var mad_nightmare := CardCatalog.find_card_template("Mad Nightmare")
+	effect_manager.trigger_spell_activation(mad_nightmare, 1, cursed_hero)
+	assert_true(cursed_hero.current_health <= 0, "Mad Nightmare must destroy a hero with a negative status")
+
+	# Andhaka: gains ATK equal to damage_taken
+	var andhaka_card := CardCatalog.find_card_template("Andhaka")
+	var andhaka_unit := MockCard.new("Andhaka", true, andhaka_card.attack, andhaka_card.health)
+	andhaka_unit.initialize_from_card_data(andhaka_card)
+	var andhaka_atk_before := andhaka_unit.current_attack
+	test_board.place(andhaka_unit, 1, 2)
+	effect_manager.register_unit(andhaka_unit)
+	effect_manager.damage_system.apply_effect_damage(p2_emperor, andhaka_unit, 3, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(andhaka_unit.current_attack == andhaka_atk_before + 3, "Andhaka must gain +3 ATK from taking 3 damage (%d -> %d), got: %d" % [andhaka_atk_before, andhaka_atk_before + 3, andhaka_unit.current_attack])
+
+	# Frog token belongs to Lost Paradise (LP)
+	var frog_card := CardCatalog.find_card_template("Frog")
+	assert_true(frog_card != null and frog_card.faction == GameConstants.Faction.LP and frog_card.is_token, "Frog token must be Faction.LP and is_token=true")
+
+	# Dynamic move_range / attack_range expressions compile and evaluate cleanly
+	var range_card := CardData.new()
+	range_card.id = "RangeScaler"
+	range_card.attack = 1
+	range_card.health = 5
+	range_card.move_range = 3
+	range_card.attack_range = 2
+	range_card.card_script = "on_enter(self):\n    damage(enemy_emperor, self.move_range + self.attack_range)\n"
+	assert_true(compiler.compile_into_card(range_card.card_script, range_card, true).success, "RangeScaler script must compile")
+	var range_unit := MockCard.new("RangeScaler", true, 1, 5)
+	range_unit.initialize_from_card_data(range_card)
+	test_board.place(range_unit, 2, 3)
+	effect_manager.register_unit(range_unit)
+	var emp_hp_before_range := p2_emperor.current_health
+	effect_manager.trigger_card_effects(range_unit, GameConstants.EffectTrigger.ON_ENTER)
+	assert_true(p2_emperor.current_health == emp_hp_before_range - 5, "RangeScaler must deal move_range (3) + attack_range (2) = 5 damage, got: %d" % (emp_hp_before_range - p2_emperor.current_health))
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, holder, cursed_hero, clean_hero, andhaka_unit, range_unit])
+
+
+func test_card_pools_chemosh_katar_and_dynamic_zone_values() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var compiler := CardScriptCompiler.new()
+
+	var p1_emperor := MockCard.new("EmpVeda", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpEnemy", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var hero_unit := MockCard.new("HeroUnit", true, 2, 4)
+	var enemy_cursed := MockCard.new("EnemyCursed", false, 2, 5)
+	var set_enemy := MockCard.new("SetEnemy", false, 2, 3)
+	set_enemy.is_face_down = true
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(p2_emperor, 3, 3)
+	test_board.place(hero_unit, 0, 1)
+	test_board.place(enemy_cursed, 2, 1)
+	test_board.place(set_enemy, 2, 2)
+	for unit in [p1_emperor, p2_emperor, hero_unit, enemy_cursed, set_enemy]:
+		effect_manager.register_unit(unit)
+
+	# 1. Katar is Emperor-only
+	var katar_card := CardCatalog.find_card_template("Katar")
+	assert_true(katar_card != null and katar_card.emperor_only and katar_card.artifact_data.allowed_target_type == GameConstants.TargetType.EMPEROR, "Katar must be Emperor-only")
+	assert_true(not effect_manager.equip_artifact(hero_unit, katar_card.artifact_data), "Hero must NOT be able to equip Katar")
+	assert_true(effect_manager.equip_artifact(p1_emperor, katar_card.artifact_data), "Emperor must be able to equip Katar")
+	effect_manager.unequip_artifact(p1_emperor)
+
+	# 2. Random non-token pools: Diti (RANDOM_TAUNT_HERO), Smelting Oven (RANDOM_ARTIFACT), Vicious Wish (LP_SPELL, cost_delta=-1)
+	var diti_card := CardCatalog.find_card_template("Diti")
+	var diti_unit := MockCard.new("Diti", true, diti_card.attack, diti_card.health)
+	diti_unit.initialize_from_card_data(diti_card)
+	test_board.place(diti_unit, 1, 0)
+	effect_manager.register_unit(diti_unit)
+	effect_manager.trigger_card_effects(diti_unit, GameConstants.EffectTrigger.ON_ENTER)
+	var p1_hand: Array = effect_manager.zone_manager.hands[1]
+	assert_true(p1_hand.size() == 1, "Diti must add 1 card to P1 hand, got %d" % p1_hand.size())
+	if p1_hand.size() == 1:
+		var rolled_taunt: CardData = p1_hand[0]
+		assert_true(
+			rolled_taunt.card_type == GameConstants.CardType.HERO
+			and rolled_taunt.innate_statuses.has(GameConstants.StatusType.TAUNT)
+			and not rolled_taunt.is_token,
+			"Diti must roll a non-token Hero with Taunt, got %s" % rolled_taunt.id
+		)
+
+	effect_manager.zone_manager.reset_all_zones()
+	var smelting_oven := CardCatalog.find_card_template("Smelting Oven")
+	effect_manager.trigger_spell_activation(smelting_oven, 1)
+	p1_hand = effect_manager.zone_manager.hands[1]
+	assert_true(p1_hand.size() == 2, "Smelting Oven must add 2 Artifacts to hand, got %d" % p1_hand.size())
+	for rolled_item in p1_hand:
+		var rolled_artifact := rolled_item as CardData
+		assert_true(
+			rolled_artifact != null and rolled_artifact.card_type == GameConstants.CardType.ARTIFACT and not rolled_artifact.is_token,
+			"Smelting Oven must only roll non-token Artifacts, got %s" % (rolled_artifact.id if rolled_artifact != null else "null")
+		)
+
+	effect_manager.zone_manager.reset_all_zones()
+	var vicious_wish := CardCatalog.find_card_template("Vicious Wish")
+	effect_manager.trigger_spell_activation(vicious_wish, 1)
+	p1_hand = effect_manager.zone_manager.hands[1]
+	assert_true(p1_hand.size() == 3, "Vicious Wish must add 3 LP Spells to hand, got %d" % p1_hand.size())
+	for rolled_item in p1_hand:
+		var rolled_spell := rolled_item as CardData
+		var original_template := CardCatalog.find_card_template(rolled_spell.id)
+		var expected_cost := maxi(0, original_template.ap_cost - 1) if original_template != null else rolled_spell.ap_cost
+		assert_true(
+			rolled_spell.faction == GameConstants.Faction.LP
+			and rolled_spell.card_type == GameConstants.CardType.SPELL
+			and not rolled_spell.is_token
+			and rolled_spell.ap_cost == expected_cost,
+			"Vicious Wish must roll non-token LP Spell with -1 cost (got %s cost %d, expected %d)" % [rolled_spell.id, rolled_spell.ap_cost, expected_cost]
+		)
+
+	# 3. Chemosh adds the EXACT matching Curse token for the removed status
+	effect_manager.zone_manager.reset_all_zones()
+	var chemosh_card := CardCatalog.find_card_template("Chemosh")
+	var chemosh_unit := MockCard.new("Chemosh", true, chemosh_card.attack, chemosh_card.health)
+	chemosh_unit.initialize_from_card_data(chemosh_card)
+	test_board.place(chemosh_unit, 1, 1)
+	effect_manager.register_unit(chemosh_unit)
+	effect_manager.status_system.apply_status(enemy_cursed, GameConstants.StatusType.PARALYZED)
+	effect_manager.trigger_card_effects(chemosh_unit, GameConstants.EffectTrigger.ON_ENTER, enemy_cursed)
+	p1_hand = effect_manager.zone_manager.hands[1]
+	assert_true(
+		not effect_manager.status_system.has_status(enemy_cursed, GameConstants.StatusType.PARALYZED)
+		and p1_hand.size() == 1
+		and (p1_hand[0] as CardData).id == "Curse: Paralysis",
+		"Chemosh removing PARALYZED must add 'Curse: Paralysis' to hand, got %s" % ((p1_hand[0] as CardData).id if not p1_hand.is_empty() else "empty")
+	)
+
+	# 4. New dynamic value expressions (base_atk, current_ap, zone counts, empty_slots_count, face-down count)
+	effect_manager.zone_manager.player_ap[1] = 4
+	effect_manager.zone_manager.player_max_ap[1] = 7
+	effect_manager.zone_manager.decks[2] = [katar_card.clone_for_match(), katar_card.clone_for_match()]
+	effect_manager.zone_manager.graveyards[1] = [katar_card.clone_for_match()]
+	var zone_card := CardData.new()
+	zone_card.id = "ZoneValueTester"
+	zone_card.attack = 2
+	zone_card.health = 5
+	zone_card.card_script = "on_enter(self):\n    damage(enemy_emperor, self.base_atk + current_ap + enemy_deck_count + ally_graveyard_count + count(ENEMY, HERO, FACE_DOWN))\n"
+	assert_true(compiler.compile_into_card(zone_card.card_script, zone_card, true).success, "ZoneValueTester must compile cleanly")
+	var zone_unit := MockCard.new("ZoneValueTester", true, 2, 5)
+	zone_unit.initialize_from_card_data(zone_card)
+	zone_unit.current_attack = 9 # ensure self.base_atk reads 2, not 9
+	test_board.place(zone_unit, 0, 2)
+	effect_manager.register_unit(zone_unit)
+	var emp_hp_before := p2_emperor.current_health
+	effect_manager.trigger_card_effects(zone_unit, GameConstants.EffectTrigger.ON_ENTER)
+	# Expected: base_atk(2) + current_ap(4) + enemy_deck_count(2) + ally_graveyard_count(1) + face_down_enemy_heroes(1) = 10
+	assert_true(
+		p2_emperor.current_health == emp_hp_before - 10,
+		"ZoneValueTester must deal 2+4+2+1+1=10 damage, dealt %d" % (emp_hp_before - p2_emperor.current_health)
+	)
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, hero_unit, enemy_cursed, set_enemy, diti_unit, chemosh_unit, zone_unit])
+
+
+func test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.active_turn_player_id = 1
+
+	var p1_emperor := MockCard.new("EmpVeda", true, 1, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpEnemy", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var primary_enemy := MockCard.new("PrimaryEnemy", false, 2, 6)
+	var cleave_neighbor := MockCard.new("CleaveNeighbor", false, 2, 6)
+	var self_neighbor := MockCard.new("SelfNeighbor", false, 2, 6)
+	var weak_enemy := MockCard.new("WeakEnemy", false, 1, 2)
+	# Layout: p1_emperor at (0, 1); self_neighbor at (0, 0) (adjacent to emperor, NOT primary);
+	# primary_enemy at (1, 1); cleave_neighbor at (2, 1) (adjacent to primary, NOT emperor);
+	# weak_enemy at (0, 2) (adjacent to emperor, NOT primary — survives Kaumodaki cleave)
+	test_board.place(p1_emperor, 0, 1)
+	test_board.place(p2_emperor, 3, 3)
+	test_board.place(self_neighbor, 0, 0)
+	test_board.place(primary_enemy, 1, 1)
+	test_board.place(cleave_neighbor, 2, 1)
+	test_board.place(weak_enemy, 0, 2)
+	for unit in [p1_emperor, p2_emperor, self_neighbor, primary_enemy, cleave_neighbor, weak_enemy]:
+		effect_manager.register_unit(unit)
+
+	# 1. Kaumodaki: +2/+1, on_attack cleaves enemy units adjacent to the ATTACKED target (selected), NOT adjacent to self
+	var kaumodaki := CardCatalog.find_card_template("Kaumodaki")
+	assert_true(kaumodaki.artifact_data.bonus_attack == 2 and kaumodaki.artifact_data.bonus_health == 1, "Kaumodaki artifact_data must be +2/+1")
+	assert_true(effect_manager.equip_artifact(p1_emperor, kaumodaki.artifact_data), "Emperor must equip Kaumodaki")
+	assert_true(p1_emperor.current_attack == 3, "Emperor ATK should be 1+2=3 with Kaumodaki")
+	var atk_ctx := effect_manager.build_context(p1_emperor, GameConstants.EffectTrigger.ON_ATTACK)
+	effect_manager.damage_system.apply_combat_damage(p1_emperor, primary_enemy, p1_emperor.current_attack, atk_ctx)
+	effect_manager.trigger_card_effects(p1_emperor, GameConstants.EffectTrigger.ON_ATTACK, primary_enemy)
+	assert_true(
+		primary_enemy.current_health == 3
+		and cleave_neighbor.current_health == 3
+		and self_neighbor.current_health == 6,
+		"Kaumodaki must cleave cleave_neighbor (6->3) and NOT hit self_neighbor (6) or double-hit primary_enemy (6->3), got primary=%d cleave=%d self_nbr=%d" % [
+			primary_enemy.current_health, cleave_neighbor.current_health, self_neighbor.current_health
+		]
+	)
+
+	# 2. Mystical Bell: +2/+2, ON_KILL reduces artifact bonus_attack by 1 per kill (clamped at 0), unequip restores exact base ATK (1)
+	var bell := CardCatalog.find_card_template("Mystical Bell")
+	assert_true(bell.artifact_data.bonus_attack == 2 and bell.artifact_data.bonus_health == 2, "Mystical Bell artifact_data must be +2/+2")
+	assert_true(effect_manager.equip_artifact(p1_emperor, bell.artifact_data), "Emperor must equip Mystical Bell")
+	assert_true(p1_emperor.current_attack == 3, "Emperor ATK should be 1+2=3 with Mystical Bell")
+	# Non-lethal hit must NOT reduce Mystical Bell ATK
+	effect_manager.damage_system.apply_combat_damage(p1_emperor, cleave_neighbor, 1, atk_ctx)
+	assert_true(p1_emperor.current_attack == 3 and p1_emperor.equipped_artifact.bonus_attack == 2, "Non-lethal attack must NOT trigger Mystical Bell on_kill")
+	# Lethal hit on weak_enemy (2 HP) reduces Mystical Bell ATK 2->1 (Emperor 3->2)
+	effect_manager.damage_system.apply_combat_damage(p1_emperor, weak_enemy, p1_emperor.current_attack, atk_ctx)
+	assert_true(
+		weak_enemy.current_health == 0
+		and p1_emperor.equipped_artifact.bonus_attack == 1
+		and p1_emperor.current_attack == 2,
+		"Mystical Bell on_kill must reduce artifact bonus_attack 2->1 and Emperor ATK 3->2 (got bonus=%d atk=%d)" % [
+			p1_emperor.equipped_artifact.bonus_attack, p1_emperor.current_attack
+		]
+	)
+	# Unequipping Mystical Bell must restore Emperor's base ATK (1) cleanly
+	effect_manager.unequip_artifact(p1_emperor)
+	assert_true(p1_emperor.current_attack == 1, "Unequipping Mystical Bell must leave Emperor at base ATK 1, got %d" % p1_emperor.current_attack)
+
+	# 3. Prickly Robe: +1/+4, ON_ATTACKED deals 2 damage to enemy emperor ONLY during your turn (and NOT on spell damage)
+	var robe := CardCatalog.find_card_template("Prickly Robe")
+	assert_true(robe.artifact_data.bonus_attack == 1 and robe.artifact_data.bonus_health == 4, "Prickly Robe artifact_data must be +1/+4")
+	assert_true(effect_manager.equip_artifact(p1_emperor, robe.artifact_data), "Emperor must equip Prickly Robe")
+	# Spell damage must NOT trigger ON_ATTACKED
+	effect_manager.damage_system.apply_effect_damage(p2_emperor, p1_emperor, 1, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(p2_emperor.current_health == 20, "Prickly Robe must NOT trigger on non-combat spell damage")
+	# Enemy turn attack must NOT trigger Prickly Robe
+	effect_manager.on_turn_start(2)
+	effect_manager.notify_unit_attacked(p1_emperor, primary_enemy)
+	assert_true(p2_emperor.current_health == 20, "Prickly Robe must NOT trigger during opponent's turn")
+	# Ally turn attack MUST deal 2 damage to enemy emperor
+	effect_manager.on_turn_start(1)
+	effect_manager.notify_unit_attacked(p1_emperor, primary_enemy)
+	assert_true(p2_emperor.current_health == 18, "Prickly Robe must deal 2 damage to enemy emperor when attacked during ally turn (20->18), got %d" % p2_emperor.current_health)
+
+	# 4. Pani: real ON_ATTACKED does NOT trigger on spell damage, DOES self-destruct & AoE when attacked
+	var pani_card := CardCatalog.find_card_template("Pani")
+	var pani_unit := MockCard.new("Pani", true, pani_card.attack, pani_card.health)
+	pani_unit.initialize_from_card_data(pani_card)
+	test_board.place(pani_unit, 2, 2)
+	effect_manager.register_unit(pani_unit)
+	effect_manager.damage_system.apply_effect_damage(p2_emperor, pani_unit, 1, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(pani_unit.current_health == 4, "Pani must NOT self-destruct on spell damage (5->4)")
+	effect_manager.notify_unit_attacked(pani_unit, self_neighbor)
+	assert_true(
+		pani_unit.current_health == 0 and self_neighbor.current_health == 2 and p2_emperor.current_health == 18,
+		"Pani ON_ATTACKED must self-destruct and deal remaining HP (4) to non-emperor face-up enemies (6->2), sparing enemy emperor"
+	)
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, primary_enemy, cleave_neighbor, self_neighbor, weak_enemy, pani_unit])
+
+
+func test_continuous_auras_and_bystander_watchers() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.active_turn_player_id = 1
+
+	var p1_emperor := MockCard.new("EmpVeda", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpEnemy", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var enemy_attacker := MockCard.new("EnemyAttacker", false, 2, 10)
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(p2_emperor, 3, 3)
+	test_board.place(enemy_attacker, 3, 0)
+	for unit in [p1_emperor, p2_emperor, enemy_attacker]:
+		effect_manager.register_unit(unit)
+
+	# 1. Alambusa continuous aura: +2 ATK while injured, no stacking on 2nd hit, detaches when healed to full HP
+	var alambusa_card := CardCatalog.find_card_template("Alambusa")
+	var alambusa := MockCard.new("Alambusa", true, alambusa_card.attack, alambusa_card.health)
+	alambusa.initialize_from_card_data(alambusa_card)
+	test_board.place(alambusa, 1, 0)
+	effect_manager.register_unit(alambusa)
+	assert_true(alambusa.current_attack == 3, "Alambusa starts at 3 ATK when full HP")
+	var dmg_ctx := effect_manager.build_context(enemy_attacker, GameConstants.EffectTrigger.ON_ATTACK)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, alambusa, 1, dmg_ctx)
+	assert_true(alambusa.current_attack == 5, "Alambusa must gain +2 ATK when injured (3->5), got %d" % alambusa.current_attack)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, alambusa, 1, dmg_ctx)
+	assert_true(alambusa.current_attack == 5, "Alambusa must NOT double-stack +2 ATK on second hit (stays 5), got %d" % alambusa.current_attack)
+	alambusa.heal(5)
+	effect_manager.refresh_continuous_auras()
+	assert_true(alambusa.current_attack == 3, "Alambusa must lose +2 ATK when healed back to full HP (5->3), got %d" % alambusa.current_attack)
+
+	# 2. Hariti (+1 ATK + Taunt while injured) & Nivatakavaca (UNTARGETABLE while injured)
+	var hariti_card := CardCatalog.find_card_template("Hariti")
+	var hariti := MockCard.new("Hariti", true, hariti_card.attack, hariti_card.health)
+	hariti.initialize_from_card_data(hariti_card)
+	var niv_card := CardCatalog.find_card_template("Nivatakavaca")
+	var niv := MockCard.new("Nivatakavaca", true, niv_card.attack, niv_card.health)
+	niv.initialize_from_card_data(niv_card)
+	test_board.place(hariti, 0, 1)
+	test_board.place(niv, 1, 1)
+	effect_manager.register_unit(hariti)
+	effect_manager.register_unit(niv)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, hariti, 1, dmg_ctx)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, niv, 1, dmg_ctx)
+	assert_true(
+		hariti.current_attack == 4 and effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
+		"Hariti must gain +1 ATK and TAUNT while injured"
+	)
+	assert_true(
+		effect_manager.status_system.has_status(niv, GameConstants.StatusType.UNTARGETABLE),
+		"Nivatakavaca must gain UNTARGETABLE while injured"
+	)
+	hariti.heal(5)
+	niv.heal(5)
+	effect_manager.refresh_continuous_auras()
+	assert_true(
+		hariti.current_attack == 3 and not effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
+		"Hariti must lose +1 ATK and TAUNT when healed to full HP"
+	)
+	assert_true(
+		not effect_manager.status_system.has_status(niv, GameConstants.StatusType.UNTARGETABLE),
+		"Nivatakavaca must lose UNTARGETABLE when healed to full HP"
+	)
+
+	# 3. Vala 50% dodge aura coexists cleanly with Bhuta's 100% DAMAGE_IMMUNITY and clears on Vala death
+	var vala_card := CardCatalog.find_card_template("Vala")
+	var vala := MockCard.new("Vala", true, vala_card.attack, vala_card.health)
+	vala.initialize_from_card_data(vala_card)
+	test_board.place(vala, 0, 2)
+	effect_manager.register_unit(vala)
+	assert_true(effect_manager.damage_system.get_dodge_aura_chance(p1_emperor) == 50, "Vala must grant 50% dodge aura to allied Emperor")
+	# Bhuta adds 100% DAMAGE_IMMUNITY until end of turn; expiring Bhuta must NOT erase Vala's 50% dodge aura
+	effect_manager.status_system.apply_status(p1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY, GameConstants.EffectDuration.UNTIL_END_OF_TURN, 100)
+	effect_manager.on_turn_end(1)
+	assert_true(
+		not effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.DAMAGE_IMMUNITY)
+		and effect_manager.damage_system.get_dodge_aura_chance(p1_emperor) == 50,
+		"Expiring Bhuta's DAMAGE_IMMUNITY must NOT erase Vala's 50% dodge aura"
+	)
+	# Killing Vala clears her dodge aura
+	effect_manager.handle_unit_lethal(vala, dmg_ctx)
+	assert_true(effect_manager.damage_system.get_dodge_aura_chance(p1_emperor) == 0, "Vala's dodge aura must detach when Vala dies")
+
+	# 4. Kubera bystander watcher: heals ANOTHER allied face-up hero by 1 when damaged during ally turn
+	var kubera_card := CardCatalog.find_card_template("Kubera")
+	var kubera := MockCard.new("Kubera", true, kubera_card.attack, kubera_card.health)
+	kubera.initialize_from_card_data(kubera_card)
+	test_board.place(kubera, 2, 0)
+	effect_manager.register_unit(kubera)
+	effect_manager.on_turn_start(1)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, alambusa, 2, dmg_ctx)
+	# Alambusa 5 -> 3, then Kubera heals 3 -> 4
+	assert_true(alambusa.current_health == 4, "Kubera must heal another damaged ally hero by 1 during ally turn (5->3->4), got %d" % alambusa.current_health)
+	# Damaging Kubera itself must NOT trigger Kubera (exclude(self))
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, kubera, 1, dmg_ctx)
+	assert_true(kubera.current_health == 1, "Kubera must NOT heal itself on damage (2->1), got %d" % kubera.current_health)
+	# During enemy turn, Kubera must NOT heal
+	effect_manager.on_turn_start(2)
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, alambusa, 1, dmg_ctx)
+	assert_true(alambusa.current_health == 3, "Kubera must NOT heal during enemy turn (4->3), got %d" % alambusa.current_health)
+
+	# 5. Mulciber bystander watcher: heals by excess combat damage when an allied Demon overkills
+	var mulciber_card := CardCatalog.find_card_template("Mulciber")
+	var mulciber := MockCard.new("Mulciber", true, mulciber_card.attack, mulciber_card.health)
+	mulciber.initialize_from_card_data(mulciber_card)
+	mulciber.current_health = 3 # missing 5 HP
+	var demon_ally := MockCard.new("Demon", true, 6, 6)
+	var fragile_enemy := MockCard.new("FragileEnemy", false, 1, 2)
+	test_board.place(mulciber, 2, 1)
+	test_board.place(demon_ally, 2, 2)
+	test_board.place(fragile_enemy, 3, 2)
+	for unit in [mulciber, demon_ally, fragile_enemy]:
+		effect_manager.register_unit(unit)
+	effect_manager.damage_system.apply_combat_damage(demon_ally, fragile_enemy, demon_ally.current_attack, effect_manager.build_context(demon_ally, GameConstants.EffectTrigger.ON_ATTACK))
+	# Demon (6 ATK) vs FragileEnemy (2 HP) -> 4 excess damage -> Mulciber heals 3 -> 7
+	assert_true(mulciber.current_health == 7, "Mulciber must heal by Demon's 4 excess combat damage (3->7), got %d" % mulciber.current_health)
+
+	# 6. Abdiel bystander watcher: when an allied face-up hero loses SACRED_SHIELD, refresh its actions
+	var abdiel_card := CardCatalog.find_card_template("Abdiel")
+	var abdiel := MockCard.new("Abdiel", true, abdiel_card.attack, abdiel_card.health)
+	abdiel.initialize_from_card_data(abdiel_card)
+	var shielded_ally := MockCard.new("ShieldedAlly", true, 2, 4)
+	shielded_ally.has_move_action_available = false
+	shielded_ally.has_attack_action_available = false
+	test_board.place(abdiel, 1, 2)
+	test_board.place(shielded_ally, 1, 3)
+	effect_manager.register_unit(abdiel)
+	effect_manager.register_unit(shielded_ally)
+	effect_manager.apply_innate_statuses(abdiel)
+	effect_manager.status_system.apply_status(shielded_ally, GameConstants.StatusType.SACRED_SHIELD)
+	# Popping shielded_ally's SACRED_SHIELD triggers Abdiel -> refreshes move & attack!
+	effect_manager.damage_system.apply_effect_damage(enemy_attacker, shielded_ally, 3, dmg_ctx)
+	assert_true(
+		not effect_manager.status_system.has_status(shielded_ally, GameConstants.StatusType.SACRED_SHIELD)
+		and shielded_ally.has_move_action_available
+		and shielded_ally.has_attack_action_available,
+		"Abdiel must refresh move & attack actions when an allied face-up hero loses SACRED_SHIELD"
+	)
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, enemy_attacker, alambusa, hariti, niv, vala, kubera, mulciber, demon_ally, fragile_enemy, abdiel, shielded_ally])

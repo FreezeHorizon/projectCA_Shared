@@ -8,7 +8,7 @@
 script = ExtResource("2_pran2")
 artifact_name = "Katar"
 bonus_attack = 1
-allowed_target_type = 1
+allowed_target_type = 2
 
 [resource]
 script = ExtResource("3_yhkbm")
@@ -17,11 +17,11 @@ display_name = "Katar"
 card_type = 3
 faction = 4
 is_token = true
-rarity = 0
 ap_cost = 1
 attack = 1
 health = 0
+emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(211, 1310, 207, 252)
-description = "Gain +1/+0 for 3 turns."
+description = "Can only be equipped to the emperor. Gain +1/+0 for 3 turns."
 artifact_data = SubResource("Resource_ae0yo")

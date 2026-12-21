@@ -31,21 +31,6 @@ statements = [{
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "UNIT"
-}, {
-"kind": "ident",
-"name": "HAS_STATUS"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "count"
-},
-"kind": "assign",
-"name": "bonus"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
 "name": "target"
 }, {
 "kind": "binary",
@@ -55,8 +40,16 @@ statements = [{
 },
 "op": "+",
 "right": {
+"args": [{
 "kind": "ident",
-"name": "bonus"
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "HAS_STATUS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
 }
 }],
 "kind": "call",
@@ -65,11 +58,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
+source_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)
-    bonus = count(UNIT, HAS_STATUS)
-    damage(target, 1 + bonus)
+    damage(target, 1 + count(UNIT, HAS_STATUS))
 "
 watch_filters = Array[String](["self"])
 
@@ -99,10 +90,8 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1563, 2, 207, 252)
 description = "Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero."
-card_script = "
-on_enter(self):
+card_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)
-    bonus = count(UNIT, HAS_STATUS)
-    damage(target, 1 + bonus)
+    damage(target, 1 + count(UNIT, HAS_STATUS))
 "
 effects = Array[ExtResource("1_fmigy")]([SubResource("Resource_tw8dl")])

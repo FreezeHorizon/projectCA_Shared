@@ -10,29 +10,6 @@
 script = ExtResource("3_c63mk")
 statements = [{
 "expr": {
-"kind": "member",
-"object": {
-"kind": "ident",
-"name": "self"
-},
-"property": "hp"
-},
-"kind": "assign",
-"name": "remaining_hp"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "self"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "destroy"
-},
-"kind": "call"
-}, {
-"expr": {
-"args": [{
 "args": [{
 "kind": "ident",
 "name": "ENEMY"
@@ -54,28 +31,50 @@ statements = [{
 "kind": "call",
 "kwargs": {},
 "name": "all"
+},
+"kind": "assign",
+"name": "target"
 }, {
+"expr": {
+"args": [{
 "kind": "ident",
-"name": "remaining_hp"
+"name": "target"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "hp"
 }],
 "kind": "call",
 "kwargs": {},
 "name": "damage"
 },
 "kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
 }]
-source_script = "
-on_attacked(self):
-    remaining_hp = self.hp
+source_script = "on_attacked(self):
+    target = all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR))
+    damage(target, self.hp)
     destroy(self)
-    damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
 "
 watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_da4gk"]
 script = ExtResource("1_uhr3w")
 effect_name = "on_attacked"
-trigger = 4
+trigger = 23
 actions = Array[ExtResource("2_da4gk")]([SubResource("Resource_uhr3w")])
 
 [resource]
@@ -92,10 +91,9 @@ can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(211, 1176, 207, 252)
 description = "Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy {face_up} units."
-card_script = "
-on_attacked(self):
-    remaining_hp = self.hp
+card_script = "on_attacked(self):
+    target = all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR))
+    damage(target, self.hp)
     destroy(self)
-    damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
 "
 effects = Array[ExtResource("1_uhr3w")]([SubResource("Resource_da4gk")])

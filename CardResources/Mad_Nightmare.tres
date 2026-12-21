@@ -5,8 +5,9 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_64odu"]
 [ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_senws"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_05hjl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_c858j"]
 
-[sub_resource type="Resource" id="Resource_mad_nm_action"]
+[sub_resource type="Resource" id="Resource_c858j"]
 script = ExtResource("3_senws")
 statements = [{
 "expr": {
@@ -25,13 +26,12 @@ statements = [{
 "name": "target"
 }, {
 "cond": {
-"args": [{
+"kind": "member",
+"object": {
 "kind": "ident",
 "name": "target"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "has_any_status"
+},
+"property": "has_negative_status"
 },
 "else": [{
 "expr": {
@@ -62,18 +62,26 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "on_activate(self):
+source_script = "on_activate():
     target = select_one(HERO, FACE_UP)
-    if has_any_status(target):
+    if target.has_negative_status:
         destroy(target)
     else:
-        damage(target, 4)"
+        damage(target, 4)
+"
 
-[sub_resource type="Resource" id="Resource_mad_nm_effect"]
+[sub_resource type="Resource" id="Resource_6463h"]
+script = ExtResource("5_c858j")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_px7ws"]
 script = ExtResource("1_mc8p7")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_1d7cy")]([SubResource("Resource_mad_nm_action")])
+target_selector = SubResource("Resource_6463h")
+actions = Array[ExtResource("2_1d7cy")]([SubResource("Resource_c858j")])
 
 [resource]
 script = ExtResource("2_64odu")
@@ -86,10 +94,11 @@ ap_cost = 4
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Deal 4 damage to a {face_up} Hero. If the target has a Status Effect, destroy it instead."
-card_script = "on_activate(self):
+card_script = "on_activate():
     target = select_one(HERO, FACE_UP)
-    if has_any_status(target):
+    if target.has_negative_status:
         destroy(target)
     else:
-        damage(target, 4)"
-effects = Array[ExtResource("1_mc8p7")]([SubResource("Resource_mad_nm_effect")])
+        damage(target, 4)
+"
+effects = Array[ExtResource("1_mc8p7")]([SubResource("Resource_px7ws")])

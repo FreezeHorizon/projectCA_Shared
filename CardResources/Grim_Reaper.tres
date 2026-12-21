@@ -17,6 +17,9 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
@@ -36,9 +39,8 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    target = select_one(ENEMY, HERO)
+source_script = "on_activate():
+    target = select_one(ENEMY, HERO, FACE_UP)
     destroy(target)
 "
 
@@ -46,6 +48,7 @@ on_activate():
 script = ExtResource("5_j4nu8")
 team = 2
 target_type = 1
+state_filter = 1
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_hru1j"]
@@ -67,9 +70,8 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(629, 256, 207, 252)
 description = "Destroy an enemy {face_up} hero."
-card_script = "
-on_activate():
-    target = select_one(ENEMY, HERO)
+card_script = "on_activate():
+    target = select_one(ENEMY, HERO, FACE_UP)
     destroy(target)
 "
 effects = Array[ExtResource("1_ypxq3")]([SubResource("Resource_hru1j")])

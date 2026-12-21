@@ -4,6 +4,57 @@ extends RefCounted
 ## Builds, saves, and loads starter CardData .tres resources under Shared/CardResources/.
 
 const CARD_RESOURCES_DIR := "res://Shared/CardResources/"
+const RANDOM_POOL_KEYS: Array[String] = [
+	"RANDOM_TAUNT_HERO",
+	"RANDOM_ARTIFACT",
+	"LP_SPELL",
+	"VEDA_SPELL",
+	"RANDOM_HERO",
+	"RANDOM_SPELL",
+	"RANDOM_PLOY",
+]
+
+
+static func is_random_pool_key(card_key: String) -> bool:
+	return RANDOM_POOL_KEYS.has(card_key.strip_edges())
+
+
+static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
+	var clean_key := pool_key.strip_edges()
+	var pool_cards: Array[CardData] = []
+	for card_item in load_all_cards():
+		if card_item == null or card_item.is_token or card_item.card_type == GameConstants.CardType.EMPEROR:
+			continue
+		match clean_key:
+			"RANDOM_TAUNT_HERO":
+				if card_item.card_type == GameConstants.CardType.HERO and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT):
+					pool_cards.append(card_item)
+			"RANDOM_ARTIFACT":
+				if card_item.card_type == GameConstants.CardType.ARTIFACT:
+					pool_cards.append(card_item)
+			"LP_SPELL":
+				if card_item.faction == GameConstants.Faction.LP and card_item.card_type == GameConstants.CardType.SPELL:
+					pool_cards.append(card_item)
+			"VEDA_SPELL":
+				if card_item.faction == GameConstants.Faction.VEDA and card_item.card_type == GameConstants.CardType.SPELL:
+					pool_cards.append(card_item)
+			"RANDOM_HERO":
+				if card_item.card_type == GameConstants.CardType.HERO:
+					pool_cards.append(card_item)
+			"RANDOM_SPELL":
+				if card_item.card_type == GameConstants.CardType.SPELL:
+					pool_cards.append(card_item)
+			"RANDOM_PLOY":
+				if card_item.card_type == GameConstants.CardType.PLOY:
+					pool_cards.append(card_item)
+	return pool_cards
+
+
+static func pick_random_card_for_pool(pool_key: String) -> CardData:
+	var pool_cards := get_cards_for_pool(pool_key)
+	if pool_cards.is_empty():
+		return null
+	return pool_cards[randi() % pool_cards.size()]
 
 
 static func ensure_starter_cards() -> Array[CardData]:
@@ -98,19 +149,22 @@ static func find_card_template(card_id: String) -> CardData:
 static func _build_starter_presets() -> Array[CardData]:
 	var presets: Array[CardData] = []
 
-	# 1. Katar (Veda Artifact: +1/+0 for 3 turns)
+	# 1. Katar (Veda Emperor Skill Artifact: +1/+0 for 3 turns, Emperor only)
 	var katar_artifact := ArtifactData.new()
 	katar_artifact.artifact_name = "Katar"
 	katar_artifact.bonus_attack = 1
 	katar_artifact.bonus_health = 0
 	katar_artifact.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
 	katar_artifact.custom_turns = 3
+	katar_artifact.allowed_target_type = GameConstants.TargetType.EMPEROR
 
 	var katar_card := _make_card(
 		"Katar", "Katar", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.VEDA,
 		1, 1, 0, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
-		"Gain +1/+0 for 3 turns."
+		"Can only be equipped to the emperor. Gain +1/+0 for 3 turns."
 	)
+	katar_card.is_token = true
+	katar_card.emperor_only = true
 	katar_card.artifact_data = katar_artifact
 	presets.append(katar_card)
 
@@ -299,10 +353,11 @@ static func _build_starter_presets() -> Array[CardData]:
 	presets.append(mirror_token)
 
 	var frog_token := _make_card(
-		"Frog", "Frog", "", GameConstants.CardType.HERO, GameConstants.Faction.NEUTRAL,
+		"Frog", "Frog", "", GameConstants.CardType.HERO, GameConstants.Faction.LP,
 		1, 1, 1, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(0, 0, 207, 252),
 		"1/1 Frog token."
 	)
+	frog_token.is_token = true
 	presets.append(frog_token)
 
 	var king_ashura := _make_card(
@@ -316,10 +371,12 @@ static func _build_starter_presets() -> Array[CardData]:
 	thorns_artifact.artifact_name = "Thorns"
 	thorns_artifact.bonus_attack = 0
 	thorns_artifact.bonus_health = 0
-	thorns_artifact.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
-	thorns_artifact.custom_turns = 3
+	thorns_artifact.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
+	thorns_artifact.custom_turns = 1
+	thorns_artifact.allowed_target_type = GameConstants.TargetType.ANY_UNIT
 	var thorns_compiler := CardScriptCompiler.new()
-	var thorns_res := thorns_compiler.compile("on_damaged(self):\n    damage(attacker, damage_taken)\n")
+	var thorns_script := "on_damaged(self):\n    damage(attacker, damage_taken)\n"
+	var thorns_res := thorns_compiler.compile(thorns_script)
 	if thorns_res.success:
 		for eff in thorns_res.effects:
 			thorns_artifact.effects.append(eff)
@@ -328,6 +385,8 @@ static func _build_starter_presets() -> Array[CardData]:
 		0, 0, 0, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
 		"When holder takes damage, deal equal damage back to the attacker."
 	)
+	thorns_card.is_token = true
+	thorns_card.card_script = thorns_script
 	thorns_card.artifact_data = thorns_artifact
 	presets.append(thorns_card)
 
@@ -335,14 +394,16 @@ static func _build_starter_presets() -> Array[CardData]:
 	insane_contract_art.artifact_name = "Insane Contract"
 	insane_contract_art.bonus_attack = 3
 	insane_contract_art.bonus_health = 3
-	insane_contract_art.duration_mode = GameConstants.EffectDuration.CUSTOM_TURNS
-	insane_contract_art.custom_turns = 3
+	insane_contract_art.duration_mode = GameConstants.EffectDuration.UNTIL_END_OF_TURN
+	insane_contract_art.custom_turns = 1
 	var insane_contract_card := _make_card(
 		"Insane Contract", "Insane Contract", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.LP,
 		2, 3, 3, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
 		"Gain +3/+3. At end of turn, gain a Status Effect and unequip."
 	)
+	insane_contract_card.card_script = "on_equip(self):\n    equip_artifact(self, \"Insane Contract\", atk=3, hp=3)\n\non_turn_end(ally_turn):\n    apply_lp_curse(self, 0, true)\n    unequip_artifact(self)\n"
 	insane_contract_card.artifact_data = insane_contract_art
+	thorns_compiler.compile_into_card(insane_contract_card.card_script, insane_contract_card)
 	presets.append(insane_contract_card)
 
 	return presets

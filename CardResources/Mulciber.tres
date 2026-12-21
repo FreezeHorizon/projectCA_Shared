@@ -35,7 +35,7 @@ watch_filters = Array[String](["name", "=", "Demon"])
 [sub_resource type="Resource" id="Resource_5qc1x"]
 script = ExtResource("1_8kdoe")
 effect_name = "on_ally_excess_damage"
-trigger = 3
+trigger = 25
 actions = Array[ExtResource("2_5qc1x")]([SubResource("Resource_8kdoe")])
 
 [resource]
@@ -44,7 +44,6 @@ id = "Mulciber"
 display_name = "Mulciber"
 character_name = "Woodrow"
 faction = 1
-rarity = 0
 ap_cost = 8
 attack = 6
 health = 8

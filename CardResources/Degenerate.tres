@@ -17,6 +17,9 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
@@ -48,9 +51,8 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    target = select_one(ALLY, HERO)
+source_script = "on_activate():
+    target = select_one(ALLY, HERO, FACE_UP)
     transform(target, \"Demon\", atk=6, hp=6)
 "
 
@@ -58,6 +60,7 @@ on_activate():
 script = ExtResource("5_iy6in")
 team = 1
 target_type = 1
+state_filter = 1
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_am5v4"]
@@ -73,15 +76,13 @@ id = "Degenerate"
 display_name = "Degenerate"
 card_type = 4
 faction = 1
-rarity = 0
 ap_cost = 5
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(838, 1526, 207, 252)
 description = "Transform 1 allied {face_up} hero into a 6/6 Demon"
-card_script = "
-on_activate():
-    target = select_one(ALLY, HERO)
+card_script = "on_activate():
+    target = select_one(ALLY, HERO, FACE_UP)
     transform(target, \"Demon\", atk=6, hp=6)
 "
 effects = Array[ExtResource("1_nvlur")]([SubResource("Resource_am5v4")])

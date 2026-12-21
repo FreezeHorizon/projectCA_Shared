@@ -7,53 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_jxlyb"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_gxsrj"]
 
-[sub_resource type="Resource" id="Resource_j7mdf"]
-script = ExtResource("2_urkab")
-artifact_name = "Mystical Bell"
-allowed_target_type = 2
-
 [sub_resource type="Resource" id="Resource_urkab"]
-script = ExtResource("4_1t5r8")
-statements = [{
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "allied_emperor"
-}, {
-"kind": "literal",
-"value": "Mystical Bell"
-}],
-"kind": "call",
-"kwargs": {
-"atk": {
-"kind": "literal",
-"value": 2
-},
-"hp": {
-"kind": "literal",
-"value": 2
-}
-},
-"name": "equip_artifact"
-},
-"kind": "call"
-}]
-source_script = "
-on_equip(self):
-    equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
-
-on_kill(self):
-    buff(self, atk=-1, hp=0)
-"
-watch_filters = Array[String](["self"])
-
-[sub_resource type="Resource" id="Resource_pt84t"]
-script = ExtResource("1_j7mdf")
-effect_name = "on_equip"
-trigger = 8
-actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_urkab")])
-
-[sub_resource type="Resource" id="Resource_1t5r8"]
 script = ExtResource("4_1t5r8")
 statements = [{
 "expr": {
@@ -80,8 +34,55 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_equip(self):
+source_script = "on_equip(self):
+    equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
+
+on_kill(self):
+    buff(self, atk=-1, hp=0)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_pt84t"]
+script = ExtResource("1_j7mdf")
+effect_name = "on_kill"
+trigger = 24
+actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_urkab")])
+
+[sub_resource type="Resource" id="Resource_j7mdf"]
+script = ExtResource("2_urkab")
+artifact_name = "Mystical Bell"
+bonus_attack = 2
+bonus_health = 2
+allowed_target_type = 2
+effects = Array[ExtResource("1_j7mdf")]([SubResource("Resource_pt84t")])
+
+[sub_resource type="Resource" id="Resource_1t5r8"]
+script = ExtResource("4_1t5r8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": "Mystical Bell"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 2
+},
+"hp": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "equip_artifact"
+},
+"kind": "call"
+}]
+source_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
 
 on_kill(self):
@@ -91,9 +92,50 @@ watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_jxlyb"]
 script = ExtResource("1_j7mdf")
-effect_name = "on_kill"
-trigger = 3
+effect_name = "on_equip"
+trigger = 8
 actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_1t5r8")])
+
+[sub_resource type="Resource" id="Resource_gxsrj"]
+script = ExtResource("4_1t5r8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "unary",
+"op": "-",
+"operand": {
+"kind": "literal",
+"value": 1
+}
+},
+"hp": {
+"kind": "literal",
+"value": 0
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_equip(self):
+    equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
+
+on_kill(self):
+    buff(self, atk=-1, hp=0)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_2b15s"]
+script = ExtResource("1_j7mdf")
+effect_name = "on_kill"
+trigger = 24
+actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_gxsrj")])
 
 [resource]
 script = ExtResource("6_gxsrj")
@@ -101,20 +143,19 @@ id = "Mystical Bell"
 display_name = "Mystical Bell"
 card_type = 3
 faction = 4
-rarity = 0
 ap_cost = 2
-health = 0
+attack = 2
+health = 2
 can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(211, 294, 207, 252)
 description = "May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1."
-card_script = "
-on_equip(self):
+card_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
 
 on_kill(self):
     buff(self, atk=-1, hp=0)
 "
-effects = Array[ExtResource("1_j7mdf")]([SubResource("Resource_pt84t"), SubResource("Resource_jxlyb")])
+effects = Array[ExtResource("1_j7mdf")]([SubResource("Resource_jxlyb"), SubResource("Resource_2b15s")])
 artifact_data = SubResource("Resource_j7mdf")

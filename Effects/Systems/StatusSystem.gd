@@ -90,6 +90,7 @@ func apply_status(
 		if effect_manager != null and effect_manager.damage_system != null:
 			effect_manager.damage_system.clear_redirections_for(unit)
 			effect_manager.damage_system.clear_min_hp_clamps_from(unit)
+			effect_manager.damage_system.clear_dodge_auras_from(unit)
 
 	if not _unit_statuses.has(unit):
 		_unit_statuses[unit] = {}
@@ -100,6 +101,9 @@ func apply_status(
 		"owner": owner_pid,
 		"magnitude": magnitude,
 	}
+
+	if status == GameConstants.StatusType.SILENCED and effect_manager != null and effect_manager.has_method("refresh_continuous_auras"):
+		effect_manager.refresh_continuous_auras()
 
 	if effect_manager != null and effect_context != null:
 		effect_manager.notify_status_applied(unit, status, effect_context)
@@ -113,6 +117,8 @@ func remove_status(unit: BaseCard, status: GameConstants.StatusType, effect_cont
 	if not statuses.has(status):
 		return false
 	statuses.erase(status)
+	if status == GameConstants.StatusType.SILENCED and effect_manager != null and effect_manager.has_method("refresh_continuous_auras"):
+		effect_manager.refresh_continuous_auras()
 	if effect_manager != null and effect_context != null:
 		effect_manager.notify_status_lost(unit, status, effect_context)
 	return true
@@ -216,6 +222,27 @@ func convert_debuffs(unit: BaseCard, effect_context: EffectContext = null) -> in
 
 func has_any_status(unit: BaseCard) -> bool:
 	return _unit_statuses.has(unit) and not _unit_statuses[unit].is_empty()
+
+
+func get_first_active_curse(unit: BaseCard) -> GameConstants.StatusType:
+	for curse in CURSE_STATUSES:
+		if has_status(unit, curse):
+			return curse
+	return GameConstants.StatusType.NONE
+
+
+static func get_curse_card_id_for_status(status: GameConstants.StatusType) -> String:
+	match status:
+		GameConstants.StatusType.PARALYZED:
+			return "Curse: Paralysis"
+		GameConstants.StatusType.SLUMBER:
+			return "Curse: Slumber"
+		GameConstants.StatusType.GROUNDED:
+			return "Curse: Grounded"
+		GameConstants.StatusType.BLINDNESS:
+			return "Curse: Blind"
+		_:
+			return "Curse"
 
 
 func has_curse(unit: BaseCard) -> bool:

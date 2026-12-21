@@ -40,7 +40,7 @@ watch_filters = Array[String](["self"])
 [sub_resource type="Resource" id="Resource_0dhov"]
 script = ExtResource("1_7fpxk")
 effect_name = "on_attacked"
-trigger = 4
+trigger = 23
 actions = Array[ExtResource("2_0dhov")]([SubResource("Resource_7fpxk")])
 
 [resource]

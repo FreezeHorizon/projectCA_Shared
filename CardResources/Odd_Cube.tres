@@ -25,12 +25,12 @@ statements = [{
 "name": "all"
 },
 "kind": "assign",
-"name": "targets"
+"name": "target"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "targets"
+"name": "target"
 }, {
 "kind": "ident",
 "name": "NEGATIVE_EFFECT_IMMUNE"
@@ -46,10 +46,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    targets = all(ALLY, HERO, FACE_UP)
-    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
+source_script = "on_activate():
+    target = all(ALLY, HERO, FACE_UP)
+    apply_status(target, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
 "
 
 [sub_resource type="Resource" id="Resource_22lh7"]
@@ -70,9 +69,8 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(2, 256, 207, 252)
 description = "Allied FaceUp heroes will not be affected by Status Effects this turn."
-card_script = "
-on_activate():
-    targets = all(ALLY, HERO, FACE_UP)
-    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
+card_script = "on_activate():
+    target = all(ALLY, HERO, FACE_UP)
+    apply_status(target, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
 "
 effects = Array[ExtResource("1_4px1c")]([SubResource("Resource_22lh7")])

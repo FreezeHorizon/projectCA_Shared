@@ -28,15 +28,15 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
+source_script = "continuous(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 "
 watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_3ngtf"]
 script = ExtResource("1_kidlo")
-effect_name = "on_enter"
+effect_name = "continuous"
+trigger = 13
 actions = Array[ExtResource("2_3ngtf")]([SubResource("Resource_kidlo")])
 
 [resource]
@@ -52,8 +52,7 @@ health = 5
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 1736, 207, 252)
 description = "50% chance to ignore damage dealt against the allied emperor."
-card_script = "
-on_enter(self):
+card_script = "continuous(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 "
 effects = Array[ExtResource("1_kidlo")]([SubResource("Resource_3ngtf")])

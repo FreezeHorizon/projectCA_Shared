@@ -4,12 +4,13 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_lvrya"]
 
 [resource]
-is_token = true
-rarity = 0
 script = ExtResource("2_lvrya")
 id = "Frog"
 display_name = "Frog"
 character_name = "Frog"
+faction = 1
+rarity = 0
+is_token = true
 ap_cost = 1
 attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"

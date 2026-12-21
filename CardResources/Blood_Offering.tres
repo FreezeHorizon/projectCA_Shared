@@ -11,12 +11,16 @@ script = ExtResource("3_ff7dl")
 statements = [{
 "body": [{
 "cond": {
+"kind": "unary",
+"op": "not",
+"operand": {
 "kind": "member",
 "object": {
 "kind": "ident",
 "name": "target"
 },
 "property": "has_negative_status"
+}
 },
 "else": [],
 "kind": "if",
@@ -50,7 +54,7 @@ statements = [{
 }]
 source_script = "on_activate():
     for target in all(HERO, FACE_UP):
-        if target.has_negative_status:
+        if not target.has_negative_status:
             destroy(target)
 "
 
@@ -74,7 +78,7 @@ atlas_region = Rect2i(211, 1056, 207, 252)
 description = "Destroy all {face_up} heroes that do not have a Status Effect."
 card_script = "on_activate():
     for target in all(HERO, FACE_UP):
-        if target.has_negative_status:
+        if not target.has_negative_status:
             destroy(target)
 "
 effects = Array[ExtResource("1_j7412")]([SubResource("Resource_xqscj")])

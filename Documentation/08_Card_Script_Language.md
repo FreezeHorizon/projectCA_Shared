@@ -63,11 +63,11 @@ Supported properties:
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
 | `on_damaged(self):` | `ON_DAMAGED` | When this unit takes damage (`attacker`, `damage_taken` available) |
 | `on_before_damaged(self):` | `ON_BEFORE_DAMAGED` | Pre-damage interceptor (`attacker`, `damage_taken`, `is_retaliation` available); call `negate_damage()` to zero incoming damage |
-| `on_attacked(self):` | `ON_DAMAGED` | When this unit is attacked (`attacker`, `damage_taken`, `is_retaliation` available) |
-| `on_retaliate(self):` | `ON_RETALIATE` | Fires on the defender when it deals retaliation damage |
+| `on_attacked(self):` | `ON_ATTACKED` | When this unit is directly attacked in combat or forced attack (`attacker` available; runs before combat damage) |
+| `on_retaliate(self):` | `ON_RETALIATE` | Runs on the defender when it deals retaliation damage |
 | `on_slot_occupied(self):` | `ON_SLOT_OCCUPIED` | Snare trigger when a unit is placed or moved onto the slot |
-| `continuous(self):` | `CONTINUOUS` | Passive aura/effect active while face-up on board *(use this, NOT `on_activate` — `on_activate` is Spell cast only)* |
-| `on_kill(self):` | `ON_ATTACK` | When this unit destroys a target |
+| `continuous(self):` | `CONTINUOUS` | Passive aura reconciled dynamically while alive, face-up, and unsilenced (`Alambusa`, `Hariti`, `Nivatakavaca`, `Vala`) |
+| `on_kill(self):` | `ON_KILL` | When this unit destroys another unit (`Mystical Bell` adjusts its artifact `bonus_attack`) |
 | `on_activate():` | `ON_ACTIVATE` | Spell activation |
 | `on_player_skill():` | `PLAYER_ACTIVATION` | Emperor skill button |
 | `on_turn_start(ally_turn):` | `ON_START_TURN` | Start of owner's turn |
@@ -75,8 +75,9 @@ Supported properties:
 | `on_equip(self):` | `ON_EQUIP` | When Artifact is equipped |
 | `on_status_applied(self):` | `ON_STATUS_APPLIED` | When this unit gains a status |
 | `on_status_lost(self):` | `ON_STATUS_LOST` | When this unit loses a status |
-| `on_status_lost(ALLY, HERO):` | `ON_STATUS_LOST` *(global)* | When an allied Hero loses a status |
-| `on_ally_excess_damage(name="Demon"):` | `ON_ATTACK` *(global)* | When an allied matching unit deals excess damage |
+| `on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):` | `ON_STATUS_LOST` *(watcher)* | When a matching unit loses a status (`Abdiel`) |
+| `on_damaged(ALLY, HERO, FACE_UP, exclude(self)):` | `ON_DAMAGED` *(watcher)* | When another matching unit takes damage (`Kubera`) |
+| `on_ally_excess_damage(name="Demon"):` | `ON_ALLY_EXCESS_DAMAGE` *(watcher)* | When an allied matching unit deals combat excess damage (`Mulciber`) |
 
 ---
 
@@ -100,8 +101,10 @@ Supported properties:
 - **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_CURSE`, `NO_CURSE` *(4 LP Curses: Blindness/Grounded/Paralyzed/Slumber)*, `HAS_DEBUFF` / `HAS_STATUS`, `NO_DEBUFF` / `NO_STATUS` *(all debuffs including Silence & Crippled)*
 - **Status Checks:** `target.has_curse`, `target.has_debuff` / `target.has_negative_status`, `target.has_any_status`, and `has_status(target, STATUS)` (e.g. `has_status(target, SILENCED)` or `not has_status(target, PARALYZED)`)
 - **Direction:** `HORIZONTAL` (same row), `VERTICAL` (same column), `DIAGONAL` (`abs(dx) == abs(dy)`)
-- **Anchor:** `from=<unit>` — Measure range/direction from `<unit>` instead of `self` (e.g., `diagonal(ENEMY, from=target)` or `adjacent(ENEMY, VERTICAL, from=target)`). Whiffs safely (`[]`) if `<unit>` is `null`.
-- **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, or `exclude(self, EMPEROR)`
+- **Anchor:** `from=<unit>` — Measure range/direction from `<unit>` instead of `self` (e.g., `adjacent(ENEMY, UNIT, from=selected)` for `Kaumodaki`, `diagonal(ENEMY, from=target)`). Whiffs safely (`[]`) if `<unit>` is `null`.
+- **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, `exclude(selected)`, or combinations
+- **Turn & Resource Expressions:** `is_ally_turn`, `is_enemy_turn`, `current_ap`, `max_ap`, `ally_hand_count`, `enemy_hand_count`, `ally_deck_count`, `enemy_deck_count`, `ally_graveyard_count`, `enemy_graveyard_count`, `ally_banish_count`, `empty_slots_count`, `self.base_atk`, `target.base_atk`, `attacker.atk`, `attacker.hp`
+- **Random Pools & Matching Curse in `add_to_hand`:** Supports non-token pool keys (`"RANDOM_TAUNT_HERO"`, `"RANDOM_ARTIFACT"`, `"LP_SPELL"`, `"VEDA_SPELL"`, `"RANDOM_HERO"`, `"RANDOM_SPELL"`, `"RANDOM_PLOY"`) rolling independently per copy, plus `"MATCHING_CURSE"` (adds the exact `Curse: Paralysis` / `Curse: Slumber` / `Curse: Grounded` / `Curse: Blind` matching the status just removed by `remove_all_statuses` / `remove_all_curses`).
 - **Name Match:** `name="Demon"`
 - **Condition Filter:** `where=(atk <= 2)` or `where=(ap_cost <= 3 and hp <= 5)` or `where=(has_taunt)`
 

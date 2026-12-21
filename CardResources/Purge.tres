@@ -16,51 +16,39 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
 "name": "all"
 },
 "kind": "assign",
-"name": "enemies"
+"name": "target"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "enemies"
+"name": "target"
 }, {
 "kind": "literal",
 "value": 5
 }],
 "kind": "call",
-"kwargs": {},
-"name": "split_damage"
-},
-"kind": "assign",
-"name": "hit_targets"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "hit_targets"
-}, {
-"kind": "literal",
-"value": 0
-}, {
+"kwargs": {
+"apply_lp_curse": {
 "kind": "literal",
 "value": true
-}],
-"kind": "call",
-"kwargs": {},
-"name": "apply_lp_curse"
+}
+},
+"name": "split_damage"
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    enemies = all(ENEMY, HERO)
-    hit_targets = split_damage(enemies, 5)
-    apply_lp_curse(hit_targets, 0, true)
+source_script = "on_activate():
+    target = all(ENEMY, HERO, FACE_UP)
+    split_damage(target, 5, apply_lp_curse=true)
 "
 
 [sub_resource type="Resource" id="Resource_xg1fm"]
@@ -81,10 +69,8 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(420, 1780, 207, 252)
 description = "Deal 5 damage randomly split between all enemy {face_up} heroes. All damaged targets get a Status Effect."
-card_script = "
-on_activate():
-    enemies = all(ENEMY, HERO)
-    hit_targets = split_damage(enemies, 5)
-    apply_lp_curse(hit_targets, 0, true)
+card_script = "on_activate():
+    target = all(ENEMY, HERO, FACE_UP)
+    split_damage(target, 5, apply_lp_curse=true)
 "
 effects = Array[ExtResource("1_t2jmh")]([SubResource("Resource_xg1fm")])

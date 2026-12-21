@@ -10,6 +10,8 @@
 [sub_resource type="Resource" id="Resource_qi30c"]
 script = ExtResource("2_6cs5b")
 artifact_name = "Jade Sphere"
+bonus_attack = 1
+bonus_health = 3
 allowed_target_type = 2
 
 [sub_resource type="Resource" id="Resource_6cs5b"]
@@ -38,8 +40,7 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-innate:
+source_script = "innate:
     keywords = [IGNORE_RETALIATION]
 
 on_equip(self):
@@ -59,16 +60,15 @@ id = "Jade Sphere"
 display_name = "Jade Sphere"
 card_type = 3
 faction = 4
-rarity = 0
 ap_cost = 3
-health = 0
+attack = 1
+health = 3
 can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(2, 802, 207, 252)
 description = "Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks."
-card_script = "
-innate:
+card_script = "innate:
     keywords = [IGNORE_RETALIATION]
 
 on_equip(self):

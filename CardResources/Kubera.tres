@@ -9,6 +9,13 @@
 [sub_resource type="Resource" id="Resource_5x4tv"]
 script = ExtResource("3_2mv2c")
 statements = [{
+"cond": {
+"kind": "ident",
+"name": "is_ally_turn"
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
 "kind": "ident",
@@ -23,11 +30,12 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_damaged(ALLY, HERO, FACE_UP):
-    heal(trigger_source, 1)
+}]
+source_script = "on_damaged(ALLY, HERO, FACE_UP, exclude(self)):
+    if is_ally_turn:
+        heal(trigger_source, 1)
 "
-watch_filters = Array[String](["ALLY", "HERO", "FACE_UP"])
+watch_filters = Array[String](["ALLY", "HERO", "FACE_UP", "exclude(self)"])
 
 [sub_resource type="Resource" id="Resource_1fm3n"]
 script = ExtResource("1_5x4tv")
@@ -48,8 +56,8 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(513, 2, 207, 252)
 description = "During your turn, if another allied {face_up} hero is damaged, they will recover 1 HP."
-card_script = "
-on_damaged(ALLY, HERO, FACE_UP):
-    heal(trigger_source, 1)
+card_script = "on_damaged(ALLY, HERO, FACE_UP, exclude(self)):
+    if is_ally_turn:
+        heal(trigger_source, 1)
 "
 effects = Array[ExtResource("1_5x4tv")]([SubResource("Resource_1fm3n")])

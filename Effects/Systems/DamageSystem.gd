@@ -13,6 +13,9 @@ var _redirection_rules: Array = []
 # Optional minimum HP clamp rules: { unit: { "min_hp": int, "source": BaseCard } } (e.g., Indrajit keeps Emperor >= 1)
 var _min_hp_clamps: Dictionary = {}
 
+# Optional continuous dodge aura rules: { source_unit: { "target": BaseCard, "chance": int } } (e.g., Vala 50% Emperor dodge)
+var _dodge_auras: Dictionary = {}
+
 
 func add_redirection(
 	protector: BaseCard,
@@ -69,6 +72,30 @@ func clear_min_hp_clamps_from(source_card: BaseCard) -> void:
 			_min_hp_clamps.erase(clamped_unit)
 
 
+func set_dodge_aura(source_unit: BaseCard, target_unit: BaseCard, chance: int) -> void:
+	if not is_instance_valid(source_unit) or not is_instance_valid(target_unit):
+		return
+	_dodge_auras[source_unit] = {"target": target_unit, "chance": clampi(chance, 0, 100)}
+
+
+func clear_dodge_auras_from(source_unit: BaseCard) -> void:
+	_dodge_auras.erase(source_unit)
+
+
+func get_dodge_aura_chance(target_unit: BaseCard) -> int:
+	if not is_instance_valid(target_unit):
+		return 0
+	var highest_chance := 0
+	for source_key in _dodge_auras.keys():
+		if not is_instance_valid(source_key):
+			_dodge_auras.erase(source_key)
+			continue
+		var aura_info: Dictionary = _dodge_auras[source_key]
+		if aura_info.get("target") == target_unit:
+			highest_chance = maxi(highest_chance, int(aura_info.get("chance", 0)))
+	return highest_chance
+
+
 func apply_combat_damage(
 	attacker: BaseCard,
 	defender: BaseCard,
@@ -111,7 +138,7 @@ func resolve_damage(
 		damage_event.prevent_reason = "CRIPPLED"
 		return damage_event
 
-	# 1. Pre-Damage Immunity (with optional % dodge chance) & Sacred Shield
+	# 1. Pre-Damage Immunity (with optional % dodge chance), Continuous Dodge Auras, & Sacred Shield
 	if status_system != null:
 		if status_system.has_status(target, GameConstants.StatusType.DAMAGE_IMMUNITY):
 			var immunity_chance: int = status_system.get_status_magnitude(target, GameConstants.StatusType.DAMAGE_IMMUNITY, 100)
@@ -119,6 +146,13 @@ func resolve_damage(
 				damage_event.prevented = true
 				damage_event.prevent_reason = "DAMAGE_IMMUNITY"
 				return damage_event
+	var dodge_aura_chance := get_dodge_aura_chance(target)
+	if dodge_aura_chance > 0:
+		if dodge_aura_chance >= 100 or (randi() % 100) < dodge_aura_chance:
+			damage_event.prevented = true
+			damage_event.prevent_reason = "DODGE_AURA"
+			return damage_event
+	if status_system != null:
 		if status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
 			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
 			damage_event.prevented = true
@@ -174,7 +208,11 @@ func resolve_damage(
 	if effect_manager != null and effect_context != null:
 		if damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0:
 			effect_manager.notify_unit_damaged(actual_target, source, damage_event.hp_damage_dealt, effect_context)
+		if is_combat and damage_event.excess_damage > 0 and is_instance_valid(source):
+			effect_manager.notify_excess_damage(source, actual_target, damage_event.excess_damage)
 		if damage_event.target_died:
+			if is_instance_valid(source) and source != actual_target:
+				effect_manager.notify_unit_killed(source, actual_target)
 			effect_manager.handle_unit_lethal(actual_target, effect_context)
 
 	return damage_event

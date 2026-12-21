@@ -55,8 +55,7 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "
-on_damaged(self):
+source_script = "continuous(self):
     if self.is_injured:
         buff(self, atk=1, hp=0)
         apply_status(self, TAUNT)
@@ -65,8 +64,8 @@ watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_4kyc2"]
 script = ExtResource("1_th2rn")
-effect_name = "on_damaged"
-trigger = 4
+effect_name = "continuous"
+trigger = 13
 actions = Array[ExtResource("2_4kyc2")]([SubResource("Resource_th2rn")])
 
 [resource]
@@ -75,15 +74,13 @@ id = "Hariti"
 display_name = "Hariti"
 character_name = "Kaivalya"
 faction = 4
-rarity = 0
 ap_cost = 5
 attack = 3
 health = 6
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 1228, 207, 252)
 description = "When injured, Hariti has +1 ATK and {taunt} Taunt."
-card_script = "
-on_damaged(self):
+card_script = "continuous(self):
     if self.is_injured:
         buff(self, atk=1, hp=0)
         apply_status(self, TAUNT)

@@ -32,6 +32,7 @@ on_player_skill():
 script = ExtResource("1_gmok5")
 effect_name = "on_player_skill"
 trigger = 14
+uses_attack_action = true
 actions = Array[ExtResource("2_wp8g1")]([SubResource("Resource_7db22")])
 
 [resource]
@@ -41,7 +42,6 @@ display_name = "Emperor of Veda's Deities"
 character_name = "Gagan Rajput"
 card_type = 0
 faction = 4
-rarity = 0
 health = 20
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1176, 207, 252)

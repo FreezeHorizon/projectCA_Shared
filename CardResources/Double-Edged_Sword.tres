@@ -14,6 +14,9 @@ statements = [{
 "args": [{
 "kind": "ident",
 "name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
 }],
 "kind": "call",
 "kwargs": {},
@@ -23,15 +26,22 @@ statements = [{
 "name": "target"
 }, {
 "expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
 "kind": "member",
 "object": {
 "kind": "ident",
 "name": "target"
 },
 "property": "ap_cost"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "reduce_next_spell_cost"
 },
-"kind": "assign",
-"name": "saved_cost"
+"kind": "call"
 }, {
 "expr": {
 "args": [{
@@ -43,32 +53,17 @@ statements = [{
 "name": "destroy"
 },
 "kind": "call"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "target"
-}, {
-"kind": "ident",
-"name": "saved_cost"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "reduce_next_spell_cost"
-},
-"kind": "call"
 }]
-source_script = "
-on_activate():
-    target = select_one(HERO)
-    saved_cost = target.ap_cost
+source_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    reduce_next_spell_cost(target, target.ap_cost)
     destroy(target)
-    reduce_next_spell_cost(target, saved_cost)
 "
 
 [sub_resource type="Resource" id="Resource_pssxp"]
 script = ExtResource("5_5ibg8")
 target_type = 1
+state_filter = 1
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_ic1f5"]
@@ -90,11 +85,9 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(629, 256, 207, 252)
 description = "Destroy a {face_up} hero. For the player whose hero is destroyed, reduce the cost of the next Spell card played by the cost of the destroyed hero."
-card_script = "
-on_activate():
-    target = select_one(HERO)
-    saved_cost = target.ap_cost
+card_script = "on_activate():
+    target = select_one(HERO, FACE_UP)
+    reduce_next_spell_cost(target, target.ap_cost)
     destroy(target)
-    reduce_next_spell_cost(target, saved_cost)
 "
 effects = Array[ExtResource("1_6khji")]([SubResource("Resource_ic1f5")])

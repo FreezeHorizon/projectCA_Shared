@@ -19,6 +19,9 @@ statements = [{
 "name": "HERO"
 }, {
 "kind": "ident",
+"name": "FACE_UP"
+}, {
+"kind": "ident",
 "name": "HAS_STATUS"
 }],
 "kind": "call",
@@ -51,9 +54,8 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
-    target = select_one(ALLY, HERO, HAS_STATUS)
+source_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, HAS_STATUS)
     transform(target, \"Demon\", atk=6, hp=6)
 "
 watch_filters = Array[String](["self"])
@@ -62,6 +64,7 @@ watch_filters = Array[String](["self"])
 script = ExtResource("5_3liia")
 team = 1
 target_type = 1
+state_filter = 4
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_ox2yk"]
@@ -76,15 +79,13 @@ id = "Belial"
 display_name = "Belial"
 character_name = "Jasper"
 faction = 1
-rarity = 0
 ap_cost = 5
 attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1772, 2, 207, 252)
 description = "Battlecry: Transform an allied {face_up} hero with a Status Effect into a 6/6 Demon"
-card_script = "
-on_enter(self):
-    target = select_one(ALLY, HERO, HAS_STATUS)
+card_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, HAS_STATUS)
     transform(target, \"Demon\", atk=6, hp=6)
 "
 effects = Array[ExtResource("1_d6xiu")]([SubResource("Resource_ox2yk")])

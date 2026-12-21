@@ -41,13 +41,13 @@ const EVENT_MAP := {
 	"on_equip": GameConstants.EffectTrigger.ON_EQUIP,
 	"on_status_applied": GameConstants.EffectTrigger.ON_STATUS_APPLIED,
 	"on_status_lost": GameConstants.EffectTrigger.ON_STATUS_LOST,
-	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ATTACK,
-	"on_attacked": GameConstants.EffectTrigger.ON_DAMAGED,
+	"on_ally_excess_damage": GameConstants.EffectTrigger.ON_ALLY_EXCESS_DAMAGE,
+	"on_attacked": GameConstants.EffectTrigger.ON_ATTACKED,
 	"on_before_damaged": GameConstants.EffectTrigger.ON_BEFORE_DAMAGED,
 	"on_retaliate": GameConstants.EffectTrigger.ON_RETALIATE,
 	"on_slot_occupied": GameConstants.EffectTrigger.ON_SLOT_OCCUPIED,
 	"continuous": GameConstants.EffectTrigger.CONTINUOUS,
-	"on_kill": GameConstants.EffectTrigger.ON_ATTACK,
+	"on_kill": GameConstants.EffectTrigger.ON_KILL,
 }
 
 const KNOWN_FUNCTIONS := {
@@ -197,6 +197,19 @@ func compile_into_card(source_text: String, card_data: CardData, enforce_card_ty
 	if result.has_emperor_only:
 		card_data.emperor_only = result.emperor_only
 	card_data.effects = result.effects.duplicate()
+	if card_data.card_type == GameConstants.CardType.ARTIFACT:
+		if card_data.artifact_data == null:
+			card_data.artifact_data = ArtifactData.new()
+		card_data.artifact_data.artifact_name = card_data.display_name
+		card_data.artifact_data.bonus_attack = card_data.attack
+		card_data.artifact_data.bonus_health = card_data.health
+		if card_data.emperor_only:
+			card_data.artifact_data.allowed_target_type = GameConstants.TargetType.EMPEROR
+		var synced_artifact_effects: Array[CardEffect] = []
+		for compiled_effect in result.effects:
+			if compiled_effect != null and compiled_effect.trigger != GameConstants.EffectTrigger.ON_EQUIP:
+				synced_artifact_effects.append(compiled_effect.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardEffect)
+		card_data.artifact_data.effects = synced_artifact_effects
 	return result
 
 
@@ -333,23 +346,32 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 	if not consume("("):
 		add_error(line_num, "Expected '(' after event '%s'." % header_name)
 		return
-	var header_args: Array = []
+	var watch_filters: Array[String] = []
 	while not is_at_end() and peek().get("type") != ")":
 		var arg_tok := peek()
-		header_args.append(arg_tok)
+		var arg_val: String = str(arg_tok.get("value", ""))
 		advance()
+		if not is_at_end() and peek().get("type") == "(":
+			advance()
+			var nested_parts: Array[String] = []
+			while not is_at_end() and peek().get("type") != ")":
+				var inner_val: String = str(peek().get("value", ""))
+				if not inner_val.is_empty():
+					nested_parts.append(inner_val)
+				advance()
+				if peek().get("type") == ",":
+					advance()
+			if not consume(")"):
+				add_error(line_num, "Expected ')' after nested filter '%s(...)'." % arg_val)
+				return
+			watch_filters.append("%s(%s)" % [arg_val, ", ".join(nested_parts)])
+		elif not arg_val.is_empty():
+			watch_filters.append(arg_val)
 		if peek().get("type") == ",":
 			advance()
 	if not consume(")"):
 		add_error(line_num, "Expected ')' after event arguments.")
 		return
-
-	var watch_filters: Array[String] = []
-	for h_tok in header_args:
-		if h_tok is Dictionary:
-			var h_val: String = str((h_tok as Dictionary).get("value", ""))
-			if not h_val.is_empty():
-				watch_filters.append(h_val)
 
 	# Optional explicit event bindings: `on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):`
 	var event_bindings: Array[String] = []
@@ -808,6 +830,14 @@ func find_first_player_selector(body: Array) -> TargetSelector:
 							"FACE_UP": sel.state_filter = GameConstants.TargetState.FACE_UP
 							"FACE_DOWN": sel.state_filter = GameConstants.TargetState.FACE_DOWN
 							"INJURED": sel.state_filter = GameConstants.TargetState.INJURED
+							"HAS_STATUS", "HAS_DEBUFF": sel.state_filter = GameConstants.TargetState.HAS_NEGATIVE_STATUS
+							"NO_STATUS", "NO_DEBUFF": sel.state_filter = GameConstants.TargetState.NO_NEGATIVE_STATUS
+							"HAS_CURSE": sel.state_filter = GameConstants.TargetState.HAS_CURSE
+							"NO_CURSE": sel.state_filter = GameConstants.TargetState.NO_CURSE
+					elif arg is Dictionary and arg.get("kind") == "call" and str(arg.get("name", "")) == "exclude":
+						for exclude_arg in arg.get("args", []):
+							if exclude_arg is Dictionary and str((exclude_arg as Dictionary).get("name", "")) == "self":
+								sel.exclude_self = true
 				return sel
 	return null
 

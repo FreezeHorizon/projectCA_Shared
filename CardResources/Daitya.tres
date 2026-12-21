@@ -97,6 +97,7 @@ watch_filters = Array[String](["self"])
 script = ExtResource("5_3lofi")
 target_type = 1
 state_filter = 1
+exclude_self = true
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_33ia0"]
