@@ -40,12 +40,12 @@ var state_config = {
 	},
 	State.HOVERING: {
 		"scale": Vector2(0.52, 0.52),
-		"z_index": 3,
+		"z_index": 20,
 		#"y_offset": +50 #handled now by PlayerHand
 	},
 	State.DRAGGING: {
 		"scale": Vector2(0.52, 0.52),
-		"z_index": 5
+		"z_index": 25
 	},
 	State.ON_BOARD_ENTER: {
 		"scale": Vector2(0.5, 0.5),

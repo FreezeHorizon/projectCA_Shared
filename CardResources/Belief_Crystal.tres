@@ -37,7 +37,8 @@ display_name = "Belief Crystal"
 card_type = 4
 is_token = true
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 764, 207, 252)
 description = "Gain 1 additional AP this turn."
 card_script = "on_activate():
     gain_ap(1)

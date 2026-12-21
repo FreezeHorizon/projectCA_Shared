@@ -562,7 +562,7 @@ func notify_unit_killed(killer: BaseCard, victim: BaseCard) -> void:
 	refresh_continuous_auras()
 
 
-func notify_excess_damage(attacker: BaseCard, victim: BaseCard, excess_amount: int) -> void:
+func notify_excess_damage(attacker: BaseCard, _victim: BaseCard, excess_amount: int) -> void:
 	if not is_instance_valid(attacker) or excess_amount <= 0:
 		return
 	enqueue_bystander_effects(GameConstants.EffectTrigger.ON_ALLY_EXCESS_DAMAGE, attacker, {

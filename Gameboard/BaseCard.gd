@@ -536,21 +536,26 @@ func update_health_display(new_hp: int, is_lethal: bool = false):
 func _apply_action_used_visuals() -> void:
 	var card_image = get_node_or_null("CardImage")
 	var card_back = get_node_or_null("CardBackImage")
-	if is_face_down and is_entering_board_face_down:
-		# For face-down cards, we generally don't want them to gray out
-		# just because they moved, as "flipping" is still a potential action.
-		# We might revisit this if "flipping" becomes a tracked action that can be exhausted.
-		# For now, keep the card back normal unless a more complex state dictates otherwise.
+	if is_face_down:
+		# Face-down cards should not gray out when placed or moved since they can still be flipped/revealed.
 		if is_instance_valid(card_back):
-			card_back.self_modulate = Color("656565") # Ensure it's not grayed
-		if is_instance_valid(card_image): # Should be invisible anyway if face_down
-			card_image.self_modulate = Color("656565")
+			card_back.self_modulate = Color.WHITE
+		if is_instance_valid(card_image):
+			card_image.self_modulate = Color.WHITE
 	else: # Card is face-up
 		if is_instance_valid(card_image):
-			card_image.self_modulate = Color("656565")
-		if is_instance_valid(card_back): # Should be invisible
-			card_back.self_modulate = Color("656565")
-	pass 
+			if is_inside_tree() and get_tree() != null:
+				if has_meta("action_modulate_tween"):
+					var old_tween: Tween = get_meta("action_modulate_tween")
+					if is_instance_valid(old_tween) and old_tween.is_valid():
+						old_tween.kill()
+				var dim_tween: Tween = get_tree().create_tween()
+				dim_tween.tween_property(card_image, "self_modulate", Color("656565"), 0.2)
+				set_meta("action_modulate_tween", dim_tween)
+			else:
+				card_image.self_modulate = Color("656565")
+		if is_instance_valid(card_back):
+			card_back.self_modulate = Color.WHITE
 
 # 4. VISUALS: Placeholder for your particle logic
 func _spawn_damage_particle(amount: int):
@@ -561,13 +566,17 @@ func _spawn_damage_particle(amount: int):
 	# add_child(floats)
 
 func _reset_action_visuals() -> void:
+	if has_meta("action_modulate_tween"):
+		var old_tween: Tween = get_meta("action_modulate_tween")
+		if is_instance_valid(old_tween) and old_tween.is_valid():
+			old_tween.kill()
+		remove_meta("action_modulate_tween")
 	var card_image = get_node_or_null("CardImage")
 	var card_back = get_node_or_null("CardBackImage")
 	if is_instance_valid(card_image): # Ensure node exists
 		card_image.self_modulate = Color.WHITE
 	if is_instance_valid(card_back):
 		card_back.self_modulate = Color.WHITE
-	pass
 
 func setup_for_mulligan_display() -> void:
 	if state_machine and state_machine.get_current_state() != state_machine.State.MULLIGAN:

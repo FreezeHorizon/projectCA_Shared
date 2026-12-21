@@ -169,7 +169,7 @@ func discard_cards(player_id: int, count: int = 1, card_id_filter: String = "") 
 	return discarded
 
 
-func return_unit_to_hand(unit: BaseCard, parent_context: EffectContext = null) -> bool:
+func return_unit_to_hand(unit: BaseCard, _parent_context: EffectContext = null) -> bool:
 	if not is_instance_valid(unit) or unit.is_emperor_card:
 		return false
 	var owner_id := unit.get_owner_player_id()
