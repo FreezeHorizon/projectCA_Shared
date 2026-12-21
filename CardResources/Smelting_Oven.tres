@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_syi4s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_abxky"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_oijve"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3voxp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6d7mo"]
+
+[sub_resource type="Resource" id="Resource_jcuti"]
+script = ExtResource("3_oijve")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "RANDOM_ARTIFACT"
+}],
+"kind": "call",
+"kwargs": {
+"count": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "
+on_activate():
+    add_to_hand(\"RANDOM_ARTIFACT\", count=2)
+"
+
+[sub_resource type="Resource" id="Resource_gd7vs"]
+script = ExtResource("1_syi4s")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_abxky")]([SubResource("Resource_jcuti")])
+
+[resource]
+script = ExtResource("5_6d7mo")
+id = "Smelting Oven"
+display_name = "Smelting Oven"
+card_type = 4
+faction = 4
+ap_cost = 3
+health = 0
+can_retaliate = false
+description = "Draw 2 artifacts."
+card_script = "
+on_activate():
+    add_to_hand(\"RANDOM_ARTIFACT\", count=2)
+"
+effects = Array[ExtResource("1_syi4s")]([SubResource("Resource_gd7vs")])

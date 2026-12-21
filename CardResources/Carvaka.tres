@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_xhu8u"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_xbuf4"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_5q6cu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_btqn8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_v2gyt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_6643g"]
+
+[sub_resource type="Resource" id="Resource_dywho"]
+script = ExtResource("3_5q6cu")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "force_attack"
+},
+"kind": "call"
+}]
+source_script = "
+innate:
+    keywords = [TAUNT]
+
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    force_attack(target, self)
+"
+
+[sub_resource type="Resource" id="Resource_akiov"]
+script = ExtResource("5_v2gyt")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_xopju"]
+script = ExtResource("1_xhu8u")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_akiov")
+actions = Array[ExtResource("2_xbuf4")]([SubResource("Resource_dywho")])
+
+[resource]
+script = ExtResource("6_6643g")
+id = "Carvaka"
+display_name = "Carvaka"
+faction = 4
+ap_cost = 6
+attack = 6
+health = 6
+description = "{taunt} Taunt; Battlecry: Cause a {face_up} hero to attack themself."
+card_script = "
+innate:
+    keywords = [TAUNT]
+
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    force_attack(target, self)
+"
+innate_statuses = Array[int]([5])
+effects = Array[ExtResource("1_xhu8u")]([SubResource("Resource_xopju")])

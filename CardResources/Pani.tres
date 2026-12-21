@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_uhr3w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_da4gk"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_c63mk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_e5foy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_fi7mg"]
+
+[sub_resource type="Resource" id="Resource_cljop"]
+script = ExtResource("3_c63mk")
+statements = [{
+"expr": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "hp"
+},
+"kind": "assign",
+"name": "remaining_hp"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "EMPEROR"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "ident",
+"name": "remaining_hp"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+on_attacked(self):
+    remaining_hp = self.hp
+    destroy(self)
+    damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
+"
+
+[sub_resource type="Resource" id="Resource_7jxxn"]
+script = ExtResource("1_uhr3w")
+effect_name = "on_attacked"
+trigger = 4
+actions = Array[ExtResource("2_da4gk")]([SubResource("Resource_cljop")])
+
+[resource]
+script = ExtResource("5_fi7mg")
+id = "Pani"
+display_name = "Pani"
+faction = 4
+ap_cost = 5
+attack = 1
+health = 5
+description = "Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy {face_up} units."
+card_script = "
+on_attacked(self):
+    remaining_hp = self.hp
+    destroy(self)
+    damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
+"
+effects = Array[ExtResource("1_uhr3w")]([SubResource("Resource_7jxxn")])

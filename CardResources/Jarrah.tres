@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_1aapi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_et30g"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_smgii"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jk4qr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qpdya"]
+
+[sub_resource type="Resource" id="Resource_lhxp8"]
+script = ExtResource("3_smgii")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {
+"status": {
+"kind": "ident",
+"name": "TAUNT"
+}
+},
+"name": "draw"
+},
+"kind": "call"
+}]
+source_script = "
+on_death(self):
+    draw(1, status=TAUNT)
+"
+
+[sub_resource type="Resource" id="Resource_lo4fn"]
+script = ExtResource("1_1aapi")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_et30g")]([SubResource("Resource_lhxp8")])
+
+[resource]
+script = ExtResource("5_qpdya")
+id = "Jarrah"
+display_name = "Jarrah"
+faction = 4
+ap_cost = 2
+attack = 2
+health = 2
+description = "Deathrattle: Draw a hero with {taunt} Taunt from your deck."
+card_script = "
+on_death(self):
+    draw(1, status=TAUNT)
+"
+effects = Array[ExtResource("1_1aapi")]([SubResource("Resource_lo4fn")])

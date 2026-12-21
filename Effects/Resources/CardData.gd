@@ -19,6 +19,8 @@ extends Resource
 @export var move_range: int = 1
 @export var attack_range: int = 1
 @export var can_retaliate: bool = true
+@export var attacks_per_turn: int = 1
+@export var emperor_only: bool = false
 
 @export_group("Visuals")
 @export var atlas_path: String = ""

@@ -15,6 +15,7 @@ This `Shared/Documentation/` folder documents the full ProjectCA codebase (`proj
 7. **[07_Effect_System.md](07_Effect_System.md)** — Phase 1 Resource-Based Effect System (`CardData`, `ArtifactData`, `@abstract` Lego bricks, `StatusSystem`, `DamageSystem`, `EffectManager`, and headless tests).
 8. **[08_Card_Script_Language.md](08_Card_Script_Language.md)** — Python/GDScript-like Card Script Language spec, compiler validation rules, and examples.
 9. **[09_Card_Sandbox_Guide.md](09_Card_Sandbox_Guide.md)** — User guide for the Live Card Editor & Sandbox UI (Visual Blocks, Script Code, board controls, keywords, and guardrails).
+10. **[10_Future_Olympus_And_Yggdrasill_Expansion.md](10_Future_Olympus_And_Yggdrasill_Expansion.md)** — Asset audit, faction blueprints, hero/artifact/spell/ploy notes, and balance guardrails for Olympus (Critia + 12 Zodiacs), Yggdrasill, and cross-faction additions.
 
 ---
 

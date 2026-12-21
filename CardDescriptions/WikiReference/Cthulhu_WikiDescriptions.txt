@@ -6,11 +6,11 @@
 
 ## 2. Mi-go
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 1
-- Ability: Battlecry: Move a random adjacent enemy 🃏 unit back 1 space. If blocked, deal 2 damage to it.
+- Ability: Battlecry: Move a random adjacent enemy {face_up} unit back 1 space. If blocked, deal 2 damage to it.
 
 ## 3. Fire Vampire
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: After moving, deal 1 damage to an adjacent enemy 🃏unit.
+- Ability: After moving, deal 1 damage to an adjacent enemy {face_up} unit.
 
 ## 4. Dagon
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 3
@@ -22,15 +22,15 @@
 
 ## 6. Descent into Madness
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Choose a 🃏hero to attack another random unit in its attack range.
+- Ability: Choose a {face_up} hero to attack another random unit in its attack range.
 
 ## 7. Frightened Squirm
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Select a space on the board. Deal 1 damage to all adjacent 🃏units and knock them back 1 space.
+- Ability: Select a space on the board. Deal 1 damage to all adjacent {face_up} units and knock them back 1 space.
 
 ## 8. Y'golonac
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: After moving, deal 2 damage to a random enemy 🃏unit.
+- Ability: After moving, deal 2 damage to a random enemy {face_up} unit.
 
 ## 9. Youthful Gentleman
 - Type: Emperor | Cost: 0 | ATK: 0 | HP: 20
@@ -54,7 +54,7 @@
 
 ## 14. Crystal of the Elder Things
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Deal damage equal to 1 + the number (N) of allied 🃏units who have moved this turn.
+- Ability: Deal damage equal to 1 + the number (N) of allied {face_up} units who have moved this turn.
 
 ## 15. Nyogtha
 - Type: Hero | Cost: 1 | ATK: 1 | HP: 1
@@ -66,7 +66,7 @@
 
 ## 17. Half-length sacrifice
 - Type: Spell | Cost: 1 | ATK: - | HP: -
-- Ability: When there are two ally 🃏Heroes on the battlefield that have the same name, select 1 to eliminate, and eliminate 1 random enemy 🃏Hero
+- Ability: When there are two ally {face_up} Heroes on the battlefield that have the same name, select 1 to eliminate, and eliminate 1 random enemy {face_up} Hero
 
 ## 18. Great White Space
 - Type: Spell | Cost: 1 | ATK: - | HP: -
@@ -98,15 +98,15 @@
 
 ## 25. Shoggoth
 - Type: Hero | Cost: 2 | ATK: 3 | HP: 2
-- Ability: Battlecry: Form a link with an enemy 🃏hero. When one acts, the other unit will perform the same action.
+- Ability: Battlecry: Form a link with an enemy {face_up} hero. When one acts, the other unit will perform the same action.
 
 ## 26. Brown Jenkins
 - Type: Hero | Cost: 2 | ATK: 3 | HP: 3
-- Ability: Battlecry: If any allied 🃏heroes on the board share the same name, draw a spell from your deck.
+- Ability: Battlecry: If any allied {face_up} heroes on the board share the same name, draw a spell from your deck.
 
 ## 27. Shantak
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: When Shantak is actively moved, a random adjacent 🃏hero will move with it.
+- Ability: When Shantak is actively moved, a random adjacent {face_up} hero will move with it.
 
 ## 28. Dreamland Wadica
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 2
@@ -122,11 +122,11 @@
 
 ## 31. Biting Tear
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Deal 4 damage to a 🃏hero.
+- Ability: Deal 4 damage to a {face_up} hero.
 
 ## 32. Uncleanly Snarl
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Deal 2 damage to the enemy emperor. Deal 1 additional damage for each allied 🃏hero occupying a corner space.
+- Ability: Deal 2 damage to the enemy emperor. Deal 1 additional damage for each allied {face_up} hero occupying a corner space.
 
 ## 33. Nyarlathotep
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 2
@@ -134,7 +134,7 @@
 
 ## 34. Nightgaunt
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 2
-- Ability: Battlecry: Choose an enemy 🃏hero to attack a random unit in its attack range.
+- Ability: Battlecry: Choose an enemy {face_up} hero to attack a random unit in its attack range.
 
 ## 35. Chaugnar Faugn
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 4
@@ -150,11 +150,11 @@
 
 ## 38. Aforgomon
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 4
-- Ability: Any time allied 🃏heroes of the same name appear on the same line, deal 1 damage to all enemy🃏 units on that line.
+- Ability: Any time allied {face_up} heroes of the same name appear on the same line, deal 1 damage to all enemy{face_up} units on that line.
 
 ## 39. Formless Chaos
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Deal 2 damage to all enemy 🃏heroes. If there are 4 allied units forming a diagonol line, deal 5 damage instead.
+- Ability: Deal 2 damage to all enemy {face_up} heroes. If there are 4 allied units forming a diagonol line, deal 5 damage instead.
 
 ## 40. Star Cluster Return
 - Type: Spell | Cost: 4 | ATK: - | HP: -
@@ -162,11 +162,11 @@
 
 ## 41. Black Goat's Touch
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Cause 3 damage to each enemy 🃏hero occupying a corner space.
+- Ability: Cause 3 damage to each enemy {face_up} hero occupying a corner space.
 
 ## 42. Assimilate
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Gain control of an enemy 🃏hero with the same name as an allied 🃏hero.
+- Ability: Gain control of an enemy {face_up} hero with the same name as an allied {face_up} hero.
 
 ## 43. Circulating Shouts
 - Type: Spell | Cost: 5 | ATK: - | HP: -
@@ -174,23 +174,23 @@
 
 ## 44. Formless Spawn
 - Type: Hero | Cost: 5 | ATK: 3 | HP: 4
-- Ability: Battlecry: Swallow an enemy 🃏hero with a combined HP and ATK value equal to or less than Formless Spawn. After moving, spit them out onto a random space.
+- Ability: Battlecry: Swallow an enemy {face_up} hero with a combined HP and ATK value equal to or less than Formless Spawn. After moving, spit them out onto a random space.
 
 ## 45. Yibb Tstll
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: Battlecry: Give allied 🃏heroes of the same name +1/+1.
+- Ability: Battlecry: Give allied {face_up} heroes of the same name +1/+1.
 
 ## 46. Detonator Descends
 - Type: Spell | Cost: 5 | ATK: - | HP: -
-- Ability: Deal 4 damage to the enemy emperor and 2 damage to all adjacent enemy 🃏units.
+- Ability: Deal 4 damage to the enemy emperor and 2 damage to all adjacent enemy {face_up} units.
 
 ## 47. Mental Check Up
 - Type: Spell | Cost: 5 | ATK: - | HP: -
-- Ability: Randomly select 2 🃏heroes on the board and destroy the one with the highest ATK. Repeat this effect until 2 heroes of the same ATK are chosen, or until there is only 1 🃏hero left on the board.
+- Ability: Randomly select 2 {face_up} heroes on the board and destroy the one with the highest ATK. Repeat this effect until 2 heroes of the same ATK are chosen, or until there is only 1 {face_up} hero left on the board.
 
 ## 48. Chaotic Fog
 - Type: Spell | Cost: 5 | ATK: - | HP: -
-- Ability: Each 🃏hero attacks another random hero one time. No attack or distance restrictions.
+- Ability: Each {face_up} hero attacks another random hero one time. No attack or distance restrictions.
 
 ## 49. Filthy Twin
 - Type: Spell | Cost: 5 | ATK: - | HP: -
@@ -198,11 +198,11 @@
 
 ## 50. Solitary Destruction
 - Type: Spell | Cost: 6 | ATK: - | HP: -
-- Ability: Deal 4 damage to all 🃏heroes on the board that don't have the same name as another hero.
+- Ability: Deal 4 damage to all {face_up} heroes on the board that don't have the same name as another hero.
 
 ## 51. Resonance
 - Type: Spell | Cost: 6 | ATK: - | HP: -
-- Ability: If allied 🃏heroes that share the same name appear on a straight line, destroy all 🃏units on that line except for the emperor.
+- Ability: If allied {face_up} heroes that share the same name appear on a straight line, destroy all {face_up} units on that line except for the emperor.
 
 ## 52. The Elder Things
 - Type: Hero | Cost: 6 | ATK: 4 | HP: 5
@@ -214,11 +214,11 @@
 
 ## 54. Cthugha
 - Type: Hero | Cost: 7 | ATK: 4 | HP: 4
-- Ability: Each time an allied 🃏unit moves, deal 2 damage to a random enemy 🃏unit.
+- Ability: Each time an allied {face_up} unit moves, deal 2 damage to a random enemy {face_up} unit.
 
 ## 55. Nodens
 - Type: Hero | Cost: 8 | ATK: 5 | HP: 5
-- Ability: Battlecry: Make all 🃏heroes move and attack randomly.
+- Ability: Battlecry: Make all {face_up} heroes move and attack randomly.
 
 ## 56. Ghroth's Hymn
 - Type: Spell | Cost: 8 | ATK: - | HP: -

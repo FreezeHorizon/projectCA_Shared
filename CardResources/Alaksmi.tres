@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_7l23g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_d1afl"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_iqru8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_otqdg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_vxr75"]
+
+[sub_resource type="Resource" id="Resource_y5x66"]
+script = ExtResource("3_iqru8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+innate:
+    keywords = [TAUNT]
+
+on_damaged(self):
+    damage(allied_emperor, 1)
+"
+
+[sub_resource type="Resource" id="Resource_ghsl4"]
+script = ExtResource("1_7l23g")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_d1afl")]([SubResource("Resource_y5x66")])
+
+[resource]
+script = ExtResource("5_vxr75")
+id = "Alaksmi"
+display_name = "Alaksmi"
+faction = 4
+ap_cost = 3
+attack = 3
+health = 5
+description = "{taunt} Taunt. When damaged, deal 1 damage to the allied emperor."
+card_script = "
+innate:
+    keywords = [TAUNT]
+
+on_damaged(self):
+    damage(allied_emperor, 1)
+"
+innate_statuses = Array[int]([5])
+effects = Array[ExtResource("1_7l23g")]([SubResource("Resource_ghsl4")])

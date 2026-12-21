@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_cku10"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_k7l45"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_02bh4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fjvxl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_o1ug5"]
+
+[sub_resource type="Resource" id="Resource_orv6l"]
+script = ExtResource("3_02bh4")
+statements = [{
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "is_injured"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 2
+},
+"hp": {
+"kind": "literal",
+"value": 0
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_damaged(self):
+    if self.is_injured:
+        buff(self, atk=2, hp=0)
+"
+
+[sub_resource type="Resource" id="Resource_j2dke"]
+script = ExtResource("1_cku10")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_k7l45")]([SubResource("Resource_orv6l")])
+
+[resource]
+script = ExtResource("5_o1ug5")
+id = "Alambusa"
+display_name = "Alambusa"
+faction = 4
+ap_cost = 4
+attack = 3
+health = 5
+description = "When injured, gain +2 ATK."
+card_script = "
+on_damaged(self):
+    if self.is_injured:
+        buff(self, atk=2, hp=0)
+"
+effects = Array[ExtResource("1_cku10")]([SubResource("Resource_j2dke")])

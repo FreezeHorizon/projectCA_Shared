@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_uwrxi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bscmt"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_g2ryg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8vq5f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3hb0h"]
+
+[sub_resource type="Resource" id="Resource_6tey5"]
+script = ExtResource("3_g2ryg")
+statements = [{
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "is_injured"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "UNTARGETABLE"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_damaged(self):
+    if self.is_injured:
+        apply_status(self, UNTARGETABLE)
+"
+
+[sub_resource type="Resource" id="Resource_07vya"]
+script = ExtResource("1_uwrxi")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_bscmt")]([SubResource("Resource_6tey5")])
+
+[resource]
+script = ExtResource("5_3hb0h")
+id = "Nivatakavaca"
+display_name = "Nivatakavaca"
+faction = 4
+ap_cost = 2
+attack = 2
+health = 3
+description = "When injured, Nivatakavaca can't be targeted by spells or targeted effects."
+card_script = "
+on_damaged(self):
+    if self.is_injured:
+        apply_status(self, UNTARGETABLE)
+"
+effects = Array[ExtResource("1_uwrxi")]([SubResource("Resource_07vya")])

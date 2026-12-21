@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_7fpxk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_0dhov"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_cjioc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ng8sg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_a0205"]
+
+[sub_resource type="Resource" id="Resource_7g6f3"]
+script = ExtResource("3_cjioc")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "attacker"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "hp"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+innate:
+    keywords = [TAUNT]
+    can_retaliate = false
+
+on_attacked(self):
+    damage(attacker, self.hp)
+"
+
+[sub_resource type="Resource" id="Resource_wikdx"]
+script = ExtResource("1_7fpxk")
+effect_name = "on_attacked"
+trigger = 4
+actions = Array[ExtResource("2_0dhov")]([SubResource("Resource_7g6f3")])
+
+[resource]
+script = ExtResource("5_a0205")
+id = "Kala"
+display_name = "Kala"
+faction = 4
+ap_cost = 5
+attack = 2
+health = 7
+can_retaliate = false
+description = "{taunt} Taunt Can't counterattack. When attacked, deal damage equivalent to Kala's remaining HP to the attacker."
+card_script = "
+innate:
+    keywords = [TAUNT]
+    can_retaliate = false
+
+on_attacked(self):
+    damage(attacker, self.hp)
+"
+innate_statuses = Array[int]([5])
+effects = Array[ExtResource("1_7fpxk")]([SubResource("Resource_wikdx")])

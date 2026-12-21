@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_kidlo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3ngtf"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_n6e4g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_yv71s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ss4rh"]
+
+[sub_resource type="Resource" id="Resource_moula"]
+script = ExtResource("3_n6e4g")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "ident",
+"name": "DAMAGE_IMMUNITY"
+}],
+"kind": "call",
+"kwargs": {
+"chance": {
+"kind": "literal",
+"value": 50
+}
+},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
+"
+
+[sub_resource type="Resource" id="Resource_6lfmi"]
+script = ExtResource("1_kidlo")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_3ngtf")]([SubResource("Resource_moula")])
+
+[resource]
+script = ExtResource("5_ss4rh")
+id = "Vala"
+display_name = "Vala"
+faction = 4
+ap_cost = 6
+attack = 3
+health = 5
+description = "50% chance to ignore damage dealt against the allied emperor."
+card_script = "
+on_enter(self):
+    apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
+"
+effects = Array[ExtResource("1_kidlo")]([SubResource("Resource_6lfmi")])

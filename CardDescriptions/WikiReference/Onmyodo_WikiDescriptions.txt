@@ -8,7 +8,7 @@
 ## 2. Aoandon
 - Character Name: Kayo
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 2
-- Ability: Battlecry: Give an allied 🃏hero within a range of 2 spaces +2 ATK this turn.
+- Ability: Battlecry: Give an allied {face_up} hero within a range of 2 spaces +2 ATK this turn.
 
 ## 3. Ao-Oni
 - Character Name: Kosuke
@@ -32,11 +32,11 @@
 ## 7. Hannya
 - Character Name: Yayoi
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 1
-- Ability: Battlecry: Remove 😜Taunt from an enemy 🃏unit.
+- Ability: Battlecry: Remove {taunt} Taunt from an enemy {face_up} unit.
 
 ## 8. Trinity of Souls
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Destroy a random enemy 🃏hero.
+- Ability: Destroy a random enemy {face_up} hero.
 
 ## 9. Midsummer Promise
 - Character Name: Tsukiwa Shiina
@@ -76,7 +76,7 @@
 ## 16. Katakirauwa
 - Character Name: Akuta
 - Type: Hero | Cost: 1 | ATK: 0 | HP: 1
-- Ability: Cannot move. At the end of your turn, self-destruct. Deathrattle: Deal 1 damage to adjacent enemy 🃏units.
+- Ability: Cannot move. At the end of your turn, self-destruct. Deathrattle: Deal 1 damage to adjacent enemy {face_up} units.
 
 ## 17. Tamamo-no-Mae
 - Character Name: Chiyoko
@@ -96,12 +96,12 @@
 ## 20. Kitsunebi
 - Character Name: Akane
 - Type: Hero | Cost: 2 | ATK: 1 | HP: 3
-- Ability: At the start of your turn, turn into a random allied 🃏hero currently on the board.
+- Ability: At the start of your turn, turn into a random allied {face_up} hero currently on the board.
 
 ## 21. Kappa
 - Character Name: Sara
 - Type: Hero | Cost: 1 | ATK: 2 | HP: 1
-- Ability: 😜Taunt
+- Ability: {taunt} Taunt
 
 ## 22. Nekomata
 - Character Name: Tama
@@ -110,7 +110,7 @@
 
 ## 23. Onikiri
 - Type: Artifact | Cost: 2 | ATK: - | HP: -
-- Ability: Gain +1 ATK and Deathrattle: Surrounding allied 🃏heroes gain +1 ATK.
+- Ability: Gain +1 ATK and Deathrattle: Surrounding allied {face_up} heroes gain +1 ATK.
 
 ## 24. Futakuchi-onna
 - Character Name: Yuka
@@ -120,7 +120,7 @@
 ## 25. Ameonna
 - Character Name: Karen
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 2
-- Ability: Battlecry: Adjacent allied 🃏heroes get +1 ATK.
+- Ability: Battlecry: Adjacent allied {face_up} heroes get +1 ATK.
 
 ## 26. Kasha
 - Character Name: Mizuki
@@ -145,21 +145,21 @@
 ## 30. Yuki-onna
 - Character Name: Yuki
 - Type: Hero | Cost: 3 | ATK: 4 | HP: 2
-- Ability: Battlecry: Give an allied 🃏hero damage immunity this turn.
+- Ability: Battlecry: Give an allied {face_up} hero damage immunity this turn.
 
 ## 31. Kurozuka
 - Character Name: Kagura
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 3
-- Ability: Battlecry: Copy a 🃏hero's Deathrattle.
+- Ability: Battlecry: Copy a {face_up} hero's Deathrattle.
 
 ## 32. Heavenly Pass
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Deal damage to an enemy 🃏hero equal to the number of allied 🃏heroes in play.
+- Ability: Deal damage to an enemy {face_up} hero equal to the number of allied {face_up} heroes in play.
 
 ## 33. Enma
 - Character Name: Chou
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 3
-- Ability: Battlecry: Change an enemy 🃏hero's HP to 1.
+- Ability: Battlecry: Change an enemy {face_up} hero's HP to 1.
 
 ## 34. Tengu Feathers
 - Type: Artifact | Cost: 4 | ATK: - | HP: -
@@ -168,7 +168,7 @@
 ## 35. Hashihime
 - Character Name: Kohmi
 - Type: Hero | Cost: 4 | ATK: 0 | HP: 4
-- Ability: Gain +1 ATK for every other allied 🃏hero in play.
+- Ability: Gain +1 ATK for every other allied {face_up} hero in play.
 
 ## 36. Tenjōkudari
 - Character Name: Tatsumi
@@ -177,21 +177,21 @@
 
 ## 37. Psychic Bind
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Summon a 0/1 Katakirauwa to every empty space on the board. Katakirauwas cannot move and will self-destruct at the end of your turn, dealing 1 damage to all adjacent enemy 🃏units.
+- Ability: Summon a 0/1 Katakirauwa to every empty space on the board. Katakirauwas cannot move and will self-destruct at the end of your turn, dealing 1 damage to all adjacent enemy {face_up} units.
 
 ## 38. Onihitokuchi
 - Character Name: Kuranosuke
 - Type: Hero | Cost: 4 | ATK: 2 | HP: 4
-- Ability: 😜Taunt. After being attacked, destroy the attacking hero.
+- Ability: {taunt} Taunt. After being attacked, destroy the attacking hero.
 
 ## 39. Murder Ritual
 - Type: Spell | Cost: 6 | ATK: - | HP: -
-- Ability: Destroy all allied 🃏heroes and summon Tamamo-no-Mae. Set Tamamo-no-Mae's HP and ATK to 2x the number of destroyed heroes.
+- Ability: Destroy all allied {face_up} heroes and summon Tamamo-no-Mae. Set Tamamo-no-Mae's HP and ATK to 2x the number of destroyed heroes.
 
 ## 40. Shuten Douji
 - Character Name: Ittosai
 - Type: Hero | Cost: 9 | ATK: 4 | HP: 1
-- Ability: [CH]Charge; 🛡️Sacred Shield. Movement distance of 2 spaces. Can attack twice in a row.
+- Ability: [CH]Charge; {sacred_shield} Sacred Shield. Movement distance of 2 spaces. Can attack twice in a row.
 
 ## 41. Oitekebori
 - Character Name: Izumi
@@ -200,21 +200,21 @@
 
 ## 42. Monster's blood
 - Type: Spell | Cost: 2 | ATK: - | HP: -
-- Ability: Give all allied 🃏heroes +1/+1.
+- Ability: Give all allied {face_up} heroes +1/+1.
 
 ## 43. Ghost curse
 - Type: Spell | Cost: 2 | ATK: - | HP: -
-- Ability: Give all allied 🃏heroes Deathrattle: Summon 1 Yō Kotsu
+- Ability: Give all allied {face_up} heroes Deathrattle: Summon 1 Yō Kotsu
 
 ## 44. Wanyudo
 - Character Name: Takiko
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 1
-- Ability: Battlecry: Destroy 1 Yō Kotsu, then move to its space and deal 2 damage to an adjacent enemy 🃏unit.
+- Ability: Battlecry: Destroy 1 Yō Kotsu, then move to its space and deal 2 damage to an adjacent enemy {face_up} unit.
 
 ## 45. Yamauba
 - Character Name: Mei
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: Each time an allied 🃏hero with 1 HP is played, give them +1 HP.
+- Ability: Each time an allied {face_up} hero with 1 HP is played, give them +1 HP.
 
 ## 46. Zashiki Warashi
 - Character Name: Hinako
@@ -246,20 +246,20 @@
 
 ## 52. Spirit Liberation
 - Type: Spell | Cost: 0 | ATK: - | HP: -
-- Ability: Give an allied 🃏hero +3 ATK and deal 3 damage to that hero at the end of this turn.
+- Ability: Give an allied {face_up} hero +3 ATK and deal 3 damage to that hero at the end of this turn.
 
 ## 53. 100 Evils
 - Type: Spell | Cost: 0 | ATK: - | HP: -
-- Ability: Gain 1 AP for every allied Yō Kotsu on the board, and give 1 allied 🃏hero +1(N) ATK and HP for every Yō Kotsu.
+- Ability: Gain 1 AP for every allied Yō Kotsu on the board, and give 1 allied {face_up} hero +1(N) ATK and HP for every Yō Kotsu.
 
 ## 54. Yō Kotsu Offering
 - Type: Spell | Cost: 1 | ATK: - | HP: -
-- Ability: Destroy all allied 🃏Yō Kotsus and summon a random hero whose cost is equal to the number of Yō Kotsus destroyed.
+- Ability: Destroy all allied {face_up} Yō Kotsus and summon a random hero whose cost is equal to the number of Yō Kotsus destroyed.
 
 ## 55. Kiyohime
 - Character Name: Sarina
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 5
-- Ability: Deal damage to a random enemy 🃏unit when an allied Yō Kotsu dies.
+- Ability: Deal damage to a random enemy {face_up} unit when an allied Yō Kotsu dies.
 
 ## 56. Yao-Hu
 - Character Name: You-Zhen
@@ -268,12 +268,12 @@
 
 ## 57. Naruto
 - Type: Spell | Cost: 4 | ATK: - | HP: -
-- Ability: Deal 3 damage to an enemy 🃏unit. If the unit is destroyed, recast this spell to a random enemy 🃏unit in a surrounding space.
+- Ability: Deal 3 damage to an enemy {face_up} unit. If the unit is destroyed, recast this spell to a random enemy {face_up} unit in a surrounding space.
 
 ## 58. Enenra
 - Character Name: Chizuru
 - Type: Hero | Cost: 6 | ATK: 6 | HP: 4
-- Ability: When attacked, transfer damage to a random allied 🃏Yō Kotsu.
+- Ability: When attacked, transfer damage to a random allied {face_up} Yō Kotsu.
 
 ## 59. Hinoenma
 - Character Name: Karin

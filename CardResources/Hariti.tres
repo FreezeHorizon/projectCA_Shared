@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_th2rn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_4kyc2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_5blay"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fnx1r"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7hoge"]
+
+[sub_resource type="Resource" id="Resource_xuyno"]
+script = ExtResource("3_5blay")
+statements = [{
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "is_injured"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 0
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_damaged(self):
+    if self.is_injured:
+        buff(self, atk=1, hp=0)
+        apply_status(self, TAUNT)
+"
+
+[sub_resource type="Resource" id="Resource_6ma7w"]
+script = ExtResource("1_th2rn")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_4kyc2")]([SubResource("Resource_xuyno")])
+
+[resource]
+script = ExtResource("5_7hoge")
+id = "Hariti"
+display_name = "Hariti"
+faction = 4
+ap_cost = 5
+attack = 3
+health = 6
+description = "When injured, Hariti has +1 ATK and {taunt} Taunt."
+card_script = "
+on_damaged(self):
+    if self.is_injured:
+        buff(self, atk=1, hp=0)
+        apply_status(self, TAUNT)
+"
+effects = Array[ExtResource("1_th2rn")]([SubResource("Resource_6ma7w")])

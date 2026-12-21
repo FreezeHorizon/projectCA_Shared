@@ -34,7 +34,7 @@
 ## 8. Hathor
 - Character Name: Mosique
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 4
-- Ability: Battlecry: Destroy a Snare on the battlefield and give a random allied 🃏hero +1/+2.
+- Ability: Battlecry: Destroy a Snare on the battlefield and give a random allied {face_up} hero +1/+2.
 
 ## 9. Spike Snare
 - Type: Spell | Cost: 0 | ATK: - | HP: -
@@ -42,7 +42,7 @@
 
 ## 10. Quicksand
 - Type: Spell | Cost: 1 | ATK: - | HP: -
-- Ability: Choose 1 🃏hero and give them the condition "Destroy this unit when damaged by Sand Snare".
+- Ability: Choose 1 {face_up} hero and give them the condition "Destroy this unit when damaged by Sand Snare".
 
 ## 11. Nephthys
 - Character Name: Anwata
@@ -65,7 +65,7 @@
 ## 15. Imhotep
 - Character Name: Sahapu
 - Type: Hero | Cost: 2 | ATK: 1 | HP: 3
-- Ability: When an allied 🃏hero is damaged by an allied Snare, +1/+1.
+- Ability: When an allied {face_up} hero is damaged by an allied Snare, +1/+1.
 
 ## 16. Khepri
 - Character Name: Hasani
@@ -75,12 +75,12 @@
 ## 17. Khonsu
 - Character Name: Halisangk
 - Type: Hero | Cost: 3 | ATK: 4 | HP: 3
-- Ability: Give 👢Grounded to enemy 🃏units that trigger a Snare.
+- Ability: Give 👢Grounded to enemy {face_up} units that trigger a Snare.
 
 ## 18. Ammit
 - Character Name: Tamiwaa
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 4
-- Ability: When attacked by an allied Snare, transfer the damage to a random enemy 🃏unit.
+- Ability: When attacked by an allied Snare, transfer the damage to a random enemy {face_up} unit.
 
 ## 19. Nuit
 - Character Name: Khamir
@@ -89,7 +89,7 @@
 
 ## 20. Flail
 - Type: Artifact | Cost: 3 | ATK: - | HP: -
-- Ability: Equipped hero gains +1/+3. When damaged by a Snare, restore 2 HP to all allied 🃏heroes.
+- Ability: Equipped hero gains +1/+3. When damaged by a Snare, restore 2 HP to all allied {face_up} heroes.
 
 ## 21. Medjed
 - Character Name: Khajhi
@@ -112,7 +112,7 @@
 
 ## 25. Desert Vine
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Deal 3 damage to 1 🃏unit. If the target dies, summon a  Sand Snare to that space.
+- Ability: Deal 3 damage to 1 {face_up} unit. If the target dies, summon a  Sand Snare to that space.
 
 ## 26. Protection
 - Type: Spell | Cost: 3 | ATK: - | HP: -
@@ -136,7 +136,7 @@
 ## 30. Satet
 - Character Name: Liifula
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 5
-- Ability: 😜Taunt; Deathrattle: Set a random Snare.
+- Ability: {taunt} Taunt; Deathrattle: Set a random Snare.
 
 ## 31. Ba
 - Character Name: Astarte
@@ -145,7 +145,7 @@
 
 ## 32. Curved Staff
 - Type: Artifact | Cost: 4 | ATK: - | HP: -
-- Ability: Quipped hero gains +1/+3. When damaged by a Snare, deal 2 damage to all enemy 🃏heroes.
+- Ability: Quipped hero gains +1/+3. When damaged by a Snare, deal 2 damage to all enemy {face_up} heroes.
 
 ## 33. Amset
 - Character Name: Idifa
@@ -165,12 +165,12 @@
 ## 36. Serket
 - Character Name: Shamaka
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 3
-- Ability: When an allied Sand Snare is triggered, deal 1 damage to all enemy 🃏heroes.
+- Ability: When an allied Sand Snare is triggered, deal 1 damage to all enemy {face_up} heroes.
 
 ## 37. Isis
 - Character Name: Naafiera
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 3
-- Ability: When an allied Snare is triggered, restore 2 HP to a random allied 🃏unit.
+- Ability: When an allied Snare is triggered, restore 2 HP to a random allied {face_up} unit.
 
 ## 38. Akephalos
 - Character Name: Bilalasi
@@ -204,7 +204,7 @@
 
 ## 44. Funerary Objects
 - Type: Spell | Cost: 5 | ATK: - | HP: -
-- Ability: Deal 2 damage to all enemy 🃏heroes. If a target dies, summon a  Sand Snare to that space.
+- Ability: Deal 2 damage to all enemy {face_up} heroes. If a target dies, summon a  Sand Snare to that space.
 
 ## 45. Anoup
 - Character Name: Liboli
@@ -233,7 +233,7 @@
 ## 50. Meretseger
 - Character Name: Yohesi
 - Type: Hero | Cost: 7 | ATK: 6 | HP: 6
-- Ability: At the end of your turn, for every allied Snare, deal 1 damage to a random 🃏enemy.
+- Ability: At the end of your turn, for every allied Snare, deal 1 damage to a random {face_up} enemy.
 
 ## 51. Osiris
 - Character Name: Naiht

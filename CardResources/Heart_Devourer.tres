@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ylobg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_s3kij"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ef2hx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_c3x47"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_cilqk"]
+
+[sub_resource type="Resource" id="Resource_bwvov"]
+script = ExtResource("3_ef2hx")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 4
+},
+"duration": {
+"kind": "ident",
+"name": "UNTIL_END_OF_TURN"
+},
+"hp": {
+"kind": "literal",
+"value": 0
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "
+on_activate():
+    buff(allied_emperor, atk=4, hp=0, duration=UNTIL_END_OF_TURN)
+"
+
+[sub_resource type="Resource" id="Resource_w12kp"]
+script = ExtResource("1_ylobg")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_s3kij")]([SubResource("Resource_bwvov")])
+
+[resource]
+script = ExtResource("5_cilqk")
+id = "Heart Devourer"
+display_name = "Heart Devourer"
+card_type = 4
+faction = 4
+ap_cost = 2
+health = 0
+can_retaliate = false
+description = "Allied emperor gains +4 ATK for this turn."
+card_script = "
+on_activate():
+    buff(allied_emperor, atk=4, hp=0, duration=UNTIL_END_OF_TURN)
+"
+effects = Array[ExtResource("1_ylobg")]([SubResource("Resource_w12kp")])

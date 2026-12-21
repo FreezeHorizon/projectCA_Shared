@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_kc2sa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ficq2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_vcbb8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_oel66"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_mgp62"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_q3ba4"]
+
+[sub_resource type="Resource" id="Resource_mlfvk"]
+script = ExtResource("3_vcbb8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "swap_stats"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    swap_stats(target)
+"
+
+[sub_resource type="Resource" id="Resource_iuwns"]
+script = ExtResource("5_mgp62")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_d67jd"]
+script = ExtResource("1_kc2sa")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_iuwns")
+actions = Array[ExtResource("2_ficq2")]([SubResource("Resource_mlfvk")])
+
+[resource]
+script = ExtResource("6_q3ba4")
+id = "Dvivida"
+display_name = "Dvivida"
+faction = 4
+ap_cost = 2
+attack = 2
+health = 2
+description = "Battlecry: Switch a {face_up} hero's HP and ATK values."
+card_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    swap_stats(target)
+"
+effects = Array[ExtResource("1_kc2sa")]([SubResource("Resource_d67jd")])

@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_4hv6a"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_b81ix"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_lkxgl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_upggt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_xp4xs"]
+
+[sub_resource type="Resource" id="Resource_qqfo4"]
+script = ExtResource("3_lkxgl")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "clamp_hp"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    clamp_hp(allied_emperor, 1)
+"
+
+[sub_resource type="Resource" id="Resource_uaguw"]
+script = ExtResource("1_4hv6a")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_b81ix")]([SubResource("Resource_qqfo4")])
+
+[resource]
+script = ExtResource("5_xp4xs")
+id = "Indrajit"
+display_name = "Indrajit"
+faction = 4
+ap_cost = 7
+attack = 3
+health = 5
+description = "The allied emperor's HP cannot drop below 1."
+card_script = "
+on_enter(self):
+    clamp_hp(allied_emperor, 1)
+"
+effects = Array[ExtResource("1_4hv6a")]([SubResource("Resource_uaguw")])

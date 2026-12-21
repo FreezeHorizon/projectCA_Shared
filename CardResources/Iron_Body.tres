@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_md17i"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_t2c7j"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_i6gx7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gs0l2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_yb7xg"]
+
+[sub_resource type="Resource" id="Resource_uncqq"]
+script = ExtResource("3_i6gx7")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "
+on_activate():
+    apply_status(all(ALLY, HERO, FACE_UP), TAUNT)
+"
+
+[sub_resource type="Resource" id="Resource_x8ptu"]
+script = ExtResource("1_md17i")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_t2c7j")]([SubResource("Resource_uncqq")])
+
+[resource]
+script = ExtResource("5_yb7xg")
+id = "Iron Body"
+display_name = "Iron Body"
+card_type = 4
+faction = 4
+ap_cost = 2
+health = 0
+can_retaliate = false
+description = "Give all allied {face_up} heroes {taunt} Taunt."
+card_script = "
+on_activate():
+    apply_status(all(ALLY, HERO, FACE_UP), TAUNT)
+"
+effects = Array[ExtResource("1_md17i")]([SubResource("Resource_x8ptu")])

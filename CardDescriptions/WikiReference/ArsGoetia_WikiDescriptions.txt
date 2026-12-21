@@ -8,12 +8,12 @@
 ## 2. Marvas
 - Character Name: Jody
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 2
-- Ability: Face-up entry: Deal 2 damage to a random enemy 🃏hero; Ambush: Deal 2 damage to the enemy emperor.
+- Ability: Face-up entry: Deal 2 damage to a random enemy {face_up} hero; Ambush: Deal 2 damage to the enemy emperor.
 
 ## 3. Valefor
 - Character Name: Bertha
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 3
-- Ability: Whenever you actively flip a 🎴set card, deal 2 damage to a random enemy 🃏unit within a range of 2 spaces.
+- Ability: Whenever you actively flip a 🎴set card, deal 2 damage to a random enemy {face_up} unit within a range of 2 spaces.
 
 ## 4. Buer
 - Character Name: Stella
@@ -56,7 +56,7 @@
 
 ## 12. Smelted Shards
 - Type: Spell | Cost: 2 | ATK: - | HP: -
-- Ability: Deal 3 damage to a 🃏unit.
+- Ability: Deal 3 damage to a {face_up} unit.
 
 ## 13. Haagenti
 - Character Name: Davin
@@ -70,7 +70,7 @@
 ## 15. Amon
 - Character Name: Amelle
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: 👻Invisibility
+- Ability: {invisibility} Invisibility
 
 ## 16. Solomon's Key
 - Type: Spell | Cost: 3 | ATK: - | HP: -
@@ -83,7 +83,7 @@
 
 ## 18. Time Warp
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Give all enemy 🃏heroes the condition "Upon being Teleported, destroy self".
+- Ability: Give all enemy {face_up} heroes the condition "Upon being Teleported, destroy self".
 
 ## 19. Bifrons
 - Character Name: Clarence
@@ -98,7 +98,7 @@
 ## 21. Glasyalabolas
 - Character Name: Gratia
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 4
-- Ability: Battlecry: Teleport an enemy 🃏hero to a random space.
+- Ability: Battlecry: Teleport an enemy {face_up} hero to a random space.
 
 ## 22. Barbatos
 - Character Name: Anna
@@ -108,7 +108,7 @@
 ## 23. Sallos
 - Character Name: Anson
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: When the allied emperor is attacked, there is a 50% chance that damage is taken by a random enemy 🃏hero.
+- Ability: When the allied emperor is attacked, there is a 50% chance that damage is taken by a random enemy {face_up} hero.
 
 ## 24. Agares
 - Character Name: Lina
@@ -122,7 +122,7 @@
 
 ## 26. Thunder Storm
 - Type: Spell | Cost: 6 | ATK: - | HP: -
-- Ability: Deal 2 damage to all enemy 🃏heroes and give them 🚫Paralysis.
+- Ability: Deal 2 damage to all enemy {face_up} heroes and give them 🚫Paralysis.
 
 ## 27. Amdusias
 - Character Name: Agnes
@@ -153,7 +153,7 @@
 ## 33. Sytry
 - Character Name: Bliss
 - Type: Hero | Cost: 4 | ATK: 1 | HP: 1
-- Ability: 🃏When moving a card back into your hand, summon a 1/1 copy of it to a random space.
+- Ability: {face_up} When moving a card back into your hand, summon a 1/1 copy of it to a random space.
 
 ## 34. Paimon
 - Character Name: Sophise
@@ -163,16 +163,16 @@
 ## 35. Allocer
 - Character Name: Mikia
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 5
-- Ability: Whenever an allied 🃏Hero returns to your hand from the board, deal 1 damage to a random enemy 🃏unit, then move 1 other allied 🃏hero back to your hand.
+- Ability: Whenever an allied {face_up} Hero returns to your hand from the board, deal 1 damage to a random enemy {face_up} unit, then move 1 other allied {face_up} hero back to your hand.
 
 ## 36. Ipos
 - Character Name: Nemi
 - Type: Hero | Cost: 6 | ATK: 4 | HP: 6
-- Ability: Whenever an allied 🃏hero returns to your hand, give them +2/+2.
+- Ability: Whenever an allied {face_up} hero returns to your hand, give them +2/+2.
 
 ## 37. Towed Out
 - Type: Spell | Cost: 1 | ATK: - | HP: -
-- Ability: Banish a selected allied 🃏hero and a random enemy 🃏hero.
+- Ability: Banish a selected allied {face_up} hero and a random enemy {face_up} hero.
 
 ## 38. Furacas
 - Character Name: Yaga
@@ -181,7 +181,7 @@
 
 ## 39. Eye of the Storm
 - Type: Spell | Cost: 3 | ATK: - | HP: -
-- Ability: Deal 2 damage to 1 🃏hero and Teleport all surrounding 🃏units to other random surrounding spaces.
+- Ability: Deal 2 damage to 1 {face_up} hero and Teleport all surrounding {face_up} units to other random surrounding spaces.
 
 ## 40. Marax
 - Character Name: Phoebe

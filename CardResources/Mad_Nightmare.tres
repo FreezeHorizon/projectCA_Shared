@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mc8p7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_1d7cy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_64odu"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_senws"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_05hjl"]
+
+[sub_resource type="Resource" id="Resource_mad_nm_action"]
+script = ExtResource("3_senws")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "has_any_status"
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 4
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_activate(self):
+    target = select_one(HERO, FACE_UP)
+    if has_any_status(target):
+        destroy(target)
+    else:
+        damage(target, 4)"
+
+[sub_resource type="Resource" id="Resource_mad_nm_effect"]
+script = ExtResource("1_mc8p7")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_1d7cy")]([SubResource("Resource_mad_nm_action")])
+
+[resource]
+script = ExtResource("2_64odu")
+id = "Mad Nightmare"
+display_name = "Mad Nightmare"
+card_type = 4
+faction = 1
+ap_cost = 4
+health = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+description = "Deal 4 damage to a {face_up} Hero. If the target has a Status Effect, destroy it instead."
+card_script = "on_activate(self):
+    target = select_one(HERO, FACE_UP)
+    if has_any_status(target):
+        destroy(target)
+    else:
+        damage(target, 4)"
+effects = Array[ExtResource("1_mc8p7")]([SubResource("Resource_mad_nm_effect")])

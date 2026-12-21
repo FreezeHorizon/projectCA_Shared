@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_1siyp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_vakog"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_adv5u"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_dbj6i"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_l21da"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_4hcmo"]
+
+[sub_resource type="Resource" id="Resource_lafjp"]
+script = ExtResource("3_adv5u")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "binary",
+"left": {
+"kind": "literal",
+"value": 1
+},
+"op": "+",
+"right": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"kind": "ident",
+"name": "INJURED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+}
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 1 + count(ALLY, UNIT, FACE_UP, INJURED))
+"
+
+[sub_resource type="Resource" id="Resource_pw30d"]
+script = ExtResource("5_l21da")
+team = 2
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_nhq1q"]
+script = ExtResource("1_1siyp")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_pw30d")
+actions = Array[ExtResource("2_vakog")]([SubResource("Resource_lafjp")])
+
+[resource]
+script = ExtResource("6_4hcmo")
+id = "Raka"
+display_name = "Raka"
+faction = 4
+ap_cost = 3
+attack = 3
+health = 2
+description = "Battlecry: Deal 1 damage to an enemy {face_up} unit. Deal 1 additional damage for every injured ally on the board."
+card_script = "
+on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 1 + count(ALLY, UNIT, FACE_UP, INJURED))
+"
+effects = Array[ExtResource("1_1siyp")]([SubResource("Resource_nhq1q")])

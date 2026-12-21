@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_0l53i"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_y1vpb"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_dhq3w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_2s4qr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_31sny"]
+
+[sub_resource type="Resource" id="Resource_7sc52"]
+script = ExtResource("3_dhq3w")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "ident",
+"name": "DAMAGE_IMMUNITY"
+}],
+"kind": "call",
+"kwargs": {
+"duration": {
+"kind": "ident",
+"name": "UNTIL_END_OF_TURN"
+}
+},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    apply_status(allied_emperor, DAMAGE_IMMUNITY, duration=UNTIL_END_OF_TURN)
+"
+
+[sub_resource type="Resource" id="Resource_a1p7p"]
+script = ExtResource("1_0l53i")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_y1vpb")]([SubResource("Resource_7sc52")])
+
+[resource]
+script = ExtResource("5_31sny")
+id = "Bhuta"
+display_name = "Bhuta"
+faction = 4
+ap_cost = 3
+attack = 3
+health = 3
+description = "Battlecry: Allied emperor can't be damaged this turn."
+card_script = "
+on_enter(self):
+    apply_status(allied_emperor, DAMAGE_IMMUNITY, duration=UNTIL_END_OF_TURN)
+"
+effects = Array[ExtResource("1_0l53i")]([SubResource("Resource_a1p7p")])

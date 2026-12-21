@@ -238,14 +238,24 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 	match fn:
 		"select_one":
 			if scope.has("selected") and is_instance_valid(scope["selected"]):
-				return scope["selected"]
-			var candidates := query_board(raw_args, kwargs, effect_context, scope)
+				var picked: BaseCard = scope["selected"] as BaseCard
+				if effect_context.status_system != null and not effect_context.status_system.is_spell_targetable(picked):
+					return null
+				return picked
+			var candidates := query_board(raw_args, kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			return candidates[0] if not candidates.is_empty() else null
 		"select_n":
 			if scope.has("selected_list"):
-				return scope["selected_list"]
+				var raw_list: Array = scope["selected_list"]
+				if effect_context.status_system == null:
+					return raw_list
+				var valid_list: Array = []
+				for unit_item in raw_list:
+					if is_instance_valid(unit_item) and effect_context.status_system.is_spell_targetable(unit_item as BaseCard):
+						valid_list.append(unit_item)
+				return valid_list
 			var n_count: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
-			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope)
+			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
 		"random_one":
 			if raw_args.size() == 1 and kwargs.is_empty():
@@ -371,7 +381,7 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"negate_damage":
 			effect_context.damage_negated = true
 			return null
-		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "custom":
+		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "gain_ap", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
 			return null
 	return null
@@ -392,11 +402,13 @@ func query_board(
 	scope: Dictionary,
 	selection_override: GameConstants.TargetSelection = GameConstants.TargetSelection.ALL,
 	range_override: int = -1,
-	direction_override: GameConstants.DirectionFilter = GameConstants.DirectionFilter.ANY
+	direction_override: GameConstants.DirectionFilter = GameConstants.DirectionFilter.ANY,
+	is_targeted_query: bool = false
 ) -> Array:
 	var selector := BoardTargetSelector.new()
 	selector.selection_mode = selection_override
 	selector.direction_filter = direction_override
+	selector.is_targeted_spell_or_skill = is_targeted_query
 	if range_override >= 0:
 		selector.max_range = range_override
 		if selection_override == GameConstants.TargetSelection.AROUND_1_TILE:

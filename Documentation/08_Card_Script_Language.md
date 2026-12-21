@@ -35,7 +35,8 @@ Supported properties:
 - `move_range = <int>`
 - `attack_range = <int>`
 - `can_retaliate = true | false`
-- `attacks_per_turn = <int>`
+- `attacks_per_turn = <int>` (minimum 1; persisted to `CardData.attacks_per_turn` for effects like *attack twice*)
+- `emperor_only = true | false` (persisted to `CardData.emperor_only` for Veda Artifacts such as `Vajra`, `Jade Sphere`, `Kaumodaki`, `Mystical Bell`, `Prickly Robe`)
 
 ---
 
@@ -134,6 +135,7 @@ Supported properties:
 - **Where Stats Are Saved:** Card identity, AP cost, ATK, HP, ranges, atlas region, and description live on the `CardData` `.tres` resource (`Shared/CardResources/<CardId>.tres`); the script is stored on `CardData.card_script` alongside compiled `effects` and `innate_statuses` (including `Curse Immune` / `CURSE_IMMUNE` *(blocks the 4 LP Curses only)*, `Debuff Immune` / `NEGATIVE_EFFECT_IMMUNE` *(blocks Curses + Silence + debuffs)*, `Can't Actively Attack` / `CANNOT_ATTACK` *(retaliates & forced attacks still work; negated by `SILENCED`)*, `Silenced` *(Full Silence: turns the unit into a pure statstick — strips all keywords/statuses/buffs/debuffs, resets ranges/retaliate, clears passive damage auras, suppresses all triggered effects, while leaving Equipped Artifacts intact)*, and innate curses).
   - `draw(count)` / `add_to_hand(card_name, count=1, cost_delta=0)` / `add_to_deck(card_name, count=1)` / `summon_from_deck(card_name)`
   - `reduce_next_spell_cost(player, amount)`
+  - `gain_ap(amount)` (grants additional AP this turn; used by `Belief Crystal` and `100 Evils`)
   - **Delayed Turn Blocks (nested inside an event):**
     - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* — Fires once at the start of the target player's next turn.
     - `on_next_turn_end(ally_turn):` *(or `enemy_turn`)* — Fires once at the end of the target player's next turn.

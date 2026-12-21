@@ -8,7 +8,7 @@
 ## 2. Karuhaimu
 - Character Name: Poppy
 - Type: Hero | Cost: 1 | ATK: 1 | HP: 1
-- Ability: 👻Invisibility
+- Ability: {invisibility} Invisibility
 
 ## 3. Beng
 - Character Name: Luther
@@ -33,27 +33,27 @@
 ## 7. Jall
 - Character Name: Munasha
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 2
-- Ability: Battlecry: Deal 1 damage to a 🃏unit.
+- Ability: Battlecry: Deal 1 damage to a {face_up} unit.
 
 ## 8. Utukku
 - Character Name: Coral
 - Type: Hero | Cost: 2 | ATK: 1 | HP: 1
-- Ability: Deathrattle: Deal 2 damage to a random enemy 🃏unit.
+- Ability: Deathrattle: Deal 2 damage to a random enemy {face_up} unit.
 
 ## 9. Hera
 - Character Name: Feige
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: 😜Taunt
+- Ability: {taunt} Taunt
 
 ## 10. Pulgasari
 - Character Name: Marilyn
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 3
-- Ability: 🛡️Sacred Shield
+- Ability: {sacred_shield} Sacred Shield
 
 ## 11. Jahi
 - Character Name: Baylor
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: Battlecry: Give a random allied 🃏hero +1/+1.
+- Ability: Battlecry: Give a random allied {face_up} hero +1/+1.
 
 ## 12. Dokkaebi
 - Character Name: Chang
@@ -68,7 +68,7 @@
 ## 14. Lamastu
 - Character Name: Yuri
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: Battlecry: Restore 3 HP to a 🃏unit.
+- Ability: Battlecry: Restore 3 HP to a {face_up} unit.
 
 ## 15. Enoch
 - Character Name: Issac
@@ -88,7 +88,7 @@
 ## 18. Puck
 - Character Name: Wisinger
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 5
-- Ability: 😜Taunt
+- Ability: {taunt} Taunt
 
 ## 19. Aigamuxa
 - Character Name: Sephira
@@ -98,7 +98,7 @@
 ## 20. Apaosha
 - Character Name: Esperanza
 - Type: Hero | Cost: 5 | ATK: 3 | HP: 4
-- Ability: Battlecry: Deal 3 damage to a random enemy 🃏unit.
+- Ability: Battlecry: Deal 3 damage to a random enemy {face_up} unit.
 
 ## 21. Sri
 - Character Name: Ciren Lamu
@@ -121,7 +121,7 @@
 ## 25. Camazotz
 - Character Name: Joan
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 2
-- Ability: Battlecry: Give all other allied 🃏heroes +1 ATK. Deathrattle: Give all other allied🃏 heroes -1 ATK.
+- Ability: Battlecry: Give all other allied {face_up} heroes +1 ATK. Deathrattle: Give all other allied{face_up} heroes -1 ATK.
 
 ## 26. Sabina
 - Character Name: Sammy
@@ -131,32 +131,32 @@
 ## 27. Shutu
 - Character Name: Raya
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: Battlecry: All 🃏units to lose Invisibilty.
+- Ability: Battlecry: All {face_up} units to lose Invisibilty.
 
 ## 28. Sappo Feruso
 - Character Name: Lorian
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: Battlecry: Switch teams with a random enemy 🃏hero.
+- Ability: Battlecry: Switch teams with a random enemy {face_up} hero.
 
 ## 29. Randa
 - Character Name: Sita
 - Type: Hero | Cost: 3 | ATK: 4 | HP: 2
-- Ability: Battlecry: Extend 1 allied 🃏unit's artifact effect by 3 turns.
+- Ability: Battlecry: Extend 1 allied {face_up} unit's artifact effect by 3 turns.
 
 ## 30. Vodnik
 - Character Name: Thionac
 - Type: Hero | Cost: 4 | ATK: 5 | HP: 4
-- Ability: Battlecry: 🎴Set a non-emperor 🃏unit.
+- Ability: Battlecry: 🎴Set a non-emperor {face_up} unit.
 
 ## 31. Ispusteke
 - Character Name: Carol
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 3
-- Ability: Battlecry: Equip the artifact Tear to a 🃏Hero. The equipped hero deals 2 damage to the enemy emperor whenever it destroys a unit.
+- Ability: Battlecry: Equip the artifact Tear to a {face_up} Hero. The equipped hero deals 2 damage to the enemy emperor whenever it destroys a unit.
 
 ## 32. Bushasp
 - Character Name: Dolly
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 3
-- Ability: Battlecry: Silence a non-emperor 🃏unit.
+- Ability: Battlecry: Silence a non-emperor {face_up} unit.
 
 ## 33. Dud
 - Character Name: Andrea
@@ -176,7 +176,7 @@
 ## 36. Mahr
 - Character Name: Dodo
 - Type: Hero | Cost: 6 | ATK: 4 | HP: 6
-- Ability: Battlecry: Swap HP and ATK values with an allied 🃏hero.
+- Ability: Battlecry: Swap HP and ATK values with an allied {face_up} hero.
 
 ## 37. Edimmu
 - Character Name: Sofina
@@ -211,7 +211,7 @@
 ## 43. Misfit
 - Character Name: Kude
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 2
-- Ability: Battlecry: Destroy an enemy 🃏unit's artifact.
+- Ability: Battlecry: Destroy an enemy {face_up} unit's artifact.
 
 ## 44. Aesma
 - Character Name: Rasual
@@ -256,7 +256,7 @@
 ## 52. Irad
 - Character Name: Veronica
 - Type: Hero | Cost: 2 | ATK: 2 | HP: 3
-- Ability: Battlecry: Deal 1 damage to a random enemy 🃏unit.
+- Ability: Battlecry: Deal 1 damage to a random enemy {face_up} unit.
 
 ## 53. Sta Au
 - Character Name: Keith
@@ -266,7 +266,7 @@
 ## 54. Torto
 - Character Name: Nemo
 - Type: Hero | Cost: 2 | ATK: 1 | HP: 1
-- Ability: Battlecry: Destroy a 🃏hero with 1 ATK, gain +2/+2.
+- Ability: Battlecry: Destroy a {face_up} hero with 1 ATK, gain +2/+2.
 
 ## 55. Agas
 - Character Name: Guinevere
@@ -276,42 +276,42 @@
 ## 56. Buau
 - Character Name: Nguyễn
 - Type: Hero | Cost: 2 | ATK: 3 | HP: 2
-- Ability: Battlecry: Give a 🃏unit's artifact +1 ATK.
+- Ability: Battlecry: Give a {face_up} unit's artifact +1 ATK.
 
 ## 57. Chert
 - Character Name: Stevia
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 4
-- Ability: 😜Taunt
+- Ability: {taunt} Taunt
 
 ## 58. Besu
 - Character Name: Oksana
 - Type: Hero | Cost: 3 | ATK: 4 | HP: 2
-- Ability: 😜Taunt
+- Ability: {taunt} Taunt
 
 ## 59. Vetehinen
 - Character Name: Wavy
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 3
-- Ability: 👻Invisibility
+- Ability: {invisibility} Invisibility
 
 ## 60. Rokita
 - Character Name: Renata
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 2
-- Ability: Battlecry: Destroy a 🃏ploy.
+- Ability: Battlecry: Destroy a {face_up} ploy.
 
 ## 61. Chonchon
 - Character Name: Ahanu
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: Battlecry: Remove 1 enemy 🃏hero's Deathrattle.
+- Ability: Battlecry: Remove 1 enemy {face_up} hero's Deathrattle.
 
 ## 62. Tursas
 - Character Name: Kara
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: Deathrattle: Deal 1 damage to all 🃏heroes.
+- Ability: Deathrattle: Deal 1 damage to all {face_up} heroes.
 
 ## 63. Oke
 - Character Name: Yuridia
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 3
-- Ability: Deathrattle: Give an allied 🃏hero +1/+2.
+- Ability: Deathrattle: Give an allied {face_up} hero +1/+2.
 
 ## 64. Dera Buranka
 - Character Name: Angelina
@@ -321,7 +321,7 @@
 ## 65. Vanth
 - Character Name: Ulician
 - Type: Hero | Cost: 3 | ATK: 2 | HP: 2
-- Ability: Battlecry: If there are 3 or more allied 🃏heroes in play, gain +3/+3.
+- Ability: Battlecry: If there are 3 or more allied {face_up} heroes in play, gain +3/+3.
 
 ## 66. Erzulie Dantor
 - Character Name: Taboo
@@ -336,17 +336,17 @@
 ## 68. Pairilas
 - Character Name: Tanya
 - Type: Hero | Cost: 4 | ATK: 2 | HP: 6
-- Ability: Battlecry: Restore 1 HP to all allied 🃏units.
+- Ability: Battlecry: Restore 1 HP to all allied {face_up} units.
 
 ## 69. Diwe
 - Character Name: Mandy
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 2
-- Ability: Deathrattle: Deal 4 damage randomly split among all 🃏units.
+- Ability: Deathrattle: Deal 4 damage randomly split among all {face_up} units.
 
 ## 70. Dullahan
 - Character Name: Yves
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 1
-- Ability: Battlecry: Deal 3 damage randomly split between enemy 🃏units in a range of 2 spaces.
+- Ability: Battlecry: Deal 3 damage randomly split between enemy {face_up} units in a range of 2 spaces.
 
 ## 71. Incubus
 - Character Name: Dario
@@ -361,12 +361,12 @@
 ## 73. Erge
 - Character Name: Medici
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 3
-- Ability: Battlecry: Deal 2 damage to a 🃏unit.
+- Ability: Battlecry: Deal 2 damage to a {face_up} unit.
 
 ## 74. Etemmu
 - Character Name: Belle
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 3
-- Ability: At the end of your turn, deal 1-2 damage to a random enemy 🃏unit.
+- Ability: At the end of your turn, deal 1-2 damage to a random enemy {face_up} unit.
 
 ## 75. Cherufe
 - Character Name: Duke
@@ -381,7 +381,7 @@
 ## 77. Buruke
 - Character Name: So-Hyuk
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 1
-- Ability: Battlecry: Destroy an enemy 🃏hero with an ATK of 6 or higher.
+- Ability: Battlecry: Destroy an enemy {face_up} hero with an ATK of 6 or higher.
 
 ## 78. Befana
 - Character Name: Valentine
@@ -391,17 +391,17 @@
 ## 79. Jarri
 - Character Name: Hester
 - Type: Hero | Cost: 4 | ATK: 4 | HP: 4
-- Ability: Whenever a unit dies, deal 1 damage to all other 🃏heroes.
+- Ability: Whenever a unit dies, deal 1 damage to all other {face_up} heroes.
 
 ## 80. Itzam Cab Ain
 - Character Name: Inute
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: 🛡️Sacred Shield; 😜Taunt
+- Ability: {sacred_shield} Sacred Shield; {taunt} Taunt
 
 ## 81. Lioumere
 - Character Name: Lillian
 - Type: Hero | Cost: 5 | ATK: 5 | HP: 2
-- Ability: 👻Invisibility
+- Ability: {invisibility} Invisibility
 
 ## 82. Kunda
 - Character Name: Simon
@@ -426,12 +426,12 @@
 ## 86. Legba
 - Character Name: Zoey
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: Battlecry: All enemy 🃏units lose Taunt. For every target that loses Taunt, gain +1/+1.
+- Ability: Battlecry: All enemy {face_up} units lose Taunt. For every target that loses Taunt, gain +1/+1.
 
 ## 87. Culsu
 - Character Name: Ingrid
 - Type: Hero | Cost: 5 | ATK: 3 | HP: 5
-- Ability: Whenever your opponent plays a 🃏hero, deal 1 damage to it.
+- Ability: Whenever your opponent plays a {face_up} hero, deal 1 damage to it.
 
 ## 88. Orphidon
 - Character Name: Acadia
@@ -441,32 +441,32 @@
 ## 89. Ljubi
 - Character Name: Freya
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 4
-- Ability: Battlecry: Give adjacent allied 🃏heroes +1/+1.
+- Ability: Battlecry: Give adjacent allied {face_up} heroes +1/+1.
 
 ## 90. Grendel
 - Character Name: Ogar
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 5
-- Ability: Battlecry: Destroy a 🃏hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost.
+- Ability: Battlecry: Destroy a {face_up} hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost.
 
 ## 91. Heros
 - Character Name: Vivian
 - Type: Hero | Cost: 5 | ATK: 4 | HP: 2
-- Ability: Battlecry: Destroy the 🃏hero with the highest cost on the board. If there is more than 1, the target is chosen randomly.
+- Ability: Battlecry: Destroy the {face_up} hero with the highest cost on the board. If there is more than 1, the target is chosen randomly.
 
 ## 92. Zu
 - Character Name: Dylan
 - Type: Hero | Cost: 5 | ATK: 5 | HP: 5
-- Ability: Ignores 😜Taunt, 🛡️ Sacred Shield, and 👻 Invisibility. Unaffected by Status Effects.
+- Ability: Ignores {taunt} Taunt, {sacred_shield} Sacred Shield, and {invisibility} Invisibility. Unaffected by Status Effects.
 
 ## 93. Alardi
 - Character Name: Andre
 - Type: Hero | Cost: 6 | ATK: 5 | HP: 4
-- Ability: 🛡️Sacred Shield
+- Ability: {sacred_shield} Sacred Shield
 
 ## 94. Boruta
 - Character Name: Norma
 - Type: Hero | Cost: 6 | ATK: 5 | HP: 5
-- Ability: Battlecry: Destroy a 🃏unit's artifact.
+- Ability: Battlecry: Destroy a {face_up} unit's artifact.
 
 ## 95. Loco
 - Character Name: Ely
@@ -476,12 +476,12 @@
 ## 96. Mulla
 - Character Name: Harold
 - Type: Hero | Cost: 6 | ATK: 6 | HP: 5
-- Ability: Battlecry: Give an allied 🃏hero +2 ATK this turn.
+- Ability: Battlecry: Give an allied {face_up} hero +2 ATK this turn.
 
 ## 97. Citipati
 - Character Name: Sky
 - Type: Hero | Cost: 6 | ATK: 4 | HP: 6
-- Ability: Whenever an allied set card is destroyed, deal 2 damage to a random enemy🃏 hero.
+- Ability: Whenever an allied set card is destroyed, deal 2 damage to a random enemy{face_up} hero.
 
 ## 98. Otso
 - Character Name: Teddy
@@ -496,7 +496,7 @@
 ## 100. Paracelsus
 - Character Name: Vaughn
 - Type: Hero | Cost: 7 | ATK: 6 | HP: 5
-- Ability: At the end of your turn, deal 2 damage to all surrounding enemy 🃏units.
+- Ability: At the end of your turn, deal 2 damage to all surrounding enemy {face_up} units.
 
 ## 101. Asto Vidatu
 - Character Name: Almont
@@ -516,12 +516,12 @@
 ## 104. Cain
 - Character Name: Reginald
 - Type: Hero | Cost: 10 | ATK: 10 | HP: 10
-- Ability: After moving, deal 1 damage to all enemy 🃏units.
+- Ability: After moving, deal 1 damage to all enemy {face_up} units.
 
 ## 105. Tawiskala
 - Character Name: Wendy
 - Type: Hero | Cost: 3 | ATK: 3 | HP: 2
-- Ability: Battlecry: Select 1 allied🃏hero and shuffle a copy of it into your deck.
+- Ability: Battlecry: Select 1 allied{face_up} hero and shuffle a copy of it into your deck.
 
 ## 106. Simbacher
 - Character Name: Engmur
@@ -531,24 +531,24 @@
 ## 107. Chiron
 - Character Name: Wohlfühl
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 5
-- Ability: 😜Taunt. When counterattacking, knock the target back 1 space.
+- Ability: {taunt} Taunt. When counterattacking, knock the target back 1 space.
 
 ## 108. Kairos
 - Character Name: Bright
 - Type: Hero | Cost: 4 | ATK: 3 | HP: 3
-- Ability: Battlecry: Select an allied 🃏unit other than your emperor. If a copy exists in your deck, draw 1.
+- Ability: Battlecry: Select an allied {face_up} unit other than your emperor. If a copy exists in your deck, draw 1.
 
 ## 109. Jehu
 - Character Name: Julice
 - Type: Hero | Cost: 6 | ATK: 6 | HP: 5
-- Ability: Battlecry:Choose a 🃏hero to move 1 space in a random direction.
+- Ability: Battlecry:Choose a {face_up} hero to move 1 space in a random direction.
 
 ## 110. Puadotaci
 - Character Name: Marina
 - Type: Hero | Cost: 8 | ATK: 6 | HP: 8
-- Ability: 😜Taunt. At the end of your turn, heal HP fully.
+- Ability: {taunt} Taunt. At the end of your turn, heal HP fully.
 
 ## 111. Elel
 - Character Name: Liva
 - Type: Hero | Cost: 9 | ATK: 7 | HP: 7
-- Ability: At the end of your turn, deal 4 damage to a random enemy🃏unit on the outer ring, and give 4 HP to a random allied 🃏unit on the inner ring.
+- Ability: At the end of your turn, deal 4 damage to a random enemy{face_up} unit on the outer ring, and give 4 HP to a random allied {face_up} unit on the inner ring.

@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_wbucy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ufa3e"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_wifoy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_1k5bx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6yb84"]
+
+[sub_resource type="Resource" id="Resource_wxwle"]
+script = ExtResource("3_wifoy")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": "Thorns"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "equip_artifact"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    equip_artifact(allied_emperor, \"Thorns\")
+"
+
+[sub_resource type="Resource" id="Resource_xf3bh"]
+script = ExtResource("1_wbucy")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_ufa3e")]([SubResource("Resource_wxwle")])
+
+[resource]
+script = ExtResource("5_6yb84")
+id = "Danava"
+display_name = "Danava"
+faction = 4
+ap_cost = 3
+attack = 2
+health = 4
+description = "Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount."
+card_script = "
+on_enter(self):
+    equip_artifact(allied_emperor, \"Thorns\")
+"
+effects = Array[ExtResource("1_wbucy")]([SubResource("Resource_xf3bh")])

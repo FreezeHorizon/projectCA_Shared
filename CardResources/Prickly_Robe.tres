@@ -1,0 +1,105 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_m0ofj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="2_n538w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="3_u4geu"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="4_k4iti"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_fr6h4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_j1xjx"]
+
+[sub_resource type="Resource" id="Resource_o1e2q"]
+script = ExtResource("2_n538w")
+artifact_name = "Prickly Robe"
+allowed_target_type = 2
+
+[sub_resource type="Resource" id="Resource_3l8ik"]
+script = ExtResource("4_k4iti")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": "Prickly Robe"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 4
+}
+},
+"name": "equip_artifact"
+},
+"kind": "call"
+}]
+source_script = "
+on_equip(self):
+    equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
+
+on_attacked(self):
+    damage(enemy_emperor, 2)
+"
+
+[sub_resource type="Resource" id="Resource_1j1i7"]
+script = ExtResource("1_m0ofj")
+effect_name = "on_equip"
+trigger = 8
+actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_3l8ik")])
+
+[sub_resource type="Resource" id="Resource_b2y1t"]
+script = ExtResource("4_k4iti")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+on_equip(self):
+    equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
+
+on_attacked(self):
+    damage(enemy_emperor, 2)
+"
+
+[sub_resource type="Resource" id="Resource_8iw3m"]
+script = ExtResource("1_m0ofj")
+effect_name = "on_attacked"
+trigger = 4
+actions = Array[ExtResource("3_u4geu")]([SubResource("Resource_b2y1t")])
+
+[resource]
+script = ExtResource("6_j1xjx")
+id = "Prickly Robe"
+display_name = "Prickly Robe"
+card_type = 3
+faction = 4
+ap_cost = 3
+health = 0
+can_retaliate = false
+emperor_only = true
+description = "Can only be equipped to the emperor, gain +1/+4. When the emperor is attacked during your turn, deal 2 damage to the enemy emperor."
+card_script = "
+on_equip(self):
+    equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)
+
+on_attacked(self):
+    damage(enemy_emperor, 2)
+"
+effects = Array[ExtResource("1_m0ofj")]([SubResource("Resource_1j1i7"), SubResource("Resource_8iw3m")])
+artifact_data = SubResource("Resource_o1e2q")

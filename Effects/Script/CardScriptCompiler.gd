@@ -15,6 +15,10 @@ class CompileResult:
 	var attack_range: int = 1
 	var has_can_retaliate: bool = false
 	var can_retaliate: bool = true
+	var has_attacks_per_turn: bool = false
+	var attacks_per_turn: int = 1
+	var has_emperor_only: bool = false
+	var emperor_only: bool = false
 	var effects: Array[CardEffect] = []
 
 
@@ -86,6 +90,7 @@ const KNOWN_FUNCTIONS := {
 	"add_to_deck": 1,
 	"summon_from_deck": 1,
 	"reduce_next_spell_cost": 2,
+	"gain_ap": 1,
 	"custom": 1,
 }
 
@@ -169,6 +174,10 @@ func compile_into_card(source_text: String, card_data: CardData, enforce_card_ty
 		card_data.attack_range = result.attack_range
 	if result.has_can_retaliate:
 		card_data.can_retaliate = result.can_retaliate
+	if result.has_attacks_per_turn:
+		card_data.attacks_per_turn = result.attacks_per_turn
+	if result.has_emperor_only:
+		card_data.emperor_only = result.emperor_only
 	card_data.effects = result.effects.duplicate()
 	return result
 
@@ -381,7 +390,11 @@ func parse_innate_block(result: CompileResult) -> void:
 				result.has_can_retaliate = true
 				result.can_retaliate = bool(val_expr.get("value", true))
 			"attacks_per_turn":
-				pass
+				result.has_attacks_per_turn = true
+				result.attacks_per_turn = maxi(1, int(val_expr.get("value", 1)))
+			"emperor_only":
+				result.has_emperor_only = true
+				result.emperor_only = bool(val_expr.get("value", false))
 			_:
 				add_error(line_num, "Unknown innate property '%s'." % prop_name)
 

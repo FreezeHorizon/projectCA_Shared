@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_dqnib"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ml7bl"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_scagg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_hxmoa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_p27ay"]
+
+[sub_resource type="Resource" id="Resource_j8xo6"]
+script = ExtResource("3_scagg")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "allied_emperor"
+},
+"property": "hp"
+},
+"op": "<=",
+"right": {
+"kind": "literal",
+"value": 10
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 3
+},
+"hp": {
+"kind": "literal",
+"value": 3
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_enter(self):
+    if allied_emperor.hp <= 10:
+        buff(self, atk=3, hp=3)
+        apply_status(self, TAUNT)
+"
+
+[sub_resource type="Resource" id="Resource_4jdmf"]
+script = ExtResource("1_dqnib")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_ml7bl")]([SubResource("Resource_j8xo6")])
+
+[resource]
+script = ExtResource("5_p27ay")
+id = "Trijata"
+display_name = "Trijata"
+faction = 4
+ap_cost = 4
+attack = 2
+health = 2
+description = "Battlecry: If the allied emperor's HP is 10 or less, gain +3/+3 and {taunt} Taunt."
+card_script = "
+on_enter(self):
+    if allied_emperor.hp <= 10:
+        buff(self, atk=3, hp=3)
+        apply_status(self, TAUNT)
+"
+effects = Array[ExtResource("1_dqnib")]([SubResource("Resource_4jdmf")])

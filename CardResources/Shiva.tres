@@ -1,0 +1,130 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_2rkcq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_re044"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_6fxfi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jamhe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5fbwm"]
+
+[sub_resource type="Resource" id="Resource_18s43"]
+script = ExtResource("3_6fxfi")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "attacker"
+},
+"property": "is_face_up"
+},
+"op": "and",
+"right": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "attacker"
+},
+"property": "atk"
+},
+"op": "<",
+"right": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "atk"
+}
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [],
+"kind": "call",
+"kwargs": {},
+"name": "negate_damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_before_damaged(self):
+    if attacker.is_face_up and attacker.atk < self.atk:
+        negate_damage()
+
+on_enter(self):
+    force_attack(all(ENEMY, HERO, FACE_UP), source)
+"
+
+[sub_resource type="Resource" id="Resource_7q1bm"]
+script = ExtResource("1_2rkcq")
+effect_name = "on_before_damaged"
+trigger = 15
+actions = Array[ExtResource("2_re044")]([SubResource("Resource_18s43")])
+
+[sub_resource type="Resource" id="Resource_w0x4g"]
+script = ExtResource("3_6fxfi")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "ident",
+"name": "source"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "force_attack"
+},
+"kind": "call"
+}]
+source_script = "
+on_before_damaged(self):
+    if attacker.is_face_up and attacker.atk < self.atk:
+        negate_damage()
+
+on_enter(self):
+    force_attack(all(ENEMY, HERO, FACE_UP), source)
+"
+
+[sub_resource type="Resource" id="Resource_4arkd"]
+script = ExtResource("1_2rkcq")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_re044")]([SubResource("Resource_w0x4g")])
+
+[resource]
+script = ExtResource("5_5fbwm")
+id = "Shiva"
+display_name = "Shiva"
+faction = 4
+ap_cost = 8
+attack = 5
+health = 2
+description = "Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy {face_up} heroes attack Shiva."
+card_script = "
+on_before_damaged(self):
+    if attacker.is_face_up and attacker.atk < self.atk:
+        negate_damage()
+
+on_enter(self):
+    force_attack(all(ENEMY, HERO, FACE_UP), source)
+"
+effects = Array[ExtResource("1_2rkcq")]([SubResource("Resource_7q1bm"), SubResource("Resource_4arkd")])

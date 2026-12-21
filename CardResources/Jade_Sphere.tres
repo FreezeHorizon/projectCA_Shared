@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_qi30c"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="2_6cs5b"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="3_nelj3"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="4_fclkh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_piwht"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_dyfhb"]
+
+[sub_resource type="Resource" id="Resource_t4c35"]
+script = ExtResource("2_6cs5b")
+artifact_name = "Jade Sphere"
+allowed_target_type = 2
+
+[sub_resource type="Resource" id="Resource_rwiqd"]
+script = ExtResource("4_fclkh")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": "Jade Sphere"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 3
+}
+},
+"name": "equip_artifact"
+},
+"kind": "call"
+}]
+source_script = "
+innate:
+    keywords = [IGNORE_RETALIATION]
+
+on_equip(self):
+    equip_artifact(allied_emperor, \"Jade Sphere\", atk=1, hp=3)
+"
+
+[sub_resource type="Resource" id="Resource_fpvfd"]
+script = ExtResource("1_qi30c")
+effect_name = "on_equip"
+trigger = 8
+actions = Array[ExtResource("3_nelj3")]([SubResource("Resource_rwiqd")])
+
+[resource]
+script = ExtResource("6_dyfhb")
+id = "Jade Sphere"
+display_name = "Jade Sphere"
+card_type = 3
+faction = 4
+ap_cost = 3
+health = 0
+can_retaliate = false
+emperor_only = true
+description = "Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks."
+card_script = "
+innate:
+    keywords = [IGNORE_RETALIATION]
+
+on_equip(self):
+    equip_artifact(allied_emperor, \"Jade Sphere\", atk=1, hp=3)
+"
+innate_statuses = Array[int]([10])
+effects = Array[ExtResource("1_qi30c")]([SubResource("Resource_fpvfd")])
+artifact_data = SubResource("Resource_t4c35")

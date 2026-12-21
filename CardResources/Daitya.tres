@@ -1,0 +1,123 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_8svb2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_gbw42"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_33ia0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_tsa5g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_3lofi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_hexda"]
+
+[sub_resource type="Resource" id="Resource_g7i46"]
+script = ExtResource("3_33ia0")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}],
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "is_alive"
+},
+"op": "and",
+"right": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "is_alive"
+}
+},
+"kind": "while"
+}]
+source_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP, exclude(self))
+    while self.is_alive and target.is_alive:
+        damage(target, 1)
+        damage(self, 1)
+"
+
+[sub_resource type="Resource" id="Resource_dhg2b"]
+script = ExtResource("5_3lofi")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_2rnbb"]
+script = ExtResource("1_8svb2")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_dhg2b")
+actions = Array[ExtResource("2_gbw42")]([SubResource("Resource_g7i46")])
+
+[resource]
+script = ExtResource("6_hexda")
+id = "Daitya"
+display_name = "Daitya"
+faction = 4
+ap_cost = 4
+attack = 3
+health = 4
+description = "Battlecry: Deal 1 damage to a {face_up} hero and 1 damage to Sanjha. Repeat until one hero dies."
+card_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP, exclude(self))
+    while self.is_alive and target.is_alive:
+        damage(target, 1)
+        damage(self, 1)
+"
+effects = Array[ExtResource("1_8svb2")]([SubResource("Resource_2rnbb")])

@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_lu01y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_aa07k"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_o4gav"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ldpxo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_u0xwt"]
+
+[sub_resource type="Resource" id="Resource_xk6nf"]
+script = ExtResource("3_o4gav")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "adjacent"
+}, {
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "force_attack"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    force_attack(adjacent(ENEMY, HERO, FACE_UP), self)
+"
+
+[sub_resource type="Resource" id="Resource_s5yqm"]
+script = ExtResource("1_lu01y")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_aa07k")]([SubResource("Resource_xk6nf")])
+
+[resource]
+script = ExtResource("5_u0xwt")
+id = "Kuvalayapida"
+display_name = "Kuvalayapida"
+faction = 4
+ap_cost = 5
+attack = 4
+health = 5
+description = "Battlecry: Cause adjacent enemy {face_up} heroes to attack themselves."
+card_script = "
+on_enter(self):
+    force_attack(adjacent(ENEMY, HERO, FACE_UP), self)
+"
+effects = Array[ExtResource("1_lu01y")]([SubResource("Resource_s5yqm")])

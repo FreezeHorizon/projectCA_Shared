@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_5nrse"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_cerk4"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_0fhdr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_muo3m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_urqa8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_k0qoa"]
+
+[sub_resource type="Resource" id="Resource_fhb07"]
+script = ExtResource("3_0fhdr")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_taunt"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 2
+},
+"hp": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "
+on_activate():
+    target = select_one(HERO, FACE_UP, where=(has_taunt))
+    remove_status(target, TAUNT)
+    buff(target, atk=2, hp=2)
+"
+
+[sub_resource type="Resource" id="Resource_gi0wv"]
+script = ExtResource("5_urqa8")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_846i4"]
+script = ExtResource("1_5nrse")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_gi0wv")
+actions = Array[ExtResource("2_cerk4")]([SubResource("Resource_fhb07")])
+
+[resource]
+script = ExtResource("6_k0qoa")
+id = "Best Defense"
+display_name = "Best Defense"
+card_type = 4
+faction = 4
+ap_cost = 2
+health = 0
+can_retaliate = false
+description = "Remove a {face_up} hero's {taunt} Taunt and give them +2/+2."
+card_script = "
+on_activate():
+    target = select_one(HERO, FACE_UP, where=(has_taunt))
+    remove_status(target, TAUNT)
+    buff(target, atk=2, hp=2)
+"
+effects = Array[ExtResource("1_5nrse")]([SubResource("Resource_846i4")])

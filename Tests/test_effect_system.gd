@@ -105,6 +105,7 @@ func run_all() -> void:
 	run_test("delayed_turn_triggers_and_buff_durations", test_delayed_turn_triggers_and_buff_durations)
 	run_test("spatial_range_direction_and_anchor_queries", test_spatial_range_direction_and_anchor_queries)
 	run_test("curse_vs_debuff_and_specific_status_matching", test_curse_vs_debuff_and_specific_status_matching)
+	run_test("untargetable_emperor_only_attacks_per_turn_and_gain_ap", test_untargetable_emperor_only_attacks_per_turn_and_gain_ap)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1073,3 +1074,64 @@ on_activate():
 
 	test_board.cleanup()
 	cleanup_units([cursed_unit, silenced_unit, crippled_unit, clean_unit])
+
+
+func test_untargetable_emperor_only_attacks_per_turn_and_gain_ap() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var p1_emperor := MockCard.new("EmpP1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var niva := MockCard.new("Nivatakavaca", false, 2, 3)
+	var other_enemy := MockCard.new("OtherEnemy", false, 2, 3)
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(niva, 1, 1)
+	test_board.place(other_enemy, 2, 1)
+	for unit in [p1_emperor, niva, other_enemy]:
+		effect_manager.register_unit(unit)
+
+	# 1. UNTARGETABLE blocks select_one/select_n (targeted effects), while all() and random_one() still hit it.
+	effect_manager.status_system.apply_status(niva, GameConstants.StatusType.UNTARGETABLE)
+	var compiler := CardScriptCompiler.new()
+	var targeted_spell := CardData.new()
+	targeted_spell.card_type = GameConstants.CardType.SPELL
+	var t_res := compiler.compile_into_card("on_activate(self):\n    target = select_one(ENEMY, HERO)\n    damage(target, 1)\n", targeted_spell)
+	assert_true(t_res.success, "Targeted spell script must compile")
+	effect_manager.trigger_spell_activation(targeted_spell, 1, niva)
+	assert_true(niva.current_health == 3, "UNTARGETABLE unit must NOT be hit by pre-selected targeted spell (still 3 HP)")
+
+	var aoe_spell := CardData.new()
+	aoe_spell.card_type = GameConstants.CardType.SPELL
+	var a_res := compiler.compile_into_card("on_activate(self):\n    damage(all(ENEMY, HERO), 1)\n", aoe_spell)
+	assert_true(a_res.success, "AoE spell script must compile")
+	effect_manager.trigger_spell_activation(aoe_spell, 1)
+	assert_true(niva.current_health == 2 and other_enemy.current_health == 2, "AoE must still hit UNTARGETABLE unit (3 -> 2 HP)")
+
+	# 2. innate emperor_only & attacks_per_turn compile cleanly onto CardData
+	var art_data := CardData.new()
+	art_data.card_type = GameConstants.CardType.ARTIFACT
+	var art_res := compiler.compile_into_card("innate:\n    emperor_only = true\n    attacks_per_turn = 2\n", art_data)
+	assert_true(art_res.success and art_data.emperor_only and art_data.attacks_per_turn == 2, "emperor_only and attacks_per_turn must compile onto CardData")
+
+	# 3. emperor_only Artifact blocks Hero equip, allows Emperor equip
+	var emp_art := ArtifactData.new()
+	emp_art.artifact_name = "TestVajra"
+	emp_art.bonus_attack = 2
+	emp_art.allowed_target_type = GameConstants.TargetType.EMPEROR
+	assert_true(not effect_manager.equip_artifact(other_enemy, emp_art), "EMPEROR-only artifact must reject Hero targets")
+	assert_true(effect_manager.equip_artifact(p1_emperor, emp_art) and p1_emperor.current_attack == 2, "EMPEROR-only artifact must equip to Emperor")
+
+	# 4. gain_ap(1) logs the meta-hook cleanly
+	var bc_data: CardData = load("res://Shared/CardResources/Belief_Crystal.tres") as CardData
+	assert_true(bc_data != null and bc_data.ap_cost == 0, "Belief_Crystal.tres must load cleanly as a 0-cost spell")
+	effect_manager.script_hook_log.clear()
+	effect_manager.trigger_spell_activation(bc_data, 1)
+	var saw_gain_ap := false
+	for entry in effect_manager.script_hook_log:
+		if str(entry.get("hook", "")) == "gain_ap":
+			saw_gain_ap = true
+	assert_true(saw_gain_ap, "Belief_Crystal must trigger gain_ap meta-hook")
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, niva, other_enemy])

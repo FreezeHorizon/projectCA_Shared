@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_4iy2b"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_0ynyl"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_422a4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_145oj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_hbvao"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_hofws"]
+
+[sub_resource type="Resource" id="Resource_2o8g2"]
+script = ExtResource("3_422a4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "is_injured"
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 5
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "
+on_activate():
+    target = select_one(HERO, FACE_UP)
+    if target.is_injured:
+        damage(target, 5)
+    else:
+        damage(target, 2)
+"
+
+[sub_resource type="Resource" id="Resource_1g72f"]
+script = ExtResource("5_hbvao")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_f1178"]
+script = ExtResource("1_4iy2b")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_1g72f")
+actions = Array[ExtResource("2_0ynyl")]([SubResource("Resource_2o8g2")])
+
+[resource]
+script = ExtResource("6_hofws")
+id = "Piety Test"
+display_name = "Piety Test"
+card_type = 4
+faction = 4
+ap_cost = 2
+health = 0
+can_retaliate = false
+description = "Deal 2 damage to a {face_up} hero. If the target is injured, deal 5 damage instead."
+card_script = "
+on_activate():
+    target = select_one(HERO, FACE_UP)
+    if target.is_injured:
+        damage(target, 5)
+    else:
+        damage(target, 2)
+"
+effects = Array[ExtResource("1_4iy2b")]([SubResource("Resource_f1178")])
