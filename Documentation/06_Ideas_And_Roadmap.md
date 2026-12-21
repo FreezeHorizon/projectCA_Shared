@@ -143,3 +143,19 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
 4. **Gap 4 — Static Emperor Progression:**
    - *Why LoR Champions & Riftbound Legends feel iconic:* Leaders evolve mid-match when you execute your faction's gameplan.
    - *Low-barrier fit for ProjectCA:* **Emperor Ascension (1-time threshold):** A simple visible counter on each Emperor (e.g., LP: apply 4 Curses → Emperor Skill also deals 1 damage; Veda: equip 3 Artifacts → Katar upgrades to `2/1`; Pharaoh: trigger 3 Snares → Spike Snare deals 3). Zero rules overhead for beginners, massive deckbuilding & counterplay depth for veterans.
+
+---
+
+## Live Battle UI/UX Polish Backlog (Next After Spell/Placement Milestone)
+1. **Drag-to-Move & Drag-to-Attack on Board:**
+   - Dragging an allied board unit highlights valid move/swap (blue) and attack (red) slots, glows the hovered target tile, and executes move/swap/attack on drop.
+   - Active-turn units with movement available subtly float/lift with a soft drop shadow; exhausted units and opponent-turn units rest flat (units with `CANNOT_ATTACK` that still have actions remain lit up).
+2. **Card Inspection & Keyword Tooltip Panel (Hover / Hold):**
+   - Hovering/holding a card (hand or board) displays a dark translucent panel wrapped cleanly around the card: name, ATK/HP icons (board units), effect text, and `Buff effect:` status icon strip (board units).
+   - Auto-appends a secondary keyword glossary box only when the card contains keywords (`Battlecry`, `Deathrattle`, `Taunt`, `Ambush`, etc.); cards without keywords show a single box.
+3. **Set Card Flip Prompt & Target Selection Banner:**
+   - Selecting a set card keeps it highlighted and shows a bottom prompt (e.g. double-click to flip / select target with `X` cancel).
+4. **Emperor Skill Button + Drag-to-Target Pointer:**
+   - Emperor portrait + AP cost button beside the hand; dragging upward shows `"Drag to select a target"` with a curved targeting beam to valid targets.
+5. **Draw & Opponent Hand Polish:**
+   - Clean up deck draw animations (including opponent draw arc from deck → hand) and subtle card-edge contrast in `EnemyHand` so opponent card counts are easy to read at a glance.
