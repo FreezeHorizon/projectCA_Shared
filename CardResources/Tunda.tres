@@ -2,26 +2,36 @@
 
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_f70sm"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_7vjdu"]
-[ext_resource type="Script" path="res://Shared/Effects/Resources/Actions/ApplyStatusAction.gd" id="3_anqxa"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_nnbg0"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_qlpv4"]
-[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_6f57x"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_wrd73"]
 
-[sub_resource type="Resource" id="Resource_vgnxk"]
-script = ExtResource("3_anqxa")
-status_type = 6
+[sub_resource type="Resource" id="Resource_f70sm"]
+script = ExtResource("3_nnbg0")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "ident",
+"name": "SACRED_SHIELD"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    apply_status(allied_emperor, SACRED_SHIELD)
+"
 
-[sub_resource type="Resource" id="Resource_aigij"]
-script = ExtResource("5_6f57x")
-team = 1
-target_type = 2
-selection_mode = 3
-
-[sub_resource type="Resource" id="Resource_o4644"]
+[sub_resource type="Resource" id="Resource_7vjdu"]
 script = ExtResource("1_f70sm")
-effect_name = "Grant Sacred Shield"
-target_selector = SubResource("Resource_aigij")
-actions = Array[ExtResource("2_7vjdu")]([SubResource("Resource_vgnxk")])
+effect_name = "on_enter"
+actions = Array[ExtResource("2_7vjdu")]([SubResource("Resource_f70sm")])
 
 [resource]
 script = ExtResource("6_wrd73")
@@ -35,4 +45,8 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1176, 207, 252)
 description = "Battlecry: Give the allied Emperor Sacred Shield."
-effects = Array[ExtResource("1_f70sm")]([SubResource("Resource_o4644")])
+card_script = "
+on_enter(self):
+    apply_status(allied_emperor, SACRED_SHIELD)
+"
+effects = Array[ExtResource("1_f70sm")]([SubResource("Resource_7vjdu")])

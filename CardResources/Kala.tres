@@ -46,6 +46,7 @@ actions = Array[ExtResource("2_0dhov")]([SubResource("Resource_7g6f3")])
 script = ExtResource("5_a0205")
 id = "Kala"
 display_name = "Kala"
+character_name = "Lavani"
 faction = 4
 ap_cost = 5
 attack = 2

@@ -108,6 +108,7 @@ actions = Array[ExtResource("2_gbw42")]([SubResource("Resource_g7i46")])
 script = ExtResource("6_hexda")
 id = "Daitya"
 display_name = "Daitya"
+character_name = "Sanjha"
 faction = 4
 ap_cost = 4
 attack = 3

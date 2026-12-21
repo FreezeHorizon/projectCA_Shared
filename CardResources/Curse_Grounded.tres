@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_n15c4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_g448t"]
 
-[sub_resource type="Resource" id="Resource_k8805"]
+[sub_resource type="Resource" id="Resource_yyp5n"]
 script = ExtResource("3_f23qi")
 statements = [{
 "expr": {
@@ -39,22 +39,24 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     target = select_one(HERO, FACE_UP)
-    apply_status(target, GROUNDED)"
+    apply_status(target, GROUNDED)
+"
 
-[sub_resource type="Resource" id="Resource_7qvin"]
+[sub_resource type="Resource" id="Resource_hthw4"]
 script = ExtResource("5_n15c4")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_yukhq"]
+[sub_resource type="Resource" id="Resource_f23qi"]
 script = ExtResource("1_yyp5n")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_7qvin")
-actions = Array[ExtResource("2_hthw4")]([SubResource("Resource_k8805")])
+target_selector = SubResource("Resource_hthw4")
+actions = Array[ExtResource("2_hthw4")]([SubResource("Resource_yyp5n")])
 
 [resource]
 script = ExtResource("6_g448t")
@@ -66,4 +68,9 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Give 1 FaceUp hero Grounded."
-effects = Array[ExtResource("1_yyp5n")]([SubResource("Resource_yukhq")])
+card_script = "
+on_activate():
+    target = select_one(HERO, FACE_UP)
+    apply_status(target, GROUNDED)
+"
+effects = Array[ExtResource("1_yyp5n")]([SubResource("Resource_f23qi")])

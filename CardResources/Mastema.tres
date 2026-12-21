@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_b27do"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_mlxsi"]
 
-[sub_resource type="Resource" id="Resource_ohyoa"]
+[sub_resource type="Resource" id="Resource_w4mp0"]
 script = ExtResource("3_dc73l")
 statements = [{
 "expr": {
@@ -51,14 +51,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     target = random_one(ENEMY, HERO, FACE_UP, where=atk <= 2)
-    destroy(target)"
+    destroy(target)
+"
 
-[sub_resource type="Resource" id="Resource_2gx60"]
+[sub_resource type="Resource" id="Resource_i6e11"]
 script = ExtResource("1_w4mp0")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_i6e11")]([SubResource("Resource_ohyoa")])
+actions = Array[ExtResource("2_i6e11")]([SubResource("Resource_w4mp0")])
 
 [resource]
 script = ExtResource("5_mlxsi")
@@ -71,4 +73,9 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Destroy a random enemy FaceUp hero with an ATK of 2 or less."
-effects = Array[ExtResource("1_w4mp0")]([SubResource("Resource_2gx60")])
+card_script = "
+on_enter(self):
+    target = random_one(ENEMY, HERO, FACE_UP, where=atk <= 2)
+    destroy(target)
+"
+effects = Array[ExtResource("1_w4mp0")]([SubResource("Resource_i6e11")])

@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ebqiq"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_d16fj"]
 
-[sub_resource type="Resource" id="Resource_ytr7s"]
+[sub_resource type="Resource" id="Resource_33wrk"]
 script = ExtResource("3_swgct")
 statements = [{
 "expr": {
@@ -47,20 +47,22 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     target = select_one(UNIT, HAS_STATUS)
     remove_all_statuses(target)
-    add_to_hand(\"Curse\")"
+    add_to_hand(\"Curse\")
+"
 
-[sub_resource type="Resource" id="Resource_l3wn8"]
+[sub_resource type="Resource" id="Resource_3x4o0"]
 script = ExtResource("5_ebqiq")
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_3l35g"]
+[sub_resource type="Resource" id="Resource_swgct"]
 script = ExtResource("1_33wrk")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_l3wn8")
-actions = Array[ExtResource("2_3x4o0")]([SubResource("Resource_ytr7s")])
+target_selector = SubResource("Resource_3x4o0")
+actions = Array[ExtResource("2_3x4o0")]([SubResource("Resource_33wrk")])
 
 [resource]
 script = ExtResource("6_d16fj")
@@ -68,9 +70,16 @@ id = "Chemosh"
 display_name = "Chemosh"
 character_name = "Lennon"
 faction = 1
-ap_cost = 2
-attack = 2
+ap_cost = 3
+attack = 3
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(936, 2, 207, 252)
 description = "Battlecry: Remove 1 {face_up} unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand."
-effects = Array[ExtResource("1_33wrk")]([SubResource("Resource_3l35g")])
+card_script = "
+on_enter(self):
+    target = select_one(UNIT, HAS_STATUS)
+    remove_all_statuses(target)
+    add_to_hand(\"Curse\")
+"
+effects = Array[ExtResource("1_33wrk")]([SubResource("Resource_swgct")])

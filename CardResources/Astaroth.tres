@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_r78xk"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_80v65"]
 
-[sub_resource type="Resource" id="Resource_e52dq"]
+[sub_resource type="Resource" id="Resource_mlcns"]
 script = ExtResource("3_ufqhu")
 statements = [{
 "expr": {
@@ -28,14 +28,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_turn_end(ally_turn):
-    remove_all_statuses(all(ALLY, HERO))"
+source_script = "
+on_turn_end(ally_turn):
+    remove_all_statuses(all(ALLY, HERO))
+"
 
-[sub_resource type="Resource" id="Resource_y8hql"]
+[sub_resource type="Resource" id="Resource_ikvvk"]
 script = ExtResource("1_mlcns")
 effect_name = "on_turn_end"
 trigger = 7
-actions = Array[ExtResource("2_ikvvk")]([SubResource("Resource_e52dq")])
+actions = Array[ExtResource("2_ikvvk")]([SubResource("Resource_mlcns")])
 
 [resource]
 script = ExtResource("5_80v65")
@@ -48,4 +50,8 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "At the end of your turn, remove all allied {face_up} heroes' Status Effects."
-effects = Array[ExtResource("1_mlcns")]([SubResource("Resource_y8hql")])
+card_script = "
+on_turn_end(ally_turn):
+    remove_all_statuses(all(ALLY, HERO))
+"
+effects = Array[ExtResource("1_mlcns")]([SubResource("Resource_ikvvk")])

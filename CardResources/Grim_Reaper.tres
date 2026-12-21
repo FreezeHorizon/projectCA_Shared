@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_j4nu8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_j3o6v"]
 
-[sub_resource type="Resource" id="Resource_y7m6o"]
+[sub_resource type="Resource" id="Resource_ypxq3"]
 script = ExtResource("3_hru1j")
 statements = [{
 "expr": {
@@ -36,22 +36,24 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     target = select_one(ENEMY, HERO)
-    destroy(target)"
+    destroy(target)
+"
 
-[sub_resource type="Resource" id="Resource_sqfp2"]
+[sub_resource type="Resource" id="Resource_uewin"]
 script = ExtResource("5_j4nu8")
 team = 2
 target_type = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_yrt0k"]
+[sub_resource type="Resource" id="Resource_hru1j"]
 script = ExtResource("1_ypxq3")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_sqfp2")
-actions = Array[ExtResource("2_uewin")]([SubResource("Resource_y7m6o")])
+target_selector = SubResource("Resource_uewin")
+actions = Array[ExtResource("2_uewin")]([SubResource("Resource_ypxq3")])
 
 [resource]
 script = ExtResource("6_j3o6v")
@@ -63,4 +65,9 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Destroy an enemy {face_up} hero."
-effects = Array[ExtResource("1_ypxq3")]([SubResource("Resource_yrt0k")])
+card_script = "
+on_activate():
+    target = select_one(ENEMY, HERO)
+    destroy(target)
+"
+effects = Array[ExtResource("1_ypxq3")]([SubResource("Resource_hru1j")])

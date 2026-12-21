@@ -64,6 +64,7 @@ actions = Array[ExtResource("2_xbuf4")]([SubResource("Resource_dywho")])
 script = ExtResource("6_6643g")
 id = "Carvaka"
 display_name = "Carvaka"
+character_name = "Habeet"
 faction = 4
 ap_cost = 6
 attack = 6

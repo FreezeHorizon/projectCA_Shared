@@ -42,6 +42,7 @@ actions = Array[ExtResource("2_3ngtf")]([SubResource("Resource_moula")])
 script = ExtResource("5_ss4rh")
 id = "Vala"
 display_name = "Vala"
+character_name = "Nishita"
 faction = 4
 ap_cost = 6
 attack = 3

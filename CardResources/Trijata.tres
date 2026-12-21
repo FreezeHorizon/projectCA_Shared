@@ -79,6 +79,7 @@ actions = Array[ExtResource("2_ml7bl")]([SubResource("Resource_j8xo6")])
 script = ExtResource("5_p27ay")
 id = "Trijata"
 display_name = "Trijata"
+character_name = "Bandana"
 faction = 4
 ap_cost = 4
 attack = 2

@@ -37,6 +37,7 @@ actions = Array[ExtResource("2_bd2lc")]([SubResource("Resource_x6kqf")])
 script = ExtResource("5_8e745")
 id = "Preta"
 display_name = "Preta"
+character_name = "Kali"
 faction = 4
 ap_cost = 7
 attack = 3

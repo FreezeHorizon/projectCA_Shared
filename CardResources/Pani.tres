@@ -81,6 +81,7 @@ actions = Array[ExtResource("2_da4gk")]([SubResource("Resource_cljop")])
 script = ExtResource("5_fi7mg")
 id = "Pani"
 display_name = "Pani"
+character_name = "Lalitha"
 faction = 4
 ap_cost = 5
 attack = 1

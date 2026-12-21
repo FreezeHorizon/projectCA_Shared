@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sxie0"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_jjqqk"]
 
-[sub_resource type="Resource" id="Resource_awfng"]
+[sub_resource type="Resource" id="Resource_lrka0"]
 script = ExtResource("3_m2275")
 statements = [{
 "expr": {
@@ -46,15 +46,17 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     targets = all(ALLY, HERO)
-    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)"
+    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)
+"
 
-[sub_resource type="Resource" id="Resource_sok8g"]
+[sub_resource type="Resource" id="Resource_jlngo"]
 script = ExtResource("1_lrka0")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_jlngo")]([SubResource("Resource_awfng")])
+actions = Array[ExtResource("2_jlngo")]([SubResource("Resource_lrka0")])
 
 [resource]
 script = ExtResource("5_jjqqk")
@@ -64,6 +66,12 @@ card_type = 4
 faction = 1
 ap_cost = 2
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(1256, 510, 207, 252)
 description = "Give all allied {face_up} heroes a Status Effect. Will be removed at the end of your turn."
-effects = Array[ExtResource("1_lrka0")]([SubResource("Resource_sok8g")])
+card_script = "
+on_activate():
+    targets = all(ALLY, HERO)
+    apply_lp_curse(targets, 0, true, duration=UNTIL_END_OF_TURN)
+"
+effects = Array[ExtResource("1_lrka0")]([SubResource("Resource_jlngo")])

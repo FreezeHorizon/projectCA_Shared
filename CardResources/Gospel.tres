@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_1qbeu"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_fnq0y"]
 
-[sub_resource type="Resource" id="Resource_7lrub"]
+[sub_resource type="Resource" id="Resource_dys3g"]
 script = ExtResource("3_lrnq1")
 statements = [{
 "expr": {
@@ -20,14 +20,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
-    draw(2)"
+source_script = "
+on_activate():
+    draw(2)
+"
 
-[sub_resource type="Resource" id="Resource_p8o5c"]
+[sub_resource type="Resource" id="Resource_y3jcn"]
 script = ExtResource("1_dys3g")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_y3jcn")]([SubResource("Resource_7lrub")])
+actions = Array[ExtResource("2_y3jcn")]([SubResource("Resource_dys3g")])
 
 [resource]
 script = ExtResource("5_fnq0y")
@@ -39,4 +41,8 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Draw 2 cards."
-effects = Array[ExtResource("1_dys3g")]([SubResource("Resource_p8o5c")])
+card_script = "
+on_activate():
+    draw(2)
+"
+effects = Array[ExtResource("1_dys3g")]([SubResource("Resource_y3jcn")])

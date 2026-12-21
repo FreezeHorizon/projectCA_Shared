@@ -114,6 +114,7 @@ actions = Array[ExtResource("2_re044")]([SubResource("Resource_w0x4g")])
 script = ExtResource("5_5fbwm")
 id = "Shiva"
 display_name = "Shiva"
+character_name = "Garraf"
 faction = 4
 ap_cost = 8
 attack = 5

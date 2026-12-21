@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_l5877"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_noxix"]
 
-[sub_resource type="Resource" id="Resource_r5df8"]
+[sub_resource type="Resource" id="Resource_4px1c"]
 script = ExtResource("3_027hg")
 statements = [{
 "expr": {
@@ -46,15 +46,17 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     targets = all(ALLY, HERO, FACE_UP)
-    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)"
+    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
+"
 
-[sub_resource type="Resource" id="Resource_gn8jf"]
+[sub_resource type="Resource" id="Resource_22lh7"]
 script = ExtResource("1_4px1c")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_22lh7")]([SubResource("Resource_r5df8")])
+actions = Array[ExtResource("2_22lh7")]([SubResource("Resource_4px1c")])
 
 [resource]
 script = ExtResource("5_noxix")
@@ -66,4 +68,9 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Allied FaceUp heroes will not be affected by Status Effects this turn."
-effects = Array[ExtResource("1_4px1c")]([SubResource("Resource_gn8jf")])
+card_script = "
+on_activate():
+    targets = all(ALLY, HERO, FACE_UP)
+    apply_status(targets, NEGATIVE_EFFECT_IMMUNE, duration=UNTIL_END_OF_TURN)
+"
+effects = Array[ExtResource("1_4px1c")]([SubResource("Resource_22lh7")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_2y2oh"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_nlfvf"]
 
-[sub_resource type="Resource" id="Resource_dv2c0"]
+[sub_resource type="Resource" id="Resource_ncjy5"]
 script = ExtResource("3_bn3v4")
 statements = [{
 "expr": {
@@ -31,13 +31,15 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
-    convert_debuffs(all(ALLY, HERO, FACE_UP))"
+source_script = "
+on_enter(self):
+    convert_debuffs(all(ALLY, HERO, FACE_UP))
+"
 
-[sub_resource type="Resource" id="Resource_yya2t"]
+[sub_resource type="Resource" id="Resource_kl4y2"]
 script = ExtResource("1_ncjy5")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_kl4y2")]([SubResource("Resource_dv2c0")])
+actions = Array[ExtResource("2_kl4y2")]([SubResource("Resource_ncjy5")])
 
 [resource]
 script = ExtResource("5_nlfvf")
@@ -50,4 +52,8 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Turn the following debuffs on all allied FaceUp units into buffs:Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces,Grounded becomes {invisibility} Invisibility, and Blind becomes {sacred_shield} Sacred Shield)"
-effects = Array[ExtResource("1_ncjy5")]([SubResource("Resource_yya2t")])
+card_script = "
+on_enter(self):
+    convert_debuffs(all(ALLY, HERO, FACE_UP))
+"
+effects = Array[ExtResource("1_ncjy5")]([SubResource("Resource_kl4y2")])

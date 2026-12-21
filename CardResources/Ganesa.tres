@@ -2,32 +2,72 @@
 
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_5ln1i"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_cvo1i"]
-[ext_resource type="Script" path="res://Shared/Effects/Resources/Values/FixedValue.gd" id="3_tr8u5"]
-[ext_resource type="Script" path="res://Shared/Effects/Resources/Actions/DamageAction.gd" id="4_x6nfq"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mg453"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_vm2sn"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="6_fqtwk"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="7_0srwd"]
 
-[sub_resource type="Resource" id="Resource_6xmdm"]
-script = ExtResource("3_tr8u5")
+[sub_resource type="Resource" id="Resource_5ln1i"]
+script = ExtResource("3_mg453")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    damage(target, 1)
+"
 
-[sub_resource type="Resource" id="Resource_4qf45"]
-script = ExtResource("4_x6nfq")
-amount = SubResource("Resource_6xmdm")
-
-[sub_resource type="Resource" id="Resource_aet1o"]
+[sub_resource type="Resource" id="Resource_cvo1i"]
 script = ExtResource("6_fqtwk")
 team = 1
 target_type = 1
 state_filter = 1
-exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_ty24c"]
+[sub_resource type="Resource" id="Resource_tr8u5"]
 script = ExtResource("1_5ln1i")
-effect_name = "Ally Self-Harm"
-target_selector = SubResource("Resource_aet1o")
-actions = Array[ExtResource("2_cvo1i")]([SubResource("Resource_4qf45")])
+effect_name = "on_enter"
+target_selector = SubResource("Resource_cvo1i")
+actions = Array[ExtResource("2_cvo1i")]([SubResource("Resource_5ln1i")])
 
 [resource]
 script = ExtResource("7_0srwd")
@@ -41,4 +81,9 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1176, 207, 252)
 description = "Battlecry: Deal 1 damage to an allied Face-Up Hero."
-effects = Array[ExtResource("1_5ln1i")]([SubResource("Resource_ty24c")])
+card_script = "
+on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    damage(target, 1)
+"
+effects = Array[ExtResource("1_5ln1i")]([SubResource("Resource_tr8u5")])

@@ -6,31 +6,60 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_j12pa"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ccfli"]
 
-[sub_resource type="Resource" id="Resource_q1llf"]
+[sub_resource type="Resource" id="Resource_fon5f"]
 script = ExtResource("3_ml3mf")
 statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "status"
+},
+"op": "==",
+"right": {
+"kind": "ident",
+"name": "SACRED_SHIELD"
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "trigger_unit"
+"name": "unit"
 }],
 "kind": "call",
-"kwargs": {},
+"kwargs": {
+"attack": {
+"kind": "literal",
+"value": true
+},
+"move": {
+"kind": "literal",
+"value": true
+}
+},
 "name": "refresh_actions"
 },
 "kind": "call"
 }]
+}]
 source_script = "innate:
     keywords = [SACRED_SHIELD]
 
-on_status_lost(ALLY, HERO):
-    refresh_actions(trigger_unit)"
+on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):
+    if status == SACRED_SHIELD:
+        refresh_actions(unit, move=true, attack=true)
+"
+watch_filters = Array[String](["ALLY", "HERO", "FACE_UP"])
+event_bindings = Array[String](["unit", "status"])
 
-[sub_resource type="Resource" id="Resource_6gtn7"]
+[sub_resource type="Resource" id="Resource_68jee"]
 script = ExtResource("1_fon5f")
 effect_name = "on_status_lost"
 trigger = 10
-actions = Array[ExtResource("2_68jee")]([SubResource("Resource_q1llf")])
+actions = Array[ExtResource("2_68jee")]([SubResource("Resource_fon5f")])
 
 [resource]
 script = ExtResource("5_ccfli")
@@ -39,9 +68,16 @@ display_name = "Abdiel"
 character_name = "Josephine"
 faction = 1
 ap_cost = 2
-attack = 2
-health = 2
+attack = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(211, 1190, 207, 252)
 description = "{sacred_shield} Sacred Shield; When an allied {face_up} hero loses Sacred Shield, they can take one action."
+card_script = "innate:
+    keywords = [SACRED_SHIELD]
+
+on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):
+    if status == SACRED_SHIELD:
+        refresh_actions(unit, move=true, attack=true)
+"
 innate_statuses = Array[int]([6])
-effects = Array[ExtResource("1_fon5f")]([SubResource("Resource_6gtn7")])
+effects = Array[ExtResource("1_fon5f")]([SubResource("Resource_68jee")])

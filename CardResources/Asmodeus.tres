@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_eougf"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6pkew"]
 
-[sub_resource type="Resource" id="Resource_oot6a"]
+[sub_resource type="Resource" id="Resource_7rh43"]
 script = ExtResource("3_47g23")
 statements = [{
 "expr": {
@@ -87,16 +87,18 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     enemy_target = random_one(ENEMY, HERO, FACE_UP)
     ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
     apply_lp_curse(enemy_target, 0, true)
-    apply_lp_curse(ally_target, 0, true)"
+    apply_lp_curse(ally_target, 0, true)
+"
 
-[sub_resource type="Resource" id="Resource_ufss0"]
+[sub_resource type="Resource" id="Resource_28n84"]
 script = ExtResource("1_7rh43")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_28n84")]([SubResource("Resource_oot6a")])
+actions = Array[ExtResource("2_28n84")]([SubResource("Resource_7rh43")])
 
 [resource]
 script = ExtResource("5_6pkew")
@@ -109,4 +111,11 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect."
-effects = Array[ExtResource("1_7rh43")]([SubResource("Resource_ufss0")])
+card_script = "
+on_enter(self):
+    enemy_target = random_one(ENEMY, HERO, FACE_UP)
+    ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    apply_lp_curse(enemy_target, 0, true)
+    apply_lp_curse(ally_target, 0, true)
+"
+effects = Array[ExtResource("1_7rh43")]([SubResource("Resource_28n84")])

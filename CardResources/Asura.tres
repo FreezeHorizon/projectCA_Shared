@@ -46,6 +46,7 @@ actions = Array[ExtResource("2_hjxu0")]([SubResource("Resource_lt1a4")])
 script = ExtResource("5_n3jfm")
 id = "Asura"
 display_name = "Asura"
+character_name = "Gouri"
 faction = 4
 ap_cost = 10
 attack = 1

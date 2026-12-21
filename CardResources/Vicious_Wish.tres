@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_23bew"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_kky2g"]
 
-[sub_resource type="Resource" id="Resource_yndyn"]
+[sub_resource type="Resource" id="Resource_7r7g8"]
 script = ExtResource("3_8pgm7")
 statements = [{
 "expr": {
@@ -33,14 +33,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
-    add_to_hand(\"LP_SPELL\", count=3, cost_delta=-1)"
+source_script = "
+on_activate():
+    add_to_hand(\"LP_SPELL\", count=3, cost_delta=-1)
+"
 
-[sub_resource type="Resource" id="Resource_c8x4a"]
+[sub_resource type="Resource" id="Resource_t82rc"]
 script = ExtResource("1_7r7g8")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_t82rc")]([SubResource("Resource_yndyn")])
+actions = Array[ExtResource("2_t82rc")]([SubResource("Resource_7r7g8")])
 
 [resource]
 script = ExtResource("5_kky2g")
@@ -52,4 +54,8 @@ faction = 1
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
-effects = Array[ExtResource("1_7r7g8")]([SubResource("Resource_c8x4a")])
+card_script = "
+on_activate():
+    add_to_hand(\"LP_SPELL\", count=3, cost_delta=-1)
+"
+effects = Array[ExtResource("1_7r7g8")]([SubResource("Resource_t82rc")])

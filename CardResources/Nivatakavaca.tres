@@ -51,6 +51,7 @@ actions = Array[ExtResource("2_bscmt")]([SubResource("Resource_6tey5")])
 script = ExtResource("5_3hb0h")
 id = "Nivatakavaca"
 display_name = "Nivatakavaca"
+character_name = "Bhanudas"
 faction = 4
 ap_cost = 2
 attack = 2

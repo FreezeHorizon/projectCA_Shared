@@ -41,6 +41,7 @@ actions = Array[ExtResource("2_d1afl")]([SubResource("Resource_y5x66")])
 script = ExtResource("5_vxr75")
 id = "Alaksmi"
 display_name = "Alaksmi"
+character_name = "Alisha"
 faction = 4
 ap_cost = 3
 attack = 3

@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_3liia"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_hb8jr"]
 
-[sub_resource type="Resource" id="Resource_hr3e2"]
+[sub_resource type="Resource" id="Resource_d6xiu"]
 script = ExtResource("3_ox2yk")
 statements = [{
 "expr": {
@@ -51,21 +51,23 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     target = select_one(ALLY, HERO, HAS_STATUS)
-    transform(target, \"Demon\", atk=6, hp=6)"
+    transform(target, \"Demon\", atk=6, hp=6)
+"
 
-[sub_resource type="Resource" id="Resource_tm70c"]
+[sub_resource type="Resource" id="Resource_u8gcj"]
 script = ExtResource("5_3liia")
 team = 1
 target_type = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_2dm1h"]
+[sub_resource type="Resource" id="Resource_ox2yk"]
 script = ExtResource("1_d6xiu")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_tm70c")
-actions = Array[ExtResource("2_u8gcj")]([SubResource("Resource_hr3e2")])
+target_selector = SubResource("Resource_u8gcj")
+actions = Array[ExtResource("2_u8gcj")]([SubResource("Resource_d6xiu")])
 
 [resource]
 script = ExtResource("6_hb8jr")
@@ -78,4 +80,9 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Transform an allied {face_up} hero with a Status Effect into a 6/6 Demon"
-effects = Array[ExtResource("1_d6xiu")]([SubResource("Resource_2dm1h")])
+card_script = "
+on_enter(self):
+    target = select_one(ALLY, HERO, HAS_STATUS)
+    transform(target, \"Demon\", atk=6, hp=6)
+"
+effects = Array[ExtResource("1_d6xiu")]([SubResource("Resource_ox2yk")])

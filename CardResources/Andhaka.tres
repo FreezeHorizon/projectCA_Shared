@@ -65,6 +65,7 @@ actions = Array[ExtResource("2_yu20c")]([SubResource("Resource_5beyn")])
 script = ExtResource("5_t5x7o")
 id = "Andhaka"
 display_name = "Andhaka"
+character_name = "Geeti"
 faction = 4
 ap_cost = 4
 attack = 2

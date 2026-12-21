@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_b536o"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_m04qe"]
 
-[sub_resource type="Resource" id="Resource_c625c"]
+[sub_resource type="Resource" id="Resource_j1iqn"]
 script = ExtResource("3_i2lku")
 statements = [{
 "expr": {
@@ -29,27 +29,37 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "innate:
+source_script = "
+innate:
     keywords = [SACRED_SHIELD]
 
 on_turn_end(ally_turn):
-    buff(self, atk=1, hp=1)"
+    buff(self, atk=1, hp=1)
+"
 
-[sub_resource type="Resource" id="Resource_t3xac"]
+[sub_resource type="Resource" id="Resource_s5npo"]
 script = ExtResource("1_j1iqn")
 effect_name = "on_turn_end"
 trigger = 7
-actions = Array[ExtResource("2_s5npo")]([SubResource("Resource_c625c")])
+actions = Array[ExtResource("2_s5npo")]([SubResource("Resource_j1iqn")])
 
 [resource]
 script = ExtResource("5_m04qe")
 id = "Lucifer"
 display_name = "Lucifer"
+character_name = "Lucy"
 faction = 1
 ap_cost = 2
 attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "{sacred_shield} Sacred Shield. At the end of your turn, gain +1/+1."
+card_script = "
+innate:
+    keywords = [SACRED_SHIELD]
+
+on_turn_end(ally_turn):
+    buff(self, atk=1, hp=1)
+"
 innate_statuses = Array[int]([6])
-effects = Array[ExtResource("1_j1iqn")]([SubResource("Resource_t3xac")])
+effects = Array[ExtResource("1_j1iqn")]([SubResource("Resource_s5npo")])

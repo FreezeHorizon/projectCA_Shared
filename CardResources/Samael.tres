@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gm3bp"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ufw2d"]
 
-[sub_resource type="Resource" id="Resource_0qgsl"]
+[sub_resource type="Resource" id="Resource_44i3j"]
 script = ExtResource("3_ce4cs")
 statements = [{
 "expr": {
@@ -26,16 +26,18 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "innate:
+source_script = "
+innate:
     move_range = 2
 
 on_enter(self):
-    apply_lp_curse(self, 0, true)"
+    apply_lp_curse(self, 0, true)
+"
 
-[sub_resource type="Resource" id="Resource_o76f5"]
+[sub_resource type="Resource" id="Resource_h014c"]
 script = ExtResource("1_44i3j")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_h014c")]([SubResource("Resource_0qgsl")])
+actions = Array[ExtResource("2_h014c")]([SubResource("Resource_44i3j")])
 
 [resource]
 script = ExtResource("5_ufw2d")
@@ -49,4 +51,11 @@ health = 2
 move_range = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Movement distance of 2 spaces. Battlecry: Gain a Status Effect."
-effects = Array[ExtResource("1_44i3j")]([SubResource("Resource_o76f5")])
+card_script = "
+innate:
+    move_range = 2
+
+on_enter(self):
+    apply_lp_curse(self, 0, true)
+"
+effects = Array[ExtResource("1_44i3j")]([SubResource("Resource_h014c")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_x5t0h"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5n4jc"]
 
-[sub_resource type="Resource" id="Resource_to4b1"]
+[sub_resource type="Resource" id="Resource_cksm1"]
 script = ExtResource("3_yb1j1")
 statements = [{
 "expr": {
@@ -23,14 +23,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_turn_end(ally_turn):
-    heal(allied_emperor, 1)"
+source_script = "
+on_turn_end(ally_turn):
+    heal(allied_emperor, 1)
+"
 
-[sub_resource type="Resource" id="Resource_mfbls"]
+[sub_resource type="Resource" id="Resource_cw3h5"]
 script = ExtResource("1_cksm1")
 effect_name = "on_turn_end"
 trigger = 7
-actions = Array[ExtResource("2_cw3h5")]([SubResource("Resource_to4b1")])
+actions = Array[ExtResource("2_cw3h5")]([SubResource("Resource_cksm1")])
 
 [resource]
 script = ExtResource("5_5n4jc")
@@ -43,4 +45,8 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "At the end of your turn, restore 1 HP to the allied emperor."
-effects = Array[ExtResource("1_cksm1")]([SubResource("Resource_mfbls")])
+card_script = "
+on_turn_end(ally_turn):
+    heal(allied_emperor, 1)
+"
+effects = Array[ExtResource("1_cksm1")]([SubResource("Resource_cw3h5")])

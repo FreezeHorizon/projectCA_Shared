@@ -37,6 +37,7 @@ actions = Array[ExtResource("2_ufa3e")]([SubResource("Resource_wxwle")])
 script = ExtResource("5_6yb84")
 id = "Danava"
 display_name = "Danava"
+character_name = "Weias"
 faction = 4
 ap_cost = 3
 attack = 2

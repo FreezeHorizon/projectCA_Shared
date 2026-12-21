@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_bgyr2"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_afbmg"]
 
-[sub_resource type="Resource" id="Resource_w244p"]
+[sub_resource type="Resource" id="Resource_m63i6"]
 script = ExtResource("3_t7y23")
 statements = [{
 "expr": {
@@ -41,15 +41,17 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     targets = all(HERO, FACE_UP)
-    apply_lp_curse(targets, 0, true)"
+    apply_lp_curse(targets, 0, true)
+"
 
-[sub_resource type="Resource" id="Resource_jg4av"]
+[sub_resource type="Resource" id="Resource_fdjdg"]
 script = ExtResource("1_m63i6")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_fdjdg")]([SubResource("Resource_w244p")])
+actions = Array[ExtResource("2_fdjdg")]([SubResource("Resource_m63i6")])
 
 [resource]
 script = ExtResource("5_afbmg")
@@ -61,4 +63,9 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Give all FaceUp heroes on the board a Status Effect."
-effects = Array[ExtResource("1_m63i6")]([SubResource("Resource_jg4av")])
+card_script = "
+on_activate():
+    targets = all(HERO, FACE_UP)
+    apply_lp_curse(targets, 0, true)
+"
+effects = Array[ExtResource("1_m63i6")]([SubResource("Resource_fdjdg")])

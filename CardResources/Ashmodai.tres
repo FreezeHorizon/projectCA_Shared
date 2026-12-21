@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ohntd"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_rjhe6"]
 
-[sub_resource type="Resource" id="Resource_i6lbe"]
+[sub_resource type="Resource" id="Resource_2ccej"]
 script = ExtResource("3_ckvl8")
 statements = [{
 "expr": {
@@ -29,14 +29,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_status_applied(self):
-    buff(self, atk=1, hp=1)"
+source_script = "
+on_status_applied(self):
+    buff(self, atk=1, hp=1)
+"
 
-[sub_resource type="Resource" id="Resource_1pgo6"]
+[sub_resource type="Resource" id="Resource_xte60"]
 script = ExtResource("1_2ccej")
 effect_name = "on_status_applied"
 trigger = 9
-actions = Array[ExtResource("2_xte60")]([SubResource("Resource_i6lbe")])
+actions = Array[ExtResource("2_xte60")]([SubResource("Resource_2ccej")])
 
 [resource]
 script = ExtResource("5_rjhe6")
@@ -49,4 +51,8 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "When given a Status Effect, gain +1/+1."
-effects = Array[ExtResource("1_2ccej")]([SubResource("Resource_1pgo6")])
+card_script = "
+on_status_applied(self):
+    buff(self, atk=1, hp=1)
+"
+effects = Array[ExtResource("1_2ccej")]([SubResource("Resource_xte60")])

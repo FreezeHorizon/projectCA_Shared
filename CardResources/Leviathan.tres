@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ksjgk"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3lbjw"]
 
-[sub_resource type="Resource" id="Resource_nq0b3"]
+[sub_resource type="Resource" id="Resource_tnge4"]
 script = ExtResource("3_3pj2s")
 statements = [{
 "expr": {
@@ -44,15 +44,17 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_turn_end(ally_turn):
+source_script = "
+on_turn_end(ally_turn):
     target = random_one(ENEMY, HERO, FACE_UP)
-    apply_lp_curse(target, 0, true)"
+    apply_lp_curse(target, 0, true)
+"
 
-[sub_resource type="Resource" id="Resource_tkmql"]
+[sub_resource type="Resource" id="Resource_e5mpa"]
 script = ExtResource("1_tnge4")
 effect_name = "on_turn_end"
 trigger = 7
-actions = Array[ExtResource("2_e5mpa")]([SubResource("Resource_nq0b3")])
+actions = Array[ExtResource("2_e5mpa")]([SubResource("Resource_tnge4")])
 
 [resource]
 script = ExtResource("5_3lbjw")
@@ -65,4 +67,9 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "At the end of your turn, give a random enemy FaceUp hero a Status Effect."
-effects = Array[ExtResource("1_tnge4")]([SubResource("Resource_tkmql")])
+card_script = "
+on_turn_end(ally_turn):
+    target = random_one(ENEMY, HERO, FACE_UP)
+    apply_lp_curse(target, 0, true)
+"
+effects = Array[ExtResource("1_tnge4")]([SubResource("Resource_e5mpa")])

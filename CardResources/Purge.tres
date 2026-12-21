@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_nfq70"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_0bb4n"]
 
-[sub_resource type="Resource" id="Resource_bgt18"]
+[sub_resource type="Resource" id="Resource_t2jmh"]
 script = ExtResource("3_b14li")
 statements = [{
 "expr": {
@@ -56,16 +56,18 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     enemies = all(ENEMY, HERO)
     hit_targets = split_damage(enemies, 5)
-    apply_lp_curse(hit_targets, 0, true)"
+    apply_lp_curse(hit_targets, 0, true)
+"
 
-[sub_resource type="Resource" id="Resource_qlxme"]
+[sub_resource type="Resource" id="Resource_xg1fm"]
 script = ExtResource("1_t2jmh")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_xg1fm")]([SubResource("Resource_bgt18")])
+actions = Array[ExtResource("2_xg1fm")]([SubResource("Resource_t2jmh")])
 
 [resource]
 script = ExtResource("5_0bb4n")
@@ -77,4 +79,10 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Deal 5 damage randomly split between all enemy {face_up} heroes. All damaged targets get a Status Effect."
-effects = Array[ExtResource("1_t2jmh")]([SubResource("Resource_qlxme")])
+card_script = "
+on_activate():
+    enemies = all(ENEMY, HERO)
+    hit_targets = split_damage(enemies, 5)
+    apply_lp_curse(hit_targets, 0, true)
+"
+effects = Array[ExtResource("1_t2jmh")]([SubResource("Resource_xg1fm")])

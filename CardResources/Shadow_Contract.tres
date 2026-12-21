@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_yq40w"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_wunke"]
 
-[sub_resource type="Resource" id="Resource_x24yk"]
+[sub_resource type="Resource" id="Resource_tnulx"]
 script = ExtResource("3_vnetg")
 statements = [{
 "expr": {
@@ -31,14 +31,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
-    remove_all_statuses(all(ALLY, HERO, FACE_UP))"
+source_script = "
+on_activate():
+    remove_all_statuses(all(ALLY, HERO, FACE_UP))
+"
 
-[sub_resource type="Resource" id="Resource_irpdb"]
+[sub_resource type="Resource" id="Resource_d6wl8"]
 script = ExtResource("1_tnulx")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_d6wl8")]([SubResource("Resource_x24yk")])
+actions = Array[ExtResource("2_d6wl8")]([SubResource("Resource_tnulx")])
 
 [resource]
 script = ExtResource("5_wunke")
@@ -50,4 +52,8 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Remove Status Effects from all allied FaceUp heroes."
-effects = Array[ExtResource("1_tnulx")]([SubResource("Resource_irpdb")])
+card_script = "
+on_activate():
+    remove_all_statuses(all(ALLY, HERO, FACE_UP))
+"
+effects = Array[ExtResource("1_tnulx")]([SubResource("Resource_d6wl8")])

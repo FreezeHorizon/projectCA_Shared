@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_0dweg"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_tvd5p"]
 
-[sub_resource type="Resource" id="Resource_gewkq"]
+[sub_resource type="Resource" id="Resource_egkrm"]
 script = ExtResource("3_jq3qa")
 statements = [{
 "expr": {
@@ -79,24 +79,26 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     target = select_one(HERO, FACE_UP)
     if target.atk > 2:
         damage(target, 2)
     else:
-        buff(target, atk=1, hp=1)"
+        buff(target, atk=1, hp=1)
+"
 
-[sub_resource type="Resource" id="Resource_s3doi"]
+[sub_resource type="Resource" id="Resource_3duum"]
 script = ExtResource("5_0dweg")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_h86jq"]
+[sub_resource type="Resource" id="Resource_jq3qa"]
 script = ExtResource("1_egkrm")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_s3doi")
-actions = Array[ExtResource("2_3duum")]([SubResource("Resource_gewkq")])
+target_selector = SubResource("Resource_3duum")
+actions = Array[ExtResource("2_3duum")]([SubResource("Resource_egkrm")])
 
 [resource]
 script = ExtResource("6_tvd5p")
@@ -109,4 +111,12 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Select 1 FaceUp Hero, if the target's ATK is more than 2, deal 2 damage to the target. If not, grant +1/+1 to the target"
-effects = Array[ExtResource("1_egkrm")]([SubResource("Resource_h86jq")])
+card_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    if target.atk > 2:
+        damage(target, 2)
+    else:
+        buff(target, atk=1, hp=1)
+"
+effects = Array[ExtResource("1_egkrm")]([SubResource("Resource_jq3qa")])

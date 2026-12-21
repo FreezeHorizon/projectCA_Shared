@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ccloj"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_luond"]
 
-[sub_resource type="Resource" id="Resource_8en3l"]
+[sub_resource type="Resource" id="Resource_fmigy"]
 script = ExtResource("3_tw8dl")
 statements = [{
 "expr": {
@@ -65,23 +65,25 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)
     bonus = count(UNIT, HAS_STATUS)
-    damage(target, 1 + bonus)"
+    damage(target, 1 + bonus)
+"
 
-[sub_resource type="Resource" id="Resource_cwcx7"]
+[sub_resource type="Resource" id="Resource_3gb2d"]
 script = ExtResource("5_ccloj")
 team = 2
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_i6die"]
+[sub_resource type="Resource" id="Resource_tw8dl"]
 script = ExtResource("1_fmigy")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_cwcx7")
-actions = Array[ExtResource("2_3gb2d")]([SubResource("Resource_8en3l")])
+target_selector = SubResource("Resource_3gb2d")
+actions = Array[ExtResource("2_3gb2d")]([SubResource("Resource_fmigy")])
 
 [resource]
 script = ExtResource("6_luond")
@@ -94,4 +96,10 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero."
-effects = Array[ExtResource("1_fmigy")]([SubResource("Resource_i6die")])
+card_script = "
+on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP)
+    bonus = count(UNIT, HAS_STATUS)
+    damage(target, 1 + bonus)
+"
+effects = Array[ExtResource("1_fmigy")]([SubResource("Resource_tw8dl")])

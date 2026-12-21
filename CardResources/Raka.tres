@@ -86,6 +86,7 @@ actions = Array[ExtResource("2_vakog")]([SubResource("Resource_lafjp")])
 script = ExtResource("6_4hcmo")
 id = "Raka"
 display_name = "Raka"
+character_name = "Sushma"
 faction = 4
 ap_cost = 3
 attack = 3

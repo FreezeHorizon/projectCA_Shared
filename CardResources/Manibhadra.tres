@@ -43,6 +43,7 @@ actions = Array[ExtResource("2_pg0ap")]([SubResource("Resource_qp3d0")])
 script = ExtResource("5_bgmqr")
 id = "Manibhadra"
 display_name = "Manibhadra"
+character_name = "Rahu"
 faction = 4
 ap_cost = 4
 attack = 3

@@ -6,7 +6,14 @@ Python/GDScript-like DSL for ProjectCA card abilities. Compiles strictly into `C
 
 ## 1. Structure of a Card Script
 
-A card script consists of an optional `innate:` block and one or more **event blocks** (`on_<event>(<scope>):`):
+A card script consists of an optional `innate:` block and one or more **event blocks** (`on_<event>(<scope>):` or explicit `on_<event>(<watch_filters>) as (<var1>, <var2>):`):
+
+Example with explicit event bindings (zero hidden variables):
+```python
+on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):
+    if status == SACRED_SHIELD:
+        refresh_actions(unit, move=true, attack=true)
+```
 
 ```python
 innate:
@@ -108,7 +115,7 @@ Supported properties:
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_curse(target, offset, advance, duration=UNTIL_NEXT_TURN)` — **3 required arguments**: `target`, `offset` (`0` = front of Curse Queue, `-1` = end of Curse Queue), and `advance` (`true` / `false`). Curses default to 1 turn (expire at the start of the applier's next turn).
   - `advance_curse_queue(steps)` (`+N` moves forward, `-N` moves backward, e.g. `-2` steps back 2)
-  - `remove_status(target, STATUS)` / `remove_all_statuses(target)` / `convert_debuffs(target)` *(PARALYZED→move 2, SLUMBER→atk range 2, GROUNDED→INVISIBILITY, BLINDNESS→SACRED_SHIELD)*
+  - `remove_status(target, STATUS)` / `remove_all_curses(target)` *(4 LP Curses only)* / `remove_all_statuses(target)` *(all negative statuses: 4 Curses + SILENCED + CRIPPLED)* / `convert_debuffs(target)` *(PARALYZED→move 2, SLUMBER→atk range 2, GROUNDED→INVISIBILITY, BLINDNESS→SACRED_SHIELD)*
   - `teleport_random(target, leave_token="Demon", transfer_status=true)` *(resolves `"Demon"` stats from `CardCatalog` automatically; optional `atk=`/`hp=` override; Snare tiles count as empty; stays in place if board is full)*
   - `destroy(target)`
   - `summon(card_name, count=1, adjacent_emperor=false)` *(resolves token stats & innate statuses from `CardCatalog` automatically; optional `atk=`/`hp=` override)*

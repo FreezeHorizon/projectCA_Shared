@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ch5m2"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ubaw6"]
 
-[sub_resource type="Resource" id="Resource_ix2mk"]
+[sub_resource type="Resource" id="Resource_gw6fr"]
 script = ExtResource("3_h23b5")
 statements = [{
 "expr": {
@@ -62,23 +62,25 @@ statements = [{
 "kind": "call"
 }]
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     target = select_one(UNIT)
     if target.is_enemy:
         damage(target, 4)
     else:
-        heal(target, 4)"
+        heal(target, 4)
+"
 
-[sub_resource type="Resource" id="Resource_7b5la"]
+[sub_resource type="Resource" id="Resource_uecky"]
 script = ExtResource("5_ch5m2")
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_aadgs"]
+[sub_resource type="Resource" id="Resource_h23b5"]
 script = ExtResource("1_gw6fr")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_7b5la")
-actions = Array[ExtResource("2_uecky")]([SubResource("Resource_ix2mk")])
+target_selector = SubResource("Resource_uecky")
+actions = Array[ExtResource("2_uecky")]([SubResource("Resource_gw6fr")])
 
 [resource]
 script = ExtResource("6_ubaw6")
@@ -90,4 +92,12 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "When the enemy target is a {face_up} unit, deal 4 damage. When the target is an ally {face_up} unit, restore 4 HP"
-effects = Array[ExtResource("1_gw6fr")]([SubResource("Resource_aadgs")])
+card_script = "
+on_activate():
+    target = select_one(UNIT)
+    if target.is_enemy:
+        damage(target, 4)
+    else:
+        heal(target, 4)
+"
+effects = Array[ExtResource("1_gw6fr")]([SubResource("Resource_h23b5")])

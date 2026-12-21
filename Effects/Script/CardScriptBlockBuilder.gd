@@ -56,6 +56,7 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "target_no_specific_status", "label": "Target does NOT have Status", "has_value": false, "has_status_picker": true, "default_value": 0, "default_status": "PARALYZED"},
 	{"id": "target_atk_le", "label": "Target ATK <=", "has_value": true, "default_value": 2},
 	{"id": "target_atk_gt", "label": "Target ATK >", "has_value": true, "default_value": 2},
+	{"id": "event_status_eq", "label": "Event Status is", "has_value": false, "has_status": true, "default_value": 0},
 	{"id": "self_injured", "label": "Self is Injured", "has_value": false, "default_value": 0},
 	{"id": "attacker_atk_lt_self", "label": "Attacker ATK < Self ATK", "has_value": false, "default_value": 0},
 	{"id": "is_retaliation", "label": "Damage is Retaliation", "has_value": false, "default_value": 0},
@@ -74,6 +75,7 @@ const ACTION_TYPES: Array[String] = [
 	"advance_curse_queue",
 	"remove_status",
 	"remove_all_statuses",
+	"remove_all_curses",
 	"convert_debuffs",
 	"destroy",
 	"swap_stats",
@@ -88,6 +90,9 @@ const ACTION_TYPES: Array[String] = [
 	"negate_damage",
 	"set_range",
 	"draw",
+	"gain_ap",
+	"add_to_hand",
+	"add_to_deck",
 ]
 
 const SWITCH_SUBJECTS: Array[Dictionary] = [
@@ -237,6 +242,17 @@ static func generate_single_block(block: Dictionary) -> String:
 		return ""
 
 	var header: String = build_trigger_header(trigger_name)
+	var watch_filters: Array = block.get("watch_filters", [])
+	var event_bindings: Array = block.get("event_bindings", [])
+	if not watch_filters.is_empty() or not event_bindings.is_empty():
+		var filter_str: String = ", ".join(PackedStringArray(watch_filters)) if not watch_filters.is_empty() else "self"
+		var bind_str := ""
+		if not event_bindings.is_empty():
+			if event_bindings.size() == 1:
+				bind_str = " as %s" % str(event_bindings[0])
+			else:
+				bind_str = " as (%s)" % ", ".join(PackedStringArray(event_bindings))
+		header = "%s(%s)%s:" % [trigger_name, filter_str, bind_str]
 	var lines: Array[String] = [header]
 
 	var target_mode: String = str(block.get("target_mode", "select_one"))
@@ -381,7 +397,8 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 		var val: int = int(cond.get("value", 10))
 		var card_id: String = str(cond.get("card_id", "Demon"))
 		var status_name: String = str(cond.get("status", "PARALYZED"))
-		var expr := condition_preset_to_expr(preset, val, target_var, card_id, status_name)
+		var status_var: String = str(cond.get("status_var", "incoming_status"))
+		var expr := condition_preset_to_expr(preset, val, target_var, card_id, status_name, status_var)
 		if idx == 0:
 			parts.append(expr)
 		else:
@@ -392,7 +409,7 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 	return " ".join(parts)
 
 
-static func condition_preset_to_expr(preset: String, val: int, target_var: String, card_id: String = "Demon", status_name: String = "PARALYZED") -> String:
+static func condition_preset_to_expr(preset: String, val: int, target_var: String, card_id: String = "Demon", status_name: String = "PARALYZED", status_var: String = "incoming_status") -> String:
 	var safe_id := card_id.replace("\"", "")
 	match preset:
 		"emperor_hp_le":
@@ -419,6 +436,8 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "%s.atk <= %d" % [target_var, val]
 		"target_atk_gt":
 			return "%s.atk > %d" % [target_var, val]
+		"event_status_eq":
+			return "%s == %s" % [status_var, status_name]
 		"self_injured":
 			return "self.is_injured"
 		"attacker_atk_lt_self":
@@ -450,9 +469,11 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 
 	match act_type:
 		"damage":
-			return "damage(%s, %d)" % [effective_target, amount]
+			var dmg_expr := str(action_dict.get("amount_expr", ""))
+			return "damage(%s, %s)" % [effective_target, dmg_expr if not dmg_expr.is_empty() else str(amount)]
 		"heal":
-			return "heal(%s, %d)" % [effective_target, amount]
+			var heal_expr := str(action_dict.get("amount_expr", ""))
+			return "heal(%s, %s)" % [effective_target, heal_expr if not heal_expr.is_empty() else str(amount)]
 		"buff":
 			if dur_name != "PERMANENT":
 				return "buff(%s, atk=%d, hp=%d, duration=%s)" % [effective_target, amount, secondary, dur_name]
@@ -475,6 +496,8 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			return "remove_status(%s, %s)" % [effective_target, status_name]
 		"remove_all_statuses":
 			return "remove_all_statuses(%s)" % effective_target
+		"remove_all_curses":
+			return "remove_all_curses(%s)" % effective_target
 		"convert_debuffs":
 			return "convert_debuffs(%s)" % effective_target
 		"destroy":
@@ -482,9 +505,13 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 		"swap_stats":
 			return "swap_stats(%s)" % effective_target
 		"summon":
-			return "summon(\"%s\", atk=%d, hp=%d)" % [text_val, amount, secondary]
+			if amount > 0 or secondary > 0:
+				return "summon(\"%s\", atk=%d, hp=%d)" % [text_val, amount, secondary]
+			return "summon(\"%s\")" % text_val
 		"transform":
-			return "transform(%s, \"%s\", atk=%d, hp=%d)" % [effective_target, text_val, amount, secondary]
+			if amount > 0 or secondary > 0:
+				return "transform(%s, \"%s\", atk=%d, hp=%d)" % [effective_target, text_val, amount, secondary]
+			return "transform(%s, \"%s\")" % [effective_target, text_val]
 		"force_attack":
 			return "force_attack(%s, self)" % effective_target
 		"refresh_actions":
@@ -512,6 +539,12 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			return "set_range(%s, %s)" % [effective_target, ", ".join(range_args)]
 		"draw":
 			return "draw(%d)" % maxi(1, amount)
+		"gain_ap":
+			return "gain_ap(%d)" % maxi(1, amount)
+		"add_to_hand":
+			return "add_to_hand(\"%s\", count=%d)" % [text_val, maxi(1, amount)]
+		"add_to_deck":
+			return "add_to_deck(\"%s\", count=%d)" % [text_val, maxi(1, amount)]
 		_:
 			return "damage(%s, %d)" % [effective_target, amount]
 
@@ -525,7 +558,7 @@ static func blocks_from_card_data(card_data: CardData) -> Array[Dictionary]:
 			continue
 		if card_effect.actions.size() == 1 and card_effect.actions[0] is ScriptedEffectAction:
 			var scripted_act := card_effect.actions[0] as ScriptedEffectAction
-			blocks.append(decode_scripted_effect_to_block(card_effect.trigger, scripted_act.statements, scripted_act.source_script))
+			blocks.append(decode_scripted_effect_to_block(card_effect.trigger, scripted_act.statements, scripted_act.source_script, scripted_act.watch_filters, scripted_act.event_bindings))
 			continue
 		var block := create_default_block()
 		block["trigger"] = trigger_enum_to_name(card_effect.trigger)
@@ -621,9 +654,11 @@ static func selection_enum_to_name(mode: GameConstants.TargetSelection) -> Strin
 		_: return "select_one"
 
 
-static func decode_scripted_effect_to_block(trigger: GameConstants.EffectTrigger, statements: Array, raw_source: String = "") -> Dictionary:
+static func decode_scripted_effect_to_block(trigger: GameConstants.EffectTrigger, statements: Array, raw_source: String = "", watch_filters: Array = [], event_bindings: Array = []) -> Dictionary:
 	var block := create_default_block()
 	block["trigger"] = trigger_enum_to_name(trigger)
+	block["watch_filters"] = watch_filters.duplicate()
+	block["event_bindings"] = event_bindings.duplicate()
 	block["target_mode"] = "self"
 	block["exclude_self"] = false
 	block["exclude_emperor"] = false
@@ -634,6 +669,8 @@ static func decode_scripted_effect_to_block(trigger: GameConstants.EffectTrigger
 
 	var stmts: Array = statements.duplicate()
 	var target_var := "self"
+	if not event_bindings.is_empty():
+		target_var = str(event_bindings[0])
 	var custom_flag := [false]
 
 	# Unwrap leading target assignment or `for target in <query>:`
@@ -675,6 +712,20 @@ static func decode_scripted_effect_to_block(trigger: GameConstants.EffectTrigger
 			block["actions"] = decode_action_list_ast(if_stmt.get("then", []), target_var, custom_flag)
 			block["else_actions"] = decode_action_list_ast(if_stmt.get("else", []), target_var, custom_flag)
 			stmts.clear()
+
+	# Promote a leading inline target query (e.g. damage(all(HERO, FACE_UP), 1)) into the block's Target Selector.
+	if target_var == "self" and stmts.size() == 1 and stmts[0] is Dictionary and str((stmts[0] as Dictionary).get("kind", "")) == "call":
+		var sole_call: Variant = (stmts[0] as Dictionary).get("expr")
+		if sole_call is Dictionary and str((sole_call as Dictionary).get("kind", "")) == "call":
+			var sc_args: Array = (sole_call as Dictionary).get("args", [])
+			if not sc_args.is_empty() and sc_args[0] is Dictionary and str((sc_args[0] as Dictionary).get("kind", "")) == "call":
+				if parse_target_query_ast(sc_args[0], block):
+					var cloned_call: Dictionary = (sole_call as Dictionary).duplicate(true)
+					var cloned_args: Array = cloned_call.get("args", [])
+					cloned_args[0] = {"kind": "ident", "name": "target"}
+					cloned_call["args"] = cloned_args
+					stmts = [{"kind": "call", "expr": cloned_call}]
+					target_var = "target"
 
 	if not stmts.is_empty():
 		block["actions"] = decode_action_list_ast(stmts, target_var, custom_flag)
@@ -780,6 +831,8 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 		return [{"joiner": "and", "preset": "target_has_status", "value": 0}]
 	if expr_str == ("not %s.has_negative_status" % target_var) or expr_str == "not target.has_negative_status" or expr_str == ("not %s.has_debuff" % target_var) or expr_str == "not target.has_debuff":
 		return [{"joiner": "and", "preset": "target_no_status", "value": 0}]
+	if kind == "call" and str(node.get("name", "")) == "has_any_status":
+		return [{"joiner": "and", "preset": "target_has_status", "value": 0}]
 	if kind == "call" and str(node.get("name", "")) == "has_status":
 		var hs_args: Array = node.get("args", [])
 		if hs_args.size() >= 2 and hs_args[1] is Dictionary:
@@ -787,6 +840,8 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 			return [{"joiner": "and", "preset": "target_has_specific_status", "value": 0, "status": st_key}]
 	if kind == "unary" and str(node.get("op", "")) == "not":
 		var inner_op: Variant = node.get("operand")
+		if inner_op is Dictionary and str((inner_op as Dictionary).get("kind", "")) == "call" and str((inner_op as Dictionary).get("name", "")) == "has_any_status":
+			return [{"joiner": "and", "preset": "target_no_status", "value": 0}]
 		if inner_op is Dictionary and str((inner_op as Dictionary).get("kind", "")) == "call" and str((inner_op as Dictionary).get("name", "")) == "has_status":
 			var nhs_args: Array = (inner_op as Dictionary).get("args", [])
 			if nhs_args.size() >= 2 and nhs_args[1] is Dictionary:
@@ -818,6 +873,10 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 				return [{"joiner": "and", "preset": "target_atk_le", "value": num_val}]
 			if (lhs == ("%s.atk" % target_var) or lhs == "target.atk") and op == ">":
 				return [{"joiner": "and", "preset": "target_atk_gt", "value": num_val}]
+		if rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "ident" and op == "==":
+			var rhs_ident: String = str((rhs_node as Dictionary).get("name", ""))
+			if GameConstants.StatusType.has(rhs_ident) and lhs in ["incoming_status", "status", "event_status", "lost_status"]:
+				return [{"joiner": "and", "preset": "event_status_eq", "value": 0, "status": rhs_ident, "status_var": lhs}]
 	custom_flag[0] = true
 	return []
 
@@ -880,25 +939,33 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 	var args: Array = node.get("args", [])
 	var kwargs: Dictionary = node.get("kwargs", {})
 
-	if fn_name in ["draw", "advance_curse_queue"]:
+	if fn_name in ["draw", "advance_curse_queue", "gain_ap"]:
 		if not args.is_empty():
 			act["amount"] = extract_int_literal(args[0], 1, custom_flag)
+		return act
+	if fn_name in ["add_to_hand", "add_to_deck"]:
+		if not args.is_empty():
+			act["text"] = extract_str_literal(args[0], "Demon")
+		if kwargs.has("count"):
+			act["amount"] = extract_int_literal(kwargs["count"], 1, custom_flag)
 		return act
 	if fn_name == "negate_damage":
 		return act
 	if fn_name == "summon":
+		act["amount"] = 0
+		act["secondary"] = 0
 		if not args.is_empty():
 			act["text"] = extract_str_literal(args[0], "Demon")
 		if kwargs.has("atk"):
-			act["amount"] = extract_int_literal(kwargs["atk"], 6, custom_flag)
+			act["amount"] = extract_int_literal(kwargs["atk"], 0, custom_flag)
 		if kwargs.has("hp"):
-			act["secondary"] = extract_int_literal(kwargs["hp"], 6, custom_flag)
+			act["secondary"] = extract_int_literal(kwargs["hp"], 0, custom_flag)
 		return act
 
 	# First arg is target for all remaining actions
 	if not args.is_empty():
 		var t_str := expr_to_simple_str(args[0])
-		if t_str != target_var and t_str in ["self", "allied_emperor", "enemy_emperor"]:
+		if t_str != target_var and t_str in ["self", "allied_emperor", "enemy_emperor", "attacker", "trigger_source", "selected"]:
 			act["target_override"] = t_str
 		elif t_str != target_var and t_str != "target":
 			custom_flag[0] = true
@@ -906,7 +973,11 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 	match fn_name:
 		"damage", "heal", "clamp_hp":
 			if args.size() >= 2:
-				act["amount"] = extract_int_literal(args[1], 1, custom_flag)
+				var amt_arg: Variant = args[1]
+				if amt_arg is Dictionary and str((amt_arg as Dictionary).get("kind", "")) in ["member", "ident"]:
+					act["amount_expr"] = expr_to_simple_str(amt_arg)
+				else:
+					act["amount"] = extract_int_literal(amt_arg, 1, custom_flag)
 		"buff":
 			act["amount"] = extract_int_literal(kwargs.get("atk", 0), 0, custom_flag) if kwargs.has("atk") else 0
 			act["secondary"] = extract_int_literal(kwargs.get("hp", 0), 0, custom_flag) if kwargs.has("hp") else 0

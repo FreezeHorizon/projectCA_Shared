@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_5ibg8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_fc05g"]
 
-[sub_resource type="Resource" id="Resource_gjqgf"]
+[sub_resource type="Resource" id="Resource_6khji"]
 script = ExtResource("3_ic1f5")
 statements = [{
 "expr": {
@@ -58,23 +58,25 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
+source_script = "
+on_activate():
     target = select_one(HERO)
     saved_cost = target.ap_cost
     destroy(target)
-    reduce_next_spell_cost(target, saved_cost)"
+    reduce_next_spell_cost(target, saved_cost)
+"
 
-[sub_resource type="Resource" id="Resource_2fp7v"]
+[sub_resource type="Resource" id="Resource_pssxp"]
 script = ExtResource("5_5ibg8")
 target_type = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_o2b4g"]
+[sub_resource type="Resource" id="Resource_ic1f5"]
 script = ExtResource("1_6khji")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_2fp7v")
-actions = Array[ExtResource("2_pssxp")]([SubResource("Resource_gjqgf")])
+target_selector = SubResource("Resource_pssxp")
+actions = Array[ExtResource("2_pssxp")]([SubResource("Resource_6khji")])
 
 [resource]
 script = ExtResource("6_fc05g")
@@ -84,6 +86,14 @@ card_type = 4
 faction = 1
 ap_cost = 2
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(629, 256, 207, 252)
 description = "Destroy a {face_up} hero. For the player whose hero is destroyed, reduce the cost of the next Spell card played by the cost of the destroyed hero."
-effects = Array[ExtResource("1_6khji")]([SubResource("Resource_o2b4g")])
+card_script = "
+on_activate():
+    target = select_one(HERO)
+    saved_cost = target.ap_cost
+    destroy(target)
+    reduce_next_spell_cost(target, saved_cost)
+"
+effects = Array[ExtResource("1_6khji")]([SubResource("Resource_ic1f5")])

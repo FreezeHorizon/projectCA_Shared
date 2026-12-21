@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0xtc2"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qil5s"]
 
-[sub_resource type="Resource" id="Resource_hke24"]
+[sub_resource type="Resource" id="Resource_ipylc"]
 script = ExtResource("3_812jv")
 statements = [{
 "expr": {
@@ -20,14 +20,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_death(self):
-    summon_from_deck(\"Demon\")"
+source_script = "
+on_death(self):
+    summon_from_deck(\"Demon\")
+"
 
-[sub_resource type="Resource" id="Resource_c0nof"]
+[sub_resource type="Resource" id="Resource_b2lwe"]
 script = ExtResource("1_ipylc")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_b2lwe")]([SubResource("Resource_hke24")])
+actions = Array[ExtResource("2_b2lwe")]([SubResource("Resource_ipylc")])
 
 [resource]
 script = ExtResource("5_qil5s")
@@ -40,4 +42,8 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Deathrattle: Summon Demon from your deck."
-effects = Array[ExtResource("1_ipylc")]([SubResource("Resource_c0nof")])
+card_script = "
+on_death(self):
+    summon_from_deck(\"Demon\")
+"
+effects = Array[ExtResource("1_ipylc")]([SubResource("Resource_b2lwe")])

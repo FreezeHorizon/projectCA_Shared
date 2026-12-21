@@ -71,6 +71,7 @@ const KNOWN_FUNCTIONS := {
 	"advance_curse_queue": 0,
 	"remove_status": 2,
 	"remove_all_statuses": 1,
+	"remove_all_curses": 1,
 	"convert_debuffs": 1,
 	"teleport_random": 1,
 	"destroy": 1,
@@ -94,7 +95,7 @@ const KNOWN_FUNCTIONS := {
 	"custom": 1,
 }
 
-const KEYWORDS := ["if", "else", "for", "in", "repeat", "while", "match", "pass", "and", "or", "not", "true", "false"]
+const KEYWORDS := ["if", "else", "for", "in", "as", "repeat", "while", "match", "pass", "and", "or", "not", "true", "false"]
 
 var tokens: Array = []
 var cursor: int = 0
@@ -325,6 +326,37 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 	if not consume(")"):
 		add_error(line_num, "Expected ')' after event arguments.")
 		return
+
+	var watch_filters: Array[String] = []
+	for h_tok in header_args:
+		if h_tok is Dictionary:
+			var h_val: String = str((h_tok as Dictionary).get("value", ""))
+			if not h_val.is_empty():
+				watch_filters.append(h_val)
+
+	# Optional explicit event bindings: `on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):`
+	var event_bindings: Array[String] = []
+	if not is_at_end() and peek().get("type") == "KEYWORD" and peek().get("value") == "as":
+		advance()
+		if peek().get("type") == "(":
+			advance()
+			while not is_at_end() and peek().get("type") != ")":
+				var b_tok := peek()
+				if b_tok.get("type") == "IDENT":
+					event_bindings.append(str(b_tok.get("value", "")))
+				advance()
+				if peek().get("type") == ",":
+					advance()
+			if not consume(")"):
+				add_error(line_num, "Expected ')' after explicit 'as (...)' bindings.")
+				return
+		elif peek().get("type") == "IDENT":
+			event_bindings.append(str(peek().get("value", "")))
+			advance()
+		else:
+			add_error(line_num, "Expected variable name or '(var1, var2)' after 'as'.")
+			return
+
 	if not consume(":"):
 		add_error(line_num, "Expected ':' after event header '%s(...)'." % header_name)
 		return
@@ -332,7 +364,10 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 	expect_newline_and_indent(line_num)
 	var body: Array = parse_block()
 	var state_flags: Dictionary = {"seen_lethal_action": false, "seen_negate_damage": false}
-	validate_event_body(header_name, line_num, body, {}, false, state_flags)
+	var declared_scope: Dictionary = {}
+	for b_name in event_bindings:
+		declared_scope[b_name] = true
+	validate_event_body(header_name, line_num, body, declared_scope, false, state_flags)
 	if header_name == "on_before_damaged" and not bool(state_flags["seen_negate_damage"]):
 		add_error(line_num, "'on_before_damaged' must call 'negate_damage()' (otherwise use 'on_damaged').")
 
@@ -344,6 +379,8 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 	var script_action := ScriptedEffectAction.new()
 	script_action.statements = body
 	script_action.source_script = source_text
+	script_action.watch_filters = watch_filters
+	script_action.event_bindings = event_bindings
 	card_effect.actions.append(script_action)
 	result.effects.append(card_effect)
 

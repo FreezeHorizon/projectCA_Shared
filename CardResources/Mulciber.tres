@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ocsv1"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_mi4p2"]
 
-[sub_resource type="Resource" id="Resource_j01s5"]
+[sub_resource type="Resource" id="Resource_8kdoe"]
 script = ExtResource("3_f64mx")
 statements = [{
 "expr": {
@@ -23,17 +23,19 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "innate:
+source_script = "
+innate:
     keywords = [TAUNT]
 
 on_ally_excess_damage(name=\"Demon\"):
-    heal(self, excess_damage)"
+    heal(self, excess_damage)
+"
 
-[sub_resource type="Resource" id="Resource_yjm13"]
+[sub_resource type="Resource" id="Resource_5qc1x"]
 script = ExtResource("1_8kdoe")
 effect_name = "on_ally_excess_damage"
 trigger = 3
-actions = Array[ExtResource("2_5qc1x")]([SubResource("Resource_j01s5")])
+actions = Array[ExtResource("2_5qc1x")]([SubResource("Resource_8kdoe")])
 
 [resource]
 script = ExtResource("5_mi4p2")
@@ -46,5 +48,12 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "{taunt} Taunt; When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the amount of excess damage."
+card_script = "
+innate:
+    keywords = [TAUNT]
+
+on_ally_excess_damage(name=\"Demon\"):
+    heal(self, excess_damage)
+"
 innate_statuses = Array[int]([5])
-effects = Array[ExtResource("1_8kdoe")]([SubResource("Resource_yjm13")])
+effects = Array[ExtResource("1_8kdoe")]([SubResource("Resource_5qc1x")])

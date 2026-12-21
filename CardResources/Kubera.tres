@@ -38,6 +38,7 @@ actions = Array[ExtResource("2_1fm3n")]([SubResource("Resource_lcb08")])
 script = ExtResource("5_vk4y2")
 id = "Kubera"
 display_name = "Kubera"
+character_name = "Pusha"
 faction = 4
 ap_cost = 3
 attack = 3

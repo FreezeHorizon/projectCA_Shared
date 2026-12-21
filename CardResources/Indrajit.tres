@@ -37,6 +37,7 @@ actions = Array[ExtResource("2_b81ix")]([SubResource("Resource_qqfo4")])
 script = ExtResource("5_xp4xs")
 id = "Indrajit"
 display_name = "Indrajit"
+character_name = "Angee"
 faction = 4
 ap_cost = 7
 attack = 3

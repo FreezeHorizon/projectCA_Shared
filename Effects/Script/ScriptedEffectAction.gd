@@ -5,6 +5,8 @@ extends EffectAction
 
 @export var statements: Array = []
 @export var source_script: String = ""
+@export var watch_filters: Array[String] = []
+@export var event_bindings: Array[String] = []
 
 
 func execute(effect_context: EffectContext, targets: Array) -> void:
@@ -16,6 +18,19 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		"total_damage_dealt": 0,
 		"excess_damage": 0,
 	}
+	# Bind explicit `as (unit, status)` / `as (attacker, dmg)` declarations into scope.
+	if not event_bindings.is_empty():
+		var primary_unit: Variant = effect_context.trigger_unit if is_instance_valid(effect_context.trigger_unit) else effect_context.attacker
+		if effect_context.trigger == GameConstants.EffectTrigger.ON_DAMAGED or effect_context.trigger == GameConstants.EffectTrigger.ON_BEFORE_DAMAGED:
+			primary_unit = effect_context.attacker if is_instance_valid(effect_context.attacker) else effect_context.trigger_unit
+		if event_bindings.size() >= 1:
+			scope[event_bindings[0]] = primary_unit
+		if event_bindings.size() >= 2:
+			if effect_context.trigger == GameConstants.EffectTrigger.ON_STATUS_APPLIED or effect_context.trigger == GameConstants.EffectTrigger.ON_STATUS_LOST:
+				var st_name: String = str(GameConstants.StatusType.find_key(effect_context.status_applied)) if effect_context != null else ""
+				scope[event_bindings[1]] = st_name
+			else:
+				scope[event_bindings[1]] = effect_context.damage_amount
 	if not targets.is_empty():
 		scope["selected"] = targets[0]
 		scope["selected_list"] = targets
@@ -341,6 +356,8 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return exec_remove_status(raw_args, effect_context, scope)
 		"remove_all_statuses":
 			return exec_remove_all_statuses(raw_args, effect_context, scope)
+		"remove_all_curses":
+			return exec_remove_all_curses(raw_args, effect_context, scope)
 		"convert_debuffs":
 			return exec_convert_debuffs(raw_args, effect_context, scope)
 		"teleport_random":
@@ -655,6 +672,16 @@ func exec_remove_all_statuses(raw_args: Array, effect_context: EffectContext, sc
 	var removed := 0
 	for unit in targets:
 		removed += effect_context.status_system.remove_all_negative_statuses(unit, effect_context)
+	return removed
+
+
+func exec_remove_all_curses(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> int:
+	if effect_context.status_system == null or raw_args.is_empty():
+		return 0
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var removed := 0
+	for unit in targets:
+		removed += effect_context.status_system.remove_all_curses(unit, effect_context)
 	return removed
 
 

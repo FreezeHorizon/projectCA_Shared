@@ -6,48 +6,36 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_4kvn8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7t3ht"]
 
-[sub_resource type="Resource" id="Resource_etafs"]
+[sub_resource type="Resource" id="Resource_fxaup"]
 script = ExtResource("3_ucvks")
 statements = [{
-"expr": {
-"args": [{
-"kind": "literal",
-"value": 1
-}, {
+"body": [{
+"cond": {
+"kind": "member",
+"object": {
 "kind": "ident",
-"name": "ALLY"
-}, {
-"kind": "ident",
-"name": "HERO"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}, {
-"kind": "ident",
-"name": "HAS_STATUS"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "around"
+"name": "target"
 },
-"kind": "assign",
-"name": "targets"
-}, {
+"property": "has_curse"
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "targets"
+"name": "target"
 }],
 "kind": "call",
 "kwargs": {},
-"name": "remove_all_statuses"
+"name": "remove_all_curses"
 },
 "kind": "call"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "targets"
+"name": "target"
 }],
 "kind": "call",
 "kwargs": {
@@ -64,15 +52,47 @@ statements = [{
 },
 "kind": "call"
 }]
+}],
+"iter": {
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "around"
+},
+"kind": "for",
+"var": "target"
+}]
 source_script = "on_enter(self):
-    targets = around(1, ALLY, HERO, FACE_UP, HAS_STATUS)
-    remove_all_statuses(targets)
-    buff(targets, atk=1, hp=1)"
+    for target in around(1, ALLY, HERO, FACE_UP, exclude(self)):
+        if target.has_curse:
+            remove_all_curses(target)
+            buff(target, atk=1, hp=1)
+"
 
-[sub_resource type="Resource" id="Resource_leasa"]
+[sub_resource type="Resource" id="Resource_w3anq"]
 script = ExtResource("1_fxaup")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_w3anq")]([SubResource("Resource_etafs")])
+actions = Array[ExtResource("2_w3anq")]([SubResource("Resource_fxaup")])
 
 [resource]
 script = ExtResource("5_7t3ht")
@@ -80,9 +100,16 @@ id = "Abadon"
 display_name = "Abadon"
 character_name = "Adele"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+ap_cost = 4
+attack = 4
+health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(260, 932, 207, 252)
 description = "Battlecry: Remove Status Effects from all surrounding allied FaceUp heroes and give them +1/+1."
-effects = Array[ExtResource("1_fxaup")]([SubResource("Resource_leasa")])
+card_script = "on_enter(self):
+    for target in around(1, ALLY, HERO, FACE_UP, exclude(self)):
+        if target.has_curse:
+            remove_all_curses(target)
+            buff(target, atk=1, hp=1)
+"
+effects = Array[ExtResource("1_fxaup")]([SubResource("Resource_w3anq")])

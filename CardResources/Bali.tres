@@ -66,6 +66,7 @@ actions = Array[ExtResource("2_lf0av")]([SubResource("Resource_v8qth")])
 script = ExtResource("5_mgeua")
 id = "Bali"
 display_name = "Bali"
+character_name = "Shumen"
 faction = 4
 ap_cost = 3
 attack = 3

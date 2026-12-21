@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ghi8v"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_4lhom"]
 
-[sub_resource type="Resource" id="Resource_v6wwa"]
+[sub_resource type="Resource" id="Resource_oqpr6"]
 script = ExtResource("3_j7syj")
 statements = [{
 "expr": {
@@ -37,14 +37,16 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_activate():
-    summon(\"Mirror Familiars\", atk=0, hp=1, count=4, adjacent_emperor=true)"
+source_script = "
+on_activate():
+    summon(\"Mirror Familiars\", atk=0, hp=1, count=4, adjacent_emperor=true)
+"
 
-[sub_resource type="Resource" id="Resource_bxupc"]
+[sub_resource type="Resource" id="Resource_5jmxj"]
 script = ExtResource("1_oqpr6")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_5jmxj")]([SubResource("Resource_v6wwa")])
+actions = Array[ExtResource("2_5jmxj")]([SubResource("Resource_oqpr6")])
 
 [resource]
 script = ExtResource("5_4lhom")
@@ -56,4 +58,8 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 description = "Summon a \"Mirror Familiars\" (0/1) with {face_up} Taunt to all spaces adjacent to the allied emperor."
-effects = Array[ExtResource("1_oqpr6")]([SubResource("Resource_bxupc")])
+card_script = "
+on_activate():
+    summon(\"Mirror Familiars\", atk=0, hp=1, count=4, adjacent_emperor=true)
+"
+effects = Array[ExtResource("1_oqpr6")]([SubResource("Resource_5jmxj")])

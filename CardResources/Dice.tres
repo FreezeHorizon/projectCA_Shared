@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_k453m"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_2hemx"]
 
-[sub_resource type="Resource" id="Resource_0uo10"]
+[sub_resource type="Resource" id="Resource_rmvo8"]
 script = ExtResource("3_okqdr")
 statements = [{
 "expr": {
@@ -53,15 +53,17 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "on_enter(self):
+source_script = "
+on_enter(self):
     enemies = all(ENEMY, HERO)
     dealt = damage(enemies, 1)
-    heal(allied_emperor, dealt)"
+    heal(allied_emperor, dealt)
+"
 
-[sub_resource type="Resource" id="Resource_105ay"]
+[sub_resource type="Resource" id="Resource_jl20s"]
 script = ExtResource("1_rmvo8")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_jl20s")]([SubResource("Resource_0uo10")])
+actions = Array[ExtResource("2_jl20s")]([SubResource("Resource_rmvo8")])
 
 [resource]
 script = ExtResource("5_2hemx")
@@ -74,4 +76,10 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 description = "Battlecry: Deal 1 damage to all enemy {face_up} heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt."
-effects = Array[ExtResource("1_rmvo8")]([SubResource("Resource_105ay")])
+card_script = "
+on_enter(self):
+    enemies = all(ENEMY, HERO)
+    dealt = damage(enemies, 1)
+    heal(allied_emperor, dealt)
+"
+effects = Array[ExtResource("1_rmvo8")]([SubResource("Resource_jl20s")])
