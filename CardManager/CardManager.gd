@@ -4,6 +4,10 @@ signal card_drag_placement_attempted(dragged_card_node: BaseCard, target_slot_no
 signal spell_drag_cast_attempted(dragged_spell_card: BaseCard, target_slot_node: Node2D, is_in_cast_zone: bool)
 
 const SPELL_CAST_Y_THRESHOLD: float = 540.0
+## Higher = snappier. Lower = heavier, more "weighted" drag that settles behind the cursor.
+const DRAG_FOLLOW_SHARPNESS: float = 11.0
+const DRAG_MAX_TILT: float = 0.16
+const DRAG_TILT_PER_PIXEL_SPEED: float = 0.00035
 
 # Core game state variables
 var screen_size:Vector2
@@ -81,15 +85,27 @@ func initialize_subsystems() -> void:
 
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not OS.has_feature("server"):
 		if card_being_dragged:
 			var mouse_pos:Vector2 = get_global_mouse_position()
 			# Ensure card stays within screen boundaries
-			card_being_dragged.position = Vector2(clamp(mouse_pos.x,0,screen_size.x),
-				clamp(mouse_pos.y,0,screen_size.y))
+			var target_position := Vector2(clamp(mouse_pos.x,0,screen_size.x), clamp(mouse_pos.y,0,screen_size.y))
+			# Heavy drag: card eases toward the cursor and tilts with horizontal speed.
+			var follow_weight: float = 1.0 - exp(-DRAG_FOLLOW_SHARPNESS * delta)
+			var previous_position: Vector2 = card_being_dragged.position
+			card_being_dragged.position = previous_position.lerp(target_position, follow_weight)
+			var horizontal_speed: float = (card_being_dragged.position.x - previous_position.x) / maxf(delta, 0.0001)
+			var target_tilt: float = clampf(horizontal_speed * DRAG_TILT_PER_PIXEL_SPEED, -DRAG_MAX_TILT, DRAG_MAX_TILT)
+			card_being_dragged.rotation = lerpf(card_being_dragged.rotation, target_tilt, follow_weight)
 			if card_being_dragged.card_type_enum == GameConstants.CardType.SPELL and client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
 				client_event_handler.update_spell_cast_indicator(card_being_dragged, mouse_pos.y <= SPELL_CAST_Y_THRESHOLD)
+			elif client_event_handler and client_event_handler.has_method("update_drag_hover_slot"):
+				var hovered_slot: Node2D = raycast_check_for_card_slot()
+				if is_instance_valid(hovered_slot) and hovered_slot.is_highlighted and not hovered_slot.is_occupied:
+					client_event_handler.update_drag_hover_slot(hovered_slot)
+				else:
+					client_event_handler.update_drag_hover_slot(null)
 
 # Handle mouse release events - primarily for finishing card drags
 func on_left_click_released():
@@ -105,6 +121,9 @@ func on_left_click_released():
 		# We still need to know which card was dragged and where it was attempted
 		var card_that_was_dragged = card_being_dragged 
 		card_being_dragged = null # Clear the reference for the next drag
+		card_that_was_dragged.rotation = 0.0
+		if client_event_handler and client_event_handler.has_method("on_card_drag_ended"):
+			client_event_handler.on_card_drag_ended(card_that_was_dragged)
 
 		if card_that_was_dragged.card_type_enum == GameConstants.CardType.SPELL:
 			if client_event_handler and client_event_handler.has_method("hide_spell_cast_indicator"):
@@ -146,6 +165,8 @@ func start_drag(card: Node2D) -> void:
 		# State Logic
 		card_being_dragged = card
 		card.state_machine.transition_to(card.state_machine.State.DRAGGING, {"trigger_source": GameConstants.TriggerSource.PLAYER_CHOICE})
+		if client_event_handler and client_event_handler.has_method("on_card_drag_started"):
+			client_event_handler.on_card_drag_started(card)
 		
 		# Visual Overlays
 		reset_all_slot_overlays()
