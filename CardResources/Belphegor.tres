@@ -27,6 +27,7 @@ source_script = "
 on_turn_end(ally_turn):
     heal(allied_emperor, 1)
 "
+watch_filters = Array[String](["ally_turn"])
 
 [sub_resource type="Resource" id="Resource_cw3h5"]
 script = ExtResource("1_cksm1")
@@ -40,10 +41,12 @@ id = "Belphegor"
 display_name = "Belphegor"
 character_name = "Wade"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 0
+ap_cost = 4
+attack = 4
+health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(1140, 256, 207, 252)
 description = "At the end of your turn, restore 1 HP to the allied emperor."
 card_script = "
 on_turn_end(ally_turn):

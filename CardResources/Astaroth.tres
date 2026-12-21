@@ -32,6 +32,7 @@ source_script = "
 on_turn_end(ally_turn):
     remove_all_statuses(all(ALLY, HERO))
 "
+watch_filters = Array[String](["ally_turn"])
 
 [sub_resource type="Resource" id="Resource_ikvvk"]
 script = ExtResource("1_mlcns")
@@ -45,10 +46,12 @@ id = "Astaroth"
 display_name = "Astaroth"
 character_name = "Frida"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(2, 1190, 207, 252)
 description = "At the end of your turn, remove all allied {face_up} heroes' Status Effects."
 card_script = "
 on_turn_end(ally_turn):

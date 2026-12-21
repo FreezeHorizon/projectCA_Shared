@@ -82,9 +82,11 @@ id = "Sacrificial Heal"
 display_name = "Sacrificial Heal"
 card_type = 4
 faction = 1
-ap_cost = 2
+rarity = 2
+ap_cost = 6
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 2, 207, 252)
 description = "Deal 5 damage to an emperor. At the start of your turn, heal the targeted emperor by 10HP."
 card_script = "
 on_activate():

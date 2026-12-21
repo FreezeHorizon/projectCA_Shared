@@ -36,6 +36,7 @@ innate:
 on_turn_end(ally_turn):
     buff(self, atk=1, hp=1)
 "
+watch_filters = Array[String](["ally_turn"])
 
 [sub_resource type="Resource" id="Resource_s5npo"]
 script = ExtResource("1_j1iqn")
@@ -49,10 +50,12 @@ id = "Lucifer"
 display_name = "Lucifer"
 character_name = "Lucy"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 3
+ap_cost = 7
+attack = 5
+health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(727, 2, 207, 252)
 description = "{sacred_shield} Sacred Shield. At the end of your turn, gain +1/+1."
 card_script = "
 innate:

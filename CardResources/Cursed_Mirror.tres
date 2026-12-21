@@ -54,9 +54,11 @@ id = "Cursed Mirror"
 display_name = "Cursed Mirror"
 card_type = 4
 faction = 1
+rarity = 1
 ap_cost = 2
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(2, 1272, 207, 252)
 description = "Summon a \"Mirror Familiars\" (0/1) with {face_up} Taunt to all spaces adjacent to the allied emperor."
 card_script = "
 on_activate():

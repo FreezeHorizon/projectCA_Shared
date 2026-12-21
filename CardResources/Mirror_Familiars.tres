@@ -9,7 +9,13 @@ id = "Mirror Familiars"
 display_name = "Mirror Familiars"
 character_name = "Rosemary"
 faction = 1
+is_token = true
+rarity = 0
 ap_cost = 1
-atlas_path = "res://Assets/CardAtlas/LPUnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(629, 1738, 207, 252)
 description = "Taunt."
+card_script = "innate:
+    keywords = [TAUNT]
+"
 innate_statuses = Array[int]([5])

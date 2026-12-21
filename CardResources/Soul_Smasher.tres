@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="8_4hbn3"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="9_t68ke"]
 
-[sub_resource type="Resource" id="Resource_acuh0"]
+[sub_resource type="Resource" id="Resource_xql67"]
 script = ExtResource("3_xql67")
 statements = [{
 "expr": {
@@ -74,18 +74,18 @@ on_activate():
         damage(target, 2)
 "
 
-[sub_resource type="Resource" id="Resource_s642v"]
+[sub_resource type="Resource" id="Resource_acuh0"]
 script = ExtResource("8_4hbn3")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_bfnif"]
+[sub_resource type="Resource" id="Resource_s642v"]
 script = ExtResource("1_bfnif")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_s642v")
-actions = Array[ExtResource("2_txq2y")]([SubResource("Resource_acuh0")])
+target_selector = SubResource("Resource_acuh0")
+actions = Array[ExtResource("2_txq2y")]([SubResource("Resource_xql67")])
 
 [resource]
 script = ExtResource("9_t68ke")
@@ -93,9 +93,11 @@ id = "Soul Smasher"
 display_name = "Soul Smasher"
 card_type = 4
 faction = 1
+rarity = 0
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(420, 1018, 207, 252)
 description = "Deal 2 damage to a Face-Up Hero. If the target has a Status Effect, deal 4 damage instead."
 card_script = "
 on_activate():
@@ -105,4 +107,4 @@ on_activate():
     else:
         damage(target, 2)
 "
-effects = Array[ExtResource("1_bfnif")]([SubResource("Resource_bfnif")])
+effects = Array[ExtResource("1_bfnif")]([SubResource("Resource_s642v")])

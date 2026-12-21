@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_hbvao"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_hofws"]
 
-[sub_resource type="Resource" id="Resource_2o8g2"]
+[sub_resource type="Resource" id="Resource_4iy2b"]
 script = ExtResource("3_422a4")
 statements = [{
 "expr": {
@@ -74,18 +74,18 @@ on_activate():
         damage(target, 2)
 "
 
-[sub_resource type="Resource" id="Resource_1g72f"]
+[sub_resource type="Resource" id="Resource_0ynyl"]
 script = ExtResource("5_hbvao")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_f1178"]
+[sub_resource type="Resource" id="Resource_422a4"]
 script = ExtResource("1_4iy2b")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_1g72f")
-actions = Array[ExtResource("2_0ynyl")]([SubResource("Resource_2o8g2")])
+target_selector = SubResource("Resource_0ynyl")
+actions = Array[ExtResource("2_0ynyl")]([SubResource("Resource_4iy2b")])
 
 [resource]
 script = ExtResource("6_hofws")
@@ -93,9 +93,12 @@ id = "Piety Test"
 display_name = "Piety Test"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(211, 510, 207, 252)
 description = "Deal 2 damage to a {face_up} hero. If the target is injured, deal 5 damage instead."
 card_script = "
 on_activate():
@@ -105,4 +108,4 @@ on_activate():
     else:
         damage(target, 2)
 "
-effects = Array[ExtResource("1_4iy2b")]([SubResource("Resource_f1178")])
+effects = Array[ExtResource("1_4iy2b")]([SubResource("Resource_422a4")])

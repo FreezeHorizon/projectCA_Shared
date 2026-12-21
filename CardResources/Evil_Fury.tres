@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_hfg0o"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_60ush"]
 
-[sub_resource type="Resource" id="Resource_nb6t8"]
+[sub_resource type="Resource" id="Resource_3wu37"]
 script = ExtResource("3_hlqya")
 statements = [{
 "cond": {
@@ -81,11 +81,11 @@ on_activate():
         damage(all(HERO, FACE_UP), 1)
 "
 
-[sub_resource type="Resource" id="Resource_bx4t5"]
+[sub_resource type="Resource" id="Resource_m67h0"]
 script = ExtResource("1_3wu37")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_m67h0")]([SubResource("Resource_nb6t8")])
+actions = Array[ExtResource("2_m67h0")]([SubResource("Resource_3wu37")])
 
 [resource]
 script = ExtResource("5_60ush")
@@ -93,9 +93,12 @@ id = "Evil Fury"
 display_name = "Evil Fury"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(211, 256, 207, 252)
 description = "Deal 1 damage to all {face_up} heroes. If the allied emperor has 10 or less HP, deal 3 damage instead."
 card_script = "
 on_activate():
@@ -104,4 +107,4 @@ on_activate():
     else:
         damage(all(HERO, FACE_UP), 1)
 "
-effects = Array[ExtResource("1_3wu37")]([SubResource("Resource_bx4t5")])
+effects = Array[ExtResource("1_3wu37")]([SubResource("Resource_m67h0")])

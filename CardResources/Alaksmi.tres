@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_otqdg"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_vxr75"]
 
-[sub_resource type="Resource" id="Resource_y5x66"]
+[sub_resource type="Resource" id="Resource_7l23g"]
 script = ExtResource("3_iqru8")
 statements = [{
 "expr": {
@@ -30,12 +30,13 @@ innate:
 on_damaged(self):
     damage(allied_emperor, 1)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_ghsl4"]
+[sub_resource type="Resource" id="Resource_d1afl"]
 script = ExtResource("1_7l23g")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_d1afl")]([SubResource("Resource_y5x66")])
+actions = Array[ExtResource("2_d1afl")]([SubResource("Resource_7l23g")])
 
 [resource]
 script = ExtResource("5_vxr75")
@@ -43,9 +44,12 @@ id = "Alaksmi"
 display_name = "Alaksmi"
 character_name = "Alisha"
 faction = 4
+rarity = 1
 ap_cost = 3
 attack = 3
 health = 5
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1344, 256, 207, 252)
 description = "{taunt} Taunt. When damaged, deal 1 damage to the allied emperor."
 card_script = "
 innate:
@@ -55,4 +59,4 @@ on_damaged(self):
     damage(allied_emperor, 1)
 "
 innate_statuses = Array[int]([5])
-effects = Array[ExtResource("1_7l23g")]([SubResource("Resource_ghsl4")])
+effects = Array[ExtResource("1_7l23g")]([SubResource("Resource_d1afl")])

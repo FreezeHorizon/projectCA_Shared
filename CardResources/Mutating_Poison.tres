@@ -73,9 +73,11 @@ id = "Mutating Poison"
 display_name = "Mutating Poison"
 card_type = 4
 faction = 1
-ap_cost = 2
+rarity = 1
+ap_cost = 4
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(211, 764, 207, 252)
 description = "Transform a FaceUp hero into a 1/1 Frog."
 card_script = "
 on_activate():

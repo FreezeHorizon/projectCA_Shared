@@ -92,8 +92,8 @@ on_enter(self):
     enemy_target = random_one(ENEMY, HERO, FACE_UP)
     ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
     apply_lp_curse(enemy_target, 0, true)
-    apply_lp_curse(ally_target, 0, true)
-"
+    apply_lp_curse(ally_target, 0, true)"
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_28n84"]
 script = ExtResource("1_7rh43")
@@ -106,16 +106,17 @@ id = "Asmodeus"
 display_name = "Asmodeus"
 character_name = "Nikki"
 faction = 1
-ap_cost = 2
+rarity = 0
+ap_cost = 3
 attack = 2
-health = 2
+health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(1349, 256, 207, 252)
 description = "Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect."
 card_script = "
 on_enter(self):
     enemy_target = random_one(ENEMY, HERO, FACE_UP)
     ally_target = random_one(ALLY, HERO, FACE_UP, exclude(self))
     apply_lp_curse(enemy_target, 0, true)
-    apply_lp_curse(ally_target, 0, true)
-"
+    apply_lp_curse(ally_target, 0, true)"
 effects = Array[ExtResource("1_7rh43")]([SubResource("Resource_28n84")])

@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_gdut4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_yen0q"]
 
-[sub_resource type="Resource" id="Resource_dg1vd"]
+[sub_resource type="Resource" id="Resource_hgg35"]
 script = ExtResource("3_4f0hv")
 statements = [{
 "expr": {
@@ -45,18 +45,18 @@ on_activate():
     destroy(target)
 "
 
-[sub_resource type="Resource" id="Resource_vm0ln"]
+[sub_resource type="Resource" id="Resource_k62ys"]
 script = ExtResource("5_gdut4")
 target_type = 1
 state_filter = 3
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_6j3s1"]
+[sub_resource type="Resource" id="Resource_4f0hv"]
 script = ExtResource("1_hgg35")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_vm0ln")
-actions = Array[ExtResource("2_k62ys")]([SubResource("Resource_dg1vd")])
+target_selector = SubResource("Resource_k62ys")
+actions = Array[ExtResource("2_k62ys")]([SubResource("Resource_hgg35")])
 
 [resource]
 script = ExtResource("6_yen0q")
@@ -64,13 +64,16 @@ id = "Moksha"
 display_name = "Moksha"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(629, 764, 207, 252)
 description = "Destroy a damaged hero."
 card_script = "
 on_activate():
     target = select_one(HERO, FACE_UP, INJURED)
     destroy(target)
 "
-effects = Array[ExtResource("1_hgg35")]([SubResource("Resource_6j3s1")])
+effects = Array[ExtResource("1_hgg35")]([SubResource("Resource_4f0hv")])

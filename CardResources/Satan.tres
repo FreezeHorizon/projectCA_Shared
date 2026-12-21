@@ -33,6 +33,7 @@ source_script = "
 on_status_applied(self):
     teleport_random(self, leave_token=\"Demon\", transfer_status=true)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_p8qsq"]
 script = ExtResource("1_nxy28")
@@ -46,10 +47,12 @@ id = "Satan"
 display_name = "Satan"
 character_name = "Hugo"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 3
+ap_cost = 8
+attack = 6
+health = 6
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(469, 722, 207, 252)
 description = "Whenever this card would receive a Status Effect, teleport it to a random empty tile (tiles with Snares count as empty), then summon a 6/6 Demon on Satan's previous tile to inherit the Status Effect instead. If no empty tile exists, Satan stays in place and no Demon is summoned."
 card_script = "
 on_status_applied(self):

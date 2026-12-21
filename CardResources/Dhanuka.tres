@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_e677j"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_eyxa6"]
 
-[sub_resource type="Resource" id="Resource_yonj4"]
+[sub_resource type="Resource" id="Resource_fv6sd"]
 script = ExtResource("3_nubh8")
 statements = [{
 "expr": {
@@ -52,18 +52,19 @@ on_enter(self):
     target = select_one(HERO, FACE_UP, exclude(self))
     apply_status(target, TAUNT)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_x00a6"]
+[sub_resource type="Resource" id="Resource_dt4di"]
 script = ExtResource("5_e677j")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_2m2ds"]
+[sub_resource type="Resource" id="Resource_nubh8"]
 script = ExtResource("1_fv6sd")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_x00a6")
-actions = Array[ExtResource("2_dt4di")]([SubResource("Resource_yonj4")])
+target_selector = SubResource("Resource_dt4di")
+actions = Array[ExtResource("2_dt4di")]([SubResource("Resource_fv6sd")])
 
 [resource]
 script = ExtResource("6_eyxa6")
@@ -71,13 +72,16 @@ id = "Dhanuka"
 display_name = "Dhanuka"
 character_name = "Simran"
 faction = 4
+rarity = 0
 ap_cost = 2
 attack = 3
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1349, 2, 207, 252)
 description = "Battlecry: Give 1 other {face_up} hero {taunt} Taunt."
 card_script = "
 on_enter(self):
     target = select_one(HERO, FACE_UP, exclude(self))
     apply_status(target, TAUNT)
 "
-effects = Array[ExtResource("1_fv6sd")]([SubResource("Resource_2m2ds")])
+effects = Array[ExtResource("1_fv6sd")]([SubResource("Resource_nubh8")])

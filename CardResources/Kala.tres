@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ng8sg"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_a0205"]
 
-[sub_resource type="Resource" id="Resource_7g6f3"]
+[sub_resource type="Resource" id="Resource_7fpxk"]
 script = ExtResource("3_cjioc")
 statements = [{
 "expr": {
@@ -35,12 +35,13 @@ innate:
 on_attacked(self):
     damage(attacker, self.hp)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_wikdx"]
+[sub_resource type="Resource" id="Resource_0dhov"]
 script = ExtResource("1_7fpxk")
 effect_name = "on_attacked"
 trigger = 4
-actions = Array[ExtResource("2_0dhov")]([SubResource("Resource_7g6f3")])
+actions = Array[ExtResource("2_0dhov")]([SubResource("Resource_7fpxk")])
 
 [resource]
 script = ExtResource("5_a0205")
@@ -48,10 +49,13 @@ id = "Kala"
 display_name = "Kala"
 character_name = "Lavani"
 faction = 4
+rarity = 1
 ap_cost = 5
 attack = 2
 health = 7
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(304, 2, 207, 252)
 description = "{taunt} Taunt Can't counterattack. When attacked, deal damage equivalent to Kala's remaining HP to the attacker."
 card_script = "
 innate:
@@ -62,4 +66,4 @@ on_attacked(self):
     damage(attacker, self.hp)
 "
 innate_statuses = Array[int]([5])
-effects = Array[ExtResource("1_7fpxk")]([SubResource("Resource_wikdx")])
+effects = Array[ExtResource("1_7fpxk")]([SubResource("Resource_0dhov")])

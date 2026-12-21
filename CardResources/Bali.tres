@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_j6ktt"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_mgeua"]
 
-[sub_resource type="Resource" id="Resource_v8qth"]
+[sub_resource type="Resource" id="Resource_bc1ck"]
 script = ExtResource("3_2m218")
 statements = [{
 "expr": {
@@ -56,11 +56,12 @@ source_script = "
 on_enter(self):
     redirect_damage(all(ALLY, HERO, FACE_UP, where=(ap_cost <= 3)), allied_emperor, duration=UNTIL_END_OF_TURN)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_1oh3h"]
+[sub_resource type="Resource" id="Resource_lf0av"]
 script = ExtResource("1_bc1ck")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_lf0av")]([SubResource("Resource_v8qth")])
+actions = Array[ExtResource("2_lf0av")]([SubResource("Resource_bc1ck")])
 
 [resource]
 script = ExtResource("5_mgeua")
@@ -68,12 +69,15 @@ id = "Bali"
 display_name = "Bali"
 character_name = "Shumen"
 faction = 4
+rarity = 2
 ap_cost = 3
 attack = 3
 health = 3
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1767, 2, 207, 252)
 description = "Battlecry: During the current turn, the allied emperor will take damage for allied {face_up} heroes that cost 3 AP or less."
 card_script = "
 on_enter(self):
     redirect_damage(all(ALLY, HERO, FACE_UP, where=(ap_cost <= 3)), allied_emperor, duration=UNTIL_END_OF_TURN)
 "
-effects = Array[ExtResource("1_bc1ck")]([SubResource("Resource_1oh3h")])
+effects = Array[ExtResource("1_bc1ck")]([SubResource("Resource_lf0av")])

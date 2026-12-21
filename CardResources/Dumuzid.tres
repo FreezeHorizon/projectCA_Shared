@@ -185,6 +185,7 @@ id = "Dumuzid"
 display_name = "Dumuzid"
 character_name = "Fox"
 faction = 1
+rarity = 0
 ap_cost = 6
 attack = 5
 health = 5

@@ -30,6 +30,7 @@ innate:
 on_status_applied(self):
     heal(allied_emperor, 3)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_p0d51"]
 script = ExtResource("1_4sy20")
@@ -43,10 +44,12 @@ id = "Sion"
 display_name = "Sion"
 character_name = "Polly"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 0
+ap_cost = 5
+attack = 4
+health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(420, 1186, 207, 252)
 description = "{taunt} Taunt. When given a Status Effect, restore 3 HP to the allied emperor."
 card_script = "
 innate:

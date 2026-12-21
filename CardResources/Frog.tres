@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_lvrya"]
 
 [resource]
+is_token = true
+rarity = 0
 script = ExtResource("2_lvrya")
 id = "Frog"
 display_name = "Frog"

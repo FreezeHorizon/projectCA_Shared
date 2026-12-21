@@ -70,6 +70,7 @@ id = "Chemosh"
 display_name = "Chemosh"
 character_name = "Lennon"
 faction = 1
+rarity = 1
 ap_cost = 3
 attack = 3
 health = 2

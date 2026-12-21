@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fnx1r"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7hoge"]
 
-[sub_resource type="Resource" id="Resource_xuyno"]
+[sub_resource type="Resource" id="Resource_th2rn"]
 script = ExtResource("3_5blay")
 statements = [{
 "cond": {
@@ -61,12 +61,13 @@ on_damaged(self):
         buff(self, atk=1, hp=0)
         apply_status(self, TAUNT)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_6ma7w"]
+[sub_resource type="Resource" id="Resource_4kyc2"]
 script = ExtResource("1_th2rn")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_4kyc2")]([SubResource("Resource_xuyno")])
+actions = Array[ExtResource("2_4kyc2")]([SubResource("Resource_th2rn")])
 
 [resource]
 script = ExtResource("5_7hoge")
@@ -74,9 +75,12 @@ id = "Hariti"
 display_name = "Hariti"
 character_name = "Kaivalya"
 faction = 4
+rarity = 0
 ap_cost = 5
 attack = 3
 health = 6
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(420, 1228, 207, 252)
 description = "When injured, Hariti has +1 ATK and {taunt} Taunt."
 card_script = "
 on_damaged(self):
@@ -84,4 +88,4 @@ on_damaged(self):
         buff(self, atk=1, hp=0)
         apply_status(self, TAUNT)
 "
-effects = Array[ExtResource("1_th2rn")]([SubResource("Resource_6ma7w")])
+effects = Array[ExtResource("1_th2rn")]([SubResource("Resource_4kyc2")])

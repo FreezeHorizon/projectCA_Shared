@@ -84,6 +84,7 @@ id = "Double-Edged Sword"
 display_name = "Double-Edged Sword"
 card_type = 4
 faction = 1
+rarity = 2
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"

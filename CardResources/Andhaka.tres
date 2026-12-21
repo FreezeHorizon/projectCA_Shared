@@ -6,30 +6,9 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_s3qip"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_t5x7o"]
 
-[sub_resource type="Resource" id="Resource_5beyn"]
+[sub_resource type="Resource" id="Resource_drltb"]
 script = ExtResource("3_y7cy8")
 statements = [{
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "ALLY"
-}, {
-"kind": "ident",
-"name": "HERO"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}, {
-"kind": "ident",
-"name": "INJURED"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "count"
-},
-"kind": "assign",
-"name": "injured_count"
-}, {
 "expr": {
 "args": [{
 "kind": "ident",
@@ -39,27 +18,23 @@ statements = [{
 "kwargs": {
 "atk": {
 "kind": "ident",
-"name": "injured_count"
-},
-"hp": {
-"kind": "ident",
-"name": "injured_count"
+"name": "incoming_damage"
 }
 },
 "name": "buff"
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
-    injured_count = count(ALLY, HERO, FACE_UP, INJURED)
-    buff(self, atk=injured_count, hp=injured_count)
+source_script = "on_damaged(self):
+    buff(self, atk=incoming_damage)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_os5sj"]
+[sub_resource type="Resource" id="Resource_yu20c"]
 script = ExtResource("1_drltb")
-effect_name = "on_enter"
-actions = Array[ExtResource("2_yu20c")]([SubResource("Resource_5beyn")])
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_yu20c")]([SubResource("Resource_drltb")])
 
 [resource]
 script = ExtResource("5_t5x7o")
@@ -67,13 +42,14 @@ id = "Andhaka"
 display_name = "Andhaka"
 character_name = "Geeti"
 faction = 4
+rarity = 2
 ap_cost = 4
 attack = 2
 health = 5
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1135, 256, 207, 252)
 description = "For every 1 HP Andhaka loses, gain +1 ATK."
-card_script = "
-on_enter(self):
-    injured_count = count(ALLY, HERO, FACE_UP, INJURED)
-    buff(self, atk=injured_count, hp=injured_count)
+card_script = "on_damaged(self):
+    buff(self, atk=incoming_damage)
 "
-effects = Array[ExtResource("1_drltb")]([SubResource("Resource_os5sj")])
+effects = Array[ExtResource("1_drltb")]([SubResource("Resource_yu20c")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gs0l2"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_yb7xg"]
 
-[sub_resource type="Resource" id="Resource_uncqq"]
+[sub_resource type="Resource" id="Resource_md17i"]
 script = ExtResource("3_i6gx7")
 statements = [{
 "expr": {
@@ -39,11 +39,11 @@ on_activate():
     apply_status(all(ALLY, HERO, FACE_UP), TAUNT)
 "
 
-[sub_resource type="Resource" id="Resource_x8ptu"]
+[sub_resource type="Resource" id="Resource_t2c7j"]
 script = ExtResource("1_md17i")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_t2c7j")]([SubResource("Resource_uncqq")])
+actions = Array[ExtResource("2_t2c7j")]([SubResource("Resource_md17i")])
 
 [resource]
 script = ExtResource("5_yb7xg")
@@ -51,12 +51,15 @@ id = "Iron Body"
 display_name = "Iron Body"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(838, 256, 207, 252)
 description = "Give all allied {face_up} heroes {taunt} Taunt."
 card_script = "
 on_activate():
     apply_status(all(ALLY, HERO, FACE_UP), TAUNT)
 "
-effects = Array[ExtResource("1_md17i")]([SubResource("Resource_x8ptu")])
+effects = Array[ExtResource("1_md17i")]([SubResource("Resource_t2c7j")])

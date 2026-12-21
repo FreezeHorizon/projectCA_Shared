@@ -41,6 +41,7 @@ display_name = "Emperor of Veda's Deities"
 character_name = "Gagan Rajput"
 card_type = 0
 faction = 4
+rarity = 0
 health = 20
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1176, 207, 252)

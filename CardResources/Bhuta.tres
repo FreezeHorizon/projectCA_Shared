@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_2s4qr"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_31sny"]
 
-[sub_resource type="Resource" id="Resource_7sc52"]
+[sub_resource type="Resource" id="Resource_0l53i"]
 script = ExtResource("3_dhq3w")
 statements = [{
 "expr": {
@@ -32,11 +32,12 @@ source_script = "
 on_enter(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, duration=UNTIL_END_OF_TURN)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_a1p7p"]
+[sub_resource type="Resource" id="Resource_y1vpb"]
 script = ExtResource("1_0l53i")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_y1vpb")]([SubResource("Resource_7sc52")])
+actions = Array[ExtResource("2_y1vpb")]([SubResource("Resource_0l53i")])
 
 [resource]
 script = ExtResource("5_31sny")
@@ -44,12 +45,15 @@ id = "Bhuta"
 display_name = "Bhuta"
 character_name = "Alagan"
 faction = 4
+rarity = 0
 ap_cost = 3
 attack = 3
 health = 3
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(420, 1482, 207, 252)
 description = "Battlecry: Allied emperor can't be damaged this turn."
 card_script = "
 on_enter(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, duration=UNTIL_END_OF_TURN)
 "
-effects = Array[ExtResource("1_0l53i")]([SubResource("Resource_a1p7p")])
+effects = Array[ExtResource("1_0l53i")]([SubResource("Resource_y1vpb")])

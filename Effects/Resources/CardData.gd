@@ -11,6 +11,8 @@ extends Resource
 @export var card_type: GameConstants.CardType = GameConstants.CardType.HERO
 @export var ploy_subtype: GameConstants.PloySubtype = GameConstants.PloySubtype.NONE
 @export var faction: GameConstants.Faction = GameConstants.Faction.NEUTRAL
+@export var rarity: GameConstants.Rarity = GameConstants.Rarity.BASIC
+@export var is_token: bool = false
 
 @export_group("Stats")
 @export var ap_cost: int = 0
@@ -82,6 +84,8 @@ func to_legacy_dict() -> Dictionary:
 		"atlasPath": atlas_path,
 		"atlasRegion": [atlas_region.position.x, atlas_region.position.y, atlas_region.size.x, atlas_region.size.y],
 		"faction": faction,
+		"rarity": rarity,
+		"isToken": is_token,
 		"moveRange": move_range,
 		"attackRange": attack_range,
 		"canRetaliate": can_retaliate,

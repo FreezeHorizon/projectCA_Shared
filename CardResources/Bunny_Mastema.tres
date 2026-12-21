@@ -87,6 +87,7 @@ on_enter(self):
     else:
         buff(target, atk=1, hp=1)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_3duum"]
 script = ExtResource("5_0dweg")
@@ -107,9 +108,9 @@ display_name = "Bunny Mastema"
 character_name = "Snow Rabbit Expat-Layla"
 faction = 1
 ap_cost = 2
-attack = 2
-health = 2
+attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(304, 468, 207, 252)
 description = "Battlecry: Select 1 FaceUp Hero, if the target's ATK is more than 2, deal 2 damage to the target. If not, grant +1/+1 to the target"
 card_script = "
 on_enter(self):

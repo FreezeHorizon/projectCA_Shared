@@ -285,14 +285,14 @@ static func _build_starter_presets() -> Array[CardData]:
 	# 10. Core Token & Artifact Templates (so scripts can write summon("Demon"), equip_artifact(self, "Katar"), etc.)
 	var demon_token := _make_card(
 		"Demon", "Demon", "", GameConstants.CardType.HERO, GameConstants.Faction.LP,
-		6, 6, 6, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		6, 6, 6, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(0, 0, 207, 252),
 		"6/6 Demon token."
 	)
 	presets.append(demon_token)
 
 	var mirror_token := _make_card(
 		"Mirror Familiars", "Mirror Familiars", "Rosemary", GameConstants.CardType.HERO, GameConstants.Faction.LP,
-		1, 0, 1, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		1, 0, 1, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(0, 0, 207, 252),
 		"Taunt."
 	)
 	mirror_token.innate_statuses.append(GameConstants.StatusType.TAUNT)
@@ -300,7 +300,7 @@ static func _build_starter_presets() -> Array[CardData]:
 
 	var frog_token := _make_card(
 		"Frog", "Frog", "", GameConstants.CardType.HERO, GameConstants.Faction.NEUTRAL,
-		1, 1, 1, "res://Assets/CardAtlas/LPUnitAtlas.tres", Rect2i(0, 0, 207, 252),
+		1, 1, 1, "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres", Rect2i(0, 0, 207, 252),
 		"1/1 Frog token."
 	)
 	presets.append(frog_token)

@@ -24,6 +24,7 @@ source_script = "
 on_death(self):
     summon_from_deck(\"Demon\")
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_b2lwe"]
 script = ExtResource("1_ipylc")
@@ -37,10 +38,12 @@ id = "Ariel"
 display_name = "Ariel"
 character_name = "Helio"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 0
+ap_cost = 7
+attack = 4
+health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(2, 1444, 207, 252)
 description = "Deathrattle: Summon Demon from your deck."
 card_script = "
 on_death(self):

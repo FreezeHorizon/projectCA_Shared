@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_rjq6r"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_vk4y2"]
 
-[sub_resource type="Resource" id="Resource_lcb08"]
+[sub_resource type="Resource" id="Resource_5x4tv"]
 script = ExtResource("3_2mv2c")
 statements = [{
 "expr": {
@@ -27,12 +27,13 @@ source_script = "
 on_damaged(ALLY, HERO, FACE_UP):
     heal(trigger_source, 1)
 "
+watch_filters = Array[String](["ALLY", "HERO", "FACE_UP"])
 
-[sub_resource type="Resource" id="Resource_uee0s"]
+[sub_resource type="Resource" id="Resource_1fm3n"]
 script = ExtResource("1_5x4tv")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_1fm3n")]([SubResource("Resource_lcb08")])
+actions = Array[ExtResource("2_1fm3n")]([SubResource("Resource_5x4tv")])
 
 [resource]
 script = ExtResource("5_vk4y2")
@@ -40,12 +41,15 @@ id = "Kubera"
 display_name = "Kubera"
 character_name = "Pusha"
 faction = 4
+rarity = 1
 ap_cost = 3
 attack = 3
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(513, 2, 207, 252)
 description = "During your turn, if another allied {face_up} hero is damaged, they will recover 1 HP."
 card_script = "
 on_damaged(ALLY, HERO, FACE_UP):
     heal(trigger_source, 1)
 "
-effects = Array[ExtResource("1_5x4tv")]([SubResource("Resource_uee0s")])
+effects = Array[ExtResource("1_5x4tv")]([SubResource("Resource_1fm3n")])

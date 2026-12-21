@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3voxp"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6d7mo"]
 
-[sub_resource type="Resource" id="Resource_jcuti"]
+[sub_resource type="Resource" id="Resource_syi4s"]
 script = ExtResource("3_oijve")
 statements = [{
 "expr": {
@@ -30,11 +30,11 @@ on_activate():
     add_to_hand(\"RANDOM_ARTIFACT\", count=2)
 "
 
-[sub_resource type="Resource" id="Resource_gd7vs"]
+[sub_resource type="Resource" id="Resource_abxky"]
 script = ExtResource("1_syi4s")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_abxky")]([SubResource("Resource_jcuti")])
+actions = Array[ExtResource("2_abxky")]([SubResource("Resource_syi4s")])
 
 [resource]
 script = ExtResource("5_6d7mo")
@@ -42,12 +42,15 @@ id = "Smelting Oven"
 display_name = "Smelting Oven"
 card_type = 4
 faction = 4
+rarity = 0
 ap_cost = 3
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(838, 2, 207, 252)
 description = "Draw 2 artifacts."
 card_script = "
 on_activate():
     add_to_hand(\"RANDOM_ARTIFACT\", count=2)
 "
-effects = Array[ExtResource("1_syi4s")]([SubResource("Resource_gd7vs")])
+effects = Array[ExtResource("1_syi4s")]([SubResource("Resource_abxky")])

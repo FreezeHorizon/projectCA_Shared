@@ -7,12 +7,12 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="5_jxlyb"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_gxsrj"]
 
-[sub_resource type="Resource" id="Resource_2b15s"]
+[sub_resource type="Resource" id="Resource_j7mdf"]
 script = ExtResource("2_urkab")
 artifact_name = "Mystical Bell"
 allowed_target_type = 2
 
-[sub_resource type="Resource" id="Resource_5ey5a"]
+[sub_resource type="Resource" id="Resource_urkab"]
 script = ExtResource("4_1t5r8")
 statements = [{
 "expr": {
@@ -45,14 +45,15 @@ on_equip(self):
 on_kill(self):
     buff(self, atk=-1, hp=0)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_rxwi4"]
+[sub_resource type="Resource" id="Resource_pt84t"]
 script = ExtResource("1_j7mdf")
 effect_name = "on_equip"
 trigger = 8
-actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_5ey5a")])
+actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_urkab")])
 
-[sub_resource type="Resource" id="Resource_wv5sl"]
+[sub_resource type="Resource" id="Resource_1t5r8"]
 script = ExtResource("4_1t5r8")
 statements = [{
 "expr": {
@@ -86,12 +87,13 @@ on_equip(self):
 on_kill(self):
     buff(self, atk=-1, hp=0)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_a3i67"]
+[sub_resource type="Resource" id="Resource_jxlyb"]
 script = ExtResource("1_j7mdf")
 effect_name = "on_kill"
 trigger = 3
-actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_wv5sl")])
+actions = Array[ExtResource("3_pt84t")]([SubResource("Resource_1t5r8")])
 
 [resource]
 script = ExtResource("6_gxsrj")
@@ -99,10 +101,13 @@ id = "Mystical Bell"
 display_name = "Mystical Bell"
 card_type = 3
 faction = 4
+rarity = 0
 ap_cost = 2
 health = 0
 can_retaliate = false
 emperor_only = true
+atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
+atlas_region = Rect2i(211, 294, 207, 252)
 description = "May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1."
 card_script = "
 on_equip(self):
@@ -111,5 +116,5 @@ on_equip(self):
 on_kill(self):
     buff(self, atk=-1, hp=0)
 "
-effects = Array[ExtResource("1_j7mdf")]([SubResource("Resource_rxwi4"), SubResource("Resource_a3i67")])
-artifact_data = SubResource("Resource_2b15s")
+effects = Array[ExtResource("1_j7mdf")]([SubResource("Resource_pt84t"), SubResource("Resource_jxlyb")])
+artifact_data = SubResource("Resource_j7mdf")

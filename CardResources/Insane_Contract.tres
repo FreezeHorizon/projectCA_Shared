@@ -4,11 +4,12 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="2_vhjqx"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="3_1tb00"]
 
-[sub_resource type="Resource" id="Resource_c3osa"]
+[sub_resource type="Resource" id="Resource_qwgt6"]
 script = ExtResource("2_vhjqx")
 artifact_name = "Insane Contract"
 bonus_attack = 3
 bonus_health = 3
+allowed_target_type = 1
 
 [resource]
 script = ExtResource("3_1tb00")
@@ -16,9 +17,11 @@ id = "Insane Contract"
 display_name = "Insane Contract"
 card_type = 3
 faction = 1
+rarity = 0
 ap_cost = 2
 attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
+atlas_region = Rect2i(1130, 2, 207, 252)
 description = "Gain +3/+3. At end of turn, gain a Status Effect and unequip."
-artifact_data = SubResource("Resource_c3osa")
+artifact_data = SubResource("Resource_qwgt6")

@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_v2gyt"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_6643g"]
 
-[sub_resource type="Resource" id="Resource_dywho"]
+[sub_resource type="Resource" id="Resource_xhu8u"]
 script = ExtResource("3_5q6cu")
 statements = [{
 "expr": {
@@ -47,18 +47,19 @@ on_enter(self):
     target = select_one(HERO, FACE_UP)
     force_attack(target, self)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_akiov"]
+[sub_resource type="Resource" id="Resource_xbuf4"]
 script = ExtResource("5_v2gyt")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_xopju"]
+[sub_resource type="Resource" id="Resource_5q6cu"]
 script = ExtResource("1_xhu8u")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_akiov")
-actions = Array[ExtResource("2_xbuf4")]([SubResource("Resource_dywho")])
+target_selector = SubResource("Resource_xbuf4")
+actions = Array[ExtResource("2_xbuf4")]([SubResource("Resource_xhu8u")])
 
 [resource]
 script = ExtResource("6_6643g")
@@ -66,9 +67,12 @@ id = "Carvaka"
 display_name = "Carvaka"
 character_name = "Habeet"
 faction = 4
+rarity = 1
 ap_cost = 6
 attack = 6
 health = 6
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1558, 2, 207, 252)
 description = "{taunt} Taunt; Battlecry: Cause a {face_up} hero to attack themself."
 card_script = "
 innate:
@@ -79,4 +83,4 @@ on_enter(self):
     force_attack(target, self)
 "
 innate_statuses = Array[int]([5])
-effects = Array[ExtResource("1_xhu8u")]([SubResource("Resource_xopju")])
+effects = Array[ExtResource("1_xhu8u")]([SubResource("Resource_5q6cu")])

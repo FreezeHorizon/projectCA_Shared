@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fjvxl"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_o1ug5"]
 
-[sub_resource type="Resource" id="Resource_orv6l"]
+[sub_resource type="Resource" id="Resource_cku10"]
 script = ExtResource("3_02bh4")
 statements = [{
 "cond": {
@@ -46,12 +46,13 @@ on_damaged(self):
     if self.is_injured:
         buff(self, atk=2, hp=0)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_j2dke"]
+[sub_resource type="Resource" id="Resource_k7l45"]
 script = ExtResource("1_cku10")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_k7l45")]([SubResource("Resource_orv6l")])
+actions = Array[ExtResource("2_k7l45")]([SubResource("Resource_cku10")])
 
 [resource]
 script = ExtResource("5_o1ug5")
@@ -59,13 +60,16 @@ id = "Alambusa"
 display_name = "Alambusa"
 character_name = "Kopal"
 faction = 4
+rarity = 0
 ap_cost = 4
 attack = 3
 health = 5
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(1553, 256, 207, 252)
 description = "When injured, gain +2 ATK."
 card_script = "
 on_damaged(self):
     if self.is_injured:
         buff(self, atk=2, hp=0)
 "
-effects = Array[ExtResource("1_cku10")]([SubResource("Resource_j2dke")])
+effects = Array[ExtResource("1_cku10")]([SubResource("Resource_k7l45")])

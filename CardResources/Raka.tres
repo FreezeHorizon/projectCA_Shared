@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_l21da"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_4hcmo"]
 
-[sub_resource type="Resource" id="Resource_lafjp"]
+[sub_resource type="Resource" id="Resource_1siyp"]
 script = ExtResource("3_adv5u")
 statements = [{
 "expr": {
@@ -69,18 +69,19 @@ on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_UP)
     damage(target, 1 + count(ALLY, UNIT, FACE_UP, INJURED))
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_pw30d"]
+[sub_resource type="Resource" id="Resource_vakog"]
 script = ExtResource("5_l21da")
 team = 2
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_nhq1q"]
+[sub_resource type="Resource" id="Resource_adv5u"]
 script = ExtResource("1_1siyp")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_pw30d")
-actions = Array[ExtResource("2_vakog")]([SubResource("Resource_lafjp")])
+target_selector = SubResource("Resource_vakog")
+actions = Array[ExtResource("2_vakog")]([SubResource("Resource_1siyp")])
 
 [resource]
 script = ExtResource("6_4hcmo")
@@ -88,13 +89,16 @@ id = "Raka"
 display_name = "Raka"
 character_name = "Sushma"
 faction = 4
+rarity = 2
 ap_cost = 3
 attack = 3
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(420, 720, 207, 252)
 description = "Battlecry: Deal 1 damage to an enemy {face_up} unit. Deal 1 additional damage for every injured ally on the board."
 card_script = "
 on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_UP)
     damage(target, 1 + count(ALLY, UNIT, FACE_UP, INJURED))
 "
-effects = Array[ExtResource("1_1siyp")]([SubResource("Resource_nhq1q")])
+effects = Array[ExtResource("1_1siyp")]([SubResource("Resource_adv5u")])

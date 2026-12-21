@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8jee8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_wiwx5"]
 
-[sub_resource type="Resource" id="Resource_8hfho"]
+[sub_resource type="Resource" id="Resource_enprb"]
 script = ExtResource("3_hvedf")
 statements = [{
 "expr": {
@@ -36,11 +36,11 @@ on_activate():
     damage(all(HERO, FACE_UP), 1)
 "
 
-[sub_resource type="Resource" id="Resource_trm7a"]
+[sub_resource type="Resource" id="Resource_bmv26"]
 script = ExtResource("1_enprb")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_bmv26")]([SubResource("Resource_8hfho")])
+actions = Array[ExtResource("2_bmv26")]([SubResource("Resource_enprb")])
 
 [resource]
 script = ExtResource("5_wiwx5")
@@ -48,12 +48,15 @@ id = "Scorch"
 display_name = "Scorch"
 card_type = 4
 faction = 4
+rarity = 0
 ap_cost = 1
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 510, 207, 252)
 description = "Deal 1 damage to all {face_up} heroes."
 card_script = "
 on_activate():
     damage(all(HERO, FACE_UP), 1)
 "
-effects = Array[ExtResource("1_enprb")]([SubResource("Resource_trm7a")])
+effects = Array[ExtResource("1_enprb")]([SubResource("Resource_bmv26")])

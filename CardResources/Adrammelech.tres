@@ -9,14 +9,194 @@
 [sub_resource type="Resource" id="Resource_ncjy5"]
 script = ExtResource("3_bn3v4")
 statements = [{
+"body": [{
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "PARALYZED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "has_status"
+},
+"else": [],
+"kind": "if",
+"then": [{
 "expr": {
 "args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "PARALYZED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"move": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "set_range"
+},
+"kind": "call"
+}]
+}, {
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "SLUMBER"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "has_status"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "SLUMBER"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"attack": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "set_range"
+},
+"kind": "call"
+}]
+}, {
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "GROUNDED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "has_status"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "GROUNDED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "INVISIBILITY"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+}, {
+"cond": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "BLINDNESS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "has_status"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "BLINDNESS"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "SACRED_SHIELD"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+}],
+"iter": {
 "args": [{
 "kind": "ident",
 "name": "ALLY"
 }, {
 "kind": "ident",
-"name": "HERO"
+"name": "UNIT"
 }, {
 "kind": "ident",
 "name": "FACE_UP"
@@ -24,17 +204,26 @@ statements = [{
 "kind": "call",
 "kwargs": {},
 "name": "all"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "convert_debuffs"
 },
-"kind": "call"
+"kind": "for",
+"var": "target"
 }]
-source_script = "
-on_enter(self):
-    convert_debuffs(all(ALLY, HERO, FACE_UP))
+source_script = "on_enter(self):
+    for target in all(ALLY, UNIT, FACE_UP):
+        if has_status(target, PARALYZED):
+            remove_status(target, PARALYZED)
+            set_range(target, move=2)
+        if has_status(target, SLUMBER):
+            remove_status(target, SLUMBER)
+            set_range(target, attack=2)
+        if has_status(target, GROUNDED):
+            remove_status(target, GROUNDED)
+            apply_status(target, INVISIBILITY)
+        if has_status(target, BLINDNESS):
+            remove_status(target, BLINDNESS)
+            apply_status(target, SACRED_SHIELD)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_kl4y2"]
 script = ExtResource("1_ncjy5")
@@ -47,13 +236,26 @@ id = "Adrammelech"
 display_name = "Adrammelech"
 character_name = "Tyler"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 2
+ap_cost = 4
+attack = 3
+health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(2, 1698, 207, 252)
 description = "Battlecry: Turn the following debuffs on all allied FaceUp units into buffs:Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces,Grounded becomes {invisibility} Invisibility, and Blind becomes {sacred_shield} Sacred Shield)"
-card_script = "
-on_enter(self):
-    convert_debuffs(all(ALLY, HERO, FACE_UP))
+card_script = "on_enter(self):
+    for target in all(ALLY, UNIT, FACE_UP):
+        if has_status(target, PARALYZED):
+            remove_status(target, PARALYZED)
+            set_range(target, move=2)
+        if has_status(target, SLUMBER):
+            remove_status(target, SLUMBER)
+            set_range(target, attack=2)
+        if has_status(target, GROUNDED):
+            remove_status(target, GROUNDED)
+            apply_status(target, INVISIBILITY)
+        if has_status(target, BLINDNESS):
+            remove_status(target, BLINDNESS)
+            apply_status(target, SACRED_SHIELD)
 "
 effects = Array[ExtResource("1_ncjy5")]([SubResource("Resource_kl4y2")])

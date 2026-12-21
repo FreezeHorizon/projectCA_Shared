@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_k1xag"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_q0fh4"]
 
-[sub_resource type="Resource" id="Resource_r1ggc"]
+[sub_resource type="Resource" id="Resource_yfpkn"]
 script = ExtResource("3_q8ocf")
 statements = [{
 "expr": {
@@ -59,18 +59,18 @@ on_activate():
     destroy(target)
 "
 
-[sub_resource type="Resource" id="Resource_1id34"]
+[sub_resource type="Resource" id="Resource_ggykh"]
 script = ExtResource("5_k1xag")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_gvp4r"]
+[sub_resource type="Resource" id="Resource_q8ocf"]
 script = ExtResource("1_yfpkn")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_1id34")
-actions = Array[ExtResource("2_ggykh")]([SubResource("Resource_r1ggc")])
+target_selector = SubResource("Resource_ggykh")
+actions = Array[ExtResource("2_ggykh")]([SubResource("Resource_yfpkn")])
 
 [resource]
 script = ExtResource("6_q0fh4")
@@ -78,13 +78,16 @@ id = "Wrath of God"
 display_name = "Wrath of God"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(1465, 256, 207, 252)
 description = "Destroy a {face_up} hero with an ATK equal to or less than that of the allied emperor."
 card_script = "
 on_activate():
     target = select_one(HERO, FACE_UP, where=(atk <= allied_emperor.atk))
     destroy(target)
 "
-effects = Array[ExtResource("1_yfpkn")]([SubResource("Resource_gvp4r")])
+effects = Array[ExtResource("1_yfpkn")]([SubResource("Resource_q8ocf")])

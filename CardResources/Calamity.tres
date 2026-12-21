@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_gjchs"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_7vdek"]
 
-[sub_resource type="Resource" id="Resource_urqsm"]
+[sub_resource type="Resource" id="Resource_3ykvx"]
 script = ExtResource("3_p04ra")
 statements = [{
 "expr": {
@@ -52,19 +52,19 @@ on_activate():
     damage(target, allied_emperor.missing_hp)
 "
 
-[sub_resource type="Resource" id="Resource_aa36q"]
+[sub_resource type="Resource" id="Resource_xysyc"]
 script = ExtResource("5_gjchs")
 team = 2
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_yubxc"]
+[sub_resource type="Resource" id="Resource_p04ra"]
 script = ExtResource("1_3ykvx")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_aa36q")
-actions = Array[ExtResource("2_xysyc")]([SubResource("Resource_urqsm")])
+target_selector = SubResource("Resource_xysyc")
+actions = Array[ExtResource("2_xysyc")]([SubResource("Resource_3ykvx")])
 
 [resource]
 script = ExtResource("6_7vdek")
@@ -72,13 +72,16 @@ id = "Calamity"
 display_name = "Calamity"
 card_type = 4
 faction = 4
+rarity = 1
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 1526, 207, 252)
 description = "Deal damage to an enemy hero equivalent to how much HP the allied emperor has lost."
 card_script = "
 on_activate():
     target = select_one(ENEMY, HERO, FACE_UP)
     damage(target, allied_emperor.missing_hp)
 "
-effects = Array[ExtResource("1_3ykvx")]([SubResource("Resource_yubxc")])
+effects = Array[ExtResource("1_3ykvx")]([SubResource("Resource_p04ra")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_hxmoa"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_p27ay"]
 
-[sub_resource type="Resource" id="Resource_j8xo6"]
+[sub_resource type="Resource" id="Resource_dqnib"]
 script = ExtResource("3_scagg")
 statements = [{
 "cond": {
@@ -69,11 +69,12 @@ on_enter(self):
         buff(self, atk=3, hp=3)
         apply_status(self, TAUNT)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_4jdmf"]
+[sub_resource type="Resource" id="Resource_ml7bl"]
 script = ExtResource("1_dqnib")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_ml7bl")]([SubResource("Resource_j8xo6")])
+actions = Array[ExtResource("2_ml7bl")]([SubResource("Resource_dqnib")])
 
 [resource]
 script = ExtResource("5_p27ay")
@@ -81,9 +82,12 @@ id = "Trijata"
 display_name = "Trijata"
 character_name = "Bandana"
 faction = 4
+rarity = 1
 ap_cost = 4
 attack = 2
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
+atlas_region = Rect2i(211, 1696, 207, 252)
 description = "Battlecry: If the allied emperor's HP is 10 or less, gain +3/+3 and {taunt} Taunt."
 card_script = "
 on_enter(self):
@@ -91,4 +95,4 @@ on_enter(self):
         buff(self, atk=3, hp=3)
         apply_status(self, TAUNT)
 "
-effects = Array[ExtResource("1_dqnib")]([SubResource("Resource_4jdmf")])
+effects = Array[ExtResource("1_dqnib")]([SubResource("Resource_ml7bl")])

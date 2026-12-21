@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jk4qr"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qpdya"]
 
-[sub_resource type="Resource" id="Resource_lhxp8"]
+[sub_resource type="Resource" id="Resource_1aapi"]
 script = ExtResource("3_smgii")
 statements = [{
 "expr": {
@@ -29,12 +29,13 @@ source_script = "
 on_death(self):
     draw(1, status=TAUNT)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_lo4fn"]
+[sub_resource type="Resource" id="Resource_et30g"]
 script = ExtResource("1_1aapi")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_et30g")]([SubResource("Resource_lhxp8")])
+actions = Array[ExtResource("2_et30g")]([SubResource("Resource_1aapi")])
 
 [resource]
 script = ExtResource("5_qpdya")
@@ -42,12 +43,15 @@ id = "Jarrah"
 display_name = "Jarrah"
 character_name = "Pendill"
 faction = 4
+rarity = 1
 ap_cost = 2
 attack = 2
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(420, 974, 207, 252)
 description = "Deathrattle: Draw a hero with {taunt} Taunt from your deck."
 card_script = "
 on_death(self):
     draw(1, status=TAUNT)
 "
-effects = Array[ExtResource("1_1aapi")]([SubResource("Resource_lo4fn")])
+effects = Array[ExtResource("1_1aapi")]([SubResource("Resource_et30g")])

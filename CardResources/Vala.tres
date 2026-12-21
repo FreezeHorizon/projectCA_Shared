@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_yv71s"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ss4rh"]
 
-[sub_resource type="Resource" id="Resource_moula"]
+[sub_resource type="Resource" id="Resource_kidlo"]
 script = ExtResource("3_n6e4g")
 statements = [{
 "expr": {
@@ -32,11 +32,12 @@ source_script = "
 on_enter(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_6lfmi"]
+[sub_resource type="Resource" id="Resource_3ngtf"]
 script = ExtResource("1_kidlo")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_3ngtf")]([SubResource("Resource_moula")])
+actions = Array[ExtResource("2_3ngtf")]([SubResource("Resource_kidlo")])
 
 [resource]
 script = ExtResource("5_ss4rh")
@@ -44,12 +45,15 @@ id = "Vala"
 display_name = "Vala"
 character_name = "Nishita"
 faction = 4
+rarity = 2
 ap_cost = 6
 attack = 3
 health = 5
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(420, 1736, 207, 252)
 description = "50% chance to ignore damage dealt against the allied emperor."
 card_script = "
 on_enter(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)
 "
-effects = Array[ExtResource("1_kidlo")]([SubResource("Resource_6lfmi")])
+effects = Array[ExtResource("1_kidlo")]([SubResource("Resource_3ngtf")])

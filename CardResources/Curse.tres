@@ -66,6 +66,7 @@ id = "Curse"
 display_name = "Curse"
 card_type = 4
 faction = 1
+rarity = 0
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"

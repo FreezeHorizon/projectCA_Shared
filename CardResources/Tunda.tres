@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_qlpv4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_wrd73"]
 
-[sub_resource type="Resource" id="Resource_f70sm"]
+[sub_resource type="Resource" id="Resource_nnbg0"]
 script = ExtResource("3_nnbg0")
 statements = [{
 "expr": {
@@ -27,11 +27,12 @@ source_script = "
 on_enter(self):
     apply_status(allied_emperor, SACRED_SHIELD)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_7vjdu"]
+[sub_resource type="Resource" id="Resource_f70sm"]
 script = ExtResource("1_f70sm")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_7vjdu")]([SubResource("Resource_f70sm")])
+actions = Array[ExtResource("2_7vjdu")]([SubResource("Resource_nnbg0")])
 
 [resource]
 script = ExtResource("6_wrd73")
@@ -39,14 +40,15 @@ id = "Tunda"
 display_name = "Tunda"
 character_name = "Pinak"
 faction = 4
+rarity = 0
 ap_cost = 2
 attack = 2
 health = 2
-atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
-atlas_region = Rect2i(2, 1176, 207, 252)
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
+atlas_region = Rect2i(260, 1184, 207, 252)
 description = "Battlecry: Give the allied Emperor Sacred Shield."
 card_script = "
 on_enter(self):
     apply_status(allied_emperor, SACRED_SHIELD)
 "
-effects = Array[ExtResource("1_f70sm")]([SubResource("Resource_7vjdu")])
+effects = Array[ExtResource("1_f70sm")]([SubResource("Resource_f70sm")])

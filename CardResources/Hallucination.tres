@@ -68,9 +68,11 @@ id = "Hallucination"
 display_name = "Hallucination"
 card_type = 4
 faction = 1
+rarity = 1
 ap_cost = 2
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(1465, 2, 207, 252)
 description = "Put a copy of a FaceUp hero with a Status Effect into your hand."
 card_script = "
 on_activate():

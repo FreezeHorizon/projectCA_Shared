@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_t5vjf"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_8e745"]
 
-[sub_resource type="Resource" id="Resource_x6kqf"]
+[sub_resource type="Resource" id="Resource_q1ajc"]
 script = ExtResource("3_fah1y")
 statements = [{
 "expr": {
@@ -27,11 +27,12 @@ source_script = "
 on_enter(self):
     redirect_damage(allied_emperor, self)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_uck3w"]
+[sub_resource type="Resource" id="Resource_bd2lc"]
 script = ExtResource("1_q1ajc")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_bd2lc")]([SubResource("Resource_x6kqf")])
+actions = Array[ExtResource("2_bd2lc")]([SubResource("Resource_q1ajc")])
 
 [resource]
 script = ExtResource("5_8e745")
@@ -39,12 +40,15 @@ id = "Preta"
 display_name = "Preta"
 character_name = "Kali"
 faction = 4
+rarity = 2
 ap_cost = 7
 attack = 3
 health = 7
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
+atlas_region = Rect2i(2, 1442, 207, 252)
 description = "Takes damage for allied emperor. If Preta takes excess lethal damage, it is not transferred to the allied emperor."
 card_script = "
 on_enter(self):
     redirect_damage(allied_emperor, self)
 "
-effects = Array[ExtResource("1_q1ajc")]([SubResource("Resource_uck3w")])
+effects = Array[ExtResource("1_q1ajc")]([SubResource("Resource_bd2lc")])

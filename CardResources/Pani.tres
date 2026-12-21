@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_e5foy"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_fi7mg"]
 
-[sub_resource type="Resource" id="Resource_cljop"]
+[sub_resource type="Resource" id="Resource_uhr3w"]
 script = ExtResource("3_c63mk")
 statements = [{
 "expr": {
@@ -70,12 +70,13 @@ on_attacked(self):
     destroy(self)
     damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_7jxxn"]
+[sub_resource type="Resource" id="Resource_da4gk"]
 script = ExtResource("1_uhr3w")
 effect_name = "on_attacked"
 trigger = 4
-actions = Array[ExtResource("2_da4gk")]([SubResource("Resource_cljop")])
+actions = Array[ExtResource("2_da4gk")]([SubResource("Resource_uhr3w")])
 
 [resource]
 script = ExtResource("5_fi7mg")
@@ -83,9 +84,13 @@ id = "Pani"
 display_name = "Pani"
 character_name = "Lalitha"
 faction = 4
+rarity = 2
 ap_cost = 5
 attack = 1
 health = 5
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(211, 1176, 207, 252)
 description = "Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy {face_up} units."
 card_script = "
 on_attacked(self):
@@ -93,4 +98,4 @@ on_attacked(self):
     destroy(self)
     damage(all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR)), remaining_hp)
 "
-effects = Array[ExtResource("1_uhr3w")]([SubResource("Resource_7jxxn")])
+effects = Array[ExtResource("1_uhr3w")]([SubResource("Resource_da4gk")])

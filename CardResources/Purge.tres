@@ -75,9 +75,11 @@ id = "Purge"
 display_name = "Purge"
 card_type = 4
 faction = 1
-ap_cost = 2
+rarity = 1
+ap_cost = 5
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(420, 1780, 207, 252)
 description = "Deal 5 damage randomly split between all enemy {face_up} heroes. All damaged targets get a Status Effect."
 card_script = "
 on_activate():

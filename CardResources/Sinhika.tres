@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_1ucff"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_b0ma2"]
 
-[sub_resource type="Resource" id="Resource_034ho"]
+[sub_resource type="Resource" id="Resource_mxdx7"]
 script = ExtResource("3_dbuys")
 statements = [{
 "expr": {
@@ -37,11 +37,12 @@ source_script = "
 on_enter(self):
     buff(allied_emperor, atk=3, hp=0, duration=UNTIL_END_OF_TURN)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_povcv"]
+[sub_resource type="Resource" id="Resource_cuuau"]
 script = ExtResource("1_mxdx7")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_cuuau")]([SubResource("Resource_034ho")])
+actions = Array[ExtResource("2_cuuau")]([SubResource("Resource_mxdx7")])
 
 [resource]
 script = ExtResource("5_b0ma2")
@@ -49,12 +50,15 @@ id = "Sinhika"
 display_name = "Sinhika"
 character_name = "Uma"
 faction = 4
+rarity = 0
 ap_cost = 4
 attack = 4
 health = 3
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
+atlas_region = Rect2i(211, 1442, 207, 252)
 description = "Battlecry: Allied emperor gains +3 ATK this turn."
 card_script = "
 on_enter(self):
     buff(allied_emperor, atk=3, hp=0, duration=UNTIL_END_OF_TURN)
 "
-effects = Array[ExtResource("1_mxdx7")]([SubResource("Resource_povcv")])
+effects = Array[ExtResource("1_mxdx7")]([SubResource("Resource_cuuau")])

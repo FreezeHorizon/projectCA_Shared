@@ -66,6 +66,7 @@ id = "Blood Offering"
 display_name = "Blood Offering"
 card_type = 4
 faction = 1
+rarity = 2
 ap_cost = 7
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"

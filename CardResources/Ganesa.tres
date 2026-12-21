@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="6_fqtwk"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="7_0srwd"]
 
-[sub_resource type="Resource" id="Resource_5ln1i"]
+[sub_resource type="Resource" id="Resource_mg453"]
 script = ExtResource("3_mg453")
 statements = [{
 "expr": {
@@ -55,19 +55,20 @@ on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))
     damage(target, 1)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_cvo1i"]
+[sub_resource type="Resource" id="Resource_5ln1i"]
 script = ExtResource("6_fqtwk")
 team = 1
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_tr8u5"]
+[sub_resource type="Resource" id="Resource_cvo1i"]
 script = ExtResource("1_5ln1i")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_cvo1i")
-actions = Array[ExtResource("2_cvo1i")]([SubResource("Resource_5ln1i")])
+target_selector = SubResource("Resource_5ln1i")
+actions = Array[ExtResource("2_cvo1i")]([SubResource("Resource_mg453")])
 
 [resource]
 script = ExtResource("7_0srwd")
@@ -75,15 +76,16 @@ id = "Ganesa"
 display_name = "Ganesa"
 character_name = "Mukul"
 faction = 4
+rarity = 0
 ap_cost = 1
 attack = 1
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
-atlas_region = Rect2i(2, 1176, 207, 252)
+atlas_region = Rect2i(299, 466, 207, 252)
 description = "Battlecry: Deal 1 damage to an allied Face-Up Hero."
 card_script = "
 on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))
     damage(target, 1)
 "
-effects = Array[ExtResource("1_5ln1i")]([SubResource("Resource_tr8u5")])
+effects = Array[ExtResource("1_5ln1i")]([SubResource("Resource_cvo1i")])

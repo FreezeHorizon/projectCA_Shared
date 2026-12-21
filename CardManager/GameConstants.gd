@@ -186,3 +186,18 @@ enum StatOp {
 	SUBTRACT = 1,
 	SET = 2
 }
+
+enum Rarity {
+	BASIC = 0,
+	R = 1,
+	SR = 2,
+	SSR = 3
+}
+
+static func get_max_copies_for_card(card_type: CardType, rarity: Rarity) -> int:
+	if card_type == CardType.EMPEROR:
+		return 1
+	match rarity:
+		Rarity.SSR: return 1
+		Rarity.SR: return 2
+		_: return 3

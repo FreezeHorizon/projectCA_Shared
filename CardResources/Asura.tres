@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_uompt"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_n3jfm"]
 
-[sub_resource type="Resource" id="Resource_lt1a4"]
+[sub_resource type="Resource" id="Resource_aomnm"]
 script = ExtResource("3_11roe")
 statements = [{
 "expr": {
@@ -32,15 +32,18 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
+source_script = "innate:
+    can_retaliate = false
+
 on_enter(self):
     transform(allied_emperor, \"King Ashura\", atk=3, hp=10)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_miti2"]
+[sub_resource type="Resource" id="Resource_hjxu0"]
 script = ExtResource("1_aomnm")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_hjxu0")]([SubResource("Resource_lt1a4")])
+actions = Array[ExtResource("2_hjxu0")]([SubResource("Resource_aomnm")])
 
 [resource]
 script = ExtResource("5_n3jfm")
@@ -48,11 +51,17 @@ id = "Asura"
 display_name = "Asura"
 character_name = "Gouri"
 faction = 4
+rarity = 3
 ap_cost = 10
 attack = 1
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(717, 256, 207, 252)
 description = "Battlecry: Transform the allied emperor into a 3/10 ."
-card_script = "
+card_script = "innate:
+    can_retaliate = false
+
 on_enter(self):
     transform(allied_emperor, \"King Ashura\", atk=3, hp=10)
 "
-effects = Array[ExtResource("1_aomnm")]([SubResource("Resource_miti2")])
+effects = Array[ExtResource("1_aomnm")]([SubResource("Resource_hjxu0")])

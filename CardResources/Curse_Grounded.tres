@@ -64,9 +64,12 @@ id = "Curse: Grounded"
 display_name = "Curse: Grounded"
 card_type = 4
 faction = 1
+is_token = true
+rarity = 0
 ap_cost = 2
 health = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(838, 764, 207, 252)
 description = "Give 1 FaceUp hero Grounded."
 card_script = "
 on_activate():

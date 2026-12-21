@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_mgp62"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_q3ba4"]
 
-[sub_resource type="Resource" id="Resource_mlfvk"]
+[sub_resource type="Resource" id="Resource_kc2sa"]
 script = ExtResource("3_vcbb8")
 statements = [{
 "expr": {
@@ -41,18 +41,19 @@ on_enter(self):
     target = select_one(HERO, FACE_UP)
     swap_stats(target)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_iuwns"]
+[sub_resource type="Resource" id="Resource_ficq2"]
 script = ExtResource("5_mgp62")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_d67jd"]
+[sub_resource type="Resource" id="Resource_vcbb8"]
 script = ExtResource("1_kc2sa")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_iuwns")
-actions = Array[ExtResource("2_ficq2")]([SubResource("Resource_mlfvk")])
+target_selector = SubResource("Resource_ficq2")
+actions = Array[ExtResource("2_ficq2")]([SubResource("Resource_kc2sa")])
 
 [resource]
 script = ExtResource("6_q3ba4")
@@ -60,13 +61,16 @@ id = "Dvivida"
 display_name = "Dvivida"
 character_name = "Mohini"
 faction = 4
+rarity = 1
 ap_cost = 2
 attack = 2
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(2, 1430, 207, 252)
 description = "Battlecry: Switch a {face_up} hero's HP and ATK values."
 card_script = "
 on_enter(self):
     target = select_one(HERO, FACE_UP)
     swap_stats(target)
 "
-effects = Array[ExtResource("1_kc2sa")]([SubResource("Resource_d67jd")])
+effects = Array[ExtResource("1_kc2sa")]([SubResource("Resource_vcbb8")])

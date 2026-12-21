@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_1k5bx"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6yb84"]
 
-[sub_resource type="Resource" id="Resource_wxwle"]
+[sub_resource type="Resource" id="Resource_wbucy"]
 script = ExtResource("3_wifoy")
 statements = [{
 "expr": {
@@ -27,11 +27,12 @@ source_script = "
 on_enter(self):
     equip_artifact(allied_emperor, \"Thorns\")
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_xf3bh"]
+[sub_resource type="Resource" id="Resource_ufa3e"]
 script = ExtResource("1_wbucy")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_ufa3e")]([SubResource("Resource_wxwle")])
+actions = Array[ExtResource("2_ufa3e")]([SubResource("Resource_wbucy")])
 
 [resource]
 script = ExtResource("5_6yb84")
@@ -39,12 +40,15 @@ id = "Danava"
 display_name = "Danava"
 character_name = "Weias"
 faction = 4
+rarity = 2
 ap_cost = 3
 attack = 2
 health = 4
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(2, 1684, 207, 252)
 description = "Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount."
 card_script = "
 on_enter(self):
     equip_artifact(allied_emperor, \"Thorns\")
 "
-effects = Array[ExtResource("1_wbucy")]([SubResource("Resource_xf3bh")])
+effects = Array[ExtResource("1_wbucy")]([SubResource("Resource_ufa3e")])

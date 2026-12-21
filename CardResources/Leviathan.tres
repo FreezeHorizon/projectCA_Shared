@@ -36,7 +36,7 @@ statements = [{
 "value": 0
 }, {
 "kind": "literal",
-"value": true
+"value": false
 }],
 "kind": "call",
 "kwargs": {},
@@ -44,11 +44,11 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_turn_end(ally_turn):
+source_script = "on_turn_end(ally_turn):
     target = random_one(ENEMY, HERO, FACE_UP)
-    apply_lp_curse(target, 0, true)
+    apply_lp_curse(target, 0, false)
 "
+watch_filters = Array[String](["ally_turn"])
 
 [sub_resource type="Resource" id="Resource_e5mpa"]
 script = ExtResource("1_tnge4")
@@ -62,14 +62,15 @@ id = "Leviathan"
 display_name = "Leviathan"
 character_name = "Cecilia"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 2
+ap_cost = 3
+attack = 3
+health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
-description = "At the end of your turn, give a random enemy FaceUp hero a Status Effect."
-card_script = "
-on_turn_end(ally_turn):
+atlas_region = Rect2i(629, 1230, 207, 252)
+description = "At the end of your turn, give a random enemy FaceUp hero the current curse effect."
+card_script = "on_turn_end(ally_turn):
     target = random_one(ENEMY, HERO, FACE_UP)
-    apply_lp_curse(target, 0, true)
+    apply_lp_curse(target, 0, false)
 "
 effects = Array[ExtResource("1_tnge4")]([SubResource("Resource_e5mpa")])

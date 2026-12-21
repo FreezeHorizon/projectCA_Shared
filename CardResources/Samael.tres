@@ -33,6 +33,7 @@ innate:
 on_enter(self):
     apply_lp_curse(self, 0, true)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_h014c"]
 script = ExtResource("1_44i3j")
@@ -45,11 +46,13 @@ id = "Samael"
 display_name = "Samael"
 character_name = "Victor"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 1
+ap_cost = 5
+attack = 5
+health = 7
 move_range = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(211, 1698, 207, 252)
 description = "Movement distance of 2 spaces. Battlecry: Gain a Status Effect."
 card_script = "
 innate:

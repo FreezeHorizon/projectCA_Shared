@@ -64,11 +64,12 @@ id = "Pipedream Reverb"
 display_name = "Pipedream Reverb"
 card_type = 4
 faction = 1
+rarity = 0
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(1256, 510, 207, 252)
-description = "Give all allied {face_up} heroes a Status Effect. Will be removed at the end of your turn."
+description = "Give all allied {face_up} heroes a Status Effect. Will be removed at the end of your turn. "
 card_script = "
 on_activate():
     targets = all(ALLY, HERO)

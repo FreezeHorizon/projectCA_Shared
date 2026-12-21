@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jamhe"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5fbwm"]
 
-[sub_resource type="Resource" id="Resource_18s43"]
+[sub_resource type="Resource" id="Resource_2rkcq"]
 script = ExtResource("3_6fxfi")
 statements = [{
 "cond": {
@@ -61,14 +61,15 @@ on_before_damaged(self):
 on_enter(self):
     force_attack(all(ENEMY, HERO, FACE_UP), source)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_7q1bm"]
+[sub_resource type="Resource" id="Resource_re044"]
 script = ExtResource("1_2rkcq")
 effect_name = "on_before_damaged"
 trigger = 15
-actions = Array[ExtResource("2_re044")]([SubResource("Resource_18s43")])
+actions = Array[ExtResource("2_re044")]([SubResource("Resource_2rkcq")])
 
-[sub_resource type="Resource" id="Resource_w0x4g"]
+[sub_resource type="Resource" id="Resource_6fxfi"]
 script = ExtResource("3_6fxfi")
 statements = [{
 "expr": {
@@ -104,11 +105,12 @@ on_before_damaged(self):
 on_enter(self):
     force_attack(all(ENEMY, HERO, FACE_UP), source)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_4arkd"]
+[sub_resource type="Resource" id="Resource_jamhe"]
 script = ExtResource("1_2rkcq")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_re044")]([SubResource("Resource_w0x4g")])
+actions = Array[ExtResource("2_re044")]([SubResource("Resource_6fxfi")])
 
 [resource]
 script = ExtResource("5_5fbwm")
@@ -116,9 +118,12 @@ id = "Shiva"
 display_name = "Shiva"
 character_name = "Garraf"
 faction = 4
+rarity = 3
 ap_cost = 8
 attack = 5
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(211, 922, 207, 252)
 description = "Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy {face_up} heroes attack Shiva."
 card_script = "
 on_before_damaged(self):
@@ -128,4 +133,4 @@ on_before_damaged(self):
 on_enter(self):
     force_attack(all(ENEMY, HERO, FACE_UP), source)
 "
-effects = Array[ExtResource("1_2rkcq")]([SubResource("Resource_7q1bm"), SubResource("Resource_4arkd")])
+effects = Array[ExtResource("1_2rkcq")]([SubResource("Resource_re044"), SubResource("Resource_jamhe")])

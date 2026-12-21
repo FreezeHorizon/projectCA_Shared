@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8vq5f"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3hb0h"]
 
-[sub_resource type="Resource" id="Resource_6tey5"]
+[sub_resource type="Resource" id="Resource_uwrxi"]
 script = ExtResource("3_g2ryg")
 statements = [{
 "cond": {
@@ -40,12 +40,13 @@ on_damaged(self):
     if self.is_injured:
         apply_status(self, UNTARGETABLE)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_07vya"]
+[sub_resource type="Resource" id="Resource_bscmt"]
 script = ExtResource("1_uwrxi")
 effect_name = "on_damaged"
 trigger = 4
-actions = Array[ExtResource("2_bscmt")]([SubResource("Resource_6tey5")])
+actions = Array[ExtResource("2_bscmt")]([SubResource("Resource_uwrxi")])
 
 [resource]
 script = ExtResource("5_3hb0h")
@@ -53,13 +54,16 @@ id = "Nivatakavaca"
 display_name = "Nivatakavaca"
 character_name = "Bhanudas"
 faction = 4
+rarity = 0
 ap_cost = 2
 attack = 2
 health = 3
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(211, 1430, 207, 252)
 description = "When injured, Nivatakavaca can't be targeted by spells or targeted effects."
 card_script = "
 on_damaged(self):
     if self.is_injured:
         apply_status(self, UNTARGETABLE)
 "
-effects = Array[ExtResource("1_uwrxi")]([SubResource("Resource_07vya")])
+effects = Array[ExtResource("1_uwrxi")]([SubResource("Resource_bscmt")])

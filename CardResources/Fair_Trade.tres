@@ -83,9 +83,11 @@ id = "Fair Trade"
 display_name = "Fair Trade"
 card_type = 4
 faction = 1
-ap_cost = 2
+rarity = 2
+ap_cost = 3
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(1047, 764, 207, 252)
 description = "Deal 3 damage to an enemy FaceUp hero. Heal the allied emperor by 3 HP."
 card_script = "
 on_activate():

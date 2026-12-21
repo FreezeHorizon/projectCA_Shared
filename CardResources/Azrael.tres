@@ -9,9 +9,14 @@ id = "Azrael"
 display_name = "Azrael"
 character_name = "Oscar"
 faction = 1
-ap_cost = 2
-attack = 2
-health = 2
+rarity = 0
+ap_cost = 4
+attack = 3
+health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(1767, 256, 207, 252)
 description = "Taunt. Is not affected by Status Effects."
+card_script = "innate:
+    keywords = [TAUNT, NEGATIVE_EFFECT_IMMUNE]
+"
 innate_statuses = Array[int]([5, 11])

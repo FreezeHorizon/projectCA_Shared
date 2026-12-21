@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_urqa8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_k0qoa"]
 
-[sub_resource type="Resource" id="Resource_fhb07"]
+[sub_resource type="Resource" id="Resource_5nrse"]
 script = ExtResource("3_0fhdr")
 statements = [{
 "expr": {
@@ -71,18 +71,18 @@ on_activate():
     buff(target, atk=2, hp=2)
 "
 
-[sub_resource type="Resource" id="Resource_gi0wv"]
+[sub_resource type="Resource" id="Resource_cerk4"]
 script = ExtResource("5_urqa8")
 target_type = 1
 state_filter = 1
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_846i4"]
+[sub_resource type="Resource" id="Resource_0fhdr"]
 script = ExtResource("1_5nrse")
 effect_name = "on_activate"
 trigger = 11
-target_selector = SubResource("Resource_gi0wv")
-actions = Array[ExtResource("2_cerk4")]([SubResource("Resource_fhb07")])
+target_selector = SubResource("Resource_cerk4")
+actions = Array[ExtResource("2_cerk4")]([SubResource("Resource_5nrse")])
 
 [resource]
 script = ExtResource("6_k0qoa")
@@ -90,9 +90,12 @@ id = "Best Defense"
 display_name = "Best Defense"
 card_type = 4
 faction = 4
+rarity = 0
 ap_cost = 2
 health = 0
 can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(2, 256, 207, 252)
 description = "Remove a {face_up} hero's {taunt} Taunt and give them +2/+2."
 card_script = "
 on_activate():
@@ -100,4 +103,4 @@ on_activate():
     remove_status(target, TAUNT)
     buff(target, atk=2, hp=2)
 "
-effects = Array[ExtResource("1_5nrse")]([SubResource("Resource_846i4")])
+effects = Array[ExtResource("1_5nrse")]([SubResource("Resource_0fhdr")])

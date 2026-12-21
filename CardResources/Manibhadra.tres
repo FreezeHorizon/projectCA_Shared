@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_vw5er"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_bgmqr"]
 
-[sub_resource type="Resource" id="Resource_qp3d0"]
+[sub_resource type="Resource" id="Resource_x7jew"]
 script = ExtResource("3_i2jb1")
 statements = [{
 "expr": {
@@ -33,11 +33,12 @@ source_script = "
 on_enter(self):
     buff(allied_emperor, atk=1, hp=0)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_qpci2"]
+[sub_resource type="Resource" id="Resource_pg0ap"]
 script = ExtResource("1_x7jew")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_pg0ap")]([SubResource("Resource_qp3d0")])
+actions = Array[ExtResource("2_pg0ap")]([SubResource("Resource_x7jew")])
 
 [resource]
 script = ExtResource("5_bgmqr")
@@ -45,12 +46,15 @@ id = "Manibhadra"
 display_name = "Manibhadra"
 character_name = "Rahu"
 faction = 4
+rarity = 2
 ap_cost = 4
 attack = 3
 health = 3
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(211, 1684, 207, 252)
 description = "Battlecry: Give the allied emperor +1 ATK."
 card_script = "
 on_enter(self):
     buff(allied_emperor, atk=1, hp=0)
 "
-effects = Array[ExtResource("1_x7jew")]([SubResource("Resource_qpci2")])
+effects = Array[ExtResource("1_x7jew")]([SubResource("Resource_pg0ap")])

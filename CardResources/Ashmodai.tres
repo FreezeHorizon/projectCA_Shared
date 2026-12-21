@@ -33,6 +33,7 @@ source_script = "
 on_status_applied(self):
     buff(self, atk=1, hp=1)
 "
+watch_filters = Array[String](["self"])
 
 [sub_resource type="Resource" id="Resource_xte60"]
 script = ExtResource("1_2ccej")
@@ -46,10 +47,12 @@ id = "Ashmodai"
 display_name = "Ashmodai"
 character_name = "Abigail"
 faction = 1
+rarity = 0
 ap_cost = 2
 attack = 2
-health = 2
+health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
+atlas_region = Rect2i(1558, 256, 207, 252)
 description = "When given a Status Effect, gain +1/+1."
 card_script = "
 on_status_applied(self):

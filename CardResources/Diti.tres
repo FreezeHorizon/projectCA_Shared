@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_u1s6b"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_sxqs3"]
 
-[sub_resource type="Resource" id="Resource_opo06"]
+[sub_resource type="Resource" id="Resource_scrso"]
 script = ExtResource("3_qs6ka")
 statements = [{
 "expr": {
@@ -32,11 +32,12 @@ innate:
 on_enter(self):
     add_to_hand(\"RANDOM_TAUNT_HERO\", count=1)
 "
+watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_0eyy6"]
+[sub_resource type="Resource" id="Resource_dxdet"]
 script = ExtResource("1_scrso")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_dxdet")]([SubResource("Resource_opo06")])
+actions = Array[ExtResource("2_dxdet")]([SubResource("Resource_scrso")])
 
 [resource]
 script = ExtResource("5_sxqs3")
@@ -44,9 +45,12 @@ id = "Diti"
 display_name = "Diti"
 character_name = "Guwahati"
 faction = 4
+rarity = 1
 ap_cost = 2
 attack = 1
 health = 2
+atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
+atlas_region = Rect2i(722, 2, 207, 252)
 description = "{taunt} Taunt. Battlecry: Add a random hero with {taunt} Taunt to your hand."
 card_script = "
 innate:
@@ -56,4 +60,4 @@ on_enter(self):
     add_to_hand(\"RANDOM_TAUNT_HERO\", count=1)
 "
 innate_statuses = Array[int]([5])
-effects = Array[ExtResource("1_scrso")]([SubResource("Resource_0eyy6")])
+effects = Array[ExtResource("1_scrso")]([SubResource("Resource_dxdet")])
