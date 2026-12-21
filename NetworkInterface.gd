@@ -12,6 +12,7 @@ signal unit_flipped(card_name: String, is_face_down: bool, card_data: Dictionary
 signal unit_placed(card_name: String, slot_name: StringName, card_data: Dictionary)
 signal initial_state_received(my_cards_data: Array, enemy_hand_count: int)
 signal placement_validation_result(result_code: int)
+signal board_units_synced(units_snapshot: Array)
 signal game_over(winner_id: int)
 
 # --- SERVER SIDE: CONNECT SIGNALS ---
@@ -43,6 +44,9 @@ func setup_server_connections(bm_node: Node):
 	if battle_manager.has_signal("unit_placed_on_board"):
 		if not battle_manager.unit_placed_on_board.is_connected(_on_server_unit_placed):
 			battle_manager.unit_placed_on_board.connect(_on_server_unit_placed)
+	if battle_manager.has_signal("board_units_synced"):
+		if not battle_manager.board_units_synced.is_connected(on_server_board_units_synced):
+			battle_manager.board_units_synced.connect(on_server_board_units_synced)
 	print("NetworkInterface: Signals connected safely (Checked for duplicates).")
 
 # --- SERVER EVENT HANDLERS (Signal -> RPC) ---
@@ -108,6 +112,12 @@ func _on_server_unit_flipped(card: BaseCard):
 		data_to_send["atlasRegion"] = card.atlas_region_info
 	
 	client_handle_flip.rpc(card.name, card.is_face_down, data_to_send)
+
+
+func on_server_board_units_synced(units_snapshot: Array) -> void:
+	client_sync_board_units.rpc(units_snapshot)
+	if not ConnectionManager.is_dedicated_server:
+		client_sync_board_units(units_snapshot)
 
 
 
@@ -177,6 +187,13 @@ func client_receive_initial_hand_state(my_cards_data: Array, enemy_hand_count: i
 @rpc("authority", "call_remote", "reliable")
 func client_receive_validation_response(result_code: int):
 	emit_signal("placement_validation_result", result_code)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_board_units(units_snapshot: Array) -> void:
+	if OS.has_feature("server"):
+		return
+	emit_signal("board_units_synced", units_snapshot)
 
 func request_initial_hand_state():
 	# Ask server for my cards

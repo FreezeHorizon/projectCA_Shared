@@ -123,9 +123,40 @@ const CARDS = { #Attack,Health,#ApCost,#Type #AtlasRegion #Faction
 	}
 }
 
+const CARD_CATALOG_SCRIPT_PATH := "res://Shared/Effects/CardCatalog.gd"
+
+var _card_resource_cache: Dictionary = {}
+var _card_catalog_script: GDScript = null
+
+
+func has_card(card_key: String) -> bool:
+	if CARDS.has(card_key):
+		return true
+	return get_card_resource(card_key) != null
+
+
+func get_card_resource(card_key: String) -> Resource:
+	var clean_key := card_key.strip_edges()
+	if clean_key.is_empty():
+		return null
+	if _card_resource_cache.has(clean_key):
+		return _card_resource_cache[clean_key]
+	if _card_catalog_script == null:
+		_card_catalog_script = load(CARD_CATALOG_SCRIPT_PATH) as GDScript
+	if _card_catalog_script == null:
+		return null
+	var loaded_template: Resource = _card_catalog_script.call("find_card_template", clean_key)
+	if loaded_template != null:
+		_card_resource_cache[clean_key] = loaded_template
+		return loaded_template
+	return null
+
+
 func get_card_data(card_key: String) -> Dictionary:
+	var card_resource: Resource = get_card_resource(card_key)
+	if card_resource != null and card_resource.has_method("to_legacy_dict"):
+		return card_resource.call("to_legacy_dict")
 	if CARDS.has(card_key):
 		return CARDS[card_key].duplicate()
-	else:
-		printerr("CardDatabase: Key '", card_key, "' not found.")
-		return {}
+	printerr("CardDatabase: Key '", card_key, "' not found.")
+	return {}

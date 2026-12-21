@@ -313,9 +313,9 @@ func replay_last_hero_battlecry(source_card: BaseCard, owner_player_id: int, sel
 
 
 func replay_emperor_skill(owner_player_id: int, targets: Array) -> void:
-	var temp_ctx := build_context(null, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
-	temp_ctx.owner_player_id = owner_player_id
-	var emperor := temp_ctx.get_emperor_for_player(owner_player_id)
+	var temporary_context := build_context(null, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
+	temporary_context.owner_player_id = owner_player_id
+	var emperor := temporary_context.get_emperor_for_player(owner_player_id)
 	if not is_instance_valid(emperor) or emperor.card_data == null:
 		return
 	if targets.is_empty():
@@ -478,7 +478,7 @@ func notify_status_applied(unit: BaseCard, status: GameConstants.StatusType, _pa
 	drain_queue()
 
 
-func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _parent_ctx: EffectContext) -> void:
+func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _parent_context: EffectContext) -> void:
 	if not is_instance_valid(unit):
 		return
 	var effect_context := build_context(unit, GameConstants.EffectTrigger.ON_STATUS_LOST, null, {
@@ -488,9 +488,10 @@ func notify_status_lost(unit: BaseCard, status: GameConstants.StatusType, _paren
 		enqueue_card_data_effects(unit, unit.card_data, GameConstants.EffectTrigger.ON_STATUS_LOST, effect_context)
 
 
-func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void:
-	if not is_instance_valid(dead_unit):
+func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext) -> void:
+	if not is_instance_valid(dead_unit) or dead_unit.has_meta("lethal_handled"):
 		return
+	dead_unit.set_meta("lethal_handled", true)
 	var death_slot: Variant = dead_unit.card_is_in_slot
 	# BasicRule: Deathrattle fires whether the unit dies face-up OR face-down.
 	var has_deathrattle := dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
@@ -500,11 +501,11 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_ctx: EffectContext) -> void
 			var fire_deathrattle := func() -> void:
 				if not is_instance_valid(dead_unit) or dead_unit.card_data == null:
 					return
-				var prev_slot: Variant = dead_unit.card_is_in_slot
+				var previous_slot: Variant = dead_unit.card_is_in_slot
 				dead_unit.card_is_in_slot = death_slot
 				enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 				drain_queue()
-				dead_unit.card_is_in_slot = prev_slot
+				dead_unit.card_is_in_slot = previous_slot
 			death_animation_defer_handler.call(dead_unit, fire_deathrattle)
 		else:
 			enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)

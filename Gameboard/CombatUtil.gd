@@ -23,6 +23,14 @@ func queue_flip(card_name: String, is_face_down: bool):
 	})
 	_process_queue()
 
+
+func queue_board_sync(units_snapshot: Array) -> void:
+	combat_queue.append({
+		"type": "board_sync",
+		"units_snapshot": units_snapshot
+	})
+	_process_queue()
+
 # --- INTERNAL PROCESSING ---
 
 func _process_queue():
@@ -36,6 +44,8 @@ func _process_queue():
 			await _play_combat_sequence(event)
 		"flip":
 			await _play_flip_animation(event.card, event.face_down)
+		"board_sync":
+			await apply_board_units_sync(event["units_snapshot"])
 	
 	processing_paused = false
 	_process_queue() # Next!
@@ -112,6 +122,7 @@ func _kill_unit(card: BaseCard):
 	if is_instance_valid(card.card_is_in_slot):
 		card.card_is_in_slot.is_occupied = false
 		card.card_is_in_slot.card_in_slot = null
+		card.card_is_in_slot = null
 	
 	if card.has_node("Area2D/CollisionShape2D"):
 		card.get_node("Area2D/CollisionShape2D").set_deferred("disabled", true)
@@ -152,6 +163,39 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 		print("CombatUtil: No AnimationPlayer on card.")
 		card.is_face_down = target_is_face_down
 	card_manager.board_state.precompute_all_movement_maps()
+	if card_manager.has_node("CardSelectionManager"):
+		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
+
+
+func apply_board_units_sync(units_snapshot: Array) -> void:
+	if not is_instance_valid(card_manager):
+		return
+	var live_snapshot_by_name: Dictionary = {}
+	for unit_entry in units_snapshot:
+		if unit_entry is Dictionary and unit_entry.has("name"):
+			live_snapshot_by_name[str(unit_entry["name"])] = unit_entry
+
+	var units_to_remove: Array[BaseCard] = []
+	for child_node in card_manager.get_children():
+		if not (child_node is BaseCard):
+			continue
+		var board_unit := child_node as BaseCard
+		if board_unit.is_queued_for_deletion() or not is_instance_valid(board_unit.card_is_in_slot):
+			continue
+		if live_snapshot_by_name.has(board_unit.name):
+			var snapshot_data: Dictionary = live_snapshot_by_name[board_unit.name]
+			board_unit.sync_state_from_data(snapshot_data)
+			if board_unit.current_health <= 0:
+				units_to_remove.append(board_unit)
+		else:
+			units_to_remove.append(board_unit)
+
+	for dead_unit in units_to_remove:
+		if is_instance_valid(dead_unit):
+			await _kill_unit(dead_unit)
+
+	if card_manager.board_state != null:
+		card_manager.board_state.precompute_all_movement_maps()
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
 

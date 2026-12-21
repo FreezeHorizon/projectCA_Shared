@@ -108,6 +108,7 @@ func run_all() -> void:
 	run_test("untargetable_emperor_only_attacks_per_turn_and_gain_ap", test_untargetable_emperor_only_attacks_per_turn_and_gain_ap)
 	run_test("milestone_a_flips_ploys_deathrattle_seal_and_multi_attack", test_milestone_a_flips_ploys_deathrattle_seal_and_multi_attack)
 	run_test("milestone_b_zones_banish_bounce_and_ap", test_milestone_b_zones_banish_bounce_and_ap)
+	run_test("card_database_tres_lookup_and_lethal_idempotency", test_card_database_tres_lookup_and_lethal_idempotency)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1214,14 +1215,14 @@ on_passive_flip(self):
 	assert_true(timed_ploy.current_health == 0 and timed_ploy.card_is_in_slot == null, "Timed Ploy must auto-expire after 3 owner turns")
 
 	# 3. Face-down Deathrattle fires on lethal
-	var fd_dr_data := CardData.new()
-	fd_dr_data.id = "FaceDownDR"
-	assert_true(compiler.compile_into_card("on_death(self):\n    damage(enemy_emperor, 3)\n", fd_dr_data).success, "Deathrattle script must compile")
-	var fd_dr := MockCard.new("FaceDownDR", true, 1, 1)
-	fd_dr.initialize_from_card_data(fd_dr_data)
-	test_board.place(fd_dr, 1, 1)
-	fd_dr.is_face_down = true
-	effect_manager.handle_unit_lethal(fd_dr, effect_manager.build_context(fd_dr, GameConstants.EffectTrigger.ON_DEATH))
+	var face_down_deathrattle_data := CardData.new()
+	face_down_deathrattle_data.id = "FaceDownDR"
+	assert_true(compiler.compile_into_card("on_death(self):\n    damage(enemy_emperor, 3)\n", face_down_deathrattle_data).success, "Deathrattle script must compile")
+	var face_down_deathrattle_unit := MockCard.new("FaceDownDR", true, 1, 1)
+	face_down_deathrattle_unit.initialize_from_card_data(face_down_deathrattle_data)
+	test_board.place(face_down_deathrattle_unit, 1, 1)
+	face_down_deathrattle_unit.is_face_down = true
+	effect_manager.handle_unit_lethal(face_down_deathrattle_unit, effect_manager.build_context(face_down_deathrattle_unit, GameConstants.EffectTrigger.ON_DEATH))
 	assert_true(p2_emperor.current_health == 8, "Face-down Deathrattle must fire (11 -> 8)")
 
 	# 4. SEALED blocks flip, CANNOT_MOVE blocks move (until SILENCED), peek reveals to viewer only
@@ -1251,7 +1252,7 @@ on_passive_flip(self):
 	assert_true(multi_unit.attacks_remaining == 0 and not multi_unit.has_attack_action_available, "Second attack must exhaust attack action")
 
 	test_board.cleanup()
-	cleanup_units([p1_emperor, p2_emperor, split_unit, trap_unit, timed_ploy, fd_dr, multi_unit])
+	cleanup_units([p1_emperor, p2_emperor, split_unit, trap_unit, timed_ploy, face_down_deathrattle_unit, multi_unit])
 
 
 func test_milestone_b_zones_banish_bounce_and_ap() -> void:
@@ -1377,3 +1378,54 @@ on_death(self):
 	var to_clean: Array = [p1_emperor, p2_emperor, exile_unit, bounce_unit]
 	to_clean.append_array(summoned_ref)
 	cleanup_units(to_clean)
+
+
+func test_card_database_tres_lookup_and_lethal_idempotency() -> void:
+	_tests_run += 1
+
+	# 1. CardDatabase resolves .tres CardData resources cleanly alongside legacy CARDS
+	var database_script: GDScript = load("res://Shared/CardDatabase.gd")
+	var database_node: Node = database_script.new()
+	assert_true(database_node.has_card("Dasa"), "CardDatabase must resolve Dasa.tres")
+	assert_true(database_node.has_card("Emperor of Lost Paradise"), "CardDatabase must resolve Emperor_of_Lost_Paradise.tres")
+	assert_true(database_node.has_card("Aghora"), "CardDatabase must resolve Aghora.tres")
+	assert_true(database_node.has_card("Bilwis"), "CardDatabase must still resolve legacy Bilwis")
+	var dasa_dict: Dictionary = database_node.get_card_data("Dasa")
+	assert_true(int(dasa_dict.get("attack", 0)) == 2 and int(dasa_dict.get("health", 0)) == 2, "CardDatabase.get_card_data('Dasa') must return 2/2 stats")
+	database_node.free()
+
+	# 2. handle_unit_lethal must be idempotent (combat lethal + BattleManager cleanup cannot double-fire Deathrattle)
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var compiler := CardScriptCompiler.new()
+
+	var p1_emperor := MockCard.new("EmpP1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpP2", false, 0, 20, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 3)
+	test_board.place(p2_emperor, 3, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	var bomber_data := CardData.new()
+	bomber_data.id = "SingleShotBomber"
+	bomber_data.health = 2
+	bomber_data.card_script = "on_death(self):\n    damage(enemy_emperor, 4)\n"
+	assert_true(compiler.compile_into_card(bomber_data.card_script, bomber_data, true).success, "Bomber script must compile")
+
+	var bomber_unit := MockCard.new("SingleShotBomber", true, 1, 2)
+	bomber_unit.initialize_from_card_data(bomber_data)
+	test_board.place(bomber_unit, 1, 1)
+	effect_manager.register_unit(bomber_unit)
+
+	var killer_unit := MockCard.new("Killer", false, 5, 5)
+	test_board.place(killer_unit, 1, 2)
+	effect_manager.register_unit(killer_unit)
+
+	# Combat kills bomber_unit (DamageSystem calls handle_unit_lethal), then BattleManager calls handle_unit_lethal again
+	effect_manager.damage_system.apply_combat_damage(killer_unit, bomber_unit, 5, effect_manager.build_context(killer_unit, GameConstants.EffectTrigger.ON_ATTACK))
+	effect_manager.handle_unit_lethal(bomber_unit, effect_manager.build_context(bomber_unit, GameConstants.EffectTrigger.ON_DEATH))
+	assert_true(p2_emperor.current_health == 16, "Idempotent handle_unit_lethal must trigger Deathrattle ONCE (20 -> 16, not 12), got: %d" % p2_emperor.current_health)
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor, bomber_unit, killer_unit])

@@ -93,8 +93,15 @@ All active signals are connected by `NetworkInterface.setup_server_connections(b
 - `signal unit_moved(card_that_moved: BaseCard)` — Emitted in `execute_move()` (once for move, twice for swap). Connected to `NetworkInterface._on_server_unit_moved` -> `client_handle_move.rpc`.
 - `signal unit_attack_initiated(attacker: BaseCard, defender: BaseCard, atk_hp: int, def_hp: int, atk_dead: bool, def_dead: bool, reveal_data: Dictionary)` — Emitted in `execute_attack()`. Connected to `NetworkInterface._on_server_unit_attack_initiated` -> `client_handle_attack.rpc`.
 - `signal unit_flipped(card_that_flipped: BaseCard)` — Emitted in `_on_any_card_flipped()`. Connected to `NetworkInterface._on_server_unit_flipped` -> `client_handle_flip.rpc`.
-- `signal unit_placed_on_board(card_node: BaseCard)` — Emitted in `execute_play_card()`. Connected to `NetworkInterface._on_server_unit_placed` -> `client_handle_placement.rpc`.
+- `signal unit_placed_on_board(card_node: BaseCard)` — Emitted in `execute_play_card()` (before Battlecry resolves so slot coordinates are always valid). Connected to `NetworkInterface._on_server_unit_placed` -> `client_handle_placement.rpc`.
+- `signal board_units_synced(units_snapshot: Array)` — Emitted via `broadcast_board_units_sync()` after placements, flips, attacks, turn starts, and turn ends so effect mutations (Battlecry damage/buffs, Deathrattles, timed Ploy expiry) stay synchronized on clients. Connected to `NetworkInterface.on_server_board_units_synced` -> `client_sync_board_units.rpc`.
 - `signal game_state_updated(state: Dictionary)` — Emitted in `broadcast_game_state()`. Connected to `NetworkInterface._on_server_game_state_updated` -> `client_update_game_state.rpc`.
+
+#### Effect Engine Integration (`EffectManager` & `ActionValidator`)
+- `BattleManager` owns `effect_manager: EffectManager` (configured via `configure_effect_manager()`, using named callback `on_effect_ap_changed()` for `zone_manager.ap_changed_handler`).
+- `_build_server_deck()` currently loads temporary 10-card Veda (P1) / Lost Paradise (P2) test decks from `Shared/CardResources/*.tres` via `CardDatabase.get_card_resource()`, falling back cleanly to `CardDatabase.CARDS` for legacy keys.
+- `execute_play_card()`, `execute_player_flip()`, `execute_attack()`, `handle_unit_death()`, `on_turn_started()`, and `on_turn_ended()` (called from `TurnManager.end_turn()`) all route through `EffectManager` (`resolve_card_entry_or_flip`, `apply_charge_if_eligible`, `damage_system.apply_combat_damage` with simultaneous retaliation and `ON_ATTACK` triggers, idempotent `handle_unit_lethal`, `on_turn_start`/`on_turn_end`).
+- `ActionValidator` enforces `StatusSystem` rules (`SEALED` on flip, `GROUNDED`/`PARALYZED`/`SLUMBER`/`CANNOT_MOVE` on move/swap, `BLINDNESS`/`CANNOT_ATTACK`/`INVISIBILITY`/`TAUNT` on attack).
 
 #### Variables (`@onready` & `var`)
 | Declaration | Type | Initial Value / Source | Description & Integration |

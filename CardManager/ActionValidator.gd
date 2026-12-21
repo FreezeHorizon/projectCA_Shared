@@ -60,7 +60,19 @@ func validate_flip(player: Player, card: BaseCard) -> bool:
 		print("	 Flip Denied: Card is already face up.")
 		return false
 
+	# 4. Check SEALED status via StatusSystem
+	var status_system := get_status_system()
+	if status_system != null and status_system.has_status(card, GameConstants.StatusType.SEALED):
+		print("	 Flip Denied: Card is SEALED.")
+		return false
+
 	return true
+
+
+func get_status_system() -> StatusSystem:
+	if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null:
+		return battle_manager.effect_manager.status_system
+	return null
 
 # Remove the deck_node parameter. The Player object has the deck data.
 func validate_extra_draw(player: Player) -> bool:
@@ -91,8 +103,13 @@ func validate_move(player: Player, card: BaseCard, target_slot: Node2D) -> bool:
 		print("  Move Denied: Not this player's card.")
 		return false
 
-	# 2. Check Action Availability
-	if not card.can_perform_action(BaseCard.ActionType.MOVE):
+	# 2. Check Action Availability & Movement Statuses (Grounded / Paralyzed / Slumber / Cannot Move)
+	var status_system := get_status_system()
+	if status_system != null:
+		if not status_system.can_unit_move(card):
+			print("  Move Denied: Card cannot move (status or exhausted).")
+			return false
+	elif not card.can_perform_action(BaseCard.ActionType.MOVE):
 		print("  Move Denied: Card cannot perform MOVE action.")
 		return false
 
@@ -116,8 +133,12 @@ func validate_move(player: Player, card: BaseCard, target_slot: Node2D) -> bool:
 			return false
 			
 		# If it is an ally, that ally MUST also be able to move
-		var ally = target_slot.card_in_slot
-		if not ally.can_perform_action(BaseCard.ActionType.MOVE):
+		var ally_card: BaseCard = target_slot.card_in_slot
+		if status_system != null:
+			if not status_system.can_unit_move(ally_card):
+				print("  Move Denied: Swap target cannot move (status or exhausted).")
+				return false
+		elif not ally_card.can_perform_action(BaseCard.ActionType.MOVE):
 			print("  Move Denied: Swap target cannot move.")
 			return false
 
@@ -130,8 +151,16 @@ func validate_attack(player: Player, attacker: BaseCard, defender: BaseCard) -> 
 		print("  Attack Denied: Not this player's card.")
 		return false
 
-	# 2. Check Action Availability
-	if not attacker.can_perform_action(BaseCard.ActionType.ATTACK):
+	# 2. Check Action Availability & Attack Statuses (Blindness / Paralyzed / Slumber / Cannot Attack)
+	var status_system := get_status_system()
+	if status_system != null:
+		if not status_system.can_unit_attack(attacker):
+			print("  Attack Denied: Attacker cannot attack (status or exhausted).")
+			return false
+		if not status_system.is_attack_targetable(defender):
+			print("  Attack Denied: Defender is Invisible.")
+			return false
+	elif not attacker.can_perform_action(BaseCard.ActionType.ATTACK):
 		print("  Attack Denied: Attacker cannot perform ATTACK action.")
 		return false
 
@@ -150,5 +179,12 @@ func validate_attack(player: Player, attacker: BaseCard, defender: BaseCard) -> 
 	if defender.current_health <= 0:
 		print("  Attack Denied: Target is already dead.")
 		return false
+
+	# 6. Check Taunt restriction via StatusSystem
+	if status_system != null and is_instance_valid(battle_manager) and battle_manager.effect_manager.game_board != null:
+		var valid_targets := status_system.get_valid_attack_targets(attacker, battle_manager.effect_manager.game_board)
+		if not valid_targets.is_empty() and not valid_targets.has(defender):
+			print("  Attack Denied: Must attack a Taunt target in range.")
+			return false
 	
 	return true

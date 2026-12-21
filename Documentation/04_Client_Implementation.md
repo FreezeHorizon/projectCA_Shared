@@ -104,7 +104,7 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 
 ### `ClientEventHandler.gd`
 - **Extends:** `Node`
-- **Role:** Root controller of `Main.tscn`. Completes the scene-load handshake (`notify_server_level_loaded.rpc_id(1)`), connects `NetworkInterface` RPC signals and `InputManager`/`CardManager`/`MulliganManager` UI intents, owns the modal placement flow (`PlacementChoice`), and dispatches animations to `CombatUtil` and movement/hand managers.
+- **Role:** Root controller of `Main.tscn`. Completes the scene-load handshake (`notify_server_level_loaded.rpc_id(1)`), connects `NetworkInterface` RPC signals (including `board_units_synced` → `on_board_units_synced()` → `CombatUtil.queue_board_sync()`) and `InputManager`/`CardManager`/`MulliganManager` UI intents, owns the modal placement flow (`PlacementChoice`), resolves both `.tres` (`CardDatabase.get_card_resource()`) and legacy cards in `ClientDeck` and `_on_unit_placed()`, and dispatches animations to `CombatUtil` and movement/hand managers.
 
 #### Variables & `@onready`
 | Name | Type | Default / Source | Purpose & Integration |

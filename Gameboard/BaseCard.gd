@@ -120,6 +120,8 @@ func initialize_card_from_database(database_key: String, card_data_dict: Diction
 	is_emperor_card = (card_type_enum == GameConstants.CardType.EMPEROR)
 	is_face_down = false
 	is_entering_board_face_down = false
+	if has_meta("lethal_handled"):
+		remove_meta("lethal_handled")
 	reset_dynamic_stats_to_base()
 	_update_visuals_from_data()
 
@@ -375,33 +377,50 @@ func _die() -> void: # This is the base implementation, can be overridden
 # --- VIRTUAL METHODS - To be overridden in Card.gd/EnemyCard.gd ---
 
 func sync_state_from_data(data: Dictionary):
-	# 1. LOAD BASELINE FROM DATABASE
-	# This fixes the "Dummy has 0 base stats" issue
+	# 1. LOAD BASELINE FROM DATABASE (.tres resource first, legacy CARDS fallback)
 	if data.has("db_key"):
-		self.db_key = data.db_key
-		if CardDatabase.CARDS.has(self.db_key):
-			var db_data = CardDatabase.CARDS[self.db_key]
-			self.card_name = db_data.get("displayName", self.db_key)
-			self.base_attack = db_data.get("attack", 0)
-			self.base_health = db_data.get("health", 1)
-			self.base_cost = db_data.get("apCost", 0)
-			self.base_move_range = db_data.get("moveRange", 1)
-			self.base_attack_range = db_data.get("attackRange", 1)
-			self.card_type_enum = db_data.get("type", GameConstants.CardType.HERO)
-			self.faction_enum = db_data.get("faction", GameConstants.Faction.NEUTRAL)
-			self.atlas_path_info = db_data.get("atlasPath", "")
-			self.atlas_region_info = db_data.get("atlasRegion", [])
+		var incoming_key := str(data.db_key)
+		var needs_reload := (self.db_key != incoming_key) or (self.card_data == null)
+		self.db_key = incoming_key
+		var database_entry: Dictionary = {}
+		if needs_reload:
+			var card_resource: CardData = CardCatalog.find_card_template(self.db_key)
+			if card_resource != null:
+				self.card_data = card_resource.clone_for_match()
+		if self.card_data != null:
+			database_entry = self.card_data.to_legacy_dict()
+		elif CardDatabase.CARDS.has(self.db_key):
+			database_entry = CardDatabase.CARDS[self.db_key]
+		if not database_entry.is_empty():
+			self.card_name = database_entry.get("displayName", self.db_key)
+			self.base_attack = database_entry.get("attack", 0)
+			self.base_health = database_entry.get("health", 1)
+			self.base_cost = database_entry.get("apCost", 0)
+			self.base_move_range = database_entry.get("moveRange", 1)
+			self.base_attack_range = database_entry.get("attackRange", 1)
+			self.base_attacks_per_turn = maxi(1, int(database_entry.get("attacksPerTurn", 1)))
+			self.card_type_enum = database_entry.get("type", GameConstants.CardType.HERO)
+			self.faction_enum = database_entry.get("faction", GameConstants.Faction.NEUTRAL)
+			self.atlas_path_info = database_entry.get("atlasPath", "")
+			self.atlas_region_info = database_entry.get("atlasRegion", [])
 	
 	# 2. OVERRIDE BASE STATS (Permanent Buffs)
 	# If server sends these, it means the base value itself has changed
 	if data.has("base_attack"): self.base_attack = data.base_attack
 	if data.has("base_health"): self.base_health = data.base_health
+	if data.has("base_move_range"): self.base_move_range = data.base_move_range
+	if data.has("base_attack_range"): self.base_attack_range = data.base_attack_range
 	
 	# 3. APPLY CURRENT STATE (Temporary Buffs / Damage)
+	if data.has("is_face_down") and self.is_face_down != bool(data.is_face_down):
+		self.is_face_down = bool(data.is_face_down)
 	if data.has("current_attack"): self.current_attack = data.current_attack
 	if data.has("current_health"): self.current_health = data.current_health
 	if data.has("current_cost"): self.current_cost = data.current_cost
+	if data.has("current_move_range"): self.current_move_range = data.current_move_range
+	if data.has("current_attack_range"): self.current_attack_range = data.current_attack_range
 	if data.has("can_retaliate"): self.can_retaliate = data.can_retaliate
+	if data.has("attacks_remaining"): self.attacks_remaining = int(data.attacks_remaining)
 	
 	## 4. OVERRIDE VISUALS (If specific atlas data provided)
 	#if data.has("atlasPath"): self.atlas_path_info = data.atlasPath
