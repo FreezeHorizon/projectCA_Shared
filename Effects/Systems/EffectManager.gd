@@ -44,9 +44,26 @@ func apply_innate_statuses(unit: BaseCard) -> void:
 
 func unregister_unit(unit: BaseCard) -> void:
 	_registered_units.erase(unit)
+	clear_timed_ploy(unit)
 	status_system.clear_unit(unit)
 	damage_system.clear_redirections_for(unit)
 	damage_system.clear_min_hp_clamp(unit)
+
+
+func clear_timed_ploy(unit: BaseCard) -> void:
+	var kept: Array = []
+	for entry in _timed_ploys:
+		var ploy_unit: BaseCard = entry["unit"]
+		if is_instance_valid(ploy_unit) and ploy_unit != unit:
+			kept.append(entry)
+	_timed_ploys = kept
+
+
+func get_timed_ploy_turns_remaining(unit: BaseCard) -> int:
+	for entry in _timed_ploys:
+		if entry["unit"] == unit:
+			return int(entry["turns_remaining"])
+	return -1
 
 
 func equip_artifact(unit: BaseCard, artifact_template: ArtifactData) -> bool:
@@ -167,7 +184,7 @@ func register_timed_ploy(unit: BaseCard, owner_player_id: int, turns_remaining: 
 	})
 
 
-func tick_timed_ploys(ending_player_id: int) -> void:
+func tick_timed_ploys(ending_player_id: int) -> Array[BaseCard]:
 	var remaining: Array = []
 	var expired: Array[BaseCard] = []
 	for entry in _timed_ploys:
@@ -187,6 +204,7 @@ func tick_timed_ploys(ending_player_id: int) -> void:
 		if is_instance_valid(expired_ploy):
 			expired_ploy.current_health = 0
 			handle_unit_lethal(expired_ploy, build_context(expired_ploy, GameConstants.EffectTrigger.ON_DEATH))
+	return expired
 
 
 func needs_target_selection(card_data: CardData, trigger: GameConstants.EffectTrigger, effect_context: EffectContext) -> bool:

@@ -57,6 +57,9 @@ func decompile(card_data: CardData) -> String:
 func trigger_to_header(trigger: GameConstants.EffectTrigger) -> String:
 	match trigger:
 		GameConstants.EffectTrigger.ON_ENTER: return "on_enter(self)"
+		GameConstants.EffectTrigger.ON_FACE_UP_ENTRY: return "on_face_up_entry(self)"
+		GameConstants.EffectTrigger.ON_ACTIVE_FLIP: return "on_active_flip(self)"
+		GameConstants.EffectTrigger.ON_PASSIVE_FLIP: return "on_passive_flip(self)"
 		GameConstants.EffectTrigger.ON_FLIP_UP: return "on_flip_up(self)"
 		GameConstants.EffectTrigger.ON_DEATH: return "on_death(self)"
 		GameConstants.EffectTrigger.ON_ATTACK: return "on_attack(self)"

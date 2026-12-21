@@ -13,7 +13,7 @@ const CURSE_STATUSES := [
 ## Backwards-compatible alias for the 4 Lost Paradise Curses.
 const NEGATIVE_STATUSES := CURSE_STATUSES
 
-## All negative statuses / debuffs (the 4 Curses + Silence + Crippled).
+## All negative statuses / debuffs (the 4 Curses + Silence + Crippled + Sealed + Cannot Move).
 const DEBUFF_STATUSES := [
 	GameConstants.StatusType.BLINDNESS,
 	GameConstants.StatusType.GROUNDED,
@@ -22,6 +22,7 @@ const DEBUFF_STATUSES := [
 	GameConstants.StatusType.SILENCED,
 	GameConstants.StatusType.CRIPPLED,
 	GameConstants.StatusType.SEALED,
+	GameConstants.StatusType.CANNOT_MOVE,
 ]
 
 # { card: { StatusType: { "duration": int, "owner": int, "magnitude": int } } }

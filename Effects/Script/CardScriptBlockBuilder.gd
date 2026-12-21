@@ -186,7 +186,7 @@ static func create_default_action(action_type: String = "damage") -> Dictionary:
 		"amount": 0 if action_type == "apply_lp_curse" else 1,
 		"secondary": 1,
 		"status": "TAUNT",
-		"advance": true,
+		"advance": false if action_type == "flip_up" else true,
 		"duration": "PERMANENT",
 		"text": "Demon",
 		"chance": 100,
@@ -554,7 +554,7 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 		"set_face_down":
 			return "set_face_down(%s)" % effective_target
 		"flip_up":
-			return "flip_up(%s)" % effective_target
+			return "flip_up(%s, silent=true)" % effective_target if bool(action_dict.get("advance", false)) else "flip_up(%s)" % effective_target
 		"peek":
 			return "peek(%s)" % effective_target
 		_:
@@ -1021,6 +1021,8 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 		"redirect_damage":
 			if kwargs.has("duration"):
 				act["duration"] = expr_to_simple_str(kwargs["duration"])
+		"flip_up":
+			act["advance"] = (expr_to_simple_str(kwargs["silent"]) == "true") if kwargs.has("silent") else false
 	return act
 
 
