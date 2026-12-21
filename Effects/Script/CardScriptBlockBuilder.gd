@@ -9,6 +9,9 @@ const TRIGGERS: Array[String] = [
 	"on_face_up_entry",
 	"on_active_flip",
 	"on_passive_flip",
+	"on_drawn",
+	"on_return_to_hand",
+	"on_banished",
 	"on_flip_up",
 	"on_death",
 	"on_attack",
@@ -99,6 +102,9 @@ const ACTION_TYPES: Array[String] = [
 	"set_face_down",
 	"flip_up",
 	"peek",
+	"banish",
+	"return_to_hand",
+	"discard",
 ]
 
 const SWITCH_SUBJECTS: Array[Dictionary] = [
@@ -557,6 +563,12 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 			return "flip_up(%s, silent=true)" % effective_target if bool(action_dict.get("advance", false)) else "flip_up(%s)" % effective_target
 		"peek":
 			return "peek(%s)" % effective_target
+		"banish":
+			return "banish(%s)" % effective_target
+		"return_to_hand":
+			return "return_to_hand(%s)" % effective_target
+		"discard":
+			return "discard(%d)" % maxi(1, amount)
 		_:
 			return "damage(%s, %d)" % [effective_target, amount]
 
@@ -640,6 +652,9 @@ static func trigger_enum_to_name(trigger: GameConstants.EffectTrigger) -> String
 		GameConstants.EffectTrigger.ON_FACE_UP_ENTRY: return "on_face_up_entry"
 		GameConstants.EffectTrigger.ON_ACTIVE_FLIP: return "on_active_flip"
 		GameConstants.EffectTrigger.ON_PASSIVE_FLIP: return "on_passive_flip"
+		GameConstants.EffectTrigger.ON_DRAWN: return "on_drawn"
+		GameConstants.EffectTrigger.ON_RETURN_TO_HAND: return "on_return_to_hand"
+		GameConstants.EffectTrigger.ON_BANISHED: return "on_banished"
 		GameConstants.EffectTrigger.ON_FLIP_UP: return "on_flip_up"
 		GameConstants.EffectTrigger.ON_DEATH: return "on_death"
 		GameConstants.EffectTrigger.ON_ATTACK: return "on_attack"
@@ -954,7 +969,7 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 	var args: Array = node.get("args", [])
 	var kwargs: Dictionary = node.get("kwargs", {})
 
-	if fn_name in ["draw", "advance_curse_queue", "gain_ap"]:
+	if fn_name in ["draw", "advance_curse_queue", "gain_ap", "discard"]:
 		if not args.is_empty():
 			act["amount"] = extract_int_literal(args[0], 1, custom_flag)
 		return act

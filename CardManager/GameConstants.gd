@@ -91,7 +91,10 @@ enum EffectTrigger {
 	ON_RETALIATE = 16,        # Fires on defender when it deals retaliation damage
 	ON_FACE_UP_ENTRY = 17,    # Fires ONLY when entering board face-up (not flipped later)
 	ON_ACTIVE_FLIP = 18,      # Ambush / Switch: active player flip only (PLAYER_CHOICE)
-	ON_PASSIVE_FLIP = 19      # Trap: flipped passively by combat or effect
+	ON_PASSIVE_FLIP = 19,     # Trap: flipped passively by combat or effect
+	ON_DRAWN = 20,            # Fires automatically when drawn from deck
+	ON_RETURN_TO_HAND = 21,   # Fires when bounced back to owner's hand
+	ON_BANISHED = 22          # Fires when removed from game (banished, not destroyed)
 }
 
 enum EffectDuration {

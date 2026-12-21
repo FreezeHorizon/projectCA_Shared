@@ -107,6 +107,7 @@ func run_all() -> void:
 	run_test("curse_vs_debuff_and_specific_status_matching", test_curse_vs_debuff_and_specific_status_matching)
 	run_test("untargetable_emperor_only_attacks_per_turn_and_gain_ap", test_untargetable_emperor_only_attacks_per_turn_and_gain_ap)
 	run_test("milestone_a_flips_ploys_deathrattle_seal_and_multi_attack", test_milestone_a_flips_ploys_deathrattle_seal_and_multi_attack)
+	run_test("milestone_b_zones_banish_bounce_and_ap", test_milestone_b_zones_banish_bounce_and_ap)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1251,3 +1252,128 @@ on_passive_flip(self):
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, p2_emperor, split_unit, trap_unit, timed_ploy, fd_dr, multi_unit])
+
+
+func test_milestone_b_zones_banish_bounce_and_ap() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var zone_manager = effect_manager.zone_manager
+	var compiler := CardScriptCompiler.new()
+
+	var p1_emperor := MockCard.new("EmpP1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("EmpP2", false, 0, 20, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 3)
+	test_board.place(p2_emperor, 3, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	# 1. Filtered draw + ON_DRAWN auto-trigger
+	var on_drawn_card := CardData.new()
+	on_drawn_card.id = "SabinaMock"
+	on_drawn_card.card_type = GameConstants.CardType.HERO
+	on_drawn_card.card_script = "on_drawn(self):\n    damage(enemy_emperor, 2)\n"
+	assert_true(compiler.compile_into_card(on_drawn_card.card_script, on_drawn_card, true).success, "on_drawn script must compile")
+
+	var spell_in_deck := CardData.new()
+	spell_in_deck.id = "BoltSpell"
+	spell_in_deck.card_type = GameConstants.CardType.SPELL
+	spell_in_deck.ap_cost = 4
+
+	zone_manager.set_deck(1, [spell_in_deck, on_drawn_card])
+	var drawn_hero: Array = zone_manager.draw_cards(1, 1, GameConstants.CardType.HERO)
+	assert_true(drawn_hero.size() == 1 and drawn_hero[0].id == "SabinaMock", "Filtered draw must tutor HERO card past SPELL")
+	assert_true(p2_emperor.current_health == 18, "ON_DRAWN must fire automatically when drawn (20 -> 18)")
+
+	# 2. add_to_hand, add_to_deck, discard, gain_ap, reduce_next_spell_cost via script hooks
+	var hook_spell := CardData.new()
+	hook_spell.id = "HookSpell"
+	hook_spell.card_type = GameConstants.CardType.SPELL
+	hook_spell.card_script = """on_activate():
+    add_to_hand("Demon", count=1)
+    add_to_deck("Frog", count=1)
+    gain_ap(3)
+    reduce_next_spell_cost(2)
+"""
+	assert_true(compiler.compile_into_card(hook_spell.card_script, hook_spell, true).success, "Zone hook script must compile")
+	zone_manager.player_ap[1] = 2
+	effect_manager.trigger_spell_activation(hook_spell, 1)
+	assert_true(zone_manager.player_ap[1] == 5, "gain_ap(3) must raise player_ap from 2 -> 5")
+	assert_true(zone_manager.get_effective_spell_cost(1, spell_in_deck) == 2, "reduce_next_spell_cost(2) must drop 4-AP spell to 2 AP")
+	zone_manager.consume_next_spell_cost_delta(1)
+	assert_true(zone_manager.get_effective_spell_cost(1, spell_in_deck) == 4, "consume_next_spell_cost_delta must reset modifier")
+	var hand_has_demon := false
+	for card_in_hand in zone_manager.hands[1]:
+		if card_in_hand.id == "Demon":
+			hand_has_demon = true
+			break
+	assert_true(hand_has_demon, "add_to_hand('Demon') must add Demon to P1 hand")
+	var discarded: Array = zone_manager.discard_cards(1, 1, "Demon")
+	assert_true(discarded.size() == 1 and (zone_manager.graveyards[1] as Array).size() == 1, "discard_cards must move Demon to graveyard")
+	var deck_has_frog := false
+	for card_in_deck in zone_manager.decks[1]:
+		if card_in_deck.id == "Frog":
+			deck_has_frog = true
+			break
+	assert_true(deck_has_frog, "add_to_deck('Frog') must append Frog to P1 deck")
+
+	# 3. banish() skips ON_DEATH, triggers ON_BANISHED, populates banished[], and recall_from_banish() restores to hand
+	var exile_target_data := CardData.new()
+	exile_target_data.id = "ExileHero"
+	exile_target_data.card_type = GameConstants.CardType.HERO
+	exile_target_data.health = 4
+	exile_target_data.card_script = """on_death(self):
+    damage(allied_emperor, 5)
+on_banished(self):
+    damage(enemy_emperor, 3)
+"""
+	assert_true(compiler.compile_into_card(exile_target_data.card_script, exile_target_data, true).success, "on_banished script must compile")
+	var exile_unit := MockCard.new("ExileHero", false, 2, 4)
+	exile_unit.initialize_from_card_data(exile_target_data)
+	exile_unit.is_player_card = false
+	test_board.place(exile_unit, 2, 1)
+	effect_manager.register_unit(exile_unit)
+	assert_true(zone_manager.banish_unit(exile_unit), "banish_unit must succeed on non-Emperor")
+	assert_true(p1_emperor.current_health == 17, "ON_BANISHED must fire (P1 Emp 20 -> 17)")
+	assert_true(p2_emperor.current_health == 18, "Banish must NOT fire ON_DEATH (P2 Emp stays 18)")
+	assert_true((zone_manager.banished[2] as Array).size() == 1, "Banished card must enter P2 banished zone")
+	var recalled: CardData = zone_manager.recall_from_banish(2, "ExileHero")
+	assert_true(recalled != null and recalled.id == "ExileHero" and (zone_manager.banished[2] as Array).is_empty(), "recall_from_banish must restore card to P2 hand")
+
+	# 4. return_to_hand() fires ON_RETURN_TO_HAND and bounces unit without firing ON_DEATH
+	var bounce_data := CardData.new()
+	bounce_data.id = "BounceHero"
+	bounce_data.card_type = GameConstants.CardType.HERO
+	bounce_data.health = 3
+	bounce_data.card_script = """on_return_to_hand(self):
+    heal(allied_emperor, 1)
+on_death(self):
+    damage(allied_emperor, 5)
+"""
+	assert_true(compiler.compile_into_card(bounce_data.card_script, bounce_data, true).success, "on_return_to_hand script must compile")
+	var bounce_unit := MockCard.new("BounceHero", true, 1, 3)
+	bounce_unit.initialize_from_card_data(bounce_data)
+	test_board.place(bounce_unit, 1, 2)
+	effect_manager.register_unit(bounce_unit)
+	assert_true(zone_manager.return_unit_to_hand(bounce_unit), "return_unit_to_hand must succeed")
+	assert_true(p1_emperor.current_health == 18, "ON_RETURN_TO_HAND must fire (P1 Emp 17 -> 18) and skip ON_DEATH")
+
+	# 5. summon_from_deck() pops unit from deck and places it via summon_handler
+	var summoned_ref: Array = []
+	effect_manager.summon_handler = func(template_data: CardData, slot_node: Variant, owner_pid: int) -> BaseCard:
+		var new_unit := MockCard.new(template_data.id, owner_pid == 1, template_data.attack, template_data.health)
+		new_unit.initialize_from_card_data(template_data)
+		new_unit.is_player_card = (owner_pid == 1)
+		slot_node.is_occupied = true
+		slot_node.card_in_slot = new_unit
+		new_unit.card_is_in_slot = slot_node
+		summoned_ref.append(new_unit)
+		return new_unit
+	var frog_summoned: BaseCard = zone_manager.summon_from_deck(1, "Frog")
+	assert_true(frog_summoned != null and frog_summoned.db_key == "Frog", "summon_from_deck('Frog') must summon Frog onto empty slot")
+
+	test_board.cleanup()
+	var to_clean: Array = [p1_emperor, p2_emperor, exile_unit, bounce_unit]
+	to_clean.append_array(summoned_ref)
+	cleanup_units(to_clean)

@@ -398,8 +398,25 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"negate_damage":
 			effect_context.damage_negated = true
 			return null
-		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "gain_ap", "custom":
+		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "gain_ap", "discard", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
+			return null
+		"banish":
+			if effect_context.effect_manager != null and not raw_args.is_empty():
+				var banish_targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+				for banish_unit in banish_targets:
+					effect_context.effect_manager.zone_manager.banish_unit(banish_unit, effect_context)
+			return null
+		"return_to_hand":
+			if effect_context.effect_manager != null and not raw_args.is_empty():
+				var bounce_targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+				for bounce_unit in bounce_targets:
+					effect_context.effect_manager.zone_manager.return_unit_to_hand(bounce_unit, effect_context)
+			return null
+		"recall_from_banish":
+			if effect_context.effect_manager != null:
+				var recall_id: String = str(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else ""
+				return effect_context.effect_manager.zone_manager.recall_from_banish(effect_context.owner_player_id, recall_id)
 			return null
 		"set_face_down":
 			if effect_context.effect_manager != null and not raw_args.is_empty():

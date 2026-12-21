@@ -55,6 +55,9 @@ Supported properties:
 | `on_face_up_entry(self):` | `ON_FACE_UP_ENTRY` | Face-up Entry ONLY (placed face-up from hand; does not fire when flipped later) |
 | `on_active_flip(self):` | `ON_ACTIVE_FLIP` | Ambush / Switch (active player flip ONLY; auto-removes `SWITCH` Ploys) |
 | `on_passive_flip(self):` | `ON_PASSIVE_FLIP` | Trap (passive flip by combat or effect; auto-removes `TRAP` Ploys) |
+| `on_drawn(self):` | `ON_DRAWN` | Fires automatically when drawn from deck (`ZoneManager.draw_cards`) |
+| `on_return_to_hand(self):` | `ON_RETURN_TO_HAND` | Fires when bounced back to owner's hand (skips `on_death`) |
+| `on_banished(self):` | `ON_BANISHED` | Fires when banished / removed from game (skips `on_death`) |
 | `on_flip_up(self):` | `ON_FLIP_UP` | Any flip-up (active or passive) |
 | `on_death(self):` | `ON_DEATH` | Deathrattle (fires whether face-up OR face-down) |
 | `on_attack(self):` | `ON_ATTACK` | When this unit attacks |
@@ -148,6 +151,10 @@ Supported properties:
   - `set_face_down(target)` — flips a unit face-down (resets stats/buffs/artifact)
   - `flip_up(target, silent=false)` — flips a unit face-up (`silent=true` skips flip triggers)
   - `peek(target)` — reveals a face-down unit to the caster's owner only
+  - `banish(target)` — removes a non-Emperor unit from the game into `zone_manager.banished` (fires `on_banished`, skips `on_death`)
+  - `return_to_hand(target)` — bounces a non-Emperor unit back to its owner's hand (fires `on_return_to_hand`, skips `on_death`)
+  - `recall_from_banish(card_id="")` — restores a banished card to owner's hand
+  - `discard(count)` — moves card(s) from hand to graveyard
   - `gain_ap(amount)` (grants additional AP this turn; used by `Belief Crystal` and `100 Evils`)
   - **Delayed Turn Blocks (nested inside an event):**
     - `on_next_turn_start(ally_turn):` *(or `enemy_turn`)* — Fires once at the start of the target player's next turn.

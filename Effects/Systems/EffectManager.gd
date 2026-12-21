@@ -4,11 +4,13 @@ extends RefCounted
 ## Event-driven FIFO effect resolver with recursion depth protection.
 
 const MAX_QUEUE_DEPTH := 32
+const ZONE_MANAGER_SCRIPT := preload("res://Shared/Effects/Systems/ZoneManager.gd")
 
 var game_board: Variant = null
 var card_manager: Variant = null
 var status_system: StatusSystem = StatusSystem.new()
 var damage_system: DamageSystem = DamageSystem.new()
+var zone_manager = ZONE_MANAGER_SCRIPT.new()
 
 var _registered_units: Array[BaseCard] = []
 var _effect_queue: Array = []
@@ -27,6 +29,7 @@ func _init() -> void:
 	status_system.effect_manager = self
 	damage_system.status_system = status_system
 	damage_system.effect_manager = self
+	zone_manager.effect_manager = self
 
 
 func register_unit(unit: BaseCard) -> void:
@@ -255,6 +258,48 @@ func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effe
 		"owner_player_id": effect_context.owner_player_id,
 		"source": effect_context.source_card.card_name if is_instance_valid(effect_context.source_card) else "",
 	})
+	var owner_id := effect_context.owner_player_id
+	match hook_name:
+		"draw":
+			var draw_count: int = int(args[0]) if not args.is_empty() else 1
+			var type_filter: int = -1
+			var id_filter: String = str(kwargs.get("id", ""))
+			if kwargs.has("type"):
+				var type_name := str(kwargs["type"])
+				if GameConstants.CardType.has(type_name):
+					type_filter = int(GameConstants.CardType[type_name])
+			zone_manager.draw_cards(owner_id, draw_count, type_filter, id_filter)
+		"add_to_hand":
+			if not args.is_empty():
+				var add_count: int = int(kwargs.get("count", 1))
+				var cost_delta: int = int(kwargs.get("cost_delta", 0))
+				zone_manager.add_card_to_hand(owner_id, str(args[0]), add_count, cost_delta)
+		"add_to_deck":
+			if not args.is_empty():
+				var deck_count: int = int(kwargs.get("count", 1))
+				zone_manager.add_card_to_deck(owner_id, str(args[0]), deck_count)
+		"summon_from_deck":
+			var deck_id_filter: String = str(args[0]) if not args.is_empty() else ""
+			var deck_type_filter: int = -1
+			if kwargs.has("type"):
+				var deck_type_name := str(kwargs["type"])
+				if GameConstants.CardType.has(deck_type_name):
+					deck_type_filter = int(GameConstants.CardType[deck_type_name])
+			zone_manager.summon_from_deck(owner_id, deck_id_filter, deck_type_filter)
+		"reduce_next_spell_cost":
+			var reduction: int = 1
+			if not args.is_empty() and (args[0] is int or args[0] is float):
+				reduction = int(args[0])
+			elif args.size() > 1 and (args[1] is int or args[1] is float):
+				reduction = int(args[1])
+			zone_manager.reduce_next_spell_cost(owner_id, reduction)
+		"gain_ap":
+			var ap_gain: int = int(args[0]) if not args.is_empty() else 1
+			zone_manager.gain_ap(owner_id, ap_gain)
+		"discard":
+			var discard_count: int = int(args[0]) if not args.is_empty() else 1
+			var discard_id: String = str(kwargs.get("id", ""))
+			zone_manager.discard_cards(owner_id, discard_count, discard_id)
 
 
 func replay_last_hero_battlecry(source_card: BaseCard, owner_player_id: int, selected_target: Variant = null) -> void:

@@ -107,10 +107,10 @@ Audited all 9 tabs of the original game wiki (`BasicRule`, `LP`, `AG`, `VD`, `OM
 - [x] **Set/Face-down counterplay:** Added `SEALED` status (`can_unit_flip()`), `set_face_down()`, `flip_up(target, silent=true/false)`, and one-player-only `peek()` (`revealed_to_players`).
 - [x] **Multi-attack (`attacks_per_turn = 2`):** Wired real runtime `attacks_remaining` counter on `BaseCard` + `CANNOT_MOVE` status (cancelled by Silence).
 
-### Milestone B — Hand, Deck, Banish & AP Runtime (All Factions)
-- Replace `EffectManager.script_hook_log` stubs (`draw`, `add_to_hand`, `add_to_deck`, `summon_from_deck`, `reduce_next_spell_cost`) with real server/sandbox zone mutations.
-- Add **filtered draw / deck tutoring** (by card type or ID), **bounce-to-hand** (`return_to_hand` + `ON_RETURN_TO_HAND`), **discard**, **in-hand cost modifiers / cost auras**, **`ON_DRAWN`** auto-summon (`OM` `Hiyo`, `NF` `Sabina`), and **`+AP` gain** (`NF` `Belief Crystal`).
-- Add **Banish ("Remove from game") zone** + `ON_BANISHED` trigger + void recall / temporary exile (`AG` `Magic box`, `Out of Nothing`, `Marax`).
+### Milestone B — Hand, Deck, Banish & AP Runtime (All Factions) *(Done — `ZoneManager`)*
+- [x] Added **`ZoneManager`** (`Shared/Effects/Systems/ZoneManager.gd`) wired to `EffectManager.zone_manager` for real zone mutations: `draw` (with type/ID tutoring), `add_to_hand`, `add_to_deck`, `summon_from_deck`, `reduce_next_spell_cost`, `gain_ap`, and `discard`.
+- [x] Added **bounce-to-hand** (`return_to_hand` + `ON_RETURN_TO_HAND`), **`ON_DRAWN`** auto-trigger, and **Banish ("Remove from game") zone** (`banish` + `ON_BANISHED` + `recall_from_banish`, skipping `ON_DEATH`).
+- [x] Synced `ZoneManager` AP/removal callbacks & compact `H/D/B` HUD counters in `CardSandbox`.
 
 ### Milestone C — Positional, Movement & Snare Engine (`CC`, `PC`, `AG`, `OM`, `NF`)
 - **`ON_MOVE` trigger** + per-turn allied move counter (`CC` `Fire Vampire`, `Crystal of the Elder Things`, `NF` `Cain`).
