@@ -5,6 +5,10 @@ extends Node
 @onready var battle_manager = get_node("/root/Server/BattleManager")
 
 func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> int:
+	# Spells and Artifacts cannot be placed as standalone board units.
+	if card.card_type_enum == GameConstants.CardType.SPELL or card.card_type_enum == GameConstants.CardType.ARTIFACT:
+		print("Validation Failed: Spells/Artifacts cannot be placed on board slots.")
+		return GameConstants.PlacementReply.INVALID_POSITION
 
 	# 1. Check if target_slot exists
 	if not target_slot: 
@@ -37,6 +41,25 @@ func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> in
 		return GameConstants.PlacementReply.INVALID_POSITION
 
 	# If we passed all checks:
+	return GameConstants.PlacementReply.SUCCESS
+
+
+func validate_cast_spell(player: Player, card: BaseCard) -> int:
+	if card == null or card.card_type_enum != GameConstants.CardType.SPELL:
+		print("Spell Validation Failed: Card is not a Spell.")
+		return GameConstants.PlacementReply.INVALID_POSITION
+
+	if not player.emperor_on_board:
+		print("Spell Validation Failed: Emperor not on board.")
+		return GameConstants.PlacementReply.EMPEROR_MISSING
+
+	var effective_cost: int = card.current_cost
+	if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null and card.card_data != null:
+		effective_cost = battle_manager.effect_manager.zone_manager.get_effective_spell_cost(player.player_id, card.card_data)
+	if player.current_ap < effective_cost:
+		print("Spell Validation Failed: Not enough AP.")
+		return GameConstants.PlacementReply.NOT_ENOUGH_AP
+
 	return GameConstants.PlacementReply.SUCCESS
 
 func validate_flip(player: Player, card: BaseCard) -> bool:

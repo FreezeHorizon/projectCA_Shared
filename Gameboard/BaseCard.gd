@@ -421,6 +421,21 @@ func sync_state_from_data(data: Dictionary):
 	if data.has("current_attack_range"): self.current_attack_range = data.current_attack_range
 	if data.has("can_retaliate"): self.can_retaliate = data.can_retaliate
 	if data.has("attacks_remaining"): self.attacks_remaining = int(data.attacks_remaining)
+	var had_board_action := has_move_action_available or has_attack_action_available or has_flip_action_available
+	if data.has("can_move"): self.has_move_action_available = bool(data.can_move)
+	if data.has("can_attack"): self.has_attack_action_available = bool(data.can_attack)
+	if data.has("can_flip"): self.has_flip_action_available = bool(data.can_flip)
+	var has_board_action_now := has_move_action_available or has_attack_action_available or has_flip_action_available
+	if not OS.has_feature("server") and is_instance_valid(card_is_in_slot):
+		var is_playing_enter_animation := false
+		var anim_player := get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if anim_player != null and anim_player.is_playing() and anim_player.current_animation == "CardAnimations/place_on_board":
+			is_playing_enter_animation = true
+		if not is_playing_enter_animation:
+			if not had_board_action and has_board_action_now:
+				play_action_ready_visual()
+			elif had_board_action and not has_board_action_now:
+				_apply_action_used_visuals()
 	
 	## 4. OVERRIDE VISUALS (If specific atlas data provided)
 	#if data.has("atlasPath"): self.atlas_path_info = data.atlasPath
@@ -534,26 +549,41 @@ func update_health_display(new_hp: int, is_lethal: bool = false):
 	_update_health_visual(is_lethal)
 
 func _apply_action_used_visuals() -> void:
+	if has_meta("action_modulate_tween"):
+		var old_tween: Tween = get_meta("action_modulate_tween")
+		if is_instance_valid(old_tween) and old_tween.is_valid():
+			old_tween.kill()
+		remove_meta("action_modulate_tween")
 	var card_image = get_node_or_null("CardImage")
 	var card_back = get_node_or_null("CardBackImage")
-	if is_face_down:
-		# Face-down cards should not gray out when placed or moved since they can still be flipped/revealed.
+	# Both face-up and face-down (set) board cards gray out immediately when exhausted/placed.
+	if is_instance_valid(card_image):
+		card_image.self_modulate = Color("656565")
+	if is_instance_valid(card_back):
+		card_back.self_modulate = Color("656565")
+
+
+## Smoothly transitions a board card from grayed-out to lit-up when an action refresh
+## (such as Charge on entry) activates. Hook fire/aura VFX here when ready.
+func play_action_ready_visual() -> void:
+	if has_meta("action_modulate_tween"):
+		var old_tween: Tween = get_meta("action_modulate_tween")
+		if is_instance_valid(old_tween) and old_tween.is_valid():
+			old_tween.kill()
+		remove_meta("action_modulate_tween")
+	var card_image = get_node_or_null("CardImage")
+	var card_back = get_node_or_null("CardBackImage")
+	if is_inside_tree() and get_tree() != null:
+		var ready_tween: Tween = get_tree().create_tween()
+		ready_tween.set_parallel(true)
+		if is_instance_valid(card_image):
+			ready_tween.tween_property(card_image, "self_modulate", Color.WHITE, 0.25)
 		if is_instance_valid(card_back):
-			card_back.self_modulate = Color.WHITE
+			ready_tween.tween_property(card_back, "self_modulate", Color.WHITE, 0.25)
+		set_meta("action_modulate_tween", ready_tween)
+	else:
 		if is_instance_valid(card_image):
 			card_image.self_modulate = Color.WHITE
-	else: # Card is face-up
-		if is_instance_valid(card_image):
-			if is_inside_tree() and get_tree() != null:
-				if has_meta("action_modulate_tween"):
-					var old_tween: Tween = get_meta("action_modulate_tween")
-					if is_instance_valid(old_tween) and old_tween.is_valid():
-						old_tween.kill()
-				var dim_tween: Tween = get_tree().create_tween()
-				dim_tween.tween_property(card_image, "self_modulate", Color("656565"), 0.2)
-				set_meta("action_modulate_tween", dim_tween)
-			else:
-				card_image.self_modulate = Color("656565")
 		if is_instance_valid(card_back):
 			card_back.self_modulate = Color.WHITE
 

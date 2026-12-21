@@ -1,6 +1,9 @@
 class_name CardManager extends Node2D
 
 signal card_drag_placement_attempted(dragged_card_node: BaseCard, target_slot_node: Node2D)
+signal spell_drag_cast_attempted(dragged_spell_card: BaseCard, target_slot_node: Node2D, is_in_cast_zone: bool)
+
+const SPELL_CAST_Y_THRESHOLD: float = 540.0
 
 # Core game state variables
 var screen_size:Vector2
@@ -85,6 +88,8 @@ func _process(_delta: float) -> void:
 			# Ensure card stays within screen boundaries
 			card_being_dragged.position = Vector2(clamp(mouse_pos.x,0,screen_size.x),
 				clamp(mouse_pos.y,0,screen_size.y))
+			if card_being_dragged.card_type_enum == GameConstants.CardType.SPELL and client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
+				client_event_handler.update_spell_cast_indicator(card_being_dragged, mouse_pos.y <= SPELL_CAST_Y_THRESHOLD)
 
 # Handle mouse release events - primarily for finishing card drags
 func on_left_click_released():
@@ -101,7 +106,13 @@ func on_left_click_released():
 		var card_that_was_dragged = card_being_dragged 
 		card_being_dragged = null # Clear the reference for the next drag
 
-		emit_signal("card_drag_placement_attempted", card_that_was_dragged as BaseCard, target_slot)
+		if card_that_was_dragged.card_type_enum == GameConstants.CardType.SPELL:
+			if client_event_handler and client_event_handler.has_method("hide_spell_cast_indicator"):
+				client_event_handler.hide_spell_cast_indicator()
+			var is_in_cast_zone: bool = get_global_mouse_position().y <= SPELL_CAST_Y_THRESHOLD
+			emit_signal("spell_drag_cast_attempted", card_that_was_dragged as BaseCard, target_slot, is_in_cast_zone)
+		else:
+			emit_signal("card_drag_placement_attempted", card_that_was_dragged as BaseCard, target_slot)
 		
 		# CardManager no longer decides if it goes back to hand or board. BattleManager does.
 		# It also shouldn't directly transition card state here. BattleManager will.
@@ -139,8 +150,11 @@ func start_drag(card: Node2D) -> void:
 		# Visual Overlays
 		reset_all_slot_overlays()
 		
-		# Get Game State for Validation
-		if client_event_handler:
+		if card.card_type_enum == GameConstants.CardType.SPELL:
+			if client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
+				client_event_handler.update_spell_cast_indicator(card, get_global_mouse_position().y <= SPELL_CAST_Y_THRESHOLD)
+		elif client_event_handler:
+			# Get Game State for Validation
 			var my_id = ConnectionManager.my_player_number
 			var my_emp = emperor_position[0]
 			var enemy_emp = emperor_position[1]

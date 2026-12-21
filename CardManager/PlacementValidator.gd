@@ -19,6 +19,9 @@ func is_valid_card_placement(slot: Node, card: BaseCard, current_player_id: int,
 		return false
 	
 	var card_data = card.get_current_card_data_dict()
+	# Spells and Artifacts are never placed as standalone board units.
+	if card_data["type"] == GameConstants.CardType.SPELL or card_data["type"] == GameConstants.CardType.ARTIFACT:
+		return false
 	var active_emperor_slot = p1_emperor_slot if current_player_id == 1 else p2_emperor_slot
 
 	# Rule: Cannot place non-emperor if no emperor exists yet
