@@ -40,7 +40,7 @@ const TARGET_MODES: Array[String] = [
 
 const SIDES: Array[String] = ["ANY", "ALLY", "ENEMY"]
 const TYPES: Array[String] = ["HERO", "EMPEROR", "PLOY", "UNIT"]
-const STATES: Array[String] = ["FACE_UP", "FACE_DOWN", "EITHER", "INJURED", "HAS_STATUS", "NO_STATUS"]
+const STATES: Array[String] = ["FACE_UP", "FACE_DOWN", "EITHER", "INJURED", "HAS_CURSE", "NO_CURSE", "HAS_DEBUFF", "NO_DEBUFF", "HAS_STATUS", "NO_STATUS"]
 const DELAYED_MODES: Array[String] = ["NONE", "on_next_turn_start", "on_next_turn_end", "on_this_turn_end"]
 
 const CONDITION_PRESETS: Array[Dictionary] = [
@@ -48,7 +48,12 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "emperor_injured", "label": "Allied Emperor is Injured", "has_value": false, "default_value": 0},
 	{"id": "target_injured", "label": "Target is Injured", "has_value": false, "default_value": 0},
 	{"id": "target_died", "label": "Target Died", "has_value": false, "default_value": 0},
-	{"id": "target_has_status", "label": "Target has Negative Status", "has_value": false, "default_value": 0},
+	{"id": "target_has_curse", "label": "Target has Curse", "has_value": false, "default_value": 0},
+	{"id": "target_no_curse", "label": "Target has NO Curse", "has_value": false, "default_value": 0},
+	{"id": "target_has_status", "label": "Target has Negative Status (Debuff)", "has_value": false, "default_value": 0},
+	{"id": "target_no_status", "label": "Target has NO Negative Status (Debuff)", "has_value": false, "default_value": 0},
+	{"id": "target_has_specific_status", "label": "Target has Status", "has_value": false, "has_status_picker": true, "default_value": 0, "default_status": "PARALYZED"},
+	{"id": "target_no_specific_status", "label": "Target does NOT have Status", "has_value": false, "has_status_picker": true, "default_value": 0, "default_status": "PARALYZED"},
 	{"id": "target_atk_le", "label": "Target ATK <=", "has_value": true, "default_value": 2},
 	{"id": "target_atk_gt", "label": "Target ATK >", "has_value": true, "default_value": 2},
 	{"id": "self_injured", "label": "Self is Injured", "has_value": false, "default_value": 0},
@@ -159,6 +164,7 @@ static func create_default_condition() -> Dictionary:
 		"preset": "target_injured",
 		"value": 10,
 		"card_id": "Demon",
+		"status": "PARALYZED",
 	}
 
 
@@ -374,7 +380,8 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 		var preset: String = str(cond.get("preset", "target_injured"))
 		var val: int = int(cond.get("value", 10))
 		var card_id: String = str(cond.get("card_id", "Demon"))
-		var expr := condition_preset_to_expr(preset, val, target_var, card_id)
+		var status_name: String = str(cond.get("status", "PARALYZED"))
+		var expr := condition_preset_to_expr(preset, val, target_var, card_id, status_name)
 		if idx == 0:
 			parts.append(expr)
 		else:
@@ -385,7 +392,7 @@ static func build_compound_condition(conditions: Array, target_var: String) -> S
 	return " ".join(parts)
 
 
-static func condition_preset_to_expr(preset: String, val: int, target_var: String, card_id: String = "Demon") -> String:
+static func condition_preset_to_expr(preset: String, val: int, target_var: String, card_id: String = "Demon", status_name: String = "PARALYZED") -> String:
 	var safe_id := card_id.replace("\"", "")
 	match preset:
 		"emperor_hp_le":
@@ -396,8 +403,18 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "%s.is_injured" % target_var
 		"target_died":
 			return "not %s.is_alive" % target_var
+		"target_has_curse":
+			return "%s.has_curse" % target_var
+		"target_no_curse":
+			return "not %s.has_curse" % target_var
 		"target_has_status":
 			return "%s.has_negative_status" % target_var
+		"target_no_status":
+			return "not %s.has_negative_status" % target_var
+		"target_has_specific_status":
+			return "has_status(%s, %s)" % [target_var, status_name]
+		"target_no_specific_status":
+			return "not has_status(%s, %s)" % [target_var, status_name]
 		"target_atk_le":
 			return "%s.atk <= %d" % [target_var, val]
 		"target_atk_gt":
@@ -755,8 +772,26 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 		return [{"joiner": "and", "preset": "target_injured", "value": 0}]
 	if expr_str == ("not %s.is_alive" % target_var) or expr_str == "not target.is_alive":
 		return [{"joiner": "and", "preset": "target_died", "value": 0}]
-	if expr_str == ("%s.has_negative_status" % target_var) or expr_str == "target.has_negative_status":
+	if expr_str == ("%s.has_curse" % target_var) or expr_str == "target.has_curse":
+		return [{"joiner": "and", "preset": "target_has_curse", "value": 0}]
+	if expr_str == ("not %s.has_curse" % target_var) or expr_str == "not target.has_curse":
+		return [{"joiner": "and", "preset": "target_no_curse", "value": 0}]
+	if expr_str == ("%s.has_negative_status" % target_var) or expr_str == "target.has_negative_status" or expr_str == ("%s.has_debuff" % target_var) or expr_str == "target.has_debuff":
 		return [{"joiner": "and", "preset": "target_has_status", "value": 0}]
+	if expr_str == ("not %s.has_negative_status" % target_var) or expr_str == "not target.has_negative_status" or expr_str == ("not %s.has_debuff" % target_var) or expr_str == "not target.has_debuff":
+		return [{"joiner": "and", "preset": "target_no_status", "value": 0}]
+	if kind == "call" and str(node.get("name", "")) == "has_status":
+		var hs_args: Array = node.get("args", [])
+		if hs_args.size() >= 2 and hs_args[1] is Dictionary:
+			var st_key: String = str((hs_args[1] as Dictionary).get("name", "PARALYZED"))
+			return [{"joiner": "and", "preset": "target_has_specific_status", "value": 0, "status": st_key}]
+	if kind == "unary" and str(node.get("op", "")) == "not":
+		var inner_op: Variant = node.get("operand")
+		if inner_op is Dictionary and str((inner_op as Dictionary).get("kind", "")) == "call" and str((inner_op as Dictionary).get("name", "")) == "has_status":
+			var nhs_args: Array = (inner_op as Dictionary).get("args", [])
+			if nhs_args.size() >= 2 and nhs_args[1] is Dictionary:
+				var nst_key: String = str((nhs_args[1] as Dictionary).get("name", "PARALYZED"))
+				return [{"joiner": "and", "preset": "target_no_specific_status", "value": 0, "status": nst_key}]
 	if kind == "call" and str(node.get("name", "")) == "exists":
 		var ex_kwargs: Dictionary = node.get("kwargs", {})
 		var id_kw: Variant = ex_kwargs.get("id", ex_kwargs.get("name", null))

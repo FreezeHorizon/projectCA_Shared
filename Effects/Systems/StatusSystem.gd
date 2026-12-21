@@ -3,11 +3,24 @@ extends RefCounted
 
 ## Manages unit statuses/buffs, durations, and Lost Paradise's 4-status queue.
 
-const NEGATIVE_STATUSES := [
+const CURSE_STATUSES := [
 	GameConstants.StatusType.BLINDNESS,
 	GameConstants.StatusType.GROUNDED,
 	GameConstants.StatusType.PARALYZED,
 	GameConstants.StatusType.SLUMBER,
+]
+
+## Backwards-compatible alias for the 4 Lost Paradise Curses.
+const NEGATIVE_STATUSES := CURSE_STATUSES
+
+## All negative statuses / debuffs (the 4 Curses + Silence + Crippled).
+const DEBUFF_STATUSES := [
+	GameConstants.StatusType.BLINDNESS,
+	GameConstants.StatusType.GROUNDED,
+	GameConstants.StatusType.PARALYZED,
+	GameConstants.StatusType.SLUMBER,
+	GameConstants.StatusType.SILENCED,
+	GameConstants.StatusType.CRIPPLED,
 ]
 
 # { card: { StatusType: { "duration": int, "owner": int, "magnitude": int } } }
@@ -103,10 +116,18 @@ func remove_status(unit: BaseCard, status: GameConstants.StatusType, effect_cont
 	return true
 
 
+func remove_all_curses(unit: BaseCard, effect_context: EffectContext = null) -> int:
+	var removed := 0
+	for curse in CURSE_STATUSES:
+		if remove_status(unit, curse, effect_context):
+			removed += 1
+	return removed
+
+
 func remove_all_negative_statuses(unit: BaseCard, effect_context: EffectContext = null) -> int:
 	var removed := 0
-	for neg in NEGATIVE_STATUSES:
-		if remove_status(unit, neg, effect_context):
+	for debuff in DEBUFF_STATUSES:
+		if remove_status(unit, debuff, effect_context):
 			removed += 1
 	return removed
 
@@ -195,23 +216,34 @@ func has_any_status(unit: BaseCard) -> bool:
 	return _unit_statuses.has(unit) and not _unit_statuses[unit].is_empty()
 
 
-func has_negative_status(unit: BaseCard) -> bool:
-	for neg in NEGATIVE_STATUSES:
-		if has_status(unit, neg):
+func has_curse(unit: BaseCard) -> bool:
+	for curse in CURSE_STATUSES:
+		if has_status(unit, curse):
 			return true
 	return false
 
 
+func has_debuff(unit: BaseCard) -> bool:
+	for debuff in DEBUFF_STATUSES:
+		if has_status(unit, debuff):
+			return true
+	return false
+
+
+func has_negative_status(unit: BaseCard) -> bool:
+	return has_debuff(unit)
+
+
 func is_negative_status(status: GameConstants.StatusType) -> bool:
-	return NEGATIVE_STATUSES.has(status)
+	return is_debuff(status)
 
 
 static func is_curse(status: GameConstants.StatusType) -> bool:
-	return NEGATIVE_STATUSES.has(status)
+	return CURSE_STATUSES.has(status)
 
 
-func is_debuff(status: GameConstants.StatusType) -> bool:
-	return is_curse(status) or status == GameConstants.StatusType.SILENCED or status == GameConstants.StatusType.CRIPPLED
+static func is_debuff(status: GameConstants.StatusType) -> bool:
+	return DEBUFF_STATUSES.has(status)
 
 
 func can_unit_move(unit: BaseCard) -> bool:

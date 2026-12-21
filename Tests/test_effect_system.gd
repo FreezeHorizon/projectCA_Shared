@@ -104,6 +104,7 @@ func run_all() -> void:
 	run_test("summon_transform_force_attack_refresh_and_replay", test_summon_transform_force_attack_refresh_and_replay)
 	run_test("delayed_turn_triggers_and_buff_durations", test_delayed_turn_triggers_and_buff_durations)
 	run_test("spatial_range_direction_and_anchor_queries", test_spatial_range_direction_and_anchor_queries)
+	run_test("curse_vs_debuff_and_specific_status_matching", test_curse_vs_debuff_and_specific_status_matching)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -994,3 +995,81 @@ on_enter(self):
 
 	test_board.cleanup()
 	cleanup_units([source_unit, horiz_target, diag_of_target, vert_of_target, far_diag, very_far])
+
+
+func test_curse_vs_debuff_and_specific_status_matching() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var cursed_unit := MockCard.new("CursedHero", false, 2, 5)
+	var silenced_unit := MockCard.new("SilencedHero", false, 2, 5)
+	var crippled_unit := MockCard.new("CrippledHero", false, 2, 5)
+	var clean_unit := MockCard.new("CleanHero", false, 2, 5)
+	test_board.place(cursed_unit, 0, 0)
+	test_board.place(silenced_unit, 1, 0)
+	test_board.place(crippled_unit, 2, 0)
+	test_board.place(clean_unit, 3, 0)
+	for u in [cursed_unit, silenced_unit, crippled_unit, clean_unit]:
+		effect_manager.register_unit(u)
+
+	effect_manager.status_system.apply_status(cursed_unit, GameConstants.StatusType.PARALYZED)
+	effect_manager.status_system.apply_status(silenced_unit, GameConstants.StatusType.SILENCED)
+	effect_manager.status_system.apply_status(crippled_unit, GameConstants.StatusType.CRIPPLED)
+
+	# Verify StatusSystem distinction: Curse (4 LP Curses) vs Debuff (Curses + Silence + Crippled)
+	assert_true(effect_manager.status_system.has_curse(cursed_unit) and effect_manager.status_system.has_debuff(cursed_unit), "Paralyzed unit must be both Curse and Debuff")
+	assert_true(not effect_manager.status_system.has_curse(silenced_unit) and effect_manager.status_system.has_debuff(silenced_unit), "Silenced unit must be Debuff, NOT Curse")
+	assert_true(not effect_manager.status_system.has_curse(crippled_unit) and effect_manager.status_system.has_debuff(crippled_unit), "Crippled unit must be Debuff, NOT Curse")
+	assert_true(not effect_manager.status_system.has_curse(clean_unit) and not effect_manager.status_system.has_debuff(clean_unit), "Clean unit must have neither Curse nor Debuff")
+
+	# Verify script conditions: not target.has_curse, not target.has_negative_status, and has_status(target, SILENCED)
+	var spell_script := """
+on_activate():
+    for target in all(HERO, FACE_UP):
+        if not target.has_curse:
+            damage(target, 1)
+        if not target.has_negative_status:
+            damage(target, 1)
+        if has_status(target, SILENCED):
+            damage(target, 2)
+"""
+	var spell_data := CardData.new()
+	spell_data.id = "StatusDistinctionSpell"
+	spell_data.card_type = GameConstants.CardType.SPELL
+	var compiler := CardScriptCompiler.new()
+	var res := compiler.compile_into_card(spell_script, spell_data)
+	assert_true(res.success, "Status distinction script must compile cleanly: %s" % str(res.errors))
+
+	effect_manager.trigger_spell_activation(spell_data, 1)
+	assert_true(cursed_unit.current_health == 5, "Cursed unit should take 0 dmg (has curse & debuff), got %d" % cursed_unit.current_health)
+	assert_true(silenced_unit.current_health == 2, "Silenced unit should take 1 (no curse) + 2 (has SILENCED) = 3 dmg (5 -> 2), got %d" % silenced_unit.current_health)
+	assert_true(crippled_unit.current_health == 4, "Crippled unit should take 1 (no curse) dmg (5 -> 4), got %d" % crippled_unit.current_health)
+	assert_true(clean_unit.current_health == 3, "Clean unit should take 1 (no curse) + 1 (no debuff) = 2 dmg (5 -> 3), got %d" % clean_unit.current_health)
+
+	# Verify round-trip of Visual Block status conditions
+	var blk := CardScriptBlockBuilder.create_default_block()
+	blk["trigger"] = "on_activate"
+	blk["target_mode"] = "all"
+	blk["side"] = "ANY"
+	blk["card_type"] = "HERO"
+	blk["state"] = "FACE_UP"
+	blk["exclude_self"] = false
+	blk["conditions"] = [
+		{"joiner": "and", "preset": "target_no_curse", "value": 0},
+		{"joiner": "and", "preset": "target_has_specific_status", "value": 0, "status": "SILENCED"},
+	]
+	blk["actions"] = [{"type": "destroy"}]
+	var blk_script := CardScriptBlockBuilder.generate_single_block(blk)
+	assert_true(blk_script.contains("not target.has_curse and has_status(target, SILENCED)"), "BlockBuilder must emit curse + specific status condition, got: %s" % blk_script)
+	var blk_card := CardData.new()
+	blk_card.card_type = GameConstants.CardType.SPELL
+	var blk_res := compiler.compile_into_card(blk_script, blk_card)
+	assert_true(blk_res.success, "Generated status condition script must compile")
+	var parsed_blks := CardScriptBlockBuilder.blocks_from_card_data(blk_card)
+	var p_conds: Array = parsed_blks[0].get("conditions", [])
+	assert_true(p_conds.size() == 2 and str(p_conds[0].get("preset", "")) == "target_no_curse" and str(p_conds[1].get("preset", "")) == "target_has_specific_status" and str(p_conds[1].get("status", "")) == "SILENCED", "Visual Block status conditions must round-trip cleanly")
+
+	test_board.cleanup()
+	cleanup_units([cursed_unit, silenced_unit, crippled_unit, clean_unit])

@@ -52,6 +52,7 @@ const KNOWN_FUNCTIONS := {
 	"diagonal": 1,
 	"exists": 1,
 	"count": 1,
+	"has_status": 2,
 	"exclude": 1,
 	"min": 2,
 	"max": 2,

@@ -201,8 +201,12 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 				return "NEUTRAL"
 			"is_enemy": return effect_context.get_owner_for_card(card) != effect_context.owner_player_id
 			"is_ally": return effect_context.get_owner_for_card(card) == effect_context.owner_player_id
-			"has_status", "has_negative_status":
-				return effect_context.status_system != null and effect_context.status_system.has_negative_status(card)
+			"has_curse":
+				return effect_context.status_system != null and effect_context.status_system.has_curse(card)
+			"has_debuff", "has_status", "has_negative_status":
+				return effect_context.status_system != null and effect_context.status_system.has_debuff(card)
+			"has_any_status":
+				return effect_context.status_system != null and effect_context.status_system.has_any_status(card)
 			"has_taunt":
 				return effect_context.status_system != null and effect_context.status_system.has_status(card, GameConstants.StatusType.TAUNT)
 	return 0
@@ -281,6 +285,17 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return not query_board(raw_args, kwargs, effect_context, scope).is_empty()
 		"count":
 			return query_board(raw_args, kwargs, effect_context, scope).size()
+		"has_status":
+			if effect_context.status_system == null or raw_args.size() < 2:
+				return false
+			var check_unit: Variant = eval_expr(raw_args[0], effect_context, scope)
+			if not (is_instance_valid(check_unit) and check_unit is BaseCard):
+				return false
+			var st_arg: Variant = raw_args[1]
+			var st_name: String = str((st_arg as Dictionary).get("name", "")) if (st_arg is Dictionary and str((st_arg as Dictionary).get("kind", "")) == "ident") else str(eval_expr(st_arg, effect_context, scope))
+			if not GameConstants.StatusType.has(st_name):
+				return false
+			return effect_context.status_system.has_status(check_unit as BaseCard, GameConstants.StatusType[st_name])
 		"min":
 			var a: int = int(eval_expr(raw_args[0], effect_context, scope))
 			var b: int = int(eval_expr(raw_args[1], effect_context, scope))
@@ -409,8 +424,10 @@ func query_board(
 				"FACE_UP": selector.state_filter = GameConstants.TargetState.FACE_UP
 				"FACE_DOWN": selector.state_filter = GameConstants.TargetState.FACE_DOWN
 				"INJURED": selector.state_filter = GameConstants.TargetState.INJURED
-				"HAS_STATUS": selector.state_filter = GameConstants.TargetState.HAS_NEGATIVE_STATUS
-				"NO_STATUS": selector.state_filter = GameConstants.TargetState.NO_NEGATIVE_STATUS
+				"HAS_STATUS", "HAS_DEBUFF": selector.state_filter = GameConstants.TargetState.HAS_NEGATIVE_STATUS
+				"NO_STATUS", "NO_DEBUFF": selector.state_filter = GameConstants.TargetState.NO_NEGATIVE_STATUS
+				"HAS_CURSE": selector.state_filter = GameConstants.TargetState.HAS_CURSE
+				"NO_CURSE": selector.state_filter = GameConstants.TargetState.NO_CURSE
 				"HORIZONTAL": selector.direction_filter = GameConstants.DirectionFilter.HORIZONTAL
 				"VERTICAL": selector.direction_filter = GameConstants.DirectionFilter.VERTICAL
 				"DIAGONAL": selector.direction_filter = GameConstants.DirectionFilter.DIAGONAL

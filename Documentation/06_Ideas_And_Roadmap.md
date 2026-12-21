@@ -93,3 +93,53 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 
 - **Move Range > 1 (e.g., 2-tile movers & Shuten-doji's 3-tile move):** Parametric **`Haste X`** (`Haste 2`, `Haste 3`) — or **`Stride X`** / **`Swift X`** if `Haste` is ever reserved for "attack on entry".
 - **Attack Range > 1 (e.g., 2-tile & 3-tile ranged units):** Parametric **`Reach X`**, **`Range X`**, **`Ranged X`**, or **`Longshot X`** (`Reach 2`, `Reach 3`).
+
+---
+
+## 8. Wiki Mechanics Implementation Timeline (Full 9-Tab Gap Audit)
+
+Audited all 9 tabs of the original game wiki (`BasicRule`, `LP`, `AG`, `VD`, `OM`, `SZ`, `CC`, `PC`, `NF`). All 8 faction reference descriptions (including all 52 **Pharaoh's Curse** cards) are saved under `Shared/CardDescriptions/WikiReference/`.
+
+### Milestone A — Core Rules & Ploy/Flip Completeness (`BasicRule` + `AG` + `NF`)
+- **`Ambush` vs. `Face-up Entry` vs. `Battlecry` split:** Separate `ON_ACTIVE_FLIP` (Ambush / Switch — active flip only) from `ON_ENTER` (played face-up only) and `ON_FLIP_UP` (both).
+- **`Trap` (`ON_PASSIVE_FLIP`) & `Switch` (`ON_ACTIVE_FLIP`) Ploy lifecycle:** Auto-remove Switch/Trap Ploys after flipping; add **3-turn auto-expiry** for timed Ploy units (`OM`, `CC`, `PC`).
+- **Face-down `Deathrattle`:** Allow `ON_DEATH` to fire even while `is_face_down` (per `BasicRule`; needed by `CC` `Halluc Nyarlathotep` and others).
+- **Set/Face-down counterplay:** `SEALED` status (blocks active flip), forced `set()` (flip face-down), silent flip (no flip trigger), and one-player-only **See-Through / Peek** (`AG`, `NF`).
+- **Multi-attack (`attacks_per_turn = 2`):** Wire real runtime counter (currently no-op in `CardScriptCompiler`; needed by `OM` `Shuten Douji`, `Tengu Feathers`) + `CANNOT_MOVE` innate flag (`OM` `Katakirauwa`).
+
+### Milestone B — Hand, Deck, Banish & AP Runtime (All Factions)
+- Replace `EffectManager.script_hook_log` stubs (`draw`, `add_to_hand`, `add_to_deck`, `summon_from_deck`, `reduce_next_spell_cost`) with real server/sandbox zone mutations.
+- Add **filtered draw / deck tutoring** (by card type or ID), **bounce-to-hand** (`return_to_hand` + `ON_RETURN_TO_HAND`), **discard**, **in-hand cost modifiers / cost auras**, **`ON_DRAWN`** auto-summon (`OM` `Hiyo`, `NF` `Sabina`), and **`+AP` gain** (`NF` `Belief Crystal`).
+- Add **Banish ("Remove from game") zone** + `ON_BANISHED` trigger + void recall / temporary exile (`AG` `Magic box`, `Out of Nothing`, `Marax`).
+
+### Milestone C — Positional, Movement & Snare Engine (`CC`, `PC`, `AG`, `OM`, `NF`)
+- **`ON_MOVE` trigger** + per-turn allied move counter (`CC` `Fire Vampire`, `Crystal of the Elder Things`, `NF` `Cain`).
+- **Board displacement primitives:** Directional **1-tile Knockback** (with blocked collision damage — `CC` `Mi-go`, `PC` `Khepri`/`Anoup`, `NF` `Chiron`), **targeted teleport / 2-unit position swap / face-down shuffle** (`AG` `Haagenti`, `CC` `Nyarlathotep`), **row/column wrap-around shift** (`CC` `Dagon`/`Hidra`), and **3×3 / ring rotation** (`CC` `Rotating Stairs`/`Raight's Loop`).
+- **Targeted & vacated-slot summoning:** `summon_at(slot)` (selected space, vacated death/move slot, fill-all-empty, mirror opposite slot — `OM`, `CC`, `PC`).
+- **Spatial zone selectors:** `CORNER`, `INNER_RING`, `OUTER_RING`, `FURTHEST_ON_LINE`, and dynamic **same-name** queries (`CC`).
+- **Pharaoh's Curse Snare Engine (`PC`):** Named Snare placement (`Spike`, `Sand`, `Cloned Chaos`, `Crossbow` with H/V orientation), manual detonation (`Trigger Switch`, `Maat`), `destroy_snare`, `teleport_to_snare`, `ON_SNARE_TRIGGERED` global listener, Snare damage/double-trigger modifiers (`Ra`, `Ba`, `Akephalos`, `Nekhbet`), and damage-source attribution (`by_snare`).
+
+### Milestone D — Global Listeners & Faction-Specific Engines (`OM`, `SZ`, `AG`, `CC`, `NF`)
+- **Global board/event listeners:** `ON_ANY_UNIT_DEATH`, `ON_UNIT_PLAYED`, `ON_SPELL_CAST` (with element filter), `ON_ACTIVE_FLIP_ANY`, `ON_TELEPORTED`.
+- **Shenzhou (`SZ`) Elemental Spell System:** `Fire` / `Water` / `Wind` / `Thunder` spell tags, Thunder **Primary Target** (spell taunt), spell doubling/target-expansion auras (`Luan`, `Guan Guan`), hand-spell transformation/forging (`Dijiang`), modal choices (`+2 ATK OR +2 HP`), and random damage ranges (`2–6`).
+- **Advanced combat & identity interactions:** Control steal / team swap (`CC` `Assimilate`, `NF` `Sappo Feruso`), attack-target transfer (`AG` `Paimon`, `OM` `Enenra`), cleave/splash (`NF` `Otso`, `Kukulkan`), Deathrattle copying/stripping (`OM` `Kurozuka`, `NF` `Chonchon`), match-wide token buffs (`OM` `Hinoenma`), and Artifact stat buff / duration extension (`NF` `Buau`, `Randa`).
+
+---
+
+## 9. Strategic Depth Gap Analysis (Low Barrier to Entry, High Skill Ceiling)
+
+Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Riftbound**, ProjectCA already has a great low-barrier foundation (clean 4×4 grid, simple AP curve, intuitive Set/Flip), but has **4 structural depth gaps** worth considering once core factions are working:
+
+1. **Gap 1 — Little Opponent-Turn Interaction / Bluffing Tension:**
+   - *Why LoR / Riftbound feel deep:* Holding open mana for reactions forces constant bluffing and pass-priority mind games.
+   - *Low-barrier fit for ProjectCA:* Avoid a heavy multi-chain stack (which slows matches). Instead:
+     - **Reserve AP (AP Banking, cap 2):** Up to 2 unspent AP carries over into your next turn (spendable on Flips, Spells, or Emperor Skills). Makes leaving AP unspent a real tactical choice.
+     - **Single-Step Reaction Flip (Optional):** Allow 1 immediate counter-flip (for `Trap`/`Ambush` or `Quick` Spells) when the opponent declares an attack on your Emperor or key unit. Easy to learn, huge Set-card bluffing depth.
+2. **Gap 2 — Tiles Have No Intrinsic Objective Value:**
+   - *Why Riftbound / Marvel Snap feel deep:* Contesting specific board zones creates tug-of-war positioning every turn, not just stat trading near the Emperor.
+   - *Low-barrier fit for ProjectCA:* **Center Sanctum (4 center tiles `B2, B3, C2, C3`)** or **1–2 Rotating Leyline Tiles** giving a simple, visible bonus (e.g., `+1 ATK` when attacking from Center, or holding 2+ Center tiles at turn end grants `+1 Reserve AP` / `+1 Shield`). Instantly elevates knockback, swaps, `Grounded`, `Taunt`, and range.
+3. **Gap 3 — Grid Geometry & Flanking Under-Rewarded:**
+   - *Low-barrier fit for ProjectCA:* **Flank / Surround Bonus** — attacking a unit that already has another allied unit orthogonally adjacent to it deals `+1` bonus damage (or ignores retaliation). Zero new text to memorize; rewards smart 4×4 grid choreography every turn.
+4. **Gap 4 — Static Emperor Progression:**
+   - *Why LoR Champions & Riftbound Legends feel iconic:* Leaders evolve mid-match when you execute your faction's gameplan.
+   - *Low-barrier fit for ProjectCA:* **Emperor Ascension (1-time threshold):** A simple visible counter on each Emperor (e.g., LP: apply 4 Curses → Emperor Skill also deals 1 damage; Veda: equip 3 Artifacts → Katar upgrades to `2/1`; Pharaoh: trigger 3 Snares → Spike Snare deals 3). Zero rules overhead for beginners, massive deckbuilding & counterplay depth for veterans.

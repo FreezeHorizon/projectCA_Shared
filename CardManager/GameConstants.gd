@@ -142,7 +142,9 @@ enum TargetState {
 	INJURED = 3,
 	HAS_NEGATIVE_STATUS = 4,
 	NO_NEGATIVE_STATUS = 5,
-	HAS_STATUS = 6
+	HAS_STATUS = 6,
+	HAS_CURSE = 7,
+	NO_CURSE = 8
 }
 
 enum TargetSelection {

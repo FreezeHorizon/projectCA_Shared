@@ -83,7 +83,8 @@ Supported properties:
 ### Filter Tags & Keyword Arguments
 - **Team:** `ALLY`, `ENEMY`, `ANY` *(default `ANY`)*
 - **Type:** `HERO`, `EMPEROR`, `PLOY`, `UNIT` *(default `ANY_UNIT`)*
-- **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_STATUS`, `NO_STATUS` *(omitting `FACE_UP`/`FACE_DOWN` matches both)*
+- **State:** `FACE_UP`, `FACE_DOWN`, `INJURED`, `HAS_CURSE`, `NO_CURSE` *(4 LP Curses: Blindness/Grounded/Paralyzed/Slumber)*, `HAS_DEBUFF` / `HAS_STATUS`, `NO_DEBUFF` / `NO_STATUS` *(all debuffs including Silence & Crippled)*
+- **Status Checks:** `target.has_curse`, `target.has_debuff` / `target.has_negative_status`, `target.has_any_status`, and `has_status(target, STATUS)` (e.g. `has_status(target, SILENCED)` or `not has_status(target, PARALYZED)`)
 - **Direction:** `HORIZONTAL` (same row), `VERTICAL` (same column), `DIAGONAL` (`abs(dx) == abs(dy)`)
 - **Anchor:** `from=<unit>` — Measure range/direction from `<unit>` instead of `self` (e.g., `diagonal(ENEMY, from=target)` or `adjacent(ENEMY, VERTICAL, from=target)`). Whiffs safely (`[]`) if `<unit>` is `null`.
 - **Exclusions:** `exclude(self)`, `exclude(EMPEROR)`, or `exclude(self, EMPEROR)`
