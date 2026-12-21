@@ -111,7 +111,12 @@ func validate_extra_draw(player: Player) -> bool:
 		}))
 		return false
 
-	# 3. Check if Deck is Empty (Using the Player data array)
+	# 3. Check Max Hand Size (10 cards)
+	if player.hand_cards.size() >= 10:
+		print("  Draw Denied: Hand is full (max 10 cards).")
+		return false
+
+	# 4. Check if Deck is Empty (Using the Player data array)
 	if player.deck_cards.is_empty():
 		print("  Draw Denied: Deck is empty.")
 		return false

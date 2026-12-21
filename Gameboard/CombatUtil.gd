@@ -31,6 +31,17 @@ func queue_board_sync(units_snapshot: Array) -> void:
 	})
 	_process_queue()
 
+
+func queue_spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_names: Array) -> void:
+	combat_queue.append({
+		"type": "spell_cast",
+		"caster_id": caster_id,
+		"card_name": card_name,
+		"card_data": card_data,
+		"target_card_names": target_card_names,
+	})
+	_process_queue()
+
 # --- INTERNAL PROCESSING ---
 
 func _process_queue():
@@ -46,6 +57,14 @@ func _process_queue():
 			await _play_flip_animation(event.card, event.face_down)
 		"board_sync":
 			await apply_board_units_sync(event["units_snapshot"])
+		"spell_cast":
+			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_spell_cast_sequence"):
+				await client_event_handler.play_spell_cast_sequence(
+					int(event["caster_id"]),
+					str(event["card_name"]),
+					event["card_data"],
+					event["target_card_names"]
+				)
 	
 	processing_paused = false
 	_process_queue() # Next!
@@ -188,7 +207,12 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			if board_unit.current_health <= 0:
 				units_to_remove.append(board_unit)
 		else:
+			board_unit.update_health_display(0, true)
 			units_to_remove.append(board_unit)
+
+	if not units_to_remove.is_empty():
+		# Show 0 HP / lethal damage for a brief beat before dissolving dead units.
+		await get_tree().create_timer(0.35).timeout
 
 	for dead_unit in units_to_remove:
 		if is_instance_valid(dead_unit):

@@ -44,7 +44,7 @@ var state_config = {
 		#"y_offset": +50 #handled now by PlayerHand
 	},
 	State.DRAGGING: {
-		"scale": Vector2(0.52, 0.52),
+		"scale": Vector2(0.45, 0.45),
 		"z_index": 25
 	},
 	State.ON_BOARD_ENTER: {
@@ -250,13 +250,13 @@ func _start_drag() -> void:
 	if _is_server(): return
 	card.scale = state_config[State.DRAGGING]["scale"]
 	card.z_index = state_config[State.DRAGGING]["z_index"]
-	card.get_node("Highlight").visible = true
+	var old_highlight := card.get_node_or_null("Highlight")
+	if old_highlight: old_highlight.visible = false
 
 func _finish_drag() -> void:
 	if _is_server(): return
-	# Reset any drag-specific configurations
-	card.get_node("Highlight").visible = false
-	pass
+	var old_highlight := card.get_node_or_null("Highlight")
+	if old_highlight: old_highlight.visible = false
 
 func _place_on_board() -> void:
 	if not _is_server():
@@ -293,13 +293,15 @@ func _start_hover() -> void:
 	if not _is_server():
 		card.scale = state_config[State.HOVERING]["scale"]
 		card.z_index = state_config[State.HOVERING]["z_index"]
-		card.get_node("Highlight").visible = true
+		var old_highlight := card.get_node_or_null("Highlight")
+		if old_highlight: old_highlight.visible = false
 
 func _reset_hover_state() -> void:
 	if not _is_server():
 		card.scale = state_config[State.IN_HAND]["scale"]
 		card.z_index = state_config[State.IN_HAND]["z_index"]
-		card.get_node("Highlight").visible = false
+		var old_highlight := card.get_node_or_null("Highlight")
+		if old_highlight: old_highlight.visible = false
 
 func _select_on_board() -> void:
 	if not _is_server():
