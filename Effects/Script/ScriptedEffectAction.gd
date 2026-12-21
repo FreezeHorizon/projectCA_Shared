@@ -42,11 +42,62 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 	if not targets.is_empty():
 		scope["selected"] = targets[0]
 		scope["selected_list"] = targets
+	elif not effect_context.selected_targets.is_empty():
+		scope["selected"] = effect_context.selected_targets[0]
+		scope["selected_list"] = effect_context.selected_targets
 	elif is_instance_valid(effect_context.selected_target):
 		scope["selected"] = effect_context.selected_target
 		scope["selected_list"] = [effect_context.selected_target]
 
 	execute_block(statements, effect_context, scope)
+
+
+## Inspects this script's AST for player target selection (select_one / select_n)
+## and returns {"mode": "none"|"single"|"multi", "max_targets": int, "candidates": Array}.
+func get_targeting_requirement(effect_context: EffectContext) -> Dictionary:
+	return find_targeting_in_block(statements, effect_context)
+
+
+func find_targeting_in_block(block: Array, effect_context: EffectContext) -> Dictionary:
+	for stmt in block:
+		if not (stmt is Dictionary):
+			continue
+		var stmt_dict: Dictionary = stmt
+		var kind: String = str(stmt_dict.get("kind", ""))
+		if kind == "assign" or kind == "call":
+			var found := find_targeting_in_expr(stmt_dict.get("expr"), effect_context)
+			if str(found.get("mode", "none")) != "none":
+				return found
+		elif kind == "if":
+			var then_found := find_targeting_in_block(stmt_dict.get("then", []), effect_context)
+			if str(then_found.get("mode", "none")) != "none":
+				return then_found
+			var else_found := find_targeting_in_block(stmt_dict.get("else", []), effect_context)
+			if str(else_found.get("mode", "none")) != "none":
+				return else_found
+	return {"mode": "none", "max_targets": 0, "candidates": []}
+
+
+func find_targeting_in_expr(expr: Variant, effect_context: EffectContext) -> Dictionary:
+	if not (expr is Dictionary):
+		return {"mode": "none", "max_targets": 0, "candidates": []}
+	var node: Dictionary = expr
+	if str(node.get("kind", "")) == "call":
+		var fn_name: String = str(node.get("name", ""))
+		var raw_args: Array = node.get("args", [])
+		var kwargs: Dictionary = node.get("kwargs", {})
+		if fn_name == "select_one":
+			var candidates := query_board(raw_args, kwargs, effect_context, {}, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
+			return {"mode": "single", "max_targets": 1, "candidates": candidates}
+		if fn_name == "select_n":
+			var target_count: int = int(eval_expr(raw_args[0], effect_context, {})) if not raw_args.is_empty() else 1
+			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, {}, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
+			return {"mode": "multi", "max_targets": maxi(1, target_count), "candidates": candidates}
+		for arg in raw_args:
+			var nested := find_targeting_in_expr(arg, effect_context)
+			if str(nested.get("mode", "none")) != "none":
+				return nested
+	return {"mode": "none", "max_targets": 0, "candidates": []}
 
 
 func execute_block(block: Array, effect_context: EffectContext, scope: Dictionary) -> void:

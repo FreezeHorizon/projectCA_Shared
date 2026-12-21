@@ -10,7 +10,7 @@ signal unit_moved(card_name: String, slot_name: StringName, card_data: Dictionar
 signal unit_attack_initiated(atk_name: String, def_name: String, atk_hp: int, def_hp: int, atk_dead: bool, def_dead: bool, reveal_data: Dictionary)
 signal unit_flipped(card_name: String, is_face_down: bool, card_data: Dictionary)
 signal unit_placed(card_name: String, slot_name: StringName, card_data: Dictionary)
-signal spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_name: String)
+signal spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_names: Array)
 signal initial_state_received(my_cards_data: Array, enemy_hand_count: int)
 signal placement_validation_result(result_code: int)
 signal board_units_synced(units_snapshot: Array)
@@ -124,13 +124,13 @@ func on_server_board_units_synced(units_snapshot: Array) -> void:
 		client_sync_board_units(units_snapshot)
 
 
-func on_server_spell_cast(caster_id: int, card_node: BaseCard, target_card_name: String = "") -> void:
+func on_server_spell_cast(caster_id: int, card_node: BaseCard, target_card_names: Array = []) -> void:
 	var card_data: Dictionary = card_node.get_current_card_data_dict()
 	card_data["atlasPath"] = card_node.atlas_path_info
 	card_data["atlasRegion"] = card_node.atlas_region_info
-	client_handle_spell_cast.rpc(caster_id, card_node.name, card_data, target_card_name)
+	client_handle_spell_cast.rpc(caster_id, card_node.name, card_data, target_card_names)
 	if not ConnectionManager.is_dedicated_server:
-		client_handle_spell_cast(caster_id, card_node.name, card_data, target_card_name)
+		client_handle_spell_cast(caster_id, card_node.name, card_data, target_card_names)
 
 
 
@@ -210,11 +210,11 @@ func client_sync_board_units(units_snapshot: Array) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func client_handle_spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_name: String = "") -> void:
+func client_handle_spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_names: Array = []) -> void:
 	if OS.has_feature("server"):
 		return
 	print("Client: Network says P", caster_id, " cast spell ", card_name)
-	emit_signal("spell_cast", caster_id, card_name, card_data, target_card_name)
+	emit_signal("spell_cast", caster_id, card_name, card_data, target_card_names)
 
 func request_initial_hand_state():
 	# Ask server for my cards
@@ -235,8 +235,8 @@ func request_play_card(card_db_key: String, slot_name: StringName, is_face_down:
 	server_process_play_card.rpc_id(1, card_db_key, slot_name, is_face_down)
 
 
-func request_cast_spell(card_name: String, target_card_name: String = "") -> void:
-	server_process_cast_spell.rpc_id(1, card_name, target_card_name)
+func request_cast_spell(card_name: String, target_card_names: Array = []) -> void:
+	server_process_cast_spell.rpc_id(1, card_name, target_card_names)
 
 func request_attack(attacker_key: String, defender_key: String):
 	server_process_attack_request.rpc_id(1, attacker_key, defender_key)
@@ -311,7 +311,7 @@ func server_process_play_card(card_db_key: String, slot_name: StringName, is_fac
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func server_process_cast_spell(card_name: String, target_card_name: String = "") -> void:
+func server_process_cast_spell(card_name: String, target_card_names: Array = []) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
@@ -319,8 +319,8 @@ func server_process_cast_spell(card_name: String, target_card_name: String = "")
 	if player_num == -1:
 		printerr("Server: Unknown peer ", sender_id, " tried to cast a spell.")
 		return
-	print("Server: Received Cast Spell Request from P", player_num, ": ", card_name, " -> target: ", target_card_name)
-	battle_manager.handle_cast_spell_request(sender_id, player_num, card_name, target_card_name)
+	print("Server: Received Cast Spell Request from P", player_num, ": ", card_name, " -> targets: ", target_card_names)
+	battle_manager.handle_cast_spell_request(sender_id, player_num, card_name, target_card_names)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_process_flip_request(card_name: String):

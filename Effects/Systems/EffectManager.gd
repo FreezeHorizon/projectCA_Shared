@@ -424,11 +424,44 @@ func record_hero_battlecry(hero_card: BaseCard) -> void:
 			return
 
 
-func trigger_spell_activation(spell_data: CardData, owner_player_id: int, selected_target: Variant = null) -> void:
+func get_spell_targeting_info(spell_data: CardData, owner_player_id: int) -> Dictionary:
+	if spell_data == null:
+		return {"mode": "none", "max_targets": 0, "candidates": []}
+	var effect_context := build_context(null, GameConstants.EffectTrigger.ON_ACTIVATE)
+	effect_context.owner_player_id = owner_player_id
+	for card_effect in spell_data.effects:
+		if card_effect == null or card_effect.trigger != GameConstants.EffectTrigger.ON_ACTIVATE:
+			continue
+		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
+			var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
+			return {
+				"mode": "multi" if target_count > 1 else "single",
+				"max_targets": target_count,
+				"candidates": selector_candidates,
+			}
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
+				if str(script_info.get("mode", "none")) != "none":
+					return script_info
+	return {"mode": "none", "max_targets": 0, "candidates": []}
+
+
+func trigger_spell_activation(
+	spell_data: CardData,
+	owner_player_id: int,
+	selected_target: Variant = null,
+	selected_targets: Array = []
+) -> void:
 	if spell_data == null:
 		return
-	var effect_context := build_context(null, GameConstants.EffectTrigger.ON_ACTIVATE, selected_target)
+	var primary_target: Variant = selected_target
+	if primary_target == null and not selected_targets.is_empty():
+		primary_target = selected_targets[0]
+	var effect_context := build_context(null, GameConstants.EffectTrigger.ON_ACTIVATE, primary_target)
 	effect_context.owner_player_id = owner_player_id
+	effect_context.selected_targets = selected_targets
 	for card_effect in spell_data.effects:
 		if card_effect != null and card_effect.trigger == GameConstants.EffectTrigger.ON_ACTIVATE:
 			_effect_queue.append({"effect": card_effect, "effect_context": effect_context})
