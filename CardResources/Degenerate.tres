@@ -81,7 +81,7 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(838, 1526, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Degenerate.png"
-description = "Transform 1 allied {face_up} hero into a 6/6 Demon"
+description = "Transform 1 allied {face_up} Face Up hero into a 6/6 Demon"
 card_script = "on_activate():
     target = select_one(ALLY, HERO, FACE_UP)
     transform(target, \"Demon\", atk=6, hp=6)

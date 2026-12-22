@@ -57,7 +57,7 @@ health = 10
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(717, 764, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Cain.png"
-description = "After moving, deal 1 damage to all enemy {face_up} units."
+description = "After moving, deal 1 damage to all enemy {face_up} Face Up units."
 card_script = "on_move(self):
     damage(all(ENEMY, UNIT, FACE_UP), 1)
 "

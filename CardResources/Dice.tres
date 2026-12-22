@@ -79,7 +79,7 @@ attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1354, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Dice.png"
-description = "Battlecry: Deal 1 damage to all enemy {face_up} heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt."
+description = "Battlecry: Deal 1 damage to all enemy {face_up} Face Up heroes. Heal the allied emperor by HP equivalent to the total amount of damage dealt."
 card_script = "on_enter(self):
     target = all(ENEMY, HERO, FACE_UP)
     damage(target, 1)

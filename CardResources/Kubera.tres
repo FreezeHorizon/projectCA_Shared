@@ -56,7 +56,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(513, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Kubera.png"
-description = "During your turn, if another allied {face_up} hero is damaged, they will recover 1 HP."
+description = "During your turn, if another allied {face_up} Face Up hero is damaged, they will recover 1 HP."
 card_script = "on_damaged(ALLY, HERO, FACE_UP, exclude(self)):
     if is_ally_turn:
         heal(trigger_source, 1)

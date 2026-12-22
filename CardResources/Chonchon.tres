@@ -75,7 +75,7 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1135, 764, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Chonchon.png"
-description = "Battlecry: Remove 1 enemy {face_up} hero's Deathrattle."
+description = "Battlecry: Remove 1 enemy {face_up} Face Up hero's Deathrattle."
 card_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP, where=(has_deathrattle))
     remove_deathrattle(target)

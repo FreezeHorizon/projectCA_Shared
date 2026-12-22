@@ -76,7 +76,7 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(211, 1056, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Blood_Offering.png"
-description = "Destroy all {face_up} heroes that do not have a Status Effect."
+description = "Destroy all {face_up} Face Up heroes that do not have a Status Effect."
 card_script = "on_activate():
     for target in all(HERO, FACE_UP):
         if not target.has_negative_status:

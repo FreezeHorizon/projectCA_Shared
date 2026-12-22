@@ -73,7 +73,7 @@ attack = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(211, 1190, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Abdiel.png"
-description = "{sacred_shield} Sacred Shield; When an allied {face_up} hero loses Sacred Shield, they can take one action."
+description = "{sacred_shield} Sacred Shield; When an allied {face_up} Face Up hero loses Sacred Shield, they can take one action."
 card_script = "innate:
     keywords = [SACRED_SHIELD]
 

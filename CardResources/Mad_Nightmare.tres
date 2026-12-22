@@ -93,7 +93,7 @@ rarity = 2
 ap_cost = 4
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
-description = "Deal 4 damage to a {face_up} Hero. If the target has a Status Effect, destroy it instead."
+description = "Deal 4 damage to a {face_up} Face Up Hero. If the target has a Status Effect, destroy it instead."
 card_script = "on_activate():
     target = select_one(HERO, FACE_UP)
     if target.has_negative_status:

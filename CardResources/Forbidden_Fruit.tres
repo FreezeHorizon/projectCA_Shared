@@ -97,7 +97,7 @@ health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(1674, 510, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Forbidden_Fruit.png"
-description = "When the enemy target is a {face_up} unit, deal 4 damage. When the target is an ally {face_up} unit, restore 4 HP"
+description = "When the enemy target is a {face_up} Face Up unit, deal 4 damage. When the target is an ally {face_up} Face Up unit, restore 4 HP"
 card_script = "on_activate():
     target = select_one(UNIT, FACE_UP)
     if target.is_enemy:

@@ -82,7 +82,7 @@ health = 6
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(2, 1434, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Mahr.png"
-description = "Battlecry: Swap HP and ATK values with an allied {face_up} hero."
+description = "Battlecry: Swap HP and ATK values with an allied {face_up} Face Up hero."
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))
     swap_stats(self, target)

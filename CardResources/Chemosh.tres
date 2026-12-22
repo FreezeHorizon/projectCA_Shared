@@ -86,7 +86,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(936, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Chemosh.png"
-description = "Battlecry: Remove 1 {face_up} unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand."
+description = "Battlecry: Remove 1 {face_up} Face Up unit's Status Effect and add a Curse that corresponds to that Status Effect to your hand."
 card_script = "on_enter(self):
     target = select_one(UNIT, FACE_UP, HAS_STATUS)
     remove_all_statuses(target)

@@ -75,7 +75,7 @@ ap_cost = 6
 attack = 6
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
-description = "Battlecry: Choose a {face_up} hero to move 1 space in a random direction."
+description = "Battlecry: Choose a {face_up} Face Up hero to move 1 space in a random direction."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))
     move_random_step(target)

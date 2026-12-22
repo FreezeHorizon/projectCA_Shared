@@ -65,7 +65,7 @@ health = 6
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(211, 514, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Citipati.png"
-description = "Whenever an allied {set} set card is destroyed, deal 2 damage to a random enemy {face_up} hero."
+description = "Whenever an allied {set} set card is destroyed, deal 2 damage to a random enemy {face_up} Face Up hero."
 card_script = "on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):
     target = random_one(ENEMY, HERO, FACE_UP)
     damage(target, 2)

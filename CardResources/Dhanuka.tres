@@ -79,7 +79,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1349, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Dhanuka.png"
-description = "Battlecry: Give 1 other {face_up} hero {taunt} Taunt."
+description = "Battlecry: Give 1 other {face_up} Face Up hero {taunt} Taunt."
 card_script = "
 on_enter(self):
     target = select_one(HERO, FACE_UP, exclude(self))

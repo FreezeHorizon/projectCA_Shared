@@ -120,7 +120,7 @@ attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(469, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Torto.png"
-description = "Battlecry: Destroy a {face_up} hero with 1 ATK, gain +2/+2."
+description = "Battlecry: Destroy a {face_up} Face Up hero with 1 ATK, gain +2/+2."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(atk == 1))
     if target:

@@ -63,7 +63,7 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(2, 1190, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Astaroth.png"
-description = "At the end of your turn, remove all allied {face_up} heroes' Status Effects."
+description = "At the end of your turn, remove all allied {face_up} Face Up heroes' Status Effects."
 card_script = "on_turn_end(ally_turn):
     target = all(ALLY, HERO, FACE_UP)
     remove_all_statuses(target)

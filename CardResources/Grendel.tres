@@ -119,7 +119,7 @@ health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(508, 764, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Grendel.png"
-description = "Battlecry: Destroy a {face_up} hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost."
+description = "Battlecry: Destroy a {face_up} Face Up hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
     if target:

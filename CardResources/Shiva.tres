@@ -125,7 +125,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(211, 922, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Shiva.png"
-description = "Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy {face_up} heroes attack Shiva."
+description = "Cannot be damaged by units with an ATK lower than itself; Battlecry: Make all enemy {face_up} Face Up heroes attack Shiva."
 card_script = "
 on_before_damaged(self):
     if attacker.is_face_up and attacker.atk < self.atk:

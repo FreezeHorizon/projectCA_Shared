@@ -85,7 +85,7 @@ can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(1465, 256, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Wrath_of_God.png"
-description = "Destroy a {face_up} hero with an ATK equal to or less than that of the allied emperor."
+description = "Destroy a {face_up} Face Up hero with an ATK equal to or less than that of the allied emperor."
 card_script = "
 on_activate():
     target = select_one(HERO, FACE_UP, where=(atk <= allied_emperor.atk))

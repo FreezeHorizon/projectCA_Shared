@@ -82,7 +82,7 @@ attack = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1047, 1018, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Buruke.png"
-description = "Battlecry: Destroy an enemy {face_up} hero with an ATK of 6 or higher."
+description = "Battlecry: Destroy an enemy {face_up} Face Up hero with an ATK of 6 or higher."
 card_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP, where=(atk >= 6))
     destroy(target)

@@ -63,7 +63,7 @@ attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(211, 1022, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Utukku.png"
-description = "Deathrattle: Deal 2 damage to a random enemy {face_up} unit."
+description = "Deathrattle: Deal 2 damage to a random enemy {face_up} Face Up unit."
 card_script = "on_death(self):
     target = random_one(ENEMY, UNIT, FACE_UP)
     damage(target, 2)

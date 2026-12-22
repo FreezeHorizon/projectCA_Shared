@@ -62,7 +62,7 @@ health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(938, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Ljubi.png"
-description = "Battlecry: Give adjacent allied {face_up} heroes +1/+1."
+description = "Battlecry: Give adjacent allied {face_up} Face Up heroes +1/+1."
 card_script = "on_enter(self):
     buff(adjacent(ALLY, HERO, FACE_UP), atk=1, hp=1)
 "

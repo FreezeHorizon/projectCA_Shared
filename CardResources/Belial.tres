@@ -84,7 +84,7 @@ attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1772, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Belial.png"
-description = "Battlecry: Transform an allied {face_up} hero with a Status Effect into a 6/6 Demon"
+description = "Battlecry: Transform an allied {face_up} Face Up hero with a Status Effect into a 6/6 Demon"
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, HAS_STATUS)
     transform(target, \"Demon\", atk=6, hp=6)

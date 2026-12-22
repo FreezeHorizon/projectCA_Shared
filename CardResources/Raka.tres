@@ -96,7 +96,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 720, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Raka.png"
-description = "Battlecry: Deal 1 damage to an enemy {face_up} unit. Deal 1 additional damage for every injured ally on the board."
+description = "Battlecry: Deal 1 damage to an enemy {face_up} Face Up unit. Deal 1 additional damage for every injured ally on the board."
 card_script = "
 on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_UP)

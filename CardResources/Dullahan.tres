@@ -66,7 +66,7 @@ attack = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(211, 1018, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Dullahan.png"
-description = "Battlecry: Deal 3 damage randomly split between enemy {face_up} units within 2 spaces."
+description = "Battlecry: Deal 3 damage randomly split between enemy {face_up} Face Up units within 2 spaces."
 card_script = "on_enter(self):
     target = within(2, ENEMY, UNIT, FACE_UP)
     split_damage(target, 3)

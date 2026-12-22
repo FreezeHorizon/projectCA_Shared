@@ -89,7 +89,7 @@ health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(260, 2, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Etemmu.png"
-description = "At the end of your turn, deal 1-2 damage to a random enemy {face_up} unit based on distance (1 if adjacent, 2 if 2+ tiles away)."
+description = "At the end of your turn, deal 1-2 damage to a random enemy {face_up} Face Up unit based on distance (1 if adjacent, 2 if 2+ tiles away)."
 card_script = "on_turn_end(ally_turn):
     target = random_one(ENEMY, UNIT, FACE_UP)
     damage(target, min(2, max(1, distance(self, target))))

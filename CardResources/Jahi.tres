@@ -77,7 +77,7 @@ health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1135, 510, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Jahi.png"
-description = "Battlecry: Give a random allied {face_up} hero +1/+1."
+description = "Battlecry: Give a random allied {face_up} Face Up hero +1/+1."
 card_script = "on_enter(self):
     target = random_one(ALLY, HERO, FACE_UP, exclude(self))
     buff(target, atk=1, hp=1)

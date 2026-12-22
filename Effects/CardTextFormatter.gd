@@ -77,6 +77,13 @@ static func format_description(raw_text: String, icon_size: int = 16, auto_decor
 		var key := m.get_string(1).to_lower()
 		if ICON_TOKENS.has(key):
 			var img_tag := make_img_tag(str(ICON_TOKENS[key]), icon_size)
+			var after_text := text.substr(m.get_end()).lstrip(" ")
+			if (key == "face_up" or key == "faceup") and not (
+				after_text.to_lower().begins_with("face up")
+				or after_text.to_lower().begins_with("face-up")
+				or after_text.to_lower().begins_with("faceup")
+			):
+				img_tag = "%s [b]Face Up[/b]" % img_tag
 			var ph_idx := placeholders.size()
 			placeholders.append(img_tag)
 			text = text.substr(0, m.get_start()) + ("\uE000%d\uE001" % ph_idx) + text.substr(m.get_end())

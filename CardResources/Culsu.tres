@@ -47,7 +47,7 @@ health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1565, 256, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Culsu.png"
-description = "Whenever your opponent plays a {face_up} hero, deal 1 damage to it."
+description = "Whenever your opponent plays a {face_up} Face Up hero, deal 1 damage to it."
 card_script = "on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:
     damage(unit, 1)
 "

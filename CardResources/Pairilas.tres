@@ -55,7 +55,7 @@ health = 6
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(1047, 256, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Pairilas.png"
-description = "Battlecry: Restore 1 HP to all allied {face_up} units."
+description = "Battlecry: Restore 1 HP to all allied {face_up} Face Up units."
 card_script = "on_enter(self):
     heal(all(ALLY, UNIT, FACE_UP), 1)
 "
