@@ -229,7 +229,7 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 
 ### Targeted Battlecries, Board Artifact & Trait Badges
 - **Mandatory Battlecry Targeting:** Choosing **Flipped** in `PlacementChoice` checks `EffectManager.get_card_enter_targeting_info(card, 1)`. If `1` valid candidate exists, it auto-selects with no popup; if `2+` candidates exist, `TargetSelectionBanner.show_banner(..., allow_cancel = false)` opens a non-cancellable target picker (no `X` button, Right-Click/Escape disabled) with `SpellCircle` target highlights before sending `NetworkInterface.request_play_card(..., target_card_names)`.
-- **Board Artifact & Trait Visuals (`BaseCard.gd`):** `update_artifact_badge_visuals()` renders the top-right duration timer pill (`⏱ N`) and cyan-rimmed bonus ATK/HP pills from synced `artifact` snapshots; `update_trait_badge_visuals()` refreshes on board sync/placement (`EF_UI01_01_A` move range +2, `EF_UI02_01_A` attack range +2, `EF_UI03_01_A` double attack).
+- **Board Artifact & Trait Visuals (`BaseCard.gd`):** `update_artifact_badge_visuals()` renders the top-left duration timer pill using `Assets/Battle/battle_btn_time.png` + `Ca_font-Regular.ttf` (leaving the top-right Type indicator uncovered) and cyan-rimmed bonus ATK/HP pills tucked beside ATK/HP from synced `artifact` snapshots; `update_trait_badge_visuals()` refreshes on board sync/placement (`EF_UI01_01_A` move range +2, `EF_UI02_01_A` attack range +2, `EF_UI03_01_A` double attack).
 - **High-Contrast Framing (`GameBoard.tscn`):** `BgGeneralBg` is darkened (`Color(0.22, 0.23, 0.34, 1)`) while `BattleBgAsura` is a sibling at `z_index = -19` so the outer margins stay deep midnight navy and purple card backs stand out clearly.
 
 ---

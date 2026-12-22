@@ -54,6 +54,8 @@ const BOARD_SHADOW_SHADER_PATH := "res://Assets/Shaders/Card/board_card_shadow.g
 const BADGE_MOVE_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI01_01_A.png"
 const BADGE_ATTACK_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI02_01_A.png"
 const BADGE_DOUBLE_ATTACK_PATH := "res://Assets/Battle/VFX/EF_UI03_01_A.png"
+const ARTIFACT_TIMER_ICON_PATH := "res://Assets/Battle/battle_btn_time.png"
+const ARTIFACT_BADGE_FONT_PATH := "res://Assets/Fonts/Ca_font-Regular.ttf"
 
 const STATUS_ICON_PATHS := {
 	GameConstants.StatusType.CHARGE: "res://Assets/StatusIcons/charge.png",
@@ -785,50 +787,73 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 	var turns_left: int = int(artifact_info.get("artifact_turns", 0))
 	var bonus_atk: int = int(artifact_info.get("artifact_attack", 0))
 	var bonus_hp: int = int(artifact_info.get("artifact_health", 0))
+	var badge_font: Font = load(ARTIFACT_BADGE_FONT_PATH) as Font if ResourceLoader.exists(ARTIFACT_BADGE_FONT_PATH) else null
 
-	# 1. Top-right duration pill (e.g. "⏱ 3") matching original game replay screenshot
+	# 1. Top-left duration pill using real battle_btn_time.png sprite (leaves top-right Type badge uncovered)
 	if turns_left > 0:
 		var timer_pill := PanelContainer.new()
 		timer_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var pill_style := StyleBoxFlat.new()
-		pill_style.bg_color = Color(0.04, 0.05, 0.09, 0.92)
+		pill_style.bg_color = Color(0.04, 0.05, 0.09, 0.94)
 		pill_style.border_color = Color(0.75, 0.84, 0.98, 0.45)
 		pill_style.set_border_width_all(2)
 		pill_style.set_corner_radius_all(8)
 		pill_style.set_content_margin_all(4)
-		pill_style.content_margin_left = 10
+		pill_style.content_margin_left = 8
 		pill_style.content_margin_right = 10
 		timer_pill.add_theme_stylebox_override("panel", pill_style)
 
+		var timer_row := HBoxContainer.new()
+		timer_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		timer_row.add_theme_constant_override("separation", 6)
+		timer_row.alignment = BoxContainer.ALIGNMENT_CENTER
+
+		if ResourceLoader.exists(ARTIFACT_TIMER_ICON_PATH):
+			var clock_texture := load(ARTIFACT_TIMER_ICON_PATH) as Texture2D
+			if clock_texture != null:
+				var clock_rect := TextureRect.new()
+				clock_rect.texture = clock_texture
+				clock_rect.custom_minimum_size = Vector2(22.0, 22.0)
+				clock_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				clock_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				clock_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				timer_row.add_child(clock_rect)
+
 		var timer_label := Label.new()
-		timer_label.text = "⏱ %d" % turns_left
+		timer_label.text = str(turns_left)
+		if badge_font != null:
+			timer_label.add_theme_font_override("font", badge_font)
 		timer_label.add_theme_font_size_override("font_size", 24)
 		timer_label.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0, 1.0))
 		timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		timer_pill.add_child(timer_label)
-		timer_pill.position = Vector2(22.0, -124.0)
+		timer_row.add_child(timer_label)
+
+		timer_pill.add_child(timer_row)
+		timer_pill.position = Vector2(-102.0, -124.0)
 		badge_root.add_child(timer_pill)
 
-	# 2. Small round artifact bonus stat pill next to ATK (and HP if > 0)
+	# 2. Small round artifact bonus stat pills tucked snugly right next to ATK and HP
 	if bonus_atk > 0:
-		badge_root.add_child(create_artifact_stat_pill(str(bonus_atk), Vector2(-46.0, 90.0)))
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_atk), Vector2(-60.0, 92.0), badge_font))
 	if bonus_hp > 0:
-		badge_root.add_child(create_artifact_stat_pill(str(bonus_hp), Vector2(18.0, 90.0)))
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_hp), Vector2(24.0, 92.0), badge_font))
 
 
-func create_artifact_stat_pill(value_text: String, pill_position: Vector2) -> PanelContainer:
+func create_artifact_stat_pill(value_text: String, pill_position: Vector2, badge_font: Font = null) -> PanelContainer:
 	var stat_pill := PanelContainer.new()
 	stat_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stat_pill.custom_minimum_size = Vector2(38.0, 38.0)
+	stat_pill.custom_minimum_size = Vector2(36.0, 36.0)
 	var circle_style := StyleBoxFlat.new()
 	circle_style.bg_color = Color(0.04, 0.06, 0.10, 0.95)
 	circle_style.border_color = Color(0.42, 0.90, 1.0, 0.95)
 	circle_style.set_border_width_all(3)
-	circle_style.set_corner_radius_all(19)
+	circle_style.set_corner_radius_all(18)
 	stat_pill.add_theme_stylebox_override("panel", circle_style)
 
 	var stat_label := Label.new()
 	stat_label.text = value_text
+	if badge_font != null:
+		stat_label.add_theme_font_override("font", badge_font)
 	stat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stat_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	stat_label.add_theme_font_size_override("font_size", 22)
