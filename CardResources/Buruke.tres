@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_sam5c"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_dfe2j"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_tjydy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0rx87"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_yrpm7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ysq4l"]
+
+[sub_resource type="Resource" id="Resource_4w058"]
+script = ExtResource("3_tjydy")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "atk"
+},
+"op": ">=",
+"right": {
+"kind": "literal",
+"value": 6
+}
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP, where=(atk >= 6))
+    destroy(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_v3vir"]
+script = ExtResource("5_yrpm7")
+team = 2
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_k185p"]
+script = ExtResource("1_sam5c")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_v3vir")
+actions = Array[ExtResource("2_dfe2j")]([SubResource("Resource_4w058")])
+
+[resource]
+script = ExtResource("6_ysq4l")
+id = "Buruke"
+display_name = "Buruke"
+character_name = "So-Hyuk"
+rarity = 2
+ap_cost = 4
+attack = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Destroy an enemy {face_up} hero with an ATK of 6 or higher."
+card_script = "on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP, where=(atk >= 6))
+    destroy(target)
+"
+effects = Array[ExtResource("1_sam5c")]([SubResource("Resource_k185p")])

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ipcv1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_4iq5r"]
+
+[resource]
+script = ExtResource("2_4iq5r")
+id = "Zu"
+display_name = "Zu"
+character_name = "Dylan"
+rarity = 3
+ap_cost = 5
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Ignores {taunt} Taunt, {sacred_shield} Sacred Shield, and {invisibility} Invisibility. Unaffected by Status Effects."
+card_script = "innate:
+    keywords = [IGNORE_TAUNT, IGNORE_SACRED_SHIELD, IGNORE_INVISIBILITY, NEGATIVE_EFFECT_IMMUNE]
+"
+innate_statuses = Array[int]([22, 23, 24, 11])

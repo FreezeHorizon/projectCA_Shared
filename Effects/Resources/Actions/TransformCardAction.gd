@@ -16,9 +16,17 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		var unit := target as BaseCard
 		if not is_instance_valid(unit) or unit.current_health <= 0:
 			continue
+		var preserved_is_player_card: bool = unit.is_player_card
+		var preserved_can_move: bool = unit.has_move_action_available
+		var preserved_can_attack: bool = unit.has_attack_action_available
+		var preserved_can_flip: bool = unit.has_flip_action_available
 		if effect_context.effect_manager != null:
 			effect_context.effect_manager.on_flip_down(unit)
 		unit.initialize_from_card_data(template)
+		unit.is_player_card = preserved_is_player_card
+		unit.has_move_action_available = preserved_can_move
+		unit.has_attack_action_available = preserved_can_attack
+		unit.has_flip_action_available = preserved_can_flip
 		unit.is_face_down = false
 		unit._update_attack_visual()
 		unit._update_health_visual()

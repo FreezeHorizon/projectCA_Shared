@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_wpxhg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_0sptj"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_by2sq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_7glmt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_hgjyt"]
+
+[sub_resource type="Resource" id="Resource_1y0sa"]
+script = ExtResource("3_by2sq")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+},
+"op": ">=",
+"right": {
+"kind": "literal",
+"value": 3
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 3
+},
+"hp": {
+"kind": "literal",
+"value": 3
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    if count(ALLY, HERO, FACE_UP) >= 3:
+        buff(self, atk=3, hp=3)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ehig3"]
+script = ExtResource("1_wpxhg")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_0sptj")]([SubResource("Resource_1y0sa")])
+
+[resource]
+script = ExtResource("5_hgjyt")
+id = "Vanth"
+display_name = "Vanth"
+character_name = "Ulician"
+rarity = 2
+ap_cost = 3
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: If there are 3 or more allied {face_up} heroes in play, gain +3/+3."
+card_script = "on_enter(self):
+    if count(ALLY, HERO, FACE_UP) >= 3:
+        buff(self, atk=3, hp=3)
+"
+effects = Array[ExtResource("1_wpxhg")]([SubResource("Resource_ehig3")])

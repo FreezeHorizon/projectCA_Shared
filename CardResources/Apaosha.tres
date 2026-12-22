@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_x1rd5"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_q2wcx"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_4crva"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_e6ecd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5avrd"]
+
+[sub_resource type="Resource" id="Resource_iuxmi"]
+script = ExtResource("3_4crva")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 3)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_8tboa"]
+script = ExtResource("1_x1rd5")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_q2wcx")]([SubResource("Resource_iuxmi")])
+
+[resource]
+script = ExtResource("5_5avrd")
+id = "Apaosha"
+display_name = "Apaosha"
+character_name = "Esperanza"
+ap_cost = 5
+attack = 3
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Deal 3 damage to a random enemy {face_up} unit."
+card_script = "on_enter(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 3)
+"
+effects = Array[ExtResource("1_x1rd5")]([SubResource("Resource_8tboa")])

@@ -97,7 +97,8 @@ enum EffectTrigger {
 	ON_BANISHED = 22,         # Executes when removed from game (banished, not destroyed)
 	ON_ATTACKED = 23,         # Executes on defender when directly attacked (before combat damage)
 	ON_KILL = 24,             # Executes on killer when it destroys another unit
-	ON_ALLY_EXCESS_DAMAGE = 25 # Executes on watchers when an allied unit deals combat excess damage
+	ON_ALLY_EXCESS_DAMAGE = 25, # Executes on watchers when an allied unit deals combat excess damage
+	ON_MOVE = 26              # Executes when this unit moves to another slot
 }
 
 enum EffectDuration {
@@ -128,7 +129,11 @@ enum StatusType {
 	CHARGE = 17,              # When played face-up or actively flipped face-up, can immediately act
 	CRIPPLED = 18,            # Deals 0 damage from attacks, retaliation, and card effects
 	SEALED = 19,              # Cannot be actively flipped face-up by its owner
-	CANNOT_MOVE = 20          # Cannot move (cancelled by Silence)
+	CANNOT_MOVE = 20,         # Cannot move (cancelled by Silence)
+	NO_DEATHRATTLE_KILL = 21, # Units destroyed by this card do not trigger their Deathrattle
+	IGNORE_TAUNT = 22,        # Ignores Taunt when choosing attack targets
+	IGNORE_SACRED_SHIELD = 23,# Damage dealt by this card bypasses Sacred Shield
+	IGNORE_INVISIBILITY = 24  # Can attack units with Invisibility
 }
 
 enum TargetTeam {

@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6w5o3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_tdmqv"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_whgq4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ls5qv"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_j0daa"]
+
+[sub_resource type="Resource" id="Resource_kn3nq"]
+script = ExtResource("3_whgq4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"args": [{
+"kind": "literal",
+"value": 2
+}, {
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "distance"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "max"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "min"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_turn_end(ally_turn):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, min(2, max(1, distance(self, target))))
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_88o8y"]
+script = ExtResource("1_6w5o3")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_tdmqv")]([SubResource("Resource_kn3nq")])
+
+[resource]
+script = ExtResource("5_j0daa")
+id = "Etemmu"
+display_name = "Etemmu"
+character_name = "Belle"
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "At the end of your turn, deal 1-2 damage to a random enemy {face_up} unit based on distance (1 if adjacent, 2 if 2+ tiles away)."
+card_script = "on_turn_end(ally_turn):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, min(2, max(1, distance(self, target))))
+"
+effects = Array[ExtResource("1_6w5o3")]([SubResource("Resource_88o8y")])

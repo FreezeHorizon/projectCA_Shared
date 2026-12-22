@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_l4ly7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_6fnki"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_58y6j"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_yldnj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_s6ybq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_r5t42"]
+
+[sub_resource type="Resource" id="Resource_eb2pt"]
+script = ExtResource("3_58y6j")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    damage(target, 1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_vdsbd"]
+script = ExtResource("5_s6ybq")
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_bpvef"]
+script = ExtResource("1_l4ly7")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_vdsbd")
+actions = Array[ExtResource("2_6fnki")]([SubResource("Resource_eb2pt")])
+
+[resource]
+script = ExtResource("6_r5t42")
+id = "Jall"
+display_name = "Jall"
+character_name = "Munasha"
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Deal 1 damage to a {face_up} unit."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    damage(target, 1)
+"
+effects = Array[ExtResource("1_l4ly7")]([SubResource("Resource_bpvef")])

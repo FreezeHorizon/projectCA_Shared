@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_82w8e"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_88ldp"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_rdpnh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_dsxy0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_s7kkh"]
+
+[sub_resource type="Resource" id="Resource_4k6dd"]
+script = ExtResource("3_rdpnh")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    damage(enemy_emperor, 3)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_jmp1p"]
+script = ExtResource("1_82w8e")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_88ldp")]([SubResource("Resource_4k6dd")])
+
+[resource]
+script = ExtResource("5_s7kkh")
+id = "Dimme"
+display_name = "Dimme"
+character_name = "Agatha"
+ap_cost = 4
+attack = 3
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Deal 3 damage to the enemy emperor."
+card_script = "on_enter(self):
+    damage(enemy_emperor, 3)
+"
+effects = Array[ExtResource("1_82w8e")]([SubResource("Resource_jmp1p")])

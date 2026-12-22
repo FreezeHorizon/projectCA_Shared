@@ -24,6 +24,7 @@ var max_hand_size: int = 10
 var ap_changed_handler: Callable = Callable()
 var card_drawn_handler: Callable = Callable()
 var unit_removed_handler: Callable = Callable()
+var hand_card_cost_changed_handler: Callable = Callable()
 
 
 func reset_player_zones(player_id: int) -> void:
@@ -252,6 +253,27 @@ func gain_ap(player_id: int, amount: int, cap: int = 10) -> int:
 func reduce_next_spell_cost(player_id: int, amount: int) -> void:
 	ensure_player_entry(player_id)
 	next_spell_cost_delta[player_id] = int(next_spell_cost_delta[player_id]) - maxi(0, amount)
+
+
+func reduce_random_hand_card_cost(player_id: int, amount: int) -> CardData:
+	ensure_player_entry(player_id)
+	var hand_array: Array = hands[player_id]
+	if hand_array.is_empty():
+		if hand_card_cost_changed_handler.is_valid():
+			hand_card_cost_changed_handler.call(player_id, null, -maxi(0, amount))
+		return null
+	var eligible: Array[CardData] = []
+	for card_item in hand_array:
+		if card_item is CardData and (card_item as CardData).ap_cost > 0:
+			eligible.append(card_item as CardData)
+	var pool: Array = eligible if not eligible.is_empty() else hand_array
+	var chosen_card := pool[randi() % pool.size()] as CardData
+	if chosen_card == null:
+		return null
+	chosen_card.ap_cost = maxi(0, chosen_card.ap_cost - maxi(0, amount))
+	if hand_card_cost_changed_handler.is_valid():
+		hand_card_cost_changed_handler.call(player_id, chosen_card, -maxi(0, amount))
+	return chosen_card
 
 
 func get_effective_spell_cost(player_id: int, card_data: CardData) -> int:

@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_pvamt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ua2yw"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ktbtx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0ffyn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_thanx"]
+
+[sub_resource type="Resource" id="Resource_i4jnr"]
+script = ExtResource("3_ktbtx")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "selected"
+}, {
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "behind"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "atk"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_attack(self):
+    target = behind(self, selected, ENEMY, UNIT)
+    damage(target, self.atk)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_gn8i6"]
+script = ExtResource("1_pvamt")
+effect_name = "on_attack"
+trigger = 3
+actions = Array[ExtResource("2_ua2yw")]([SubResource("Resource_i4jnr")])
+
+[resource]
+script = ExtResource("5_thanx")
+id = "Otso"
+display_name = "Otso"
+character_name = "Teddy"
+rarity = 2
+ap_cost = 6
+attack = 5
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Attacks also damage the enemy unit behind the target."
+card_script = "on_attack(self):
+    target = behind(self, selected, ENEMY, UNIT)
+    damage(target, self.atk)
+"
+effects = Array[ExtResource("1_pvamt")]([SubResource("Resource_gn8i6")])

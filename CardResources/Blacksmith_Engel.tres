@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_46mvh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_n00sr"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_18lfn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_xpap7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ln2sf"]
+
+[sub_resource type="Resource" id="Resource_hrp2j"]
+script = ExtResource("3_18lfn")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "RANDOM_ARTIFACT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    add_to_hand(\"RANDOM_ARTIFACT\")
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_wd1l5"]
+script = ExtResource("1_46mvh")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_n00sr")]([SubResource("Resource_hrp2j")])
+
+[resource]
+script = ExtResource("5_ln2sf")
+id = "Blacksmith: Engel"
+display_name = "Blacksmith: Engel"
+character_name = "Benson"
+ap_cost = 2
+attack = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Add a random artifact to your hand."
+card_script = "on_death(self):
+    add_to_hand(\"RANDOM_ARTIFACT\")
+"
+effects = Array[ExtResource("1_46mvh")]([SubResource("Resource_wd1l5")])

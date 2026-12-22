@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_uhv1n"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_xkfb8"]
+
+[resource]
+script = ExtResource("2_xkfb8")
+id = "Aesma"
+display_name = "Aesma"
+character_name = "Rasual"
+ap_cost = 2
+attack = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(629, 1780, 207, 252)
+description = "{charge} Charge."
+card_script = "innate:
+    keywords = [CHARGE]
+"
+innate_statuses = Array[int]([17])

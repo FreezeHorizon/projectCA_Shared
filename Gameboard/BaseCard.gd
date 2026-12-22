@@ -38,6 +38,7 @@ var atlas_region_info: Array = [] # [x, y, w, h]
 # --- Internal State Variables ---
 var can_retaliate: bool = true # Default: most units can retaliate
 var card_is_in_slot: Node2D = null # Reference to the CardSlot node if on board
+var last_known_grid_position: Vector2i = Vector2i(-1, -1)
 var is_emperor_card: bool = false
 var is_player_card: bool = true #
 var is_entering_board_face_down: bool = false
@@ -448,6 +449,14 @@ func sync_state_from_data(data: Dictionary):
 	if data.has("base_attack_range"): self.base_attack_range = data.base_attack_range
 	
 	# 3. APPLY CURRENT STATE (Temporary Buffs / Damage)
+	if data.has("owner_player_id"):
+		var server_owner_id: int = int(data["owner_player_id"])
+		if OS.has_feature("server"):
+			self.is_player_card = (server_owner_id == 1)
+		else:
+			var conn_mgr := get_node_or_null("/root/ConnectionManager")
+			if conn_mgr != null and "my_player_number" in conn_mgr and int(conn_mgr.my_player_number) > 0:
+				self.is_player_card = (server_owner_id == int(conn_mgr.my_player_number))
 	if data.has("is_face_down") and self.is_face_down != bool(data.is_face_down):
 		self.is_face_down = bool(data.is_face_down)
 	if data.has("current_attack"): self.current_attack = data.current_attack

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ya68n"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_f8kmi"]
+
+[resource]
+script = ExtResource("2_f8kmi")
+id = "Eratemu"
+display_name = "Eratemu"
+character_name = "Cearah"
+rarity = 1
+ap_cost = 5
+attack = 4
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{charge} Charge."
+card_script = "innate:
+    keywords = [CHARGE]
+"
+innate_statuses = Array[int]([17])

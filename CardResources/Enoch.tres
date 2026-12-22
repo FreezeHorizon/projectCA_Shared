@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_3x5yb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_pgdh2"]
+
+[resource]
+script = ExtResource("2_pgdh2")
+id = "Enoch"
+display_name = "Enoch"
+character_name = "Issac"
+ap_cost = 4
+attack = 4
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"

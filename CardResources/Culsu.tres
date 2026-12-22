@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ethgu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_i3vny"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_yevp7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_pemso"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6absa"]
+
+[sub_resource type="Resource" id="Resource_kqoou"]
+script = ExtResource("3_yevp7")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "unit"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:
+    damage(unit, 1)
+"
+watch_filters = Array[String](["ENEMY", "HERO", "FACE_UP"])
+event_bindings = Array[String](["unit"])
+
+[sub_resource type="Resource" id="Resource_eal37"]
+script = ExtResource("1_ethgu")
+effect_name = "on_face_up_entry"
+trigger = 17
+actions = Array[ExtResource("2_i3vny")]([SubResource("Resource_kqoou")])
+
+[resource]
+script = ExtResource("5_6absa")
+id = "Culsu"
+display_name = "Culsu"
+character_name = "Ingrid"
+rarity = 1
+ap_cost = 5
+attack = 3
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Whenever your opponent plays a {face_up} hero, deal 1 damage to it."
+card_script = "on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:
+    damage(unit, 1)
+"
+effects = Array[ExtResource("1_ethgu")]([SubResource("Resource_eal37")])

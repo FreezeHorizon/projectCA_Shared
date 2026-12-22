@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_qyuyb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_tqtcl"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_4dc33"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_af3b7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_s366w"]
+
+[sub_resource type="Resource" id="Resource_1o7bg"]
+script = ExtResource("3_4dc33")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "swap_teams"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = random_one(ENEMY, HERO, FACE_UP)
+    swap_teams(self, target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_o1c01"]
+script = ExtResource("1_qyuyb")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_tqtcl")]([SubResource("Resource_1o7bg")])
+
+[resource]
+script = ExtResource("5_s366w")
+id = "Sappo Feruso"
+display_name = "Sappo Feruso"
+character_name = "Lorian"
+rarity = 1
+ap_cost = 3
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Switch teams with a random enemy {face_up} hero."
+card_script = "on_enter(self):
+    target = random_one(ENEMY, HERO, FACE_UP)
+    swap_teams(self, target)
+"
+effects = Array[ExtResource("1_qyuyb")]([SubResource("Resource_o1c01")])

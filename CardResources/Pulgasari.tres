@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_evooi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_ldjpo"]
+
+[resource]
+script = ExtResource("2_ldjpo")
+id = "Pulgasari"
+display_name = "Pulgasari"
+character_name = "Marilyn"
+ap_cost = 3
+attack = 2
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{sacred_shield} Sacred Shield."
+card_script = "innate:
+    keywords = [SACRED_SHIELD]
+"
+innate_statuses = Array[int]([6])

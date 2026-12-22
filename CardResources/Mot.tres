@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_2qu7j"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_l27tt"]
+
+[resource]
+script = ExtResource("2_l27tt")
+id = "Mot"
+display_name = "Mot"
+character_name = "Rita"
+rarity = 3
+ap_cost = 6
+attack = 4
+health = 2
+attack_range = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Attack range is 3 spaces."
+card_script = "innate:
+    attack_range = 3
+"

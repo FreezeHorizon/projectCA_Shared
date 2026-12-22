@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_i0568"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_rro45"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_al75f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sqew4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_5co5v"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_wbdll"]
+
+[sub_resource type="Resource" id="Resource_ere2m"]
+script = ExtResource("3_al75f")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "atk"
+},
+"op": "==",
+"right": {
+"kind": "literal",
+"value": 1
+}
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"kind": "ident",
+"name": "target"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 2
+},
+"hp": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(atk == 1))
+    if target:
+        destroy(target)
+        buff(self, atk=2, hp=2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_i6dc4"]
+script = ExtResource("5_5co5v")
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_rxf3g"]
+script = ExtResource("1_i0568")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_i6dc4")
+actions = Array[ExtResource("2_rro45")]([SubResource("Resource_ere2m")])
+
+[resource]
+script = ExtResource("6_wbdll")
+id = "Torto"
+display_name = "Torto"
+character_name = "Nemo"
+rarity = 1
+ap_cost = 2
+attack = 1
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Destroy a {face_up} hero with 1 ATK, gain +2/+2."
+card_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(atk == 1))
+    if target:
+        destroy(target)
+        buff(self, atk=2, hp=2)
+"
+effects = Array[ExtResource("1_i0568")]([SubResource("Resource_rxf3g")])

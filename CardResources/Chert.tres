@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6ocx4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_3mb5d"]
+
+[resource]
+script = ExtResource("2_3mb5d")
+id = "Chert"
+display_name = "Chert"
+character_name = "Stevia"
+ap_cost = 3
+attack = 2
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{taunt} Taunt."
+card_script = "innate:
+    keywords = [TAUNT]
+"
+innate_statuses = Array[int]([5])

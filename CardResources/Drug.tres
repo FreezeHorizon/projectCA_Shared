@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6dpcy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_003yk"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mbyyt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_iigse"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_gfhqr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_1o4u6"]
+
+[sub_resource type="Resource" id="Resource_4auiy"]
+script = ExtResource("3_mbyyt")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_DOWN"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"silent": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "flip_up"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_DOWN)
+    flip_up(target, silent=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_qxkvs"]
+script = ExtResource("5_gfhqr")
+state_filter = 2
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_4bdt7"]
+script = ExtResource("1_6dpcy")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_qxkvs")
+actions = Array[ExtResource("2_003yk")]([SubResource("Resource_4auiy")])
+
+[resource]
+script = ExtResource("6_1o4u6")
+id = "Drug"
+display_name = "Drug"
+character_name = "Josie"
+rarity = 1
+ap_cost = 4
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Flip a {set} set card without triggering its flipped effect."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_DOWN)
+    flip_up(target, silent=true)
+"
+effects = Array[ExtResource("1_6dpcy")]([SubResource("Resource_4bdt7")])

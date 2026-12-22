@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_s7w1b"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_6hv2f"]
+
+[resource]
+script = ExtResource("2_6hv2f")
+id = "Aigamuxa"
+display_name = "Aigamuxa"
+character_name = "Sephira"
+ap_cost = 5
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"

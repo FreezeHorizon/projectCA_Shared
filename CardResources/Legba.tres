@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_442n3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3mk1q"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_bpw47"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_k6y2c"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7qj2x"]
+
+[sub_resource type="Resource" id="Resource_003et"]
+script = ExtResource("3_bpw47")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}, {
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "removed_count"
+},
+"op": ">",
+"right": {
+"kind": "literal",
+"value": 0
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "ident",
+"name": "removed_count"
+},
+"hp": {
+"kind": "ident",
+"name": "removed_count"
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    target = all(ENEMY, UNIT, FACE_UP)
+    remove_status(target, TAUNT)
+    if removed_count > 0:
+        buff(self, atk=removed_count, hp=removed_count)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_bwx4m"]
+script = ExtResource("1_442n3")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_3mk1q")]([SubResource("Resource_003et")])
+
+[resource]
+script = ExtResource("5_7qj2x")
+id = "Legba"
+display_name = "Legba"
+character_name = "Zoey"
+rarity = 1
+ap_cost = 5
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: All enemy {face_up} units lose {taunt} Taunt. For every target that loses Taunt, gain +1/+1."
+card_script = "on_enter(self):
+    target = all(ENEMY, UNIT, FACE_UP)
+    remove_status(target, TAUNT)
+    if removed_count > 0:
+        buff(self, atk=removed_count, hp=removed_count)
+"
+effects = Array[ExtResource("1_442n3")]([SubResource("Resource_bwx4m")])

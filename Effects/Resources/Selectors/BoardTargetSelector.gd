@@ -50,7 +50,8 @@ func get_candidates(effect_context: EffectContext) -> Array:
 		if not required_card_name.is_empty() and not matches_card_name(unit, required_card_name):
 			continue
 		if is_targeted_spell_or_skill and effect_context.status_system != null:
-			if not effect_context.status_system.is_spell_targetable(unit):
+			var allow_face_down := (state_filter == GameConstants.TargetState.FACE_DOWN)
+			if not effect_context.status_system.is_spell_targetable(unit, allow_face_down):
 				continue
 		results.append(unit)
 
@@ -103,10 +104,16 @@ func matches_range(effect_context: EffectContext, unit: BaseCard) -> bool:
 		return true
 
 	var anchor: BaseCard = anchor_card if is_instance_valid(anchor_card) else effect_context.source_card
-	if not is_instance_valid(anchor) or anchor.card_is_in_slot == null or unit.card_is_in_slot == null:
+	if not is_instance_valid(anchor) or unit.card_is_in_slot == null:
 		return false
 
-	var pos_a: Vector2i = anchor.card_is_in_slot.data.grid_position
+	var pos_a: Vector2i = Vector2i(-1, -1)
+	if is_instance_valid(anchor.card_is_in_slot):
+		pos_a = anchor.card_is_in_slot.data.grid_position
+	elif "last_known_grid_position" in anchor and anchor.last_known_grid_position != Vector2i(-1, -1):
+		pos_a = anchor.last_known_grid_position
+	else:
+		return false
 	var pos_b: Vector2i = unit.card_is_in_slot.data.grid_position
 	var dx: int = absi(pos_a.x - pos_b.x)
 	var dy: int = absi(pos_a.y - pos_b.y)

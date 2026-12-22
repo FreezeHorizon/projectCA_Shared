@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ihpyr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_grlsp"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_rd53j"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ul7pn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_bjeqp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ykn83"]
+
+[sub_resource type="Resource" id="Resource_b3rlr"]
+script = ExtResource("3_rd53j")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 2
+},
+"duration": {
+"kind": "ident",
+"name": "UNTIL_END_OF_TURN"
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=2, duration=UNTIL_END_OF_TURN)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_5v7w3"]
+script = ExtResource("5_bjeqp")
+team = 1
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_rfppn"]
+script = ExtResource("1_ihpyr")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_5v7w3")
+actions = Array[ExtResource("2_grlsp")]([SubResource("Resource_b3rlr")])
+
+[resource]
+script = ExtResource("6_ykn83")
+id = "Mulla"
+display_name = "Mulla"
+character_name = "Harold"
+rarity = 1
+ap_cost = 6
+attack = 6
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Give an allied {face_up} hero +2 ATK this turn."
+card_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=2, duration=UNTIL_END_OF_TURN)
+"
+effects = Array[ExtResource("1_ihpyr")]([SubResource("Resource_rfppn")])

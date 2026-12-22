@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_t5v14"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_k3dbe"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gwkea"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3vbos"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_04jyx"]
+
+[sub_resource type="Resource" id="Resource_dltqr"]
+script = ExtResource("3_gwkea")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_aatoi"]
+script = ExtResource("1_t5v14")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_k3dbe")]([SubResource("Resource_dltqr")])
+
+[resource]
+script = ExtResource("5_04jyx")
+id = "Utukku"
+display_name = "Utukku"
+character_name = "Coral"
+ap_cost = 2
+attack = 1
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Deal 2 damage to a random enemy {face_up} unit."
+card_script = "on_death(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 2)
+"
+effects = Array[ExtResource("1_t5v14")]([SubResource("Resource_aatoi")])

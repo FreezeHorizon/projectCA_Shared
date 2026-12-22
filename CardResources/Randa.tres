@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_0fukm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_inttj"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_334i6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_5cg0d"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_uamig"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_x58jm"]
+
+[sub_resource type="Resource" id="Resource_1vir5"]
+script = ExtResource("3_334i6")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_artifact"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "extend_artifact"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ALLY, UNIT, FACE_UP, where=(has_artifact))
+    extend_artifact(target, 3)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_58pmo"]
+script = ExtResource("5_uamig")
+team = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_e77pn"]
+script = ExtResource("1_0fukm")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_58pmo")
+actions = Array[ExtResource("2_inttj")]([SubResource("Resource_1vir5")])
+
+[resource]
+script = ExtResource("6_x58jm")
+id = "Randa"
+display_name = "Randa"
+character_name = "Sita"
+rarity = 1
+ap_cost = 3
+attack = 4
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Extend 1 allied {face_up} unit's artifact effect by 3 turns."
+card_script = "on_enter(self):
+    target = select_one(ALLY, UNIT, FACE_UP, where=(has_artifact))
+    extend_artifact(target, 3)
+"
+effects = Array[ExtResource("1_0fukm")]([SubResource("Resource_e77pn")])

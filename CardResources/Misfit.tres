@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_i0pp6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_32yvl"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gwtir"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_xlylx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_vwu53"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_pbif6"]
+
+[sub_resource type="Resource" id="Resource_sne23"]
+script = ExtResource("3_gwtir")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_artifact"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "unequip_artifact"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_UP, where=(has_artifact))
+    unequip_artifact(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_y6a7r"]
+script = ExtResource("5_vwu53")
+team = 2
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_dftn1"]
+script = ExtResource("1_i0pp6")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_y6a7r")
+actions = Array[ExtResource("2_32yvl")]([SubResource("Resource_sne23")])
+
+[resource]
+script = ExtResource("6_pbif6")
+id = "Misfit"
+display_name = "Misfit"
+character_name = "Kude"
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Destroy an enemy {face_up} unit's artifact."
+card_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_UP, where=(has_artifact))
+    unequip_artifact(target)
+"
+effects = Array[ExtResource("1_i0pp6")]([SubResource("Resource_dftn1")])

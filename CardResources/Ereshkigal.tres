@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_jdfgb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_by0lm"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_0sjh4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_tj4ro"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_j8xp0"]
+
+[sub_resource type="Resource" id="Resource_50fe1"]
+script = ExtResource("3_0sjh4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "allied_emperor"
+},
+"property": "hp"
+},
+"op": "*",
+"right": {
+"kind": "literal",
+"value": 2
+}
+}],
+"kind": "call",
+"kwargs": {
+"raise_max": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "set_hp"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    set_hp(allied_emperor, allied_emperor.hp * 2, raise_max=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_uhfxt"]
+script = ExtResource("1_jdfgb")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_by0lm")]([SubResource("Resource_50fe1")])
+
+[resource]
+script = ExtResource("5_j8xp0")
+id = "Ereshkigal"
+display_name = "Ereshkigal"
+character_name = "Mary Kane"
+rarity = 3
+ap_cost = 8
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(838, 1780, 207, 252)
+description = "Battlecry: Double the allied emperor's current HP. If doubled HP exceeds max limit, increase max limit to match."
+card_script = "on_enter(self):
+    set_hp(allied_emperor, allied_emperor.hp * 2, raise_max=true)
+"
+effects = Array[ExtResource("1_jdfgb")]([SubResource("Resource_uhfxt")])

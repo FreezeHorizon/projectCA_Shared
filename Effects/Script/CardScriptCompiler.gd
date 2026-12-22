@@ -48,6 +48,7 @@ const EVENT_MAP := {
 	"on_slot_occupied": GameConstants.EffectTrigger.ON_SLOT_OCCUPIED,
 	"continuous": GameConstants.EffectTrigger.CONTINUOUS,
 	"on_kill": GameConstants.EffectTrigger.ON_KILL,
+	"on_move": GameConstants.EffectTrigger.ON_MOVE,
 }
 
 const KNOWN_FUNCTIONS := {
@@ -105,6 +106,16 @@ const KNOWN_FUNCTIONS := {
 	"return_to_hand": 1,
 	"discard": 1,
 	"recall_from_banish": 0,
+	"distance": 2,
+	"highest_cost": 1,
+	"behind": 2,
+	"swap_teams": 2,
+	"extend_artifact": 2,
+	"remove_deathrattle": 1,
+	"set_hp": 2,
+	"move_random_step": 1,
+	"cost_aura": 2,
+	"reduce_random_hand_cost": 1,
 	"custom": 1,
 }
 
@@ -145,13 +156,13 @@ static func get_allowed_triggers_for_card_type(card_type: GameConstants.CardType
 			return [
 				"on_player_skill", "on_turn_start", "on_turn_end", "on_attack",
 				"on_damaged", "on_before_damaged", "on_attacked", "on_retaliate",
-				"on_status_applied", "on_status_lost", "continuous", "on_kill"
+				"on_status_applied", "on_status_lost", "continuous", "on_kill", "on_move"
 			]
 		GameConstants.CardType.ARTIFACT:
 			return [
 				"on_equip", "on_attack", "on_damaged", "on_before_damaged",
 				"on_attacked", "on_retaliate", "on_turn_start", "on_turn_end",
-				"continuous", "on_kill"
+				"continuous", "on_kill", "on_move"
 			]
 		GameConstants.CardType.PLOY:
 			return [
@@ -167,7 +178,7 @@ static func get_allowed_triggers_for_card_type(card_type: GameConstants.CardType
 				"on_damaged", "on_before_damaged", "on_attacked", "on_retaliate",
 				"on_turn_start", "on_turn_end", "on_status_applied", "on_status_lost",
 				"on_drawn", "on_return_to_hand", "on_banished",
-				"continuous", "on_kill", "on_ally_excess_damage"
+				"continuous", "on_kill", "on_ally_excess_damage", "on_move"
 			]
 
 
@@ -929,9 +940,9 @@ func validate_event_body(
 ) -> void:
 	const DAMAGE_CONTEXT_EVENTS := ["on_damaged", "on_attacked", "on_before_damaged", "on_retaliate"]
 	const STATUS_CONTEXT_EVENTS := ["on_status_applied", "on_status_lost"]
-	const LIST_QUERY_FUNCS := ["all", "around", "adjacent", "select_n", "random_n"]
+	const LIST_QUERY_FUNCS := ["all", "around", "adjacent", "within", "highest_cost", "select_n", "random_n"]
 	const LETHAL_FUNCS := ["damage", "split_damage", "destroy", "force_attack", "swap_stats"]
-	const SELF_ALIVE_ONLY_FUNCS := ["heal", "buff", "apply_status", "set_range", "equip_artifact"]
+	const SELF_ALIVE_ONLY_FUNCS := ["heal", "buff", "apply_status", "set_range", "equip_artifact", "set_hp"]
 
 	var local_lists := list_vars.duplicate()
 	for stmt in body:

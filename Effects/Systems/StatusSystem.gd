@@ -359,10 +359,10 @@ func can_use_emperor_skill(emperor: BaseCard) -> bool:
 	return true
 
 
-func is_spell_targetable(unit: BaseCard) -> bool:
+func is_spell_targetable(unit: BaseCard, allow_face_down: bool = false) -> bool:
 	if not is_instance_valid(unit):
 		return false
-	if unit.is_face_down:
+	if unit.is_face_down and not allow_face_down:
 		return false
 	if has_status(unit, GameConstants.StatusType.INVISIBILITY):
 		return false
@@ -371,10 +371,12 @@ func is_spell_targetable(unit: BaseCard) -> bool:
 	return true
 
 
-func is_attack_targetable(unit: BaseCard) -> bool:
+func is_attack_targetable(unit: BaseCard, attacker: BaseCard = null) -> bool:
 	if not is_instance_valid(unit):
 		return false
 	if has_status(unit, GameConstants.StatusType.INVISIBILITY):
+		if is_instance_valid(attacker) and has_status(attacker, GameConstants.StatusType.IGNORE_INVISIBILITY):
+			return true
 		return false
 	return true
 
@@ -415,7 +417,7 @@ func get_valid_attack_targets(attacker: BaseCard, game_board: Variant) -> Array:
 			continue
 		if unit.get_owner_player_id() == attacker_owner:
 			continue
-		if not is_attack_targetable(unit):
+		if not is_attack_targetable(unit, attacker):
 			continue
 		if unit.card_is_in_slot == null:
 			continue
@@ -426,6 +428,8 @@ func get_valid_attack_targets(attacker: BaseCard, game_board: Variant) -> Array:
 		if not unit.is_face_down and has_status(unit, GameConstants.StatusType.TAUNT):
 			taunt_enemies.append(unit)
 
+	if has_status(attacker, GameConstants.StatusType.IGNORE_TAUNT):
+		return in_range_enemies
 	if not taunt_enemies.is_empty():
 		return taunt_enemies
 	return in_range_enemies

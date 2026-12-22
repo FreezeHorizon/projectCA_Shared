@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ty50o"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ywrhn"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mvjxe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fm0jo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3kaxv"]
+
+[sub_resource type="Resource" id="Resource_bj1k1"]
+script = ExtResource("3_mvjxe")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "highest_cost"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = random_one(highest_cost(all(ANY, HERO, FACE_UP, exclude(self))))
+    destroy(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_60pxd"]
+script = ExtResource("1_ty50o")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_ywrhn")]([SubResource("Resource_bj1k1")])
+
+[resource]
+script = ExtResource("5_3kaxv")
+id = "Heros"
+display_name = "Heros"
+character_name = "Vivian"
+rarity = 2
+ap_cost = 5
+attack = 4
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1762, 510, 207, 252)
+description = "Battlecry: Destroy the {face_up} hero with the highest cost on the board. If there is more than 1, the target is chosen randomly."
+card_script = "on_enter(self):
+    target = random_one(highest_cost(all(ANY, HERO, FACE_UP, exclude(self))))
+    destroy(target)
+"
+effects = Array[ExtResource("1_ty50o")]([SubResource("Resource_60pxd")])

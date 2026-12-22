@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_n6y5q"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bx0a5"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ob3e8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_feske"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5mocc"]
+
+[sub_resource type="Resource" id="Resource_i1xbi"]
+script = ExtResource("3_ob3e8")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "adjacent"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    buff(adjacent(ALLY, HERO, FACE_UP), atk=1, hp=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_pjwf6"]
+script = ExtResource("1_n6y5q")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_bx0a5")]([SubResource("Resource_i1xbi")])
+
+[resource]
+script = ExtResource("5_5mocc")
+id = "Ljubi"
+display_name = "Ljubi"
+character_name = "Freya"
+rarity = 2
+ap_cost = 5
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Give adjacent allied {face_up} heroes +1/+1."
+card_script = "on_enter(self):
+    buff(adjacent(ALLY, HERO, FACE_UP), atk=1, hp=1)
+"
+effects = Array[ExtResource("1_n6y5q")]([SubResource("Resource_pjwf6")])

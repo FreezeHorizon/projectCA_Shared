@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_383oc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bj6o2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ejeac"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ljtx5"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_xkf8n"]
+
+[sub_resource type="Resource" id="Resource_mebkg"]
+script = ExtResource("3_ejeac")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=1, hp=2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_qmvvt"]
+script = ExtResource("1_383oc")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_bj6o2")]([SubResource("Resource_mebkg")])
+
+[resource]
+script = ExtResource("5_xkf8n")
+id = "Oke"
+display_name = "Oke"
+character_name = "Yuridia"
+rarity = 1
+ap_cost = 3
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Give an allied {face_up} hero +1/+2."
+card_script = "on_death(self):
+    target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=1, hp=2)
+"
+effects = Array[ExtResource("1_383oc")]([SubResource("Resource_qmvvt")])

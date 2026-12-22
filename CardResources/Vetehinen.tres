@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_rluko"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_mg76i"]
+
+[resource]
+script = ExtResource("2_mg76i")
+id = "Vetehinen"
+display_name = "Vetehinen"
+character_name = "Wavy"
+ap_cost = 3
+attack = 2
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{invisibility} Invisibility."
+card_script = "innate:
+    keywords = [INVISIBILITY]
+"
+innate_statuses = Array[int]([7])

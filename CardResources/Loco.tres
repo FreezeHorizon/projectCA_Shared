@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_i5e42"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_xhdci"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_nigxd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_12wpc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_bn8d3"]
+
+[sub_resource type="Resource" id="Resource_2cp1o"]
+script = ExtResource("3_nigxd")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": 4
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    heal(allied_emperor, 4)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_7rlhk"]
+script = ExtResource("1_i5e42")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_xhdci")]([SubResource("Resource_2cp1o")])
+
+[resource]
+script = ExtResource("5_bn8d3")
+id = "Loco"
+display_name = "Loco"
+character_name = "Ely"
+ap_cost = 6
+attack = 5
+health = 6
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Restore 4 HP to the allied emperor."
+card_script = "on_death(self):
+    heal(allied_emperor, 4)
+"
+effects = Array[ExtResource("1_i5e42")]([SubResource("Resource_7rlhk")])

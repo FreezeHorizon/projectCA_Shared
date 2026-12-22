@@ -38,7 +38,7 @@ on_enter(self):
 ## 2. `innate:` Block
 
 Supported properties:
-- `keywords = [TAUNT, SACRED_SHIELD, INVISIBILITY, UNTARGETABLE, IGNORE_RETALIATION, DAMAGE_IMMUNITY, NEGATIVE_EFFECT_IMMUNE]`
+- `keywords = [TAUNT, SACRED_SHIELD, INVISIBILITY, UNTARGETABLE, IGNORE_RETALIATION, DAMAGE_IMMUNITY, NEGATIVE_EFFECT_IMMUNE, CURSE_IMMUNE, CHARGE, CANNOT_ATTACK, NO_DEATHRATTLE_KILL, IGNORE_TAUNT, IGNORE_SACRED_SHIELD, IGNORE_INVISIBILITY]`
 - `move_range = <int>`
 - `attack_range = <int>`
 - `can_retaliate = true | false`
@@ -78,6 +78,9 @@ Supported properties:
 | `on_status_lost(ALLY, HERO, FACE_UP) as (unit, status):` | `ON_STATUS_LOST` *(watcher)* | When a matching unit loses a status (`Abdiel`) |
 | `on_damaged(ALLY, HERO, FACE_UP, exclude(self)):` | `ON_DAMAGED` *(watcher)* | When another matching unit takes damage (`Kubera`) |
 | `on_ally_excess_damage(name="Demon"):` | `ON_ALLY_EXCESS_DAMAGE` *(watcher)* | When an allied matching unit deals combat excess damage (`Mulciber`) |
+| `on_move(self):` | `ON_MOVE` | After this unit moves to another slot (`Cain`) |
+| `on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:` | `ON_FACE_UP_ENTRY` *(watcher)* | Whenever opponent plays a face-up hero (`Culsu`) |
+| `on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):` | `ON_DEATH` *(watcher)* | Whenever an allied set card is destroyed (`Citipati`) |
 
 ---
 
@@ -94,6 +97,9 @@ Supported properties:
 - `diagonal([steps], <filters>)` — All matching units on a diagonal line (defaults to `1` = the 4 diagonal corners; pass an integer like `diagonal(2, ENEMY)` for multi-tile diagonal rays).
 - `exists(<filters>)` — Returns `true` if at least 1 matching unit exists.
 - `count(<filters>)` — Returns the integer count of matching units.
+- `distance(unit_a, unit_b)` — Returns Manhattan distance between two board units (`Etemmu`).
+- `highest_cost(<units_list>)` — Filters a unit list to all units tied for the highest AP cost (`Heros`).
+- `behind(attacker, target, [<filters>])` — Returns the unit 1 tile behind `target` along the `attacker -> target` direction (`Otso`, preserving `last_known_grid_position` even if `target` died).
 
 ### Filter Tags & Keyword Arguments
 - **Team:** `ALLY`, `ENEMY`, `ANY` *(default `ANY`)*
@@ -120,7 +126,14 @@ Supported properties:
   - `heal(target, amount)`
   - `buff(target, atk=1, hp=1, duration=PERMANENT|UNTIL_END_OF_TURN|UNTIL_NEXT_TURN)` / `buff(target, 1, 1)`
   - `set_range(target, move=2, attack=2)` — Sets a unit's movement and/or attack range.
-  - `swap_stats(target)` — Swaps a unit's ATK and HP (destroys the unit if its new HP is 0).
+  - `swap_stats(target)` / `swap_stats(unit_a, unit_b)` — With 1 argument, swaps a unit's own ATK and HP (`Dvivida`, `Giribito`); with 2 arguments, swaps ATK and HP between two units (`Mahr`).
+  - `swap_teams(unit_a, unit_b)` — Swaps board team ownership between two non-Emperor units (`Sappo Feruso`).
+  - `extend_artifact(target, turns)` — Extends equipped artifact duration by `+turns` (`Randa`).
+  - `remove_deathrattle(target)` — Removes `ON_DEATH` effects from a unit (`Chonchon`).
+  - `set_hp(target, new_hp, raise_max=true)` — Sets HP directly and optionally raises max HP to match (`Ereshkigal`).
+  - `move_random_step(target)` — Moves a unit 1 space to a random orthogonally adjacent empty slot (`Jehu`).
+  - `cost_aura(ANY|ALLY|ENEMY, HERO|SPELL|ARTIFACT|PLOY, delta)` — Continuous hand cost modifier aura (`Orphidon`).
+  - `reduce_random_hand_cost(amount)` — Reduces the AP cost of a random card in owner's hand (`Waillepen`).
   - `apply_status(target, STATUS, duration=PERMANENT|UNTIL_END_OF_TURN, chance=100)` *(for `DAMAGE_IMMUNITY`, `chance=50` gives a 50% dodge chance)*
   - `apply_lp_curse(target, offset, advance, duration=UNTIL_NEXT_TURN)` — **3 required arguments**: `target`, `offset` (`0` = front of Curse Queue, `-1` = end of Curse Queue), and `advance` (`true` / `false`). Curses default to 1 turn (expire at the start of the applier's next turn).
   - `advance_curse_queue(steps)` (`+N` moves forward, `-N` moves backward, e.g. `-2` steps back 2)

@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_hyeoo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_24f7a"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mbvh4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_x5r3b"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_t7ls5"]
+
+[sub_resource type="Resource" id="Resource_h14ms"]
+script = ExtResource("3_mbvh4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "draw"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    draw(1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_onmgb"]
+script = ExtResource("1_hyeoo")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_24f7a")]([SubResource("Resource_h14ms")])
+
+[resource]
+script = ExtResource("5_t7ls5")
+id = "Inguma"
+display_name = "Inguma"
+character_name = "Edd"
+ap_cost = 2
+attack = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Draw a card."
+card_script = "on_death(self):
+    draw(1)
+"
+effects = Array[ExtResource("1_hyeoo")]([SubResource("Resource_onmgb")])

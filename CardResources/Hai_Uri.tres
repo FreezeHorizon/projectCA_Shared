@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_b5rrh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_c0543"]
+
+[resource]
+script = ExtResource("2_c0543")
+id = "Hai Uri"
+display_name = "Hai Uri"
+character_name = "Lopez"
+attack = 1
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"

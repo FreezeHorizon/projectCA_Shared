@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_5x700"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_k0vdp"]
+
+[resource]
+script = ExtResource("2_k0vdp")
+id = "Matuku"
+display_name = "Matuku"
+character_name = "Kayle"
+ap_cost = 10
+attack = 9
+health = 9
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"

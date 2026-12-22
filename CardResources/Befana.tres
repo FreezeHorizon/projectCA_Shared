@@ -1,0 +1,143 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_i42j0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_xippx"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_eueue"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gd8xo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_h124t"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_6hfsq"]
+
+[sub_resource type="Resource" id="Resource_c3a7r"]
+script = ExtResource("3_eueue")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_DOWN"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"kind": "ident",
+"name": "target"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"silent": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "flip_up"
+},
+"kind": "call"
+}, {
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "ap_cost"
+},
+"op": "<=",
+"right": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "ap_cost"
+}
+},
+"else": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+}]
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_DOWN)
+    if target:
+        flip_up(target, silent=true)
+        if target.ap_cost <= self.ap_cost:
+            destroy(target)
+        else:
+            destroy(self)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ts0yw"]
+script = ExtResource("5_h124t")
+state_filter = 2
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_jqvya"]
+script = ExtResource("1_i42j0")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_ts0yw")
+actions = Array[ExtResource("2_xippx")]([SubResource("Resource_c3a7r")])
+
+[resource]
+script = ExtResource("6_6hfsq")
+id = "Befana"
+display_name = "Befana"
+character_name = "Valentine"
+rarity = 2
+ap_cost = 4
+attack = 5
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Flip a {set} set card without triggering its flipped effect. If its cost is less than or equal to Befana, destroy it. If not, destroy Befana."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_DOWN)
+    if target:
+        flip_up(target, silent=true)
+        if target.ap_cost <= self.ap_cost:
+            destroy(target)
+        else:
+            destroy(self)
+"
+effects = Array[ExtResource("1_i42j0")]([SubResource("Resource_jqvya")])

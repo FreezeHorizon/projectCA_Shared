@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_dp5ri"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ynok5"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_7kykw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_s6pwt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_jhsjt"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_r36gi"]
+
+[sub_resource type="Resource" id="Resource_dt1ht"]
+script = ExtResource("3_7kykw")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_DOWN"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "SEALED"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_DOWN)
+    apply_status(target, SEALED)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_b4f2o"]
+script = ExtResource("5_jhsjt")
+team = 2
+state_filter = 2
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_3hbp0"]
+script = ExtResource("1_dp5ri")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_b4f2o")
+actions = Array[ExtResource("2_ynok5")]([SubResource("Resource_dt1ht")])
+
+[resource]
+script = ExtResource("6_r36gi")
+id = "Drud"
+display_name = "Drud"
+character_name = "Misty"
+ap_cost = 2
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Seal 1 enemy {set} set card."
+card_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_DOWN)
+    apply_status(target, SEALED)
+"
+effects = Array[ExtResource("1_dp5ri")]([SubResource("Resource_3hbp0")])

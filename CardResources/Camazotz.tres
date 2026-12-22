@@ -1,0 +1,133 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_effl3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pgsis"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_7elwi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_xwcor"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qcc4h"]
+
+[sub_resource type="Resource" id="Resource_0140k"]
+script = ExtResource("3_7elwi")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+
+on_death(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=-1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_dboxe"]
+script = ExtResource("1_effl3")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_0140k")])
+
+[sub_resource type="Resource" id="Resource_cmy8t"]
+script = ExtResource("3_7elwi")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "unary",
+"op": "-",
+"operand": {
+"kind": "literal",
+"value": 1
+}
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+
+on_death(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=-1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_u6lys"]
+script = ExtResource("1_effl3")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_cmy8t")])
+
+[resource]
+script = ExtResource("5_qcc4h")
+id = "Camazotz"
+display_name = "Camazotz"
+character_name = "Joan"
+rarity = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Give all other allied {face_up} heroes +1 ATK. Deathrattle: Give all other allied {face_up} heroes -1 ATK."
+card_script = "on_enter(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+
+on_death(self):
+    buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=-1)
+"
+effects = Array[ExtResource("1_effl3")]([SubResource("Resource_dboxe"), SubResource("Resource_u6lys")])

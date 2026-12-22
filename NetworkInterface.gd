@@ -14,6 +14,7 @@ signal spell_cast(caster_id: int, card_name: String, card_data: Dictionary, targ
 signal initial_state_received(my_cards_data: Array, enemy_hand_count: int)
 signal placement_validation_result(result_code: int)
 signal board_units_synced(units_snapshot: Array)
+signal effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool)
 signal game_over(winner_id: int)
 
 # --- SERVER SIDE: CONNECT SIGNALS ---
@@ -48,6 +49,9 @@ func setup_server_connections(bm_node: Node):
 	if battle_manager.has_signal("board_units_synced"):
 		if not battle_manager.board_units_synced.is_connected(on_server_board_units_synced):
 			battle_manager.board_units_synced.connect(on_server_board_units_synced)
+	if battle_manager.has_signal("effect_damage_step"):
+		if not battle_manager.effect_damage_step.is_connected(on_server_effect_damage_step):
+			battle_manager.effect_damage_step.connect(on_server_effect_damage_step)
 	if battle_manager.has_signal("spell_cast"):
 		if not battle_manager.spell_cast.is_connected(on_server_spell_cast):
 			battle_manager.spell_cast.connect(on_server_spell_cast)
@@ -122,6 +126,12 @@ func on_server_board_units_synced(units_snapshot: Array) -> void:
 	client_sync_board_units.rpc(units_snapshot)
 	if not ConnectionManager.is_dedicated_server:
 		client_sync_board_units(units_snapshot)
+
+
+func on_server_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+	client_handle_effect_damage_step.rpc(target_name, damage_amount, new_hp, is_dead, shield_popped)
+	if not ConnectionManager.is_dedicated_server:
+		client_handle_effect_damage_step(target_name, damage_amount, new_hp, is_dead, shield_popped)
 
 
 func on_server_spell_cast(caster_id: int, card_node: BaseCard, target_card_names: Array = []) -> void:
@@ -207,6 +217,13 @@ func client_sync_board_units(units_snapshot: Array) -> void:
 	if OS.has_feature("server"):
 		return
 	emit_signal("board_units_synced", units_snapshot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_handle_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+	if OS.has_feature("server"):
+		return
+	emit_signal("effect_damage_step", target_name, damage_amount, new_hp, is_dead, shield_popped)
 
 
 @rpc("authority", "call_remote", "reliable")

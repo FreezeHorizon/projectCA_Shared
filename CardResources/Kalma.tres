@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_png85"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_q5n2f"]
+
+[resource]
+script = ExtResource("2_q5n2f")
+id = "Kalma"
+display_name = "Kalma"
+character_name = "Ciela"
+rarity = 1
+ap_cost = 5
+attack = 5
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Destroying a unit will not trigger its Deathrattle."
+card_script = "innate:
+    keywords = [NO_DEATHRATTLE_KILL]
+"
+innate_statuses = Array[int]([21])

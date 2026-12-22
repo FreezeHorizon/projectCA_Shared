@@ -12,4 +12,4 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		if effect_context.effect_manager != null:
 			if is_instance_valid(effect_context.source_card) and effect_context.source_card != unit:
 				effect_context.effect_manager.notify_unit_killed(effect_context.source_card, unit)
-			effect_context.effect_manager.handle_unit_lethal(unit, effect_context)
+			effect_context.effect_manager.handle_unit_lethal(unit, effect_context, effect_context.source_card)

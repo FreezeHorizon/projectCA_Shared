@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_owrgi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pliow"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_n4xxn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_o4gsu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_va85q"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_iaeh0"]
+
+[sub_resource type="Resource" id="Resource_qla34"]
+script = ExtResource("3_n4xxn")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "move_random_step"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self))
+    move_random_step(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_5mg1p"]
+script = ExtResource("5_va85q")
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_0oiuw"]
+script = ExtResource("1_owrgi")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_5mg1p")
+actions = Array[ExtResource("2_pliow")]([SubResource("Resource_qla34")])
+
+[resource]
+script = ExtResource("6_iaeh0")
+id = "Jehu"
+display_name = "Jehu"
+character_name = "Julice"
+ap_cost = 6
+attack = 6
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Choose a {face_up} hero to move 1 space in a random direction."
+card_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self))
+    move_random_step(target)
+"
+effects = Array[ExtResource("1_owrgi")]([SubResource("Resource_0oiuw")])

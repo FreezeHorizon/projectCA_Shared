@@ -1,0 +1,127 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_65dnl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_q2fbk"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_3mfyb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sm1hl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_76yja"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_joiry"]
+
+[sub_resource type="Resource" id="Resource_7x14x"]
+script = ExtResource("3_3mfyb")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "ap_cost"
+},
+"op": "<=",
+"right": {
+"kind": "literal",
+"value": 3
+}
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"cond": {
+"kind": "ident",
+"name": "target"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "ap_cost"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
+    if target:
+        destroy(target)
+        damage(allied_emperor, target.ap_cost)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_6jsk1"]
+script = ExtResource("5_76yja")
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_i53rw"]
+script = ExtResource("1_65dnl")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_6jsk1")
+actions = Array[ExtResource("2_q2fbk")]([SubResource("Resource_7x14x")])
+
+[resource]
+script = ExtResource("6_joiry")
+id = "Grendel"
+display_name = "Grendel"
+character_name = "Ogar"
+rarity = 2
+ap_cost = 5
+attack = 4
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Destroy a {face_up} hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost."
+card_script = "on_enter(self):
+    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
+    if target:
+        destroy(target)
+        damage(allied_emperor, target.ap_cost)
+"
+effects = Array[ExtResource("1_65dnl")]([SubResource("Resource_i53rw")])

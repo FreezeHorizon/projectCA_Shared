@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ltb6h"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_paphh"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_di3dx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_chru2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_6pkir"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ude1t"]
+
+[sub_resource type="Resource" id="Resource_yl7dg"]
+script = ExtResource("3_di3dx")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    damage(target, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ojf6q"]
+script = ExtResource("5_6pkir")
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_v6c22"]
+script = ExtResource("1_ltb6h")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_ojf6q")
+actions = Array[ExtResource("2_paphh")]([SubResource("Resource_yl7dg")])
+
+[resource]
+script = ExtResource("6_ude1t")
+id = "Erge"
+display_name = "Erge"
+character_name = "Medici"
+rarity = 1
+ap_cost = 4
+attack = 4
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1553, 764, 207, 252)
+description = "Battlecry: Deal 2 damage to a {face_up} unit."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    damage(target, 2)
+"
+effects = Array[ExtResource("1_ltb6h")]([SubResource("Resource_v6c22")])

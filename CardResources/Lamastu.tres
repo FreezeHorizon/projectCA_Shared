@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_36dhd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_2vr1a"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_5cjw7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_myu8e"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_mn5sp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_2yses"]
+
+[sub_resource type="Resource" id="Resource_pbf7b"]
+script = ExtResource("3_5cjw7")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    heal(target, 3)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_djgen"]
+script = ExtResource("5_mn5sp")
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_v3bwk"]
+script = ExtResource("1_36dhd")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_djgen")
+actions = Array[ExtResource("2_2vr1a")]([SubResource("Resource_pbf7b")])
+
+[resource]
+script = ExtResource("6_2yses")
+id = "Lamastu"
+display_name = "Lamastu"
+character_name = "Yuri"
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Restore 3 HP to a {face_up} unit."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(self))
+    heal(target, 3)
+"
+effects = Array[ExtResource("1_36dhd")]([SubResource("Resource_v3bwk")])

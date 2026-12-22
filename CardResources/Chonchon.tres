@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_e4dow"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_mwaux"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_676io"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_b8h4m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_7331k"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_y2d4i"]
+
+[sub_resource type="Resource" id="Resource_4im11"]
+script = ExtResource("3_676io")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_deathrattle"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_deathrattle"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP, where=(has_deathrattle))
+    remove_deathrattle(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_qo5rn"]
+script = ExtResource("5_7331k")
+team = 2
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_gaaw3"]
+script = ExtResource("1_e4dow")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_qo5rn")
+actions = Array[ExtResource("2_mwaux")]([SubResource("Resource_4im11")])
+
+[resource]
+script = ExtResource("6_y2d4i")
+id = "Chonchon"
+display_name = "Chonchon"
+character_name = "Ahanu"
+rarity = 1
+ap_cost = 3
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Remove 1 enemy {face_up} hero's Deathrattle."
+card_script = "on_enter(self):
+    target = select_one(ENEMY, HERO, FACE_UP, where=(has_deathrattle))
+    remove_deathrattle(target)
+"
+effects = Array[ExtResource("1_e4dow")]([SubResource("Resource_gaaw3")])

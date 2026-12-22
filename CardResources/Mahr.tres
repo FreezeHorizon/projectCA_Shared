@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_m5xxw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_h1ucg"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_aobmx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_hl1cj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_lhl4v"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_cp4aa"]
+
+[sub_resource type="Resource" id="Resource_m4kom"]
+script = ExtResource("3_aobmx")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "swap_stats"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    swap_stats(self, target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_smyc8"]
+script = ExtResource("5_lhl4v")
+team = 1
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_28j6x"]
+script = ExtResource("1_m5xxw")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_smyc8")
+actions = Array[ExtResource("2_h1ucg")]([SubResource("Resource_m4kom")])
+
+[resource]
+script = ExtResource("6_cp4aa")
+id = "Mahr"
+display_name = "Mahr"
+character_name = "Dodo"
+rarity = 1
+ap_cost = 6
+attack = 4
+health = 6
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Swap HP and ATK values with an allied {face_up} hero."
+card_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP, exclude(self))
+    swap_stats(self, target)
+"
+effects = Array[ExtResource("1_m5xxw")]([SubResource("Resource_28j6x")])

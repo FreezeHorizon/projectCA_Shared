@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6rgat"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_gkjg7"]
+
+[resource]
+script = ExtResource("2_gkjg7")
+id = "Itzam Cab Ain"
+display_name = "Itzam Cab Ain"
+character_name = "Inute"
+ap_cost = 5
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{sacred_shield} Sacred Shield; {taunt} Taunt."
+card_script = "innate:
+    keywords = [SACRED_SHIELD, TAUNT]
+"
+innate_statuses = Array[int]([6, 5])

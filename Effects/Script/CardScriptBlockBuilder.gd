@@ -30,6 +30,7 @@ const TRIGGERS: Array[String] = [
 	"on_equip",
 	"on_status_applied",
 	"on_status_lost",
+	"on_move",
 ]
 
 const TARGET_MODES: Array[String] = [
@@ -40,6 +41,9 @@ const TARGET_MODES: Array[String] = [
 	"all",
 	"around",
 	"random_around",
+	"within",
+	"highest_cost",
+	"behind_selected",
 	"adjacent",
 	"self",
 	"allied_emperor",
@@ -75,6 +79,13 @@ const CONDITION_PRESETS: Array[Dictionary] = [
 	{"id": "ally_card_id_exists", "label": "Allied Card Exists (ID)", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
 	{"id": "enemy_card_id_exists", "label": "Enemy Card Exists (ID)", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
 	{"id": "target_card_id_eq", "label": "Target Card ID ==", "has_value": false, "has_card_id": true, "default_value": 0, "default_card_id": "Demon"},
+	{"id": "target_exists", "label": "Target Exists", "has_value": false, "default_value": 0},
+	{"id": "target_is_hero", "label": "Target is a Hero", "has_value": false, "default_value": 0},
+	{"id": "selected_is_hero", "label": "Attacked Unit is a Hero", "has_value": false, "default_value": 0},
+	{"id": "trigger_unit_is_hero", "label": "Trigger Unit is a Hero", "has_value": false, "default_value": 0},
+	{"id": "target_cost_le_self", "label": "Target AP Cost <= Self AP Cost", "has_value": false, "default_value": 0},
+	{"id": "ally_hero_count_ge", "label": "Allied Face-Up Heroes >=", "has_value": true, "default_value": 3},
+	{"id": "removed_count_gt_0", "label": "Removed Count > 0", "has_value": false, "default_value": 0},
 ]
 
 const ACTION_TYPES: Array[String] = [
@@ -90,6 +101,13 @@ const ACTION_TYPES: Array[String] = [
 	"convert_debuffs",
 	"destroy",
 	"swap_stats",
+	"swap_teams",
+	"extend_artifact",
+	"remove_deathrattle",
+	"set_hp",
+	"move_random_step",
+	"cost_aura",
+	"reduce_random_hand_cost",
 	"summon",
 	"summon_from_deck",
 	"transform",
@@ -120,8 +138,12 @@ const WHERE_PRESETS: Array[Dictionary] = [
 	{"id": "", "label": "None", "has_value": false, "default_value": 0},
 	{"id": "ap_cost_le", "label": "AP Cost <=", "has_value": true, "default_value": 3},
 	{"id": "has_taunt", "label": "Has Taunt", "has_value": false, "default_value": 0},
+	{"id": "has_artifact", "label": "Has Artifact", "has_value": false, "default_value": 0},
+	{"id": "has_deathrattle", "label": "Has Deathrattle", "has_value": false, "default_value": 0},
 	{"id": "atk_le_emperor", "label": "ATK <= Ally Emp ATK", "has_value": false, "default_value": 0},
 	{"id": "atk_le", "label": "ATK <=", "has_value": true, "default_value": 2},
+	{"id": "atk_eq", "label": "ATK ==", "has_value": true, "default_value": 1},
+	{"id": "atk_ge", "label": "ATK >=", "has_value": true, "default_value": 6},
 ]
 
 const DYNAMIC_VALUE_PRESETS: Array[Dictionary] = [
@@ -377,7 +399,7 @@ static func generate_single_block(block: Dictionary) -> String:
 	var conditions: Array = block.get("conditions", [])
 	var actions: Array = block.get("actions", [])
 	var else_actions: Array = block.get("else_actions", [])
-	var is_list_mode: bool = target_mode in ["all", "around", "adjacent", "select_n", "random_n"]
+	var is_list_mode: bool = target_mode in ["all", "around", "adjacent", "within", "select_n", "random_n"]
 	var target_var := "target"
 	var indent := "    "
 	var loop_mode: String = str(block.get("loop_mode", "NONE"))
@@ -444,7 +466,7 @@ static func block_requires_list_target(conditions: Array, action_list: Array) ->
 		if not (act is Dictionary):
 			continue
 		var act_type: String = str(act.get("type", ""))
-		if act_type in ["delayed_block", "split_damage", "remove_all_curses"]:
+		if act_type in ["delayed_block", "split_damage", "remove_all_curses", "remove_status"]:
 			return true
 		if act_type == "nested_if" and block_requires_list_target(act.get("conditions", []), act.get("actions", [])):
 			return true
@@ -525,7 +547,7 @@ static func build_trigger_header(trigger_name: String) -> String:
 static func build_target_query(block: Dictionary) -> String:
 	var mode: String = str(block.get("target_mode", "select_one"))
 	var args: Array[String] = []
-	if mode in ["select_n", "random_n", "around", "random_around"]:
+	if mode in ["select_n", "random_n", "around", "random_around", "within"]:
 		args.append(str(maxi(1, int(block.get("target_count", 1)))))
 	var side: String = str(block.get("side", "ANY"))
 	if side != "ANY":
@@ -553,12 +575,24 @@ static func build_target_query(block: Dictionary) -> String:
 				args.append("where=(ap_cost <= %d)" % where_value)
 			"has_taunt":
 				args.append("where=(has_taunt)")
+			"has_artifact":
+				args.append("where=(has_artifact)")
+			"has_deathrattle":
+				args.append("where=(has_deathrattle)")
 			"atk_le_emperor":
 				args.append("where=(atk <= allied_emperor.atk)")
 			"atk_le":
 				args.append("where=(atk <= %d)" % where_value)
+			"atk_eq":
+				args.append("where=(atk == %d)" % where_value)
+			"atk_ge":
+				args.append("where=(atk >= %d)" % where_value)
 	if mode == "random_around":
 		return "random_one(around(%s))" % ", ".join(args)
+	if mode == "highest_cost":
+		return "random_one(highest_cost(all(%s)))" % ", ".join(args)
+	if mode == "behind_selected":
+		return "behind(self, selected, %s)" % ", ".join(args)
 	return "%s(%s)" % [mode, ", ".join(args)]
 
 
@@ -631,6 +665,20 @@ static func condition_preset_to_expr(preset: String, val: int, target_var: Strin
 			return "exists(ENEMY, UNIT, FACE_UP, id=\"%s\")" % safe_id
 		"target_card_id_eq":
 			return "%s.id == \"%s\"" % [target_var, safe_id]
+		"target_exists":
+			return target_var
+		"target_is_hero":
+			return "%s.card_type == \"HERO\"" % target_var
+		"selected_is_hero":
+			return "selected.card_type == \"HERO\""
+		"trigger_unit_is_hero":
+			return "trigger_unit.card_type == \"HERO\""
+		"target_cost_le_self":
+			return "%s.ap_cost <= self.ap_cost" % target_var
+		"ally_hero_count_ge":
+			return "count(ALLY, HERO, FACE_UP) >= %d" % val
+		"removed_count_gt_0":
+			return "removed_count > 0"
 		_:
 			return "%s.is_injured" % target_var
 
@@ -705,7 +753,29 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 		"destroy":
 			return "destroy(%s)" % effective_target
 		"swap_stats":
+			if bool(action_dict.get("use_target_name", false)):
+				return "swap_stats(self, %s)" % effective_target
 			return "swap_stats(%s)" % effective_target
+		"swap_teams":
+			return "swap_teams(self, %s)" % effective_target
+		"extend_artifact":
+			return "extend_artifact(%s, %d)" % [effective_target, maxi(1, amount)]
+		"remove_deathrattle":
+			return "remove_deathrattle(%s)" % effective_target
+		"set_hp":
+			return "set_hp(%s, %s, raise_max=true)" % [effective_target, format_value_expr(maxi(1, amount), amount_expr, amount_offset)]
+		"move_random_step":
+			return "move_random_step(%s)" % effective_target
+		"cost_aura":
+			var aura_side: String = str(action_dict.get("status_filter", "ANY"))
+			if aura_side.is_empty():
+				aura_side = "ANY"
+			var aura_type: String = str(action_dict.get("text", "HERO"))
+			if aura_type.is_empty():
+				aura_type = "HERO"
+			return "cost_aura(%s, %s, %d)" % [aura_side, aura_type, amount]
+		"reduce_random_hand_cost":
+			return "reduce_random_hand_cost(%d)" % maxi(1, amount)
 		"summon":
 			var summon_args: Array[String] = ["\"%s\"" % text_val]
 			if amount > 0 or secondary > 0 or bool(action_dict.get("adjacent_emperor", false)):
@@ -720,9 +790,10 @@ static func build_action_line(action_dict: Dictionary, target_var: String) -> St
 		"summon_from_deck":
 			return "summon_from_deck(\"%s\")" % text_val
 		"transform":
+			var transform_target_expr: String = ("%s.id" % target_var) if bool(action_dict.get("use_target_name", false)) else ("\"%s\"" % text_val)
 			if amount > 0 or secondary > 0:
-				return "transform(%s, \"%s\", atk=%d, hp=%d)" % [effective_target, text_val, amount, secondary]
-			return "transform(%s, \"%s\")" % [effective_target, text_val]
+				return "transform(%s, %s, atk=%d, hp=%d)" % [effective_target, transform_target_expr, amount, secondary]
+			return "transform(%s, %s)" % [effective_target, transform_target_expr]
 		"teleport_random":
 			var tp_args: Array[String] = [effective_target]
 			if not text_val.is_empty():
@@ -900,6 +971,7 @@ static func trigger_enum_to_name(trigger: GameConstants.EffectTrigger) -> String
 		GameConstants.EffectTrigger.ON_EQUIP: return "on_equip"
 		GameConstants.EffectTrigger.ON_STATUS_APPLIED: return "on_status_applied"
 		GameConstants.EffectTrigger.ON_STATUS_LOST: return "on_status_lost"
+		GameConstants.EffectTrigger.ON_MOVE: return "on_move"
 		_: return "on_enter"
 
 
@@ -1029,11 +1101,22 @@ static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
 		return false
 	var fn_name: String = str(node.get("name", ""))
 	var query_args: Array = node.get("args", [])
+	var query_kwargs: Dictionary = node.get("kwargs", {})
 	if fn_name == "random_one" and query_args.size() == 1 and query_args[0] is Dictionary:
 		var inner_call: Dictionary = query_args[0]
 		if str(inner_call.get("kind", "")) == "call" and str(inner_call.get("name", "")) == "around":
 			fn_name = "random_around"
 			query_args = inner_call.get("args", [])
+			query_kwargs = inner_call.get("kwargs", {})
+		elif str(inner_call.get("kind", "")) == "call" and str(inner_call.get("name", "")) == "highest_cost":
+			var hc_args: Array = inner_call.get("args", [])
+			if hc_args.size() == 1 and hc_args[0] is Dictionary and str((hc_args[0] as Dictionary).get("kind", "")) == "call":
+				fn_name = "highest_cost"
+				query_args = (hc_args[0] as Dictionary).get("args", [])
+				query_kwargs = (hc_args[0] as Dictionary).get("kwargs", {})
+	elif fn_name == "behind" and query_args.size() >= 2:
+		fn_name = "behind_selected"
+		query_args = query_args.slice(2)
 	if not TARGET_MODES.has(fn_name):
 		return false
 	block["target_mode"] = fn_name
@@ -1068,7 +1151,6 @@ static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
 						block["exclude_self"] = true
 					elif ex_name == "EMPEROR":
 						block["exclude_emperor"] = true
-	var query_kwargs: Dictionary = node.get("kwargs", {})
 	if query_kwargs.has("from"):
 		var from_str := expr_to_simple_str(query_kwargs["from"])
 		if from_str == "selected":
@@ -1077,14 +1159,27 @@ static func parse_target_query_ast(expr: Variant, block: Dictionary) -> bool:
 		var where_expr_str := expr_to_simple_str(query_kwargs["where"])
 		if where_expr_str == "has_taunt":
 			block["where_preset"] = "has_taunt"
+		elif where_expr_str == "has_artifact":
+			block["where_preset"] = "has_artifact"
+		elif where_expr_str == "has_deathrattle":
+			block["where_preset"] = "has_deathrattle"
 		elif where_expr_str == "atk <= allied_emperor.atk":
 			block["where_preset"] = "atk_le_emperor"
 		elif where_expr_str.begins_with("ap_cost <= "):
 			block["where_preset"] = "ap_cost_le"
 			block["where_value"] = int(where_expr_str.trim_prefix("ap_cost <= "))
+		elif where_expr_str.begins_with("cost <= "):
+			block["where_preset"] = "ap_cost_le"
+			block["where_value"] = int(where_expr_str.trim_prefix("cost <= "))
 		elif where_expr_str.begins_with("atk <= "):
 			block["where_preset"] = "atk_le"
 			block["where_value"] = int(where_expr_str.trim_prefix("atk <= "))
+		elif where_expr_str.begins_with("atk == "):
+			block["where_preset"] = "atk_eq"
+			block["where_value"] = int(where_expr_str.trim_prefix("atk == "))
+		elif where_expr_str.begins_with("atk >= "):
+			block["where_preset"] = "atk_ge"
+			block["where_value"] = int(where_expr_str.trim_prefix("atk >= "))
 	return true
 
 
@@ -1107,6 +1202,8 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 		return left_conds
 
 	var expr_str := expr_to_simple_str(node)
+	if expr_str == target_var or expr_str == "target":
+		return [{"joiner": "and", "preset": "target_exists", "value": 0}]
 	if expr_str == "allied_emperor.is_injured":
 		return [{"joiner": "and", "preset": "emperor_injured", "value": 0}]
 	if expr_str == "self.is_injured":
@@ -1162,8 +1259,25 @@ static func decode_condition_ast(cond_node: Variant, target_var: String, custom_
 		var lhs := expr_to_simple_str(node.get("left"))
 		var op := str(node.get("op", ""))
 		var rhs_node: Variant = node.get("right")
+		if op == "<=" and (lhs == ("%s.cost" % target_var) or lhs == ("%s.ap_cost" % target_var) or lhs == "target.cost" or lhs == "target.ap_cost"):
+			var rhs_str := expr_to_simple_str(rhs_node)
+			if rhs_str in ["self.cost", "self.ap_cost"]:
+				return [{"joiner": "and", "preset": "target_cost_le_self", "value": 0}]
+		if op == ">=" and node.get("left") is Dictionary and str((node.get("left") as Dictionary).get("kind", "")) == "call":
+			var left_call_str := call_to_script_str(node.get("left"))
+			if left_call_str == "count(ALLY, HERO, FACE_UP)" and rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "literal":
+				return [{"joiner": "and", "preset": "ally_hero_count_ge", "value": int((rhs_node as Dictionary).get("value", 3))}]
+		if op == ">" and lhs == "removed_count" and rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "literal" and int((rhs_node as Dictionary).get("value", 0)) == 0:
+			return [{"joiner": "and", "preset": "removed_count_gt_0", "value": 0}]
 		if rhs_node is Dictionary and str((rhs_node as Dictionary).get("kind", "")) == "literal":
 			var raw_rhs: Variant = (rhs_node as Dictionary).get("value", 0)
+			if raw_rhs is String and op == "==" and str(raw_rhs) == "HERO":
+				if lhs == "selected.card_type":
+					return [{"joiner": "and", "preset": "selected_is_hero", "value": 0}]
+				if lhs == "trigger_unit.card_type":
+					return [{"joiner": "and", "preset": "trigger_unit_is_hero", "value": 0}]
+				if lhs == ("%s.card_type" % target_var) or lhs == "target.card_type":
+					return [{"joiner": "and", "preset": "target_is_hero", "value": 0}]
 			if raw_rhs is String and op == "==" and (lhs == ("%s.id" % target_var) or lhs == "target.id" or lhs == ("%s.name" % target_var) or lhs == "target.name"):
 				return [{"joiner": "and", "preset": "target_card_id_eq", "value": 0, "card_id": str(raw_rhs)}]
 			var num_val: int = int(raw_rhs)
@@ -1256,8 +1370,11 @@ static func decode_value_expr(expr_node: Variant, fallback_value: int, custom_fl
 			member_expr = "damage_taken"
 		result["expr"] = member_expr
 		return result
-	if kind == "call" and str(node.get("name", "")) == "count":
+	if kind == "call" and str(node.get("name", "")) in ["count", "min", "max", "distance"]:
 		result["expr"] = call_to_script_str(node)
+		return result
+	if kind == "binary" and str(node.get("op", "")) == "*":
+		result["expr"] = expr_to_simple_str(node)
 		return result
 	if kind == "binary" and str(node.get("op", "")) == "+":
 		var left_node: Variant = node.get("left")
@@ -1307,9 +1424,23 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 		if kwargs.has("status"):
 			act["status_filter"] = expr_to_simple_str(kwargs["status"])
 		return act
-	if fn_name in ["advance_curse_queue", "gain_ap", "discard"]:
+	if fn_name in ["advance_curse_queue", "gain_ap", "discard", "reduce_random_hand_cost"]:
 		if not args.is_empty():
 			act["amount"] = extract_int_literal(args[0], 1, custom_flag)
+		return act
+	if fn_name == "cost_aura":
+		act["status_filter"] = "ANY"
+		act["text"] = "HERO"
+		act["amount"] = 1
+		for ca_arg in args:
+			if ca_arg is Dictionary and str((ca_arg as Dictionary).get("kind", "")) == "ident":
+				var ca_tag: String = str((ca_arg as Dictionary).get("name", ""))
+				if SIDES.has(ca_tag):
+					act["status_filter"] = ca_tag
+				else:
+					act["text"] = ca_tag
+			else:
+				act["amount"] = extract_int_literal(ca_arg, 1, custom_flag)
 		return act
 	if fn_name in ["add_to_hand", "add_to_deck"]:
 		if not args.is_empty():
@@ -1344,7 +1475,13 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 			act["adjacent_emperor"] = (expr_to_simple_str(kwargs["adjacent_emperor"]) == "true")
 		return act
 
-	# First arg is target for all remaining actions
+	# First arg is target for all remaining actions (special 2-unit actions: swap_stats(self, target), swap_teams(self, target))
+	if fn_name in ["swap_stats", "swap_teams"] and args.size() >= 2 and expr_to_simple_str(args[0]) == "self":
+		act["use_target_name"] = true
+		var second_str := expr_to_simple_str(args[1])
+		if second_str != target_var and second_str != "target":
+			act["target_override"] = second_str
+		return act
 	if not args.is_empty():
 		var first_target_node: Variant = args[0]
 		var target_call_str := call_to_script_str(first_target_node)
@@ -1357,7 +1494,7 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 			custom_flag[0] = true
 
 	match fn_name:
-		"damage", "heal", "clamp_hp", "reduce_next_spell_cost":
+		"damage", "heal", "clamp_hp", "reduce_next_spell_cost", "extend_artifact", "set_hp":
 			if args.size() >= 2:
 				var decoded_amount := decode_value_expr(args[1], 1, custom_flag)
 				act["amount"] = decoded_amount["fixed"]
@@ -1403,7 +1540,10 @@ static func decode_call_action_ast(call_node: Variant, target_var: String, custo
 			act["secondary"] = extract_int_literal(kwargs["attack"], 0, custom_flag) if kwargs.has("attack") else 0
 		"transform":
 			if args.size() >= 2:
-				act["text"] = extract_str_literal(args[1], "Demon")
+				if args[1] is Dictionary and str((args[1] as Dictionary).get("kind", "")) == "member" and expr_to_simple_str(args[1]).ends_with(".id"):
+					act["use_target_name"] = true
+				else:
+					act["text"] = extract_str_literal(args[1], "Demon")
 			if kwargs.has("atk"):
 				act["amount"] = extract_int_literal(kwargs["atk"], 1, custom_flag)
 			if kwargs.has("hp"):

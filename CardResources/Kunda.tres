@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_nbwih"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_e7wr5"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_2feao"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_avfk8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3xih0"]
+
+[sub_resource type="Resource" id="Resource_ugs16"]
+script = ExtResource("3_2feao")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 5
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    heal(enemy_emperor, 5)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_auv07"]
+script = ExtResource("1_nbwih")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_e7wr5")]([SubResource("Resource_ugs16")])
+
+[resource]
+script = ExtResource("5_3xih0")
+id = "Kunda"
+display_name = "Kunda"
+character_name = "Simon"
+ap_cost = 5
+attack = 5
+health = 7
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Restore 5 HP to the enemy emperor."
+card_script = "on_death(self):
+    heal(enemy_emperor, 5)
+"
+effects = Array[ExtResource("1_nbwih")]([SubResource("Resource_auv07")])

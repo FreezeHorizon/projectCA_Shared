@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_puq1p"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_0bd7b"]
+
+[resource]
+script = ExtResource("2_0bd7b")
+id = "Dokkaebi"
+display_name = "Dokkaebi"
+character_name = "Chang"
+ap_cost = 3
+attack = 3
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"

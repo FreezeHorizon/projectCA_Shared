@@ -153,7 +153,8 @@ func resolve_damage(
 			damage_event.prevent_reason = "DODGE_AURA"
 			return damage_event
 	if status_system != null:
-		if status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
+		var ignores_shield := is_instance_valid(source) and status_system.has_status(source, GameConstants.StatusType.IGNORE_SACRED_SHIELD)
+		if not ignores_shield and status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
 			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
 			damage_event.prevented = true
 			damage_event.prevent_reason = "SACRED_SHIELD"
@@ -213,6 +214,6 @@ func resolve_damage(
 		if damage_event.target_died:
 			if is_instance_valid(source) and source != actual_target:
 				effect_manager.notify_unit_killed(source, actual_target)
-			effect_manager.handle_unit_lethal(actual_target, effect_context)
+			effect_manager.handle_unit_lethal(actual_target, effect_context, source)
 
 	return damage_event

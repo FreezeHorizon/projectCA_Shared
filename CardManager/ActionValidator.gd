@@ -20,8 +20,11 @@ func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> in
 		print("Validation Failed: Emperor not on board.")
 		return GameConstants.PlacementReply.EMPEROR_MISSING
 		
-	# 3. Check AP Cost
-	if player.current_ap < card.current_cost:
+	# 3. Check AP Cost (respecting active cost auras like Orphidon)
+	var effective_card_cost: int = card.current_cost
+	if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null:
+		effective_card_cost = battle_manager.effect_manager.get_effective_card_cost(player.player_id, card.card_data, card.current_cost)
+	if player.current_ap < effective_card_cost:
 		print("Validation Failed: Not enough AP.")
 		return GameConstants.PlacementReply.NOT_ENOUGH_AP
 
@@ -187,7 +190,7 @@ func validate_attack(player: Player, attacker: BaseCard, defender: BaseCard) -> 
 		if not status_system.can_unit_attack(attacker):
 			print("  Attack Denied: Attacker cannot attack (status or exhausted).")
 			return false
-		if not status_system.is_attack_targetable(defender):
+		if not status_system.is_attack_targetable(defender, attacker):
 			print("  Attack Denied: Defender is Invisible.")
 			return false
 	elif not attacker.can_perform_action(BaseCard.ActionType.ATTACK):

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_f224s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_jqp25"]
+
+[resource]
+script = ExtResource("2_jqp25")
+id = "Bilwis"
+display_name = "Bilwis"
+character_name = "Dietlinde"
+ap_cost = 4
+attack = 5
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(838, 1526, 207, 252)

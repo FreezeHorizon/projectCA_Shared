@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_5idex"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_trpqd"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_602cd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_d12bl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_jmhib"]
+
+[sub_resource type="Resource" id="Resource_5xkvb"]
+script = ExtResource("3_602cd")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=1, hp=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_evo3h"]
+script = ExtResource("1_5idex")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_trpqd")]([SubResource("Resource_5xkvb")])
+
+[resource]
+script = ExtResource("5_jmhib")
+id = "Jahi"
+display_name = "Jahi"
+character_name = "Baylor"
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Give a random allied {face_up} hero +1/+1."
+card_script = "on_enter(self):
+    target = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    buff(target, atk=1, hp=1)
+"
+effects = Array[ExtResource("1_5idex")]([SubResource("Resource_evo3h")])

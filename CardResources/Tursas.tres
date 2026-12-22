@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_q10s7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bjbna"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_niegr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_hvnnb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_1565s"]
+
+[sub_resource type="Resource" id="Resource_l77hr"]
+script = ExtResource("3_niegr")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    damage(all(ANY, HERO, FACE_UP), 1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_a33qe"]
+script = ExtResource("1_q10s7")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_bjbna")]([SubResource("Resource_l77hr")])
+
+[resource]
+script = ExtResource("5_1565s")
+id = "Tursas"
+display_name = "Tursas"
+character_name = "Kara"
+rarity = 1
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Deal 1 damage to all {face_up} heroes."
+card_script = "on_death(self):
+    damage(all(ANY, HERO, FACE_UP), 1)
+"
+effects = Array[ExtResource("1_q10s7")]([SubResource("Resource_a33qe")])

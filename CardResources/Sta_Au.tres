@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_k5iky"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_d5rk2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mmw0r"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_kyf1w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_n1kb8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_t3kgx"]
+
+[sub_resource type="Resource" id="Resource_jssvn"]
+script = ExtResource("3_mmw0r")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_DOWN"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {
+"silent": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "flip_up"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_DOWN)
+    flip_up(target, silent=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_a01eh"]
+script = ExtResource("5_n1kb8")
+team = 2
+state_filter = 2
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_5ps23"]
+script = ExtResource("1_k5iky")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_a01eh")
+actions = Array[ExtResource("2_d5rk2")]([SubResource("Resource_jssvn")])
+
+[resource]
+script = ExtResource("6_t3kgx")
+id = "Sta Au"
+display_name = "Sta Au"
+character_name = "Keith"
+rarity = 1
+ap_cost = 2
+attack = 1
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Flip 1 enemy {set} set card without triggering its flipped effect."
+card_script = "on_enter(self):
+    target = select_one(ENEMY, UNIT, FACE_DOWN)
+    flip_up(target, silent=true)
+"
+effects = Array[ExtResource("1_k5iky")]([SubResource("Resource_5ps23")])

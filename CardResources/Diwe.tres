@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_aynbe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_jet4x"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_almuy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_vg2jd"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_wug75"]
+
+[sub_resource type="Resource" id="Resource_ydy2f"]
+script = ExtResource("3_almuy")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "literal",
+"value": 4
+}],
+"kind": "call",
+"kwargs": {},
+"name": "split_damage"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    split_damage(all(ANY, UNIT, FACE_UP), 4)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_a41os"]
+script = ExtResource("1_aynbe")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_jet4x")]([SubResource("Resource_ydy2f")])
+
+[resource]
+script = ExtResource("5_wug75")
+id = "Diwe"
+display_name = "Diwe"
+character_name = "Mandy"
+ap_cost = 4
+attack = 4
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Deathrattle: Deal 4 damage randomly split among all {face_up} units."
+card_script = "on_death(self):
+    split_damage(all(ANY, UNIT, FACE_UP), 4)
+"
+effects = Array[ExtResource("1_aynbe")]([SubResource("Resource_a41os")])

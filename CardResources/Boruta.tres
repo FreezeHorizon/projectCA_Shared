@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_8cgcx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_podqw"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_y2edx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_um5n3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_2crjm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_w8k1g"]
+
+[sub_resource type="Resource" id="Resource_c663w"]
+script = ExtResource("3_y2edx")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_artifact"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "unequip_artifact"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, where=(has_artifact))
+    unequip_artifact(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_drlgj"]
+script = ExtResource("5_2crjm")
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_4dq0m"]
+script = ExtResource("1_8cgcx")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_drlgj")
+actions = Array[ExtResource("2_podqw")]([SubResource("Resource_c663w")])
+
+[resource]
+script = ExtResource("6_w8k1g")
+id = "Boruta"
+display_name = "Boruta"
+character_name = "Norma"
+ap_cost = 6
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: Destroy a {face_up} unit's artifact."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, where=(has_artifact))
+    unequip_artifact(target)
+"
+effects = Array[ExtResource("1_8cgcx")]([SubResource("Resource_4dq0m")])

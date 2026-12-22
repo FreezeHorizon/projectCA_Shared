@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_d1rar"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_nvn1o"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_j73am"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_3pubm"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_fwl2g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_5rd8o"]
+
+[sub_resource type="Resource" id="Resource_87mmk"]
+script = ExtResource("3_j73am")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "EMPEROR"
+}, {
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "set_face_down"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(EMPEROR, self))
+    set_face_down(target)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_w57uf"]
+script = ExtResource("5_fwl2g")
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_4tbjf"]
+script = ExtResource("1_d1rar")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_w57uf")
+actions = Array[ExtResource("2_nvn1o")]([SubResource("Resource_87mmk")])
+
+[resource]
+script = ExtResource("6_5rd8o")
+id = "Vodnik"
+display_name = "Vodnik"
+character_name = "Thionac"
+rarity = 1
+ap_cost = 4
+attack = 5
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "Battlecry: {set} Set a non-emperor {face_up} unit."
+card_script = "on_enter(self):
+    target = select_one(ANY, UNIT, FACE_UP, exclude(EMPEROR, self))
+    set_face_down(target)
+"
+effects = Array[ExtResource("1_d1rar")]([SubResource("Resource_4tbjf")])

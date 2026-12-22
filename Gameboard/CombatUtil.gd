@@ -42,6 +42,18 @@ func queue_board_sync(units_snapshot: Array) -> void:
 	_process_queue()
 
 
+func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+	combat_queue.append({
+		"type": "effect_damage_step",
+		"target_name": target_name,
+		"damage_amount": damage_amount,
+		"new_hp": new_hp,
+		"is_dead": is_dead,
+		"shield_popped": shield_popped,
+	})
+	_process_queue()
+
+
 func queue_spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_names: Array) -> void:
 	combat_queue.append({
 		"type": "spell_cast",
@@ -74,6 +86,14 @@ func _process_queue():
 			await _play_flip_animation(event.card, event.face_down)
 		"board_sync":
 			await apply_board_units_sync(event["units_snapshot"])
+		"effect_damage_step":
+			await play_effect_damage_step(
+				str(event["target_name"]),
+				int(event["damage_amount"]),
+				int(event["new_hp"]),
+				bool(event["is_dead"]),
+				bool(event["shield_popped"])
+			)
 		"spell_cast":
 			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_spell_cast_sequence"):
 				await client_event_handler.play_spell_cast_sequence(
@@ -291,6 +311,26 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 		client_event_handler.refresh_all_board_lift_visuals()
 
 
+func play_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+	if not is_instance_valid(card_manager):
+		return
+	var target_card := _find_card(target_name)
+	if not is_instance_valid(target_card):
+		return
+	if shield_popped:
+		spawn_floating_damage_text(target_card, 0, "BLOCKED")
+		await get_tree().create_timer(0.24).timeout
+		return
+	target_card.update_health_display(new_hp, is_dead)
+	if damage_amount > 0:
+		spawn_floating_damage_text(target_card, damage_amount)
+	await get_tree().create_timer(0.24).timeout
+	if is_dead and is_instance_valid(target_card):
+		await _kill_unit(target_card)
+	if card_manager.board_state != null:
+		card_manager.board_state.precompute_all_movement_maps()
+
+
 func apply_board_units_sync(units_snapshot: Array) -> void:
 	if not is_instance_valid(card_manager):
 		return
@@ -310,6 +350,18 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			var snapshot_data: Dictionary = live_snapshot_by_name[board_unit.name]
 			var previous_hp: int = board_unit.current_health
 			board_unit.sync_state_from_data(snapshot_data)
+			if snapshot_data.has("slot_name") and is_instance_valid(card_manager.game_board_reference):
+				var desired_slot_name := StringName(str(snapshot_data["slot_name"]))
+				if board_unit.card_is_in_slot.data != null and board_unit.card_is_in_slot.data.slot_name != desired_slot_name:
+					var dest_slot: Node2D = card_manager.game_board_reference.get_slot_by_name(desired_slot_name)
+					if is_instance_valid(dest_slot):
+						board_unit.card_is_in_slot.is_occupied = false
+						board_unit.card_is_in_slot.card_in_slot = null
+						dest_slot.is_occupied = true
+						dest_slot.card_in_slot = board_unit
+						board_unit.card_is_in_slot = dest_slot
+						var slide_tween := board_unit.create_tween()
+						slide_tween.tween_property(board_unit, "global_position", dest_slot.global_position, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			var taken_damage: int = maxi(0, previous_hp - board_unit.current_health)
 			if taken_damage > 0:
 				spawn_floating_damage_text(board_unit, taken_damage)
@@ -334,11 +386,11 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
 
-func spawn_floating_damage_text(target_card: BaseCard, damage_amount: int) -> void:
-	if not is_instance_valid(target_card) or damage_amount <= 0 or not is_instance_valid(card_manager):
+func spawn_floating_damage_text(target_card: BaseCard, damage_amount: int, custom_text: String = "") -> void:
+	if not is_instance_valid(target_card) or (damage_amount <= 0 and custom_text.is_empty()) or not is_instance_valid(card_manager):
 		return
 	var popup_label := Label.new()
-	popup_label.text = "-%d" % damage_amount
+	popup_label.text = custom_text if not custom_text.is_empty() else ("-%d" % damage_amount)
 	popup_label.z_index = 90
 	popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

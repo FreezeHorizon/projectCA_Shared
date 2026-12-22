@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mer7p"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_dvl4w"]
+
+[resource]
+script = ExtResource("2_dvl4w")
+id = "Lioumere"
+display_name = "Lioumere"
+character_name = "Lillian"
+ap_cost = 5
+attack = 5
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{invisibility} Invisibility."
+card_script = "innate:
+    keywords = [INVISIBILITY]
+"
+innate_statuses = Array[int]([7])

@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_1ncno"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_r8r61"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_xgldh"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_71cxn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_opdq8"]
+
+[sub_resource type="Resource" id="Resource_15uu7"]
+script = ExtResource("3_xgldh")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_p0tjw"]
+script = ExtResource("1_1ncno")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_r8r61")]([SubResource("Resource_15uu7")])
+
+[resource]
+script = ExtResource("5_opdq8")
+id = "Irad"
+display_name = "Irad"
+character_name = "Veronica"
+rarity = 1
+ap_cost = 2
+attack = 2
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1256, 1780, 207, 252)
+description = "Battlecry: Deal 1 damage to a random enemy {face_up} unit."
+card_script = "on_enter(self):
+    target = random_one(ENEMY, UNIT, FACE_UP)
+    damage(target, 1)
+"
+effects = Array[ExtResource("1_1ncno")]([SubResource("Resource_p0tjw")])

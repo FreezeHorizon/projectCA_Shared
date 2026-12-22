@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_lte50"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_u1ow8"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_2e7il"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_28vg8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_icuo2"]
+
+[sub_resource type="Resource" id="Resource_a68p5"]
+script = ExtResource("3_2e7il")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "self"
+},
+"property": "missing_hp"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    keywords = [TAUNT]
+
+on_turn_end(ally_turn):
+    heal(self, self.missing_hp)
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_ngvm7"]
+script = ExtResource("1_lte50")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_u1ow8")]([SubResource("Resource_a68p5")])
+
+[resource]
+script = ExtResource("5_icuo2")
+id = "Puadotaci"
+display_name = "Puadotaci"
+character_name = "Marina"
+rarity = 3
+ap_cost = 8
+attack = 6
+health = 8
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+description = "{taunt} Taunt. At the end of your turn, heal HP fully."
+card_script = "innate:
+    keywords = [TAUNT]
+
+on_turn_end(ally_turn):
+    heal(self, self.missing_hp)
+"
+innate_statuses = Array[int]([5])
+effects = Array[ExtResource("1_lte50")]([SubResource("Resource_ngvm7")])
