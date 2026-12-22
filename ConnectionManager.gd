@@ -40,6 +40,7 @@ var master_room_request_handler: Callable = Callable()
 
 # --- Properties ---
 var player_name: String = "Player" # Default name
+var selected_emperor_id: String = "Emperor of Lost Paradise"
 const DEFAULT_PORT: int = 7777 
 var current_port: int = DEFAULT_PORT
 var max_players: int = 2
@@ -85,6 +86,9 @@ func load_player_profile() -> void:
 	var saved_name := str(config.get_value("profile", "player_name", "")).strip_edges()
 	if not saved_name.is_empty():
 		player_name = saved_name
+	var saved_emperor := str(config.get_value("profile", "selected_emperor_id", "")).strip_edges()
+	if not saved_emperor.is_empty():
+		selected_emperor_id = saved_emperor
 	var saved_ip := str(config.get_value("network", "server_ip", "127.0.0.1")).strip_edges()
 	if not saved_ip.is_empty():
 		master_server_ip = saved_ip
@@ -94,9 +98,16 @@ func load_player_profile() -> void:
 func save_player_profile() -> void:
 	var config := ConfigFile.new()
 	config.set_value("profile", "player_name", player_name)
+	config.set_value("profile", "selected_emperor_id", selected_emperor_id)
 	config.set_value("network", "server_ip", master_server_ip)
 	config.set_value("network", "server_port", master_server_port)
 	config.save(PROFILE_CONFIG_PATH)
+
+
+func set_selected_emperor(emperor_id: String) -> void:
+	if not emperor_id.strip_edges().is_empty():
+		selected_emperor_id = emperor_id.strip_edges()
+		save_player_profile()
 
 # --- Player Info ---
 func set_player_name(p_name: String):
@@ -314,7 +325,8 @@ func _on_mp_api_peer_connected(id: int):
 		players[id] = {
 			"name": "Player_" + str(id), 
 			"is_ready": false,
-			"player_num": p_num 
+			"player_num": p_num,
+			"emperor_id": "Emperor of Lost Paradise",
 		}
 		
 		assign_player_number.rpc_id(id, p_num)
@@ -361,8 +373,8 @@ func _on_mp_api_connected_to_server():
 		rpc_id(1, "server_request_room_list")
 		emit_signal("connection_succeeded", false)
 		return
-	# Client now needs to send its name to the match room server.
-	rpc_id(1, "server_receive_player_info", player_name) # RPC to server (ID 1)
+	# Client now needs to send its name and chosen Emperor to the match room server.
+	rpc_id(1, "server_receive_player_info", player_name, selected_emperor_id) # RPC to server (ID 1)
 	emit_signal("connection_succeeded", false) # false for is_server
 
 func _on_mp_api_connection_failed():
@@ -424,36 +436,43 @@ func client_receive_room_action_failed(reason: String) -> void:
 
 # --- RPCs ---
 @rpc("any_peer", "call_local", "reliable") 
-func server_receive_player_info(p_name: String):
+func server_receive_player_info(p_name: String, emperor_id: String = "Emperor of Lost Paradise"):
 	if not multiplayer.is_server(): return
 	var sender_id = multiplayer.get_remote_sender_id()
+	var clean_emperor := emperor_id.strip_edges()
+	if clean_emperor.is_empty():
+		clean_emperor = "Emperor of Lost Paradise"
 	
 	if players.has(sender_id):
 		players[sender_id].name = p_name
+		players[sender_id].emperor_id = clean_emperor
 	else:
-		# Edge case: Info arrived before connection signal processed? Unlikely reliable.
-		# But if we must create it:
 		var p_num = next_available_p_num
 		next_available_p_num += 1
-		players[sender_id] = {"name": p_name, "is_ready": false, "player_num": p_num}
+		players[sender_id] = {"name": p_name, "is_ready": false, "player_num": p_num, "emperor_id": clean_emperor}
 		assign_player_number.rpc_id(sender_id, p_num)
-	# Force add if missing (Safety check)
-	if not players.has(sender_id):
-		players[sender_id] = {"name": p_name, "is_ready": false}
-	else:
-		players[sender_id].name = p_name
 	
-	# Try to assign number
 	var player_num = get_player_num_for_peer_id(sender_id)
-	
-	# DEBUG
-	print("Server: Assigning identity for Peer ", sender_id, " -> Player ", player_num)
-	
+	print("Server: Assigning identity for Peer ", sender_id, " -> Player ", player_num, " (", clean_emperor, ")")
 	if player_num != -1:
 		assign_player_number.rpc_id(sender_id, player_num)
 	else:
 		printerr("Server: FAILED to assign player number for ", sender_id)
 
+	rpc("client_receive_initial_lobby_state", players)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_set_player_emperor(emperor_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not players.has(sender_id):
+		return
+	var clean_emperor := emperor_id.strip_edges()
+	if clean_emperor.is_empty():
+		return
+	players[sender_id]["emperor_id"] = clean_emperor
 	rpc("client_receive_initial_lobby_state", players)
 
 @rpc("reliable") # Called by server on all clients
