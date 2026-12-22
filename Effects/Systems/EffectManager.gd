@@ -118,6 +118,26 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData, artifact_in
 	return true
 
 
+func get_artifact_sync_snapshot(unit: BaseCard) -> Dictionary:
+	if not is_instance_valid(unit) or unit.equipped_artifact == null:
+		return {"has_artifact": false, "artifact_attack": 0, "artifact_health": 0, "artifact_turns": 0}
+	var turns_left: int = 0
+	if _artifact_durations.has(unit):
+		var tracking_info: Dictionary = _artifact_durations[unit]
+		var duration_mode: int = int(tracking_info.get("duration_mode", GameConstants.EffectDuration.PERMANENT))
+		if duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS:
+			turns_left = maxi(0, int(tracking_info.get("turns_remaining", 0)))
+		elif duration_mode == GameConstants.EffectDuration.UNTIL_END_OF_TURN or duration_mode == GameConstants.EffectDuration.UNTIL_NEXT_TURN:
+			turns_left = 1
+	return {
+		"has_artifact": true,
+		"artifact_name": unit.equipped_artifact.artifact_name,
+		"artifact_attack": unit.equipped_artifact.bonus_attack,
+		"artifact_health": unit.equipped_artifact.bonus_health,
+		"artifact_turns": turns_left,
+	}
+
+
 func remove_equipped_artifact(unit: BaseCard) -> void:
 	if not is_instance_valid(unit) or unit.equipped_artifact == null:
 		return
@@ -429,6 +449,36 @@ func record_hero_battlecry(hero_card: BaseCard) -> void:
 					return
 			_last_hero_battlecry_by_player[hero_card.get_owner_player_id()] = hero_card.card_data.clone_for_match()
 			return
+
+
+func get_card_enter_targeting_info(unit: BaseCard, owner_player_id: int) -> Dictionary:
+	if not is_instance_valid(unit) or unit.card_data == null:
+		return {"mode": "none", "max_targets": 0, "candidates": []}
+	var enter_triggers: Array = [
+		GameConstants.EffectTrigger.ON_FACE_UP_ENTRY,
+		GameConstants.EffectTrigger.ON_ENTER,
+	]
+	for card_effect in unit.card_data.effects:
+		if card_effect == null or not enter_triggers.has(card_effect.trigger):
+			continue
+		var effect_context := build_context(unit, card_effect.trigger)
+		effect_context.owner_player_id = owner_player_id
+		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
+			if not selector_candidates.is_empty():
+				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
+				return {
+					"mode": "multi" if target_count > 1 else "single",
+					"max_targets": target_count,
+					"candidates": selector_candidates,
+				}
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
+				var script_candidates: Array = script_info.get("candidates", [])
+				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
+					return script_info
+	return {"mode": "none", "max_targets": 0, "candidates": []}
 
 
 func get_card_flip_targeting_info(unit: BaseCard, owner_player_id: int) -> Dictionary:

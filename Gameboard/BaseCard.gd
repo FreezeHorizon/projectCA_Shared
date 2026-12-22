@@ -75,6 +75,7 @@ const STATUS_ICON_PATHS := {
 }
 
 var synced_status_ids: Array[int] = []
+var synced_artifact_info: Dictionary = {}
 var is_board_lift_active: bool = false
 var is_animating_move: bool = false
 var board_lift_tween: Tween = null
@@ -481,6 +482,10 @@ func sync_state_from_data(data: Dictionary):
 		for raw_status_id in data["statuses"]:
 			synced_status_ids.append(int(raw_status_id))
 		update_status_icon_visuals(synced_status_ids)
+	if data.has("artifact") and data["artifact"] is Dictionary:
+		synced_artifact_info = data["artifact"]
+		update_artifact_badge_visuals(synced_artifact_info)
+	update_trait_badge_visuals()
 
 func _update_visuals_from_data() -> void:
 	var card_image_node = get_node_or_null("CardImage")
@@ -749,9 +754,89 @@ func update_trait_badge_visuals() -> void:
 		var badge_sprite := Sprite2D.new()
 		badge_sprite.texture = badge_texture
 		badge_sprite.material = additive_mat
-		badge_sprite.scale = Vector2(0.11, 0.11)
-		badge_sprite.position = Vector2(0.0, float(badge_index) * 44.0)
+		badge_sprite.scale = Vector2(0.16, 0.16)
+		badge_sprite.position = Vector2(0.0, float(badge_index) * 52.0)
 		badge_container.add_child(badge_sprite)
+
+
+func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
+	if OS.has_feature("server"):
+		return
+	var card_image_node := get_node_or_null("CardImage")
+	if not is_instance_valid(card_image_node):
+		return
+	var badge_root := card_image_node.get_node_or_null("BoardArtifactBadges") as Node2D
+	var has_artifact: bool = bool(artifact_info.get("has_artifact", false))
+	if not has_artifact or not is_instance_valid(card_is_in_slot) or is_face_down:
+		if is_instance_valid(badge_root):
+			badge_root.visible = false
+		return
+
+	if not is_instance_valid(badge_root):
+		badge_root = Node2D.new()
+		badge_root.name = "BoardArtifactBadges"
+		badge_root.z_index = 6
+		card_image_node.add_child(badge_root)
+
+	badge_root.visible = true
+	for child in badge_root.get_children():
+		child.queue_free()
+
+	var turns_left: int = int(artifact_info.get("artifact_turns", 0))
+	var bonus_atk: int = int(artifact_info.get("artifact_attack", 0))
+	var bonus_hp: int = int(artifact_info.get("artifact_health", 0))
+
+	# 1. Top-right duration pill (e.g. "⏱ 3") matching original game replay screenshot
+	if turns_left > 0:
+		var timer_pill := PanelContainer.new()
+		timer_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pill_style := StyleBoxFlat.new()
+		pill_style.bg_color = Color(0.04, 0.05, 0.09, 0.92)
+		pill_style.border_color = Color(0.75, 0.84, 0.98, 0.45)
+		pill_style.set_border_width_all(2)
+		pill_style.set_corner_radius_all(8)
+		pill_style.set_content_margin_all(4)
+		pill_style.content_margin_left = 10
+		pill_style.content_margin_right = 10
+		timer_pill.add_theme_stylebox_override("panel", pill_style)
+
+		var timer_label := Label.new()
+		timer_label.text = "⏱ %d" % turns_left
+		timer_label.add_theme_font_size_override("font_size", 24)
+		timer_label.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0, 1.0))
+		timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		timer_pill.add_child(timer_label)
+		timer_pill.position = Vector2(22.0, -124.0)
+		badge_root.add_child(timer_pill)
+
+	# 2. Small round artifact bonus stat pill next to ATK (and HP if > 0)
+	if bonus_atk > 0:
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_atk), Vector2(-46.0, 90.0)))
+	if bonus_hp > 0:
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_hp), Vector2(18.0, 90.0)))
+
+
+func create_artifact_stat_pill(value_text: String, pill_position: Vector2) -> PanelContainer:
+	var stat_pill := PanelContainer.new()
+	stat_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_pill.custom_minimum_size = Vector2(38.0, 38.0)
+	var circle_style := StyleBoxFlat.new()
+	circle_style.bg_color = Color(0.04, 0.06, 0.10, 0.95)
+	circle_style.border_color = Color(0.42, 0.90, 1.0, 0.95)
+	circle_style.set_border_width_all(3)
+	circle_style.set_corner_radius_all(19)
+	stat_pill.add_theme_stylebox_override("panel", circle_style)
+
+	var stat_label := Label.new()
+	stat_label.text = value_text
+	stat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stat_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stat_label.add_theme_font_size_override("font_size", 22)
+	stat_label.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0, 1.0))
+	stat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_pill.add_child(stat_label)
+	stat_pill.position = pill_position
+	return stat_pill
 
 
 func update_status_icon_visuals(active_status_ids: Array) -> void:

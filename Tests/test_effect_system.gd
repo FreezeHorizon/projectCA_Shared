@@ -114,6 +114,7 @@ func run_all() -> void:
 	run_test("combat_triggers_kaumodaki_mystical_bell_and_prickly_robe", test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe)
 	run_test("continuous_auras_and_bystander_watchers", test_continuous_auras_and_bystander_watchers)
 	run_test("emperor_skill_ap_cost_and_active_flag", test_emperor_skill_ap_cost_and_active_flag)
+	run_test("enter_battlecry_targeting_and_artifact_snapshot", test_enter_battlecry_targeting_and_artifact_snapshot)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1939,3 +1940,45 @@ func test_emperor_skill_ap_cost_and_active_flag() -> void:
 	assert_true(veda_emperor.has_active_emperor_skill(), "Veda Emperor must report an active PLAYER_ACTIVATION skill")
 	assert_true(lp_emperor.has_active_emperor_skill(), "LP Emperor must report an active PLAYER_ACTIVATION skill")
 	assert_true(not king_ashura.has_active_emperor_skill(), "King Ashura has only a turn-end passive and must not report an active Emperor skill")
+
+
+func test_enter_battlecry_targeting_and_artifact_snapshot() -> void:
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var ganesa_data := load("res://Shared/CardResources/Ganesa.tres") as CardData
+	var ally_hero := MockCard.new("AllyHero", true, 2, 4, GameConstants.CardType.HERO)
+	var ganesa_unit := MockCard.new("Ganesa", true, ganesa_data.attack, ganesa_data.health, GameConstants.CardType.HERO)
+	ganesa_unit.initialize_from_card_data(ganesa_data.clone_for_match())
+	test_board.place(ally_hero, 0, 0)
+	effect_manager.register_unit(ally_hero)
+
+	var enter_info := effect_manager.get_card_enter_targeting_info(ganesa_unit, 1)
+	var candidates: Array = enter_info.get("candidates", [])
+	assert_true(str(enter_info.get("mode", "none")) == "single", "Ganesa Battlecry must require single target selection, got %s" % str(enter_info.get("mode")))
+	assert_true(candidates.size() == 1 and candidates[0] == ally_hero, "Ganesa Battlecry must find sole allied hero candidate")
+
+	test_board.place(ganesa_unit, 1, 0)
+	effect_manager.resolve_card_entry_or_flip(ganesa_unit, true, GameConstants.TriggerSource.PLAYER_CHOICE, ally_hero, false, [ally_hero])
+	assert_true(ally_hero.current_health == 3, "Ganesa Battlecry must deal 1 damage to selected ally hero (4->3), got %d" % ally_hero.current_health)
+
+	# Verify artifact sync snapshot for Katar (1/0 for 3 turns)
+	var emperor := MockCard.new("VedaEmperor1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var katar_data := load("res://Shared/CardResources/Katar.tres") as CardData
+	test_board.place(emperor, 2, 0)
+	effect_manager.register_unit(emperor)
+	effect_manager.equip_artifact(emperor, katar_data.artifact_data)
+	var artifact_snapshot := effect_manager.get_artifact_sync_snapshot(emperor)
+	assert_true(
+		bool(artifact_snapshot.get("has_artifact", false))
+		and int(artifact_snapshot.get("artifact_attack", 0)) == 1
+		and int(artifact_snapshot.get("artifact_turns", 0)) == 3,
+		"Katar artifact sync snapshot must report 1 ATK and 3 turns remaining, got %s" % str(artifact_snapshot)
+	)
+	effect_manager.on_turn_end(1)
+	var after_turn_snapshot := effect_manager.get_artifact_sync_snapshot(emperor)
+	assert_true(int(after_turn_snapshot.get("artifact_turns", 0)) == 2, "Katar turns remaining must tick down 3->2 at turn end")
+
+	test_board.cleanup()
+	cleanup_units([ally_hero, ganesa_unit, emperor])

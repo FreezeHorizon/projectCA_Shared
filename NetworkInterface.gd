@@ -230,9 +230,9 @@ func request_extra_draw():
 func request_placement_validate(card_db_key: String, slot_name: StringName):
 	server_validate_placement.rpc_id(1, card_db_key, slot_name)
 
-func request_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool):
+func request_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool, target_card_names: Array = []):
 	# Send to Server (ID 1)
-	server_process_play_card.rpc_id(1, card_db_key, slot_name, is_face_down)
+	server_process_play_card.rpc_id(1, card_db_key, slot_name, is_face_down, target_card_names)
 
 
 func request_cast_spell(card_name: String, target_card_names: Array = []) -> void:
@@ -298,7 +298,7 @@ func server_process_hand_request():
 	battle_manager.handle_initial_hand_request(sender_id)
 
 @rpc("any_peer", "call_remote", "reliable")
-func server_process_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool):
+func server_process_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool, target_card_names: Array = []):
 	if not multiplayer.is_server(): return
 	
 	var sender_id = multiplayer.get_remote_sender_id()
@@ -308,10 +308,10 @@ func server_process_play_card(card_db_key: String, slot_name: StringName, is_fac
 		printerr("Server: Unknown peer ", sender_id, " tried to play a card.")
 		return
 
-	print("Server: Received Play Card Request from P", player_num, ": ", card_db_key, " -> ", slot_name)
+	print("Server: Received Play Card Request from P", player_num, ": ", card_db_key, " -> ", slot_name, " targets: ", target_card_names)
 	
 	# Pass the request to BattleManager to find the real objects and execute
-	battle_manager.handle_play_card_request(player_num, card_db_key, slot_name, is_face_down)
+	battle_manager.handle_play_card_request(player_num, card_db_key, slot_name, is_face_down, target_card_names)
 
 
 @rpc("any_peer", "call_remote", "reliable")
