@@ -95,6 +95,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(2, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Best_Defense.png"
 description = "Remove a {face_up} hero's {taunt} Taunt and give them +2/+2."
 card_script = "
 on_activate():

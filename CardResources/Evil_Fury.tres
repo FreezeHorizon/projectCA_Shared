@@ -98,6 +98,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(211, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Evil_Fury.png"
 description = "Deal 1 damage to all {face_up} heroes. If the allied emperor has 10 or less HP, deal 3 damage instead."
 card_script = "on_activate():
     target = all(HERO, FACE_UP)

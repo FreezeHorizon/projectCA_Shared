@@ -72,6 +72,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(629, 1018, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Drug.png"
 description = "Battlecry: Flip a {set} set card without triggering its flipped effect."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_DOWN)

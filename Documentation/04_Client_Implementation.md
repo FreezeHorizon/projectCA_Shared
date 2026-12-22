@@ -24,23 +24,12 @@ This document covers all client-only scripts, project configuration, and key sce
 
 ## 2. Key Scene Trees
 
-### `UI/MainMenu.tscn` (`uid://8a8wgqqm82yw`)
-```text
-MainMenu (Control) [UI/MainMenu.gd]
-├── ColorRect
-├── VBoxContainer
-│   ├── TitleLabel (RichTextLabel)
-│   ├── NameLineEdit (LineEdit)
-│   ├── MarginContainer2
-│   ├── StatusLabel (RichTextLabel)
-│   ├── MarginContainer
-│   ├── HBoxContainer
-│   │   ├── OnlineButton (Button) ──pressed──▶ _on_OnlineButton_pressed()
-│   │   ├── MarginContainer
-│   │   └── LANButton (Button)    ──pressed──▶ _on_LANButton_pressed()
-│   └── ExitButton (Button)       ──pressed──▶ _on_ExitButton_pressed()
-└── AnimationPlayer (RESET, fade)
-```
+### `UI/MainMenu.tscn` & `UI/RoomBrowser.tscn`
+- **`UI/MainMenu.tscn` (`UI/MainMenu.gd`):** Persists Player Name and Server IP/Port (`user://player_profile.cfg`), provides **Play — Server Browser** (connects to Master Lobby Server and opens `UI/RoomBrowser.tscn`), **Deck Editor** entry point, collapsible **Server Address Settings**, and **Exit**.
+- **`UI/RoomBrowser.tscn` (`UI/RoomBrowser.gd`):** Displays the live Room List (`1/2`, `2/2`, `Waiting` / `In Match`, lock badge for passworded rooms, Room Code — ports are never shown), **Join by Room Code + Password**, **Host New Room** modal (Room Name + optional Password), **Refresh**, and a **Disconnect** recovery modal.
+- **`UI/ClientLobby.tscn` (`UI/ClientLobby.gd`):** Displays the active Room Name & Room Code, P1/P2 readiness, 3s countdown, and **Leave Room** returning cleanly to `UI/RoomBrowser.tscn`.
+- **`Scenes/UI/MatchMenuOverlay.tscn` (`MatchMenuOverlay.gd`):** Instanced in `Main.tscn` on `CanvasLayer` `60` — provides the top-right `☰ Menu` button, **Forfeit Match** (with confirmation), **Exit to Room List**, and the **Match Result / Opponent Disconnected / Server Disconnected** modal returning cleanly to `UI/RoomBrowser.tscn` or `UI/MainMenu.tscn`.
+- **`Scenes/UI/FullCardView.tscn` (`FullCardView.gd`):** Dynamic `878×1554` full-art card renderer driven by `CardData` + `CardTextFormatter` inline keyword icons + `Righteous-Regular.ttf` stats + `CPUParticles2D` SR/SSR shimmer (reusable in `CardSandbox` and the upcoming `DeckEditor`).
 
 ### `Main.tscn` (`uid://doii5i8l5ohjf`)
 ```text

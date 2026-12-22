@@ -384,7 +384,8 @@ func test_board_positioning_and_team_swap() -> void:
 	# 1. Otso damages enemy behind target even if primary target dies
 	var otso := make_mock_card("Otso", true) # 5/4
 	var front_enemy := make_mock_card("Lilith", false) # 3/2 (dies to 5 atk)
-	var back_enemy := make_mock_card("Matuku", false) # 9/9
+	var back_enemy := make_mock_card("Matuku", false)
+	var back_initial_hp: int = back_enemy.current_health
 	test_board.place(otso, 0, 1)
 	test_board.place(front_enemy, 1, 1)
 	test_board.place(back_enemy, 2, 1)
@@ -393,14 +394,14 @@ func test_board_positioning_and_team_swap() -> void:
 	effect_manager.damage_system.apply_combat_damage(otso, front_enemy, otso.current_attack, effect_manager.build_context(otso, GameConstants.EffectTrigger.ON_ATTACK))
 	effect_manager.trigger_card_effects(otso, GameConstants.EffectTrigger.ON_ATTACK, front_enemy)
 	assert_true(front_enemy.current_health <= 0, "Front enemy should die to Otso")
-	assert_true(back_enemy.current_health == 4, "Otso must deal 5 dmg to enemy behind target, got HP=%d" % back_enemy.current_health)
+	assert_true(back_enemy.current_health == back_initial_hp - 5, "Otso must deal 5 dmg to enemy behind target, got HP=%d" % back_enemy.current_health)
 
 	# 2. Cain deals 1 damage to all enemy face-up units after moving
 	var cain := make_mock_card("Cain", true)
 	test_board.place(cain, 0, 3)
 	effect_manager.register_unit(cain)
 	effect_manager.notify_unit_moved(cain)
-	assert_true(back_enemy.current_health == 3, "Cain on_move must deal 1 dmg to enemy face-up units, got HP=%d" % back_enemy.current_health)
+	assert_true(back_enemy.current_health == back_initial_hp - 6, "Cain on_move must deal 1 dmg to enemy face-up units, got HP=%d" % back_enemy.current_health)
 
 	# 3. Jehu moves chosen hero 1 space in a random direction
 	var jehu := make_mock_card("Jehu", true)

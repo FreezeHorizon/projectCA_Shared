@@ -57,6 +57,7 @@ attack = 1
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(717, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Asura.png"
 description = "Battlecry: Transform the allied emperor into a 3/10 King Ashura."
 card_script = "innate:
     can_retaliate = false

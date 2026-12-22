@@ -40,6 +40,7 @@ ap_cost = 2
 attack = 2
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(2, 1784, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Inguma.png"
 description = "Deathrattle: Draw a card."
 card_script = "on_death(self):
     draw(1)

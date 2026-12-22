@@ -106,6 +106,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(260, 932, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Abadon.png"
 description = "Battlecry: Remove Status Effects from all surrounding allied FaceUp heroes and give them +1/+1."
 card_script = "on_enter(self):
     for target in around(1, ALLY, HERO, FACE_UP, exclude(self)):

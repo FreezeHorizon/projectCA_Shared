@@ -87,6 +87,7 @@ attack = 6
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(420, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Mulla.png"
 description = "Battlecry: Give an allied {face_up} hero +2 ATK this turn."
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))

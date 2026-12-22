@@ -28,6 +28,7 @@ extends Resource
 @export_group("Visuals")
 @export var atlas_path: String = ""
 @export var atlas_region: Rect2i = Rect2i(0, 0, 207, 252)
+@export var full_art_path: String = ""
 @export_multiline var description: String = ""
 
 @export_group("Effects & Artifact")

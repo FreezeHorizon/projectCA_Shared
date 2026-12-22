@@ -79,6 +79,7 @@ attack = 3
 health = 6
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 1228, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Hariti.png"
 description = "When injured, Hariti has +1 ATK and {taunt} Taunt."
 card_script = "continuous(self):
     if self.is_injured:

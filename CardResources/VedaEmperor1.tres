@@ -45,6 +45,7 @@ faction = 4
 health = 20
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1176, 207, 252)
+full_art_path = "res://Assets/CardFullArt/VedaEmperor1.png"
 description = "Skill: Equip self with a 1/0 Katar (3 turns)."
 card_script = "
 on_player_skill():

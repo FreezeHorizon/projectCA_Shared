@@ -71,6 +71,7 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1465, 1526, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Otso.png"
 description = "Attacks also damage the enemy unit behind the target."
 card_script = "on_attack(self):
     target = behind(self, selected, ENEMY, UNIT)

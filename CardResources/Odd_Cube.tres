@@ -68,6 +68,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(2, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Odd_Cube.png"
 description = "Allied FaceUp heroes will not be affected by Status Effects this turn."
 card_script = "on_activate():
     target = all(ALLY, HERO, FACE_UP)

@@ -59,6 +59,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(2, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Cursed_Mirror.png"
 description = "Summon a \"Mirror Familiars\" (0/1) with {face_up} Taunt to all spaces adjacent to the allied emperor."
 card_script = "
 on_activate():

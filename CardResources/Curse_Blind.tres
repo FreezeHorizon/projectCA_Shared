@@ -70,6 +70,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(2, 1018, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Curse_Blind.png"
 description = "Give 1 FaceUp hero Blind."
 card_script = "
 on_activate():

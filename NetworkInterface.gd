@@ -16,6 +16,7 @@ signal placement_validation_result(result_code: int)
 signal board_units_synced(units_snapshot: Array)
 signal effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool)
 signal game_over(winner_id: int)
+signal game_over_with_reason(winner_id: int, reason: String)
 
 # --- SERVER SIDE: CONNECT SIGNALS ---
 func setup_server_connections(bm_node: Node):
@@ -152,8 +153,25 @@ func client_game_started():
 	emit_signal("game_started")
 
 @rpc("authority", "call_remote", "reliable")
-func client_handle_game_over(winner_id: int):
+func client_handle_game_over(winner_id: int, reason: String = ""):
 	emit_signal("game_over", winner_id)
+	emit_signal("game_over_with_reason", winner_id, reason)
+
+
+func request_forfeit() -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.is_server():
+		return
+	rpc_id(1, "server_request_forfeit")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_forfeit() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	var player_num := ConnectionManager.get_player_num_for_peer_id(sender_id)
+	if player_num != -1 and battle_manager != null and battle_manager.has_method("handle_forfeit_request"):
+		battle_manager.handle_forfeit_request(player_num)
 
 @rpc("authority", "call_remote", "reliable")
 func client_update_game_state(state: Dictionary):
@@ -409,5 +427,5 @@ func send_validation_response(peer_id: int, result_code: int):
 func broadcast_game_start():
 	client_game_started.rpc()
 
-func broadcast_game_over(winner_id: int):
-	client_handle_game_over.rpc(winner_id)
+func broadcast_game_over(winner_id: int, reason: String = ""):
+	client_handle_game_over.rpc(winner_id, reason)

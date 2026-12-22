@@ -13,6 +13,7 @@ attack = 4
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1047, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Besu.png"
 description = "{taunt} Taunt."
 card_script = "innate:
     keywords = [TAUNT]

@@ -124,6 +124,7 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1774, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Camazotz.png"
 description = "Battlecry: Give all other allied {face_up} heroes +1 ATK. Deathrattle: Give all other allied {face_up} heroes -1 ATK."
 card_script = "on_enter(self):
     buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=1)

@@ -131,6 +131,7 @@ attack = 2
 health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1349, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Asmodeus.png"
 description = "Battlecry: Give a random enemy FaceUp hero and allied FaceUp hero a Status Effect."
 card_script = "on_enter(self):
     target = random_one(ENEMY, HERO, FACE_UP)

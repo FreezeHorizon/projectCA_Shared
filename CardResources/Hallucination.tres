@@ -73,6 +73,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(1465, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Hallucination.png"
 description = "Put a copy of a FaceUp hero with a Status Effect into your hand."
 card_script = "
 on_activate():

@@ -63,6 +63,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(211, 802, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Evil_Murmur.png"
 description = "Give all FaceUp heroes on the board the selected curse, then increment the counter."
 card_script = "on_activate():
     target = all(HERO, FACE_UP)

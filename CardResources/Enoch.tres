@@ -13,3 +13,4 @@ attack = 4
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(311, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Enoch.png"

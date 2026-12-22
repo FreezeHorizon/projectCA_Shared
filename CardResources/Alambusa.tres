@@ -64,6 +64,7 @@ attack = 3
 health = 5
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1553, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Alambusa.png"
 description = "When injured, gain +2 ATK."
 card_script = "continuous(self):
     if self.is_injured:

@@ -39,6 +39,7 @@ ap_cost = 2
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(926, 764, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Fene.png"
 description = "Battlecry: Draw a card."
 card_script = "on_enter(self):
     draw(1)

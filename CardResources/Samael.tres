@@ -53,6 +53,7 @@ health = 7
 move_range = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(211, 1698, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Samael.png"
 description = "Movement distance of 2 spaces. Battlecry: Gain a Status Effect."
 card_script = "
 innate:

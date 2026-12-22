@@ -13,6 +13,7 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1674, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Alardi.png"
 description = "{sacred_shield} Sacred Shield."
 card_script = "innate:
     keywords = [SACRED_SHIELD]

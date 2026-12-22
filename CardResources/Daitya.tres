@@ -118,6 +118,7 @@ attack = 3
 health = 4
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(931, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Daitya.png"
 description = "Battlecry: Deal 1 damage to a {face_up} hero and 1 damage to Sanjha. Repeat until one hero dies."
 card_script = "
 on_enter(self):

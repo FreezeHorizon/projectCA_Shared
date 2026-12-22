@@ -46,6 +46,7 @@ attack = 2
 health = 4
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1684, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Danava.png"
 description = "Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount."
 card_script = "
 on_enter(self):

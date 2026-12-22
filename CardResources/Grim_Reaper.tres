@@ -69,6 +69,7 @@ ap_cost = 5
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(629, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Grim_Reaper.png"
 description = "Destroy an enemy {face_up} hero."
 card_script = "on_activate():
     target = select_one(ENEMY, HERO, FACE_UP)

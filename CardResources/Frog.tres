@@ -15,3 +15,4 @@ ap_cost = 1
 attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(513, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Frog.png"

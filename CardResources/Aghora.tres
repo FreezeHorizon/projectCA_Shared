@@ -79,6 +79,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1762, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Aghora.png"
 description = "Battlecry: Gain +1/+1 for each injured allied hero."
 card_script = "on_enter(self):
     buff(self, atk=count(ALLY, HERO, FACE_UP, INJURED), hp=count(ALLY, HERO, FACE_UP, INJURED))

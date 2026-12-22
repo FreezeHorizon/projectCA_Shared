@@ -78,6 +78,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(1465, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Oke.png"
 description = "Deathrattle: Give an allied {face_up} hero +1/+2."
 card_script = "on_death(self):
     target = random_one(ALLY, HERO, FACE_UP, exclude(self))

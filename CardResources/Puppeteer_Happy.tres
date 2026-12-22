@@ -45,6 +45,7 @@ ap_cost = 2
 attack = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(938, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Puppeteer_Happy.png"
 description = "Deathrattle: Add a random hero to your hand."
 card_script = "on_death(self):
     add_to_hand(\"RANDOM_HERO\", count=1)

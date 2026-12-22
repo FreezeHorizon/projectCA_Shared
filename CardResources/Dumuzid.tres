@@ -191,6 +191,7 @@ attack = 5
 health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(309, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Dumuzid.png"
 description = "When gaining a Status Effect, Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces, Grounded becomes Invisibility, and Blind becomes Sacred Shield."
 card_script = "on_status_applied(self):
     match incoming_status:

@@ -14,6 +14,7 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(299, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Kalma.png"
 description = "Destroying a unit will not trigger its Deathrattle."
 card_script = "innate:
     keywords = [NO_DEATHRATTLE_KILL]

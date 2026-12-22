@@ -53,6 +53,7 @@ attack = 2
 health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1558, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Ashmodai.png"
 description = "When given a Status Effect, gain +1/+1."
 card_script = "
 on_status_applied(self):

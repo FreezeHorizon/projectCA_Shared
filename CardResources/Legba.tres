@@ -101,6 +101,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1565, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Legba.png"
 description = "Battlecry: All enemy {face_up} units lose {taunt} Taunt. For every target that loses Taunt, gain +1/+1."
 card_script = "on_enter(self):
     target = all(ENEMY, UNIT, FACE_UP)

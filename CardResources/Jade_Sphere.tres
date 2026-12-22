@@ -67,6 +67,7 @@ can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(2, 802, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Jade_Sphere.png"
 description = "Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks."
 card_script = "innate:
     keywords = [IGNORE_RETALIATION]

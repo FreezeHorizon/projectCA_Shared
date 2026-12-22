@@ -23,6 +23,11 @@ All four Autoload singletons (`GameConstants`, `CardDatabase`, `ConnectionManage
 | `TriggerSource` | `PLAYER_CHOICE` *(0)*<br>`EFFECT_ALLY` *(1)*<br>`EFFECT_ENEMY` *(2)*<br>`COMBAT_REVEAL` *(3)*<br>`GAME_RULE` *(4)* | Identifies what caused an action, flip, or state transition (`BaseCard.use_action()`, `BaseCard.flip_card()`, `CardStateMachine.transition_to()`). |
 | `Faction` | `NEUTRAL = 0` .. `SHEN_ZHOU = 9` | Sole source for faction IDs (`LP`, `ARS`, `ONMYODO`, `VEDA`, `CTHULHU`, `PHARAOH`, `OLYMPUS`, `YGGDRASIL`, `SHEN_ZHOU`). |
 | Effect System Enums | `PloySubtype`, `EffectTrigger`, `EffectDuration`, `StatusType`, `TargetTeam`, `TargetType`, `TargetState`, `TargetSelection`, `ValueSource`, `StatOp` | Phase 1 Resource-Based Effect System enums (see [07_Effect_System.md](07_Effect_System.md)). |
+| `Rarity` | `BASIC = 0` (`B`), `R = 1` (`Rare`), `SR = 2` (`Special Rare`), `SSR = 3` (`Super Special Rare`), `NORMAL = 4` (`N`) | Card rarity enum with `get_rarity_short_code()`, `get_rarity_display_name()`, and `get_max_copies_for_card()` (`3×` B/N/R, `2×` SR, `1×` SSR, `1×` Emperor; Tokens use `B`). |
+
+> **Master Lobby Browser & Forfeit Extensions (`ConnectionManager.gd` & `NetworkInterface.gd`):**
+> - `ConnectionManager` supports `host_master_lobby_server()` (port `7777`, up to `64` browser clients), `join_master_server()`, `join_room_server()`, profile persistence (`user://player_profile.cfg`), room browser RPCs (`server_request_room_list`, `server_create_room`, `server_join_room_by_code`, `client_receive_room_list`, `client_receive_room_join_approved`, `client_receive_room_action_failed`), and `unexpected_server_disconnect`.
+> - `NetworkInterface` supports `request_forfeit()` / `server_request_forfeit()`, and `broadcast_game_over(winner_id, reason)` emitting `game_over_with_reason(winner_id, reason)` (`"forfeit"`, `"opponent_disconnected"`, `"deck_out"`, etc.).
 
 ### Constants (`const`)
 

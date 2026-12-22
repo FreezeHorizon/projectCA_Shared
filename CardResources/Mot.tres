@@ -15,6 +15,7 @@ health = 2
 attack_range = 3
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(420, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Mot.png"
 description = "Attack range is 3 spaces."
 card_script = "innate:
     attack_range = 3

@@ -56,6 +56,7 @@ attack = 4
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
 atlas_region = Rect2i(211, 1442, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Sinhika.png"
 description = "Battlecry: Allied emperor gains +3 ATK this turn."
 card_script = "
 on_enter(self):

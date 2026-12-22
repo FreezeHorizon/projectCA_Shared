@@ -72,6 +72,7 @@ ap_cost = 2
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(1514, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Sta_Au.png"
 description = "Battlecry: Flip 1 enemy {set} set card without triggering its flipped effect."
 card_script = "on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_DOWN)

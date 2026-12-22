@@ -98,6 +98,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(420, 1018, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Soul_Smasher.png"
 description = "Deal 2 damage to a Face-Up Hero. If the target has a Status Effect, deal 4 damage instead."
 card_script = "
 on_activate():

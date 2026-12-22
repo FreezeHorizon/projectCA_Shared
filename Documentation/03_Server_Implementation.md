@@ -57,7 +57,10 @@ Server (Node)                                   [res://ServerMain.gd]
 ### 2.1 `ServerMain.gd`
 - **File Path:** `res://ServerMain.gd`
 - **Inheritance:** `extends Node` (no `class_name`)
-- **Role:** Root bootstrap script for `Server.tscn`. Marks the runtime as a dedicated server, binds `BattleManager` to `NetworkInterface`, and starts the ENet server on port `7777`.
+- **Role:** Dual-mode root bootstrap script for `Server.tscn`:
+  1. **Master Lobby Server (default, port `7777`):** Hosts the Room Browser (`ConnectionManager.host_master_lobby_server(7777, 64)`), listens for worker heartbeats on localhost UDP port `7776`, manages 100 room worker ports (`7778..7877`), generates 5-character room codes, validates room passwords, spawns headless worker processes via `OS.create_process()`, and cleans up empty/ended rooms automatically.
+  2. **Room Worker Server (`--room-port=<port> --room-code=<code> --master-udp-port=7776`):** Runs a single authoritative 1v1 `BattleManager` match on its assigned port, sends 1s UDP status heartbeats (`players`, `status`) back to Master, and auto-exits when empty/finished.
+- **Forfeit & Mid-Match Disconnects (`BattleManager.gd`):** `handle_forfeit_request(player_num)` ends the match with `reason = "forfeit"`; `on_player_peer_disconnected()` awards Victory (`reason = "opponent_disconnected"`) if a player drops mid-match.
 
 #### Variables
 | Declaration | Type | Description & Integration |

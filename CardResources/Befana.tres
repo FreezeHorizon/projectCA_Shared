@@ -131,6 +131,7 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1256, 1018, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Befana.png"
 description = "Battlecry: Flip a {set} set card without triggering its flipped effect. If its cost is less than or equal to Befana, destroy it. If not, destroy Befana."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_DOWN)

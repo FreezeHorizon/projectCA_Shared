@@ -99,6 +99,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(211, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Piety_Test.png"
 description = "Deal 2 damage to a {face_up} hero. If the target is injured, deal 5 damage instead."
 card_script = "
 on_activate():

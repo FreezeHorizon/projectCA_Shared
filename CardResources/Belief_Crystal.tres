@@ -39,6 +39,7 @@ is_token = true
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(2, 764, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Belief_Crystal.png"
 description = "Gain 1 additional AP this turn."
 card_script = "on_activate():
     gain_ap(1)

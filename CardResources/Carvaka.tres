@@ -73,6 +73,7 @@ attack = 6
 health = 6
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1558, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Carvaka.png"
 description = "{taunt} Taunt; Battlecry: Cause a {face_up} hero to attack themself."
 card_script = "
 innate:

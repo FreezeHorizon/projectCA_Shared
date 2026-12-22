@@ -46,6 +46,7 @@ attack = 3
 health = 7
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
 atlas_region = Rect2i(2, 1442, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Preta.png"
 description = "Takes damage for allied emperor. If Preta takes excess lethal damage, it is not transferred to the allied emperor."
 card_script = "
 on_enter(self):

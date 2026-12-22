@@ -51,6 +51,7 @@ attack = 3
 health = 5
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 1736, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Vala.png"
 description = "50% chance to ignore damage dealt against the allied emperor."
 card_script = "continuous(self):
     apply_status(allied_emperor, DAMAGE_IMMUNITY, chance=50)

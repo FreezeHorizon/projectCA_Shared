@@ -68,6 +68,7 @@ ap_cost = 5
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(420, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Purge.png"
 description = "Deal 5 damage randomly split between all enemy {face_up} heroes. All damaged targets get a Status Effect."
 card_script = "on_activate():
     target = all(ENEMY, HERO, FACE_UP)

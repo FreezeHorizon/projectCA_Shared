@@ -40,6 +40,7 @@ ap_cost = 2
 attack = 2
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(420, 1526, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Wizard_Cid.png"
 description = "Deathrattle: Add a random spell to your hand."
 card_script = "on_death(self):
     add_to_hand(\"RANDOM_SPELL\")

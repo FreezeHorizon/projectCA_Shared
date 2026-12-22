@@ -79,6 +79,7 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(211, 1276, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Vodnik.png"
 description = "Battlecry: {set} Set a non-emperor {face_up} unit."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, exclude(EMPEROR, self))

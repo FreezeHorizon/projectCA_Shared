@@ -102,6 +102,7 @@ attack = 2
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(211, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Erzulie_Dantor.png"
 description = "Battlecry: Transform into a 1/1 copy of a {face_up} hero."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))

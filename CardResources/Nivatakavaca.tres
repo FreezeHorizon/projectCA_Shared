@@ -58,6 +58,7 @@ attack = 2
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(211, 1430, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Nivatakavaca.png"
 description = "When injured, Nivatakavaca can't be targeted by spells or targeted effects."
 card_script = "continuous(self):
     if self.is_injured:

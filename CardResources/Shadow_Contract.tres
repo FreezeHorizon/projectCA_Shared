@@ -53,6 +53,7 @@ ap_cost = 3
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(1047, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Shadow_Contract.png"
 description = "Remove Status Effects from all allied FaceUp heroes."
 card_script = "
 on_activate():

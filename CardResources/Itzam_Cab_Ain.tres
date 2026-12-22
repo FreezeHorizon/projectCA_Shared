@@ -13,6 +13,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(2, 768, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Itzam_Cab_Ain.png"
 description = "{sacred_shield} Sacred Shield; {taunt} Taunt."
 card_script = "innate:
     keywords = [SACRED_SHIELD, TAUNT]

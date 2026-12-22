@@ -43,6 +43,7 @@ attack = 3
 health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(518, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Nisroch.png"
 description = "When this card is given a Status Effect, add 1 Demon to your deck."
 card_script = "
 on_status_applied(self):

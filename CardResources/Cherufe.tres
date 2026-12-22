@@ -63,6 +63,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1356, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Cherufe.png"
 description = "After destroying a hero, draw a card."
 card_script = "on_kill(self):
     if trigger_unit.card_type == \"HERO\":

@@ -14,6 +14,7 @@ attack = 5
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(2, 260, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Zu.png"
 description = "Ignores {taunt} Taunt, {sacred_shield} Sacred Shield, and {invisibility} Invisibility. Unaffected by Status Effects."
 card_script = "innate:
     keywords = [IGNORE_TAUNT, IGNORE_SACRED_SHIELD, IGNORE_INVISIBILITY, NEGATIVE_EFFECT_IMMUNE]

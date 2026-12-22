@@ -82,6 +82,7 @@ attack = 1
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(299, 466, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Ganesa.png"
 description = "Battlecry: Deal 1 damage to an allied Face-Up Hero."
 card_script = "
 on_enter(self):

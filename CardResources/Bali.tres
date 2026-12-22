@@ -75,6 +75,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(1767, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Bali.png"
 description = "Battlecry: During the current turn, the allied emperor will take damage for allied {face_up} heroes that cost 3 AP or less."
 card_script = "
 on_enter(self):

@@ -78,6 +78,7 @@ attack = 4
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1762, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Heros.png"
 description = "Battlecry: Destroy the {face_up} hero with the highest cost on the board. If there is more than 1, the target is chosen randomly."
 card_script = "on_enter(self):
     target = random_one(highest_cost(all(ANY, HERO, FACE_UP, exclude(self))))

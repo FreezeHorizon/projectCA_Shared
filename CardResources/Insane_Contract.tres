@@ -161,6 +161,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(1130, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Insane_Contract.png"
 description = "Gain +3/+3. At end of turn, gain a Status Effect and unequip."
 card_script = "on_equip(self):
     equip_artifact(self, \"Insane Contract\", atk=3, hp=3)

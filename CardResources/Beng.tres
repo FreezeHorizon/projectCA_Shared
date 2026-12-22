@@ -12,6 +12,7 @@ ap_cost = 1
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1256, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Beng.png"
 description = "{charge} Charge."
 card_script = "innate:
     keywords = [CHARGE]

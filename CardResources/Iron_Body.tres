@@ -57,6 +57,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(838, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Iron_Body.png"
 description = "Give all allied {face_up} heroes {taunt} Taunt."
 card_script = "
 on_activate():

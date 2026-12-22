@@ -68,6 +68,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(629, 1230, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Leviathan.png"
 description = "At the end of your turn, give a random enemy FaceUp hero the current curse effect."
 card_script = "on_turn_end(ally_turn):
     target = random_one(ENEMY, HERO, FACE_UP)

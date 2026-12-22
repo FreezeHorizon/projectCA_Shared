@@ -67,6 +67,7 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(2, 1430, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Dvivida.png"
 description = "Battlecry: Switch a {face_up} hero's HP and ATK values."
 card_script = "
 on_enter(self):

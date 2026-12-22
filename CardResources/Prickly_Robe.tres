@@ -149,6 +149,7 @@ can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(712, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Prickly_Robe.png"
 description = "Can only be equipped to the emperor, gain +1/+4. When the emperor is attacked during your turn, deal 2 damage to the enemy emperor."
 card_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Prickly Robe\", atk=1, hp=4)

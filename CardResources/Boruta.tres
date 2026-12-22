@@ -71,6 +71,7 @@ attack = 5
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(838, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Boruta.png"
 description = "Battlecry: Destroy a {face_up} unit's artifact."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, where=(has_artifact))

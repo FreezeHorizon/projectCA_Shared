@@ -15,6 +15,7 @@ attack = 2
 health = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(629, 976, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Fog_Raven.png"
 description = "Is not affected by Status Effects."
 card_script = "innate:
     keywords = [NEGATIVE_EFFECT_IMMUNE]

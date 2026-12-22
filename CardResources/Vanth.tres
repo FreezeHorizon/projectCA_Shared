@@ -78,6 +78,7 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1344, 764, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Vanth.png"
 description = "Battlecry: If there are 3 or more allied {face_up} heroes in play, gain +3/+3."
 card_script = "on_enter(self):
     if count(ALLY, HERO, FACE_UP) >= 3:

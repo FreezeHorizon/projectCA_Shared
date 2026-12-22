@@ -83,6 +83,7 @@ can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(211, 1564, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Vajra.png"
 description = "Can only be equipped to the emperor. Attacks deal an additional 2 damage."
 card_script = "
 on_attack(self):

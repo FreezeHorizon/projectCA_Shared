@@ -41,6 +41,7 @@ attack = 6
 health = 9
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(508, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Giribito.png"
 description = "At the end of your turn, swap Giribito's ATK and HP values."
 card_script = "on_turn_end(ally_turn):
     swap_stats(self)

@@ -50,6 +50,7 @@ attack = 4
 health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(420, 1186, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Sion.png"
 description = "{taunt} Taunt. When given a Status Effect, restore 3 HP to the allied emperor."
 card_script = "
 innate:

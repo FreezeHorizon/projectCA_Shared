@@ -55,6 +55,7 @@ ap_cost = 6
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(1047, 1272, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Vicious_Wish.png"
 description = "Add 3 Lost Paradise Spell cards to your hand, and reduce their cost by 1."
 card_script = "
 on_activate():

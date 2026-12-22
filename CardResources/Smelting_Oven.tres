@@ -48,6 +48,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(838, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Smelting_Oven.png"
 description = "Draw 2 artifacts."
 card_script = "
 on_activate():

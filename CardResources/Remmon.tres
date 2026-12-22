@@ -120,6 +120,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(629, 1484, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Remmon.png"
 description = "Battlecry: If there's an allied {face_up} Face Up Demon on the board, remove all allied units' Status Effects. For each Status Effect removed, give a random enemy {face_up} unit a Status Effect."
 card_script = "on_enter(self):
     target = all(ALLY, UNIT, FACE_UP)

@@ -63,6 +63,7 @@ attack = 2
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1256, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Irad.png"
 description = "Battlecry: Deal 1 damage to a random enemy {face_up} unit."
 card_script = "on_enter(self):
     target = random_one(ENEMY, UNIT, FACE_UP)

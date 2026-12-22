@@ -16,3 +16,4 @@ attack = 6
 health = 6
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1145, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Demon.png"

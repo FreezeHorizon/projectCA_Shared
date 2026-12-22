@@ -89,6 +89,7 @@ attack = 3
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1563, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Daagon.png"
 description = "Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero."
 card_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)

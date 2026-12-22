@@ -42,6 +42,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(1674, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Gospel.png"
 description = "Draw 2 cards."
 card_script = "
 on_activate():

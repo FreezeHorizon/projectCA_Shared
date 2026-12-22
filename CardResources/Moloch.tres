@@ -81,6 +81,7 @@ attack = 1
 health = 2
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(420, 1694, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Moloch.png"
 description = "{sacred_shield} Sacred Shield; When Moloch loses {sacred_shield} Sacred Shield, give a random enemy {face_up} unit a Status Effect."
 card_script = "innate:
     keywords = [SACRED_SHIELD]

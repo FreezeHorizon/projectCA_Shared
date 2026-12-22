@@ -23,5 +23,6 @@ health = 0
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(211, 1310, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Katar.png"
 description = "Can only be equipped to the emperor. Gain +1/+0 for 3 turns."
 artifact_data = SubResource("Resource_ae0yo")

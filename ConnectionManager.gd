@@ -14,11 +14,29 @@ signal game_starting_countdown(time_left: int)
 signal load_game_scene 
 signal all_clients_loaded_game_scene
 signal player_identity_assigned(player_num: int)
+signal room_list_received(rooms: Array)
+signal room_join_approved(room_info: Dictionary)
+signal room_action_failed(reason: String)
+signal unexpected_server_disconnect(reason: String)
+
+const PROFILE_CONFIG_PATH: String = "user://player_profile.cfg"
 
 var next_available_p_num = 1
 var players_loaded_count: int = 0
 var is_dedicated_server: bool = false
+var is_master_lobby_server: bool = false
+var is_room_worker_server: bool = false
 var game_has_started: bool = false
+var suppress_next_disconnect_notice: bool = false
+
+# Master / Room browser state
+var master_server_ip: String = "127.0.0.1"
+var master_server_port: int = DEFAULT_PORT
+var is_connecting_to_master: bool = false
+var current_room_code: String = ""
+var current_room_name: String = ""
+var current_room_port: int = DEFAULT_PORT
+var master_room_request_handler: Callable = Callable()
 
 # --- Properties ---
 var player_name: String = "Player" # Default name
@@ -56,7 +74,29 @@ func _ready():
 		print("ConnectionManager: Clearing existing tree multiplayer_peer in _ready().")
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
+	load_player_profile()
 	print("ConnectionManager initialized.")
+
+
+func load_player_profile() -> void:
+	var config := ConfigFile.new()
+	if config.load(PROFILE_CONFIG_PATH) != OK:
+		return
+	var saved_name := str(config.get_value("profile", "player_name", "")).strip_edges()
+	if not saved_name.is_empty():
+		player_name = saved_name
+	var saved_ip := str(config.get_value("network", "server_ip", "127.0.0.1")).strip_edges()
+	if not saved_ip.is_empty():
+		master_server_ip = saved_ip
+	master_server_port = int(config.get_value("network", "server_port", DEFAULT_PORT))
+
+
+func save_player_profile() -> void:
+	var config := ConfigFile.new()
+	config.set_value("profile", "player_name", player_name)
+	config.set_value("network", "server_ip", master_server_ip)
+	config.set_value("network", "server_port", master_server_port)
+	config.save(PROFILE_CONFIG_PATH)
 
 # --- Player Info ---
 func set_player_name(p_name: String):
@@ -66,6 +106,16 @@ func set_player_name(p_name: String):
 	else:
 		player_name = "Player" + str(randi_range(100,999))
 		print("ConnectionManager: Empty name given, set to default: ", player_name)
+	save_player_profile()
+
+
+func set_master_server_address(ip_address: String, port: int = DEFAULT_PORT) -> void:
+	var clean_ip := ip_address.strip_edges()
+	if not clean_ip.is_empty():
+		master_server_ip = clean_ip
+	if port > 0 and port <= 65535:
+		master_server_port = port
+	save_player_profile()
 
 
 func get_player_name() -> String:
@@ -99,6 +149,60 @@ func get_player_num_for_peer_id(peer_id: int) -> int:
 		
 	# 5. If the peer was not found, return an invalid number.
 	return -1
+
+
+# --- Hosting Master Lobby Browser Server ---
+func host_master_lobby_server(port: int = DEFAULT_PORT, max_lobby_clients: int = 64) -> bool:
+	print("ConnectionManager: Starting Master Lobby Server on port ", port)
+	is_dedicated_server = true
+	is_master_lobby_server = true
+	is_room_worker_server = false
+	current_port = port
+	players.clear()
+	if is_instance_valid(multiplayer.multiplayer_peer):
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+
+	var peer := ENetMultiplayerPeer.new()
+	var error := peer.create_server(current_port, max_lobby_clients)
+	if error != OK:
+		printerr("ConnectionManager: Failed to start Master Lobby Server! Error: ", error)
+		connection_status = ConnectionStatus.CONNECTION_FAILED
+		emit_signal("connection_failed", "Master server creation failed.")
+		return false
+
+	multiplayer.multiplayer_peer = peer
+	connection_status = ConnectionStatus.HOSTING_SERVER
+	emit_signal("connection_succeeded", true)
+	return true
+
+
+# --- Connecting to Master Lobby Browser Server ---
+func join_master_server(ip_address: String = "", port: int = -1) -> bool:
+	if not ip_address.strip_edges().is_empty():
+		master_server_ip = ip_address.strip_edges()
+	if port > 0:
+		master_server_port = port
+	save_player_profile()
+	is_connecting_to_master = true
+	current_room_code = ""
+	current_room_name = ""
+	suppress_next_disconnect_notice = true
+	var ok := join_game(master_server_ip, master_server_port)
+	suppress_next_disconnect_notice = false
+	return ok
+
+
+func join_room_server(room_info: Dictionary) -> bool:
+	var target_port := int(room_info.get("port", DEFAULT_PORT))
+	current_room_code = str(room_info.get("room_code", ""))
+	current_room_name = str(room_info.get("room_name", "Match Room"))
+	current_room_port = target_port
+	is_connecting_to_master = false
+	suppress_next_disconnect_notice = true
+	var ok := join_game(master_server_ip, target_port)
+	suppress_next_disconnect_notice = false
+	return ok
 
 
 # --- Hosting ---
@@ -166,17 +270,22 @@ func join_game(ip_address: String, port: int = DEFAULT_PORT) -> bool:
 	return true
 
 # --- Disconnecting ---
-func disconnect_from_game():
-	print("ConnectionManager: Disconnecting...")
+func disconnect_from_game(intentional: bool = true):
+	print("ConnectionManager: Disconnecting... (intentional=", intentional, ")")
+	if intentional:
+		suppress_next_disconnect_notice = true
 	if is_instance_valid(multiplayer.multiplayer_peer): 
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	
 	players.clear()
+	my_player_number = -1
 	connection_status = ConnectionStatus.DISCONNECTED
 	emit_signal("server_closed") 
 	emit_signal("player_list_updated", players) 
 	emit_signal("all_players_ready_status_changed", false)
+	if intentional:
+		suppress_next_disconnect_notice = false
 
 @rpc("authority", "call_remote", "reliable")
 func assign_player_number(p_num: int):
@@ -188,6 +297,13 @@ func assign_player_number(p_num: int):
 func _on_mp_api_peer_connected(id: int):
 	print("ConnectionManager: Peer connected: ", id)
 	if multiplayer.is_server():
+		if is_master_lobby_server:
+			if id == 1:
+				return
+			emit_signal("peer_connected_to_server", id, "BrowserClient_" + str(id))
+			if master_room_request_handler.is_valid():
+				master_room_request_handler.call("list", id, {})
+			return
 		if is_dedicated_server and id == 1: return
 		
 		# --- CHANGED BLOCK START ---
@@ -217,24 +333,35 @@ func _on_mp_api_peer_connected(id: int):
 func _on_mp_api_peer_disconnected(id: int):
 	print("ConnectionManager: Peer disconnected: ", id)
 	if multiplayer.is_server():
+		if is_master_lobby_server:
+			emit_signal("peer_disconnected_from_server", id)
+			return
 		if players.has(id):
 			var disconnected_player_name = players[id].name
+			var disconnected_player_num = int(players[id].get("player_num", -1))
 			players.erase(id)
 			emit_signal("peer_disconnected_from_server", id)
-			rpc("client_receive_initial_lobby_state", players) # Update all with new list
-			print("ConnectionManager: Player '", disconnected_player_name, "' (ID:", id, ") disconnected.")
-			_check_and_emit_all_players_ready()
+			if not game_has_started:
+				rpc("client_receive_initial_lobby_state", players)
+				_check_and_emit_all_players_ready()
+			print("ConnectionManager: Player '", disconnected_player_name, "' (ID:", id, ", P", disconnected_player_num, ") disconnected.")
 
 
 func _on_mp_api_server_disconnected():
 	print("ConnectionManager: Disconnected from server (I was a client).")
-	disconnect_from_game() # Clean up
-	# UI should react to server_closed or a more specific client_disconnected_from_server signal
+	var was_suppressed := suppress_next_disconnect_notice
+	disconnect_from_game(true)
+	if not was_suppressed:
+		emit_signal("unexpected_server_disconnect", "Connection to the server was lost.")
 
 func _on_mp_api_connected_to_server():
 	print("ConnectionManager: Successfully connected to server! My ID: ", multiplayer.get_unique_id())
 	connection_status = ConnectionStatus.CONNECTED_AS_CLIENT
-	# Client now needs to send its name to the server.
+	if is_connecting_to_master:
+		rpc_id(1, "server_request_room_list")
+		emit_signal("connection_succeeded", false)
+		return
+	# Client now needs to send its name to the match room server.
 	rpc_id(1, "server_receive_player_info", player_name) # RPC to server (ID 1)
 	emit_signal("connection_succeeded", false) # false for is_server
 
@@ -244,6 +371,56 @@ func _on_mp_api_connection_failed():
 	get_tree().multiplayer_peer = null
 	connection_status = ConnectionStatus.CONNECTION_FAILED
 	emit_signal("connection_failed", "Could not connect to server.")
+
+# --- Master Lobby Browser RPCs ---
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_room_list() -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("list", sender_id, {})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_create_room(room_name: String, password: String, host_name: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("create", sender_id, {
+			"room_name": room_name,
+			"password": password,
+			"host_name": host_name,
+		})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_join_room_by_code(room_code: String, password: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("join", sender_id, {
+			"room_code": room_code,
+			"password": password,
+		})
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_room_list(rooms: Array) -> void:
+	emit_signal("room_list_received", rooms)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_room_join_approved(room_info: Dictionary) -> void:
+	emit_signal("room_join_approved", room_info)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_room_action_failed(reason: String) -> void:
+	emit_signal("room_action_failed", reason)
+
 
 # --- RPCs ---
 @rpc("any_peer", "call_local", "reliable") 

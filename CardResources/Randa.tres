@@ -76,6 +76,7 @@ attack = 4
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1774, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Randa.png"
 description = "Battlecry: Extend 1 allied {face_up} unit's artifact effect by 3 turns."
 card_script = "on_enter(self):
     target = select_one(ALLY, UNIT, FACE_UP, where=(has_artifact))

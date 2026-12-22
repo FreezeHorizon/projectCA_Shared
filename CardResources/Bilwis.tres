@@ -13,3 +13,4 @@ attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(838, 1526, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Bilwis.png"

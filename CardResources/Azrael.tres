@@ -15,6 +15,7 @@ attack = 3
 health = 5
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1767, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Azrael.png"
 description = "Taunt. Is not affected by Status Effects."
 card_script = "innate:
     keywords = [TAUNT, NEGATIVE_EFFECT_IMMUNE]

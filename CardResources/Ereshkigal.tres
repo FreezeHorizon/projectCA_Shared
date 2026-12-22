@@ -61,6 +61,7 @@ attack = 5
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(838, 1780, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Ereshkigal.png"
 description = "Battlecry: Double the allied emperor's current HP. If doubled HP exceeds max limit, increase max limit to match."
 card_script = "on_enter(self):
     set_hp(allied_emperor, allied_emperor.hp * 2, raise_max=true)

@@ -78,6 +78,7 @@ ap_cost = 4
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(211, 764, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Mutating_Poison.png"
 description = "Transform a FaceUp hero into a 1/1 Frog."
 card_script = "
 on_activate():

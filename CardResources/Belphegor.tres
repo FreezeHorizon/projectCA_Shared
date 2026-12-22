@@ -47,6 +47,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(1140, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Belphegor.png"
 description = "At the end of your turn, restore 1 HP to the allied emperor."
 card_script = "
 on_turn_end(ally_turn):

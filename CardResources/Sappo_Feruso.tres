@@ -63,6 +63,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(420, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Sappo_Feruso.png"
 description = "Battlecry: Switch teams with a random enemy {face_up} hero."
 card_script = "on_enter(self):
     target = random_one(ENEMY, HERO, FACE_UP)

@@ -52,6 +52,7 @@ attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(211, 1684, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Manibhadra.png"
 description = "Battlecry: Give the allied emperor +1 ATK."
 card_script = "
 on_enter(self):

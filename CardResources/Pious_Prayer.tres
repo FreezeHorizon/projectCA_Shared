@@ -74,6 +74,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
 atlas_region = Rect2i(1674, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Pious_Prayer.png"
 description = "Heal allied emperor by the same amount as a {face_up} hero's ATK."
 card_script = "
 on_activate():

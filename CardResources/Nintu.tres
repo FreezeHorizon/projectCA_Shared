@@ -43,6 +43,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(420, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Nintu.png"
 description = "Battlecry: Restore 4 HP to the allied emperor."
 card_script = "on_enter(self):
     heal(allied_emperor, 4)

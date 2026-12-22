@@ -202,8 +202,29 @@ enum Rarity {
 	BASIC = 0,
 	R = 1,
 	SR = 2,
-	SSR = 3
+	SSR = 3,
+	NORMAL = 4
 }
+
+static func get_rarity_short_code(rarity: Rarity, is_token: bool = false) -> String:
+	if is_token:
+		return "B"
+	match rarity:
+		Rarity.BASIC: return "B"
+		Rarity.NORMAL: return "N"
+		Rarity.R: return "R"
+		Rarity.SR: return "SR"
+		Rarity.SSR: return "SSR"
+		_: return "N"
+
+static func get_rarity_display_name(rarity: Rarity) -> String:
+	match rarity:
+		Rarity.BASIC: return "Basic"
+		Rarity.NORMAL: return "Normal"
+		Rarity.R: return "Rare"
+		Rarity.SR: return "Special Rare"
+		Rarity.SSR: return "Super Special Rare"
+		_: return "Normal"
 
 static func get_max_copies_for_card(card_type: CardType, rarity: Rarity) -> int:
 	if card_type == CardType.EMPEROR:

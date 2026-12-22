@@ -78,6 +78,7 @@ attack = 3
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(311, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Lamastu.png"
 description = "Battlecry: Restore 3 HP to a {face_up} unit."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, exclude(self))

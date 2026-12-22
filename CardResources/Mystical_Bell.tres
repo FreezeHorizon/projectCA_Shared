@@ -150,6 +150,7 @@ can_retaliate = false
 emperor_only = true
 atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
 atlas_region = Rect2i(211, 294, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Mystical_Bell.png"
 description = "May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1."
 card_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)

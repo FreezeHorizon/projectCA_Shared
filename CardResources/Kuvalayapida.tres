@@ -57,6 +57,7 @@ attack = 4
 health = 5
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(508, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Kuvalayapida.png"
 description = "Battlecry: Cause adjacent enemy {face_up} heroes to attack themselves."
 card_script = "
 on_enter(self):

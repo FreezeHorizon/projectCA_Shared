@@ -51,6 +51,7 @@ attack = 1
 health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(722, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Diti.png"
 description = "{taunt} Taunt. Battlecry: Add a random hero with {taunt} Taunt to your hand."
 card_script = "
 innate:

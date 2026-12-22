@@ -49,6 +49,7 @@ attack = 6
 health = 8
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(722, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Mulciber.png"
 description = "{taunt} Taunt; When an allied Demon attacks a target and there is excess damage, restore HP to Mulciber equal to the amount of excess damage."
 card_script = "
 innate:

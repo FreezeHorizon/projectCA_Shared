@@ -44,6 +44,7 @@ attack = 5
 health = 6
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(629, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Loco.png"
 description = "Deathrattle: Restore 4 HP to the allied emperor."
 card_script = "on_death(self):
     heal(allied_emperor, 4)

@@ -100,6 +100,7 @@ attack = 6
 health = 6
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(931, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Beelzebub.png"
 description = "Battlecry: Deal 1 damage to all other FaceUp units. If the target has a Status Effect, deal 2 damage instead."
 card_script = "
 on_enter(self):

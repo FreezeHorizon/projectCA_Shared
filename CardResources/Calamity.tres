@@ -78,6 +78,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(2, 1526, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Calamity.png"
 description = "Deal damage to an enemy hero equivalent to how much HP the allied emperor has lost."
 card_script = "
 on_activate():

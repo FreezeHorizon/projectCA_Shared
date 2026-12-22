@@ -54,6 +54,7 @@ health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
 atlas_region = Rect2i(2, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Scorch.png"
 description = "Deal 1 damage to all {face_up} heroes."
 card_script = "
 on_activate():

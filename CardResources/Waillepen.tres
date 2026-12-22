@@ -42,6 +42,7 @@ attack = 4
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(211, 1784, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Waillepen.png"
 description = "Deathrattle: Reduce the cost of a random card in your hand by 3."
 card_script = "on_death(self):
     reduce_random_hand_cost(3)

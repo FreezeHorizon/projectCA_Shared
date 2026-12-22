@@ -49,6 +49,7 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 974, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Jarrah.png"
 description = "Deathrattle: Draw a hero with {taunt} Taunt from your deck."
 card_script = "
 on_death(self):

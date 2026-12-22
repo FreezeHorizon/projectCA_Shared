@@ -55,6 +55,7 @@ attack = 4
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(211, 1526, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Diwe.png"
 description = "Deathrattle: Deal 4 damage randomly split among all {face_up} units."
 card_script = "on_death(self):
     split_damage(all(ANY, UNIT, FACE_UP), 4)

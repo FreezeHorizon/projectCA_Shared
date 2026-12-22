@@ -66,6 +66,7 @@ attack = 5
 health = 5
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(926, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Ahi.png"
 description = "Battlecry: Give each injured allied hero +1/+1."
 card_script = "
 on_enter(self):

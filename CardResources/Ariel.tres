@@ -44,6 +44,7 @@ attack = 4
 health = 3
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(2, 1444, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Ariel.png"
 description = "Deathrattle: Summon Demon from your deck."
 card_script = "
 on_death(self):

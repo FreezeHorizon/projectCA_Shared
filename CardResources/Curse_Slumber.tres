@@ -70,6 +70,7 @@ ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(420, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Curse_Slumber.png"
 description = "Give 1 FaceUp hero Slumber."
 card_script = "
 on_activate():

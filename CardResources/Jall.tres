@@ -78,6 +78,7 @@ attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1553, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Jall.png"
 description = "Battlecry: Deal 1 damage to a {face_up} unit."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, exclude(self))

@@ -48,6 +48,7 @@ attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1674, 1018, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Orphidon.png"
 description = "All heroes cost 1 more."
 card_script = "continuous(self):
     cost_aura(ANY, HERO, 1)
