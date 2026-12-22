@@ -200,6 +200,9 @@ func _exit_state(state: State) -> void:
 
 # Handle entering a new state
 func _enter_state(state: State) -> void:
+	# Clear idle board lift offset before any non-idle board state so animations start at slot center.
+	if not _is_server() and state != State.ON_BOARD_IDLE and card != null and card.has_method("set_board_lift_visual") and card.get("is_board_lift_active") == true:
+		card.set_board_lift_visual(false, true)
 	#print("CardStateMachine: ", card.name, " entering state ", state, " | Setting z_index to: ", state_config[state]["z_index"])
 	card.z_index = state_config[state]["z_index"]
 	match state:

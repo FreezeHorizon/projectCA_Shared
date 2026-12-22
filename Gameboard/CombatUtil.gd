@@ -171,30 +171,110 @@ func _kill_unit(card: BaseCard):
 			await anim.animation_finished # WAIT for the dissolve
 	card.queue_free()
 
+const FLIP_BORDER_ALLY_PATH := "res://Assets/Battle/VFX/EF_shapeF55_01_A.png"
+const FLIP_BORDER_GOLD_PATH := "res://Assets/Battle/VFX/EF_shapeF55_02_A.png"
+
+
+func spawn_flip_border_vfx(world_position: Vector2, use_gold_variant: bool, total_duration: float) -> void:
+	if OS.has_feature("server") or not is_instance_valid(card_manager):
+		return
+	var texture_path: String = FLIP_BORDER_GOLD_PATH if use_gold_variant else FLIP_BORDER_ALLY_PATH
+	if not ResourceLoader.exists(texture_path):
+		return
+	var flip_texture := load(texture_path) as Texture2D
+	if flip_texture == null:
+		return
+
+	var additive_mat := CanvasItemMaterial.new()
+	additive_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	var flip_sprite := Sprite2D.new()
+	flip_sprite.name = "FlipBorderFlipbook"
+	flip_sprite.texture = flip_texture
+	flip_sprite.material = additive_mat
+	flip_sprite.hframes = 4
+	flip_sprite.vframes = 4
+	flip_sprite.frame = 0
+	flip_sprite.global_position = world_position
+	flip_sprite.scale = Vector2(1.16, 1.40)
+	flip_sprite.z_index = 25
+	card_manager.add_child(flip_sprite)
+
+	var frame_tween := flip_sprite.create_tween()
+	frame_tween.tween_method(
+		func(progress: float) -> void:
+			if is_instance_valid(flip_sprite):
+				flip_sprite.frame = clampi(int(progress * 15.99), 0, 15),
+		0.0, 1.0, total_duration
+	)
+	frame_tween.tween_property(flip_sprite, "modulate:a", 0.0, 0.12)
+	frame_tween.tween_callback(flip_sprite.queue_free)
+
+
 func _play_flip_animation(card_name: String, target_is_face_down: bool):
 	var card = _find_card(card_name)
 	if not card: 
 		print("CombatUtil: Flip failed. Card not found: ", card_name)
 		return
 	
-	var anim_name = "Actions/FaceUpToFaceDown" if target_is_face_down else "Actions/FaceDownToFaceUp"
-	print("CombatUtil: Attempting flip anim: ", anim_name, " on ", card.name)	
-	
-	
+	print("CombatUtil: Playing 3D flip animation on ", card.name, " -> face_down=", target_is_face_down)
+	if card.has_method("set_board_lift_visual"):
+		card.set_board_lift_visual(false, true)
 	if card.has_node("AnimationPlayer"):
-		var anim = card.get_node("AnimationPlayer")
-		if anim.has_animation(anim_name):
-			anim.play(anim_name)
-			await anim.animation_finished
-		else:
-			print("CombatUtil: Animation missing: ", anim_name)
-			card.is_face_down = target_is_face_down
-	else:
-		print("CombatUtil: No AnimationPlayer on card.")
-		card.is_face_down = target_is_face_down
+		var anim := card.get_node("AnimationPlayer") as AnimationPlayer
+		if anim.is_playing():
+			anim.stop()
+
+	var rest_pos: Vector2 = card.card_is_in_slot.global_position if is_instance_valid(card.card_is_in_slot) else card.global_position
+	var lifted_pos: Vector2 = rest_pos + Vector2(0.0, -14.0)
+	var base_scale := Vector2(0.50, 0.50)
+	var pop_scale := Vector2(0.58, 0.58)
+	card.z_index = 20
+
+	# Overlay the 4x4 3D border flipbook (cyan->violet for allied flips, gold->orange for enemy/forced flips)
+	spawn_flip_border_vfx(lifted_pos, not card.is_player_card, 0.36)
+
+	# Phase 1: Lift & compress horizontally (first half of 3D flip)
+	var flip_in := create_tween()
+	flip_in.set_parallel(true)
+	flip_in.tween_property(card, "global_position", lifted_pos, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	flip_in.tween_property(card, "scale", Vector2(0.03, pop_scale.y), 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	flip_in.tween_property(card, "skew", 0.22, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await flip_in.finished
+	if not is_instance_valid(card):
+		return
+
+	# Midpoint: Swap face-down / face-up visuals + crisp reveal flash
+	card.is_face_down = target_is_face_down
+	card.skew = -0.22
+	card.modulate = Color(1.45, 1.48, 1.62, 1.0)
+
+	# Phase 2: Pop open face-up (or face-down)
+	var flip_out := create_tween()
+	flip_out.set_parallel(true)
+	flip_out.tween_property(card, "scale", pop_scale, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	flip_out.tween_property(card, "skew", 0.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	flip_out.tween_property(card, "modulate", Color.WHITE, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await flip_out.finished
+	if not is_instance_valid(card):
+		return
+
+	# Phase 3: Settle cleanly back onto the tile
+	var settle := create_tween()
+	settle.set_parallel(true)
+	settle.tween_property(card, "global_position", rest_pos, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	settle.tween_property(card, "scale", base_scale, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await settle.finished
+	if is_instance_valid(card):
+		card.z_index = 1
+		card.skew = 0.0
+		card.modulate = Color.WHITE
+
 	card_manager.board_state.precompute_all_movement_maps()
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
+	if is_instance_valid(client_event_handler) and client_event_handler.has_method("refresh_all_board_lift_visuals"):
+		client_event_handler.refresh_all_board_lift_visuals()
 
 
 func apply_board_units_sync(units_snapshot: Array) -> void:

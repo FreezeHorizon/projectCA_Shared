@@ -246,8 +246,8 @@ func request_mulligan_confirm(kept_cards: Array, returned_keys: Array):
 	# We probably only need to send the returned keys to the server
 	server_process_mulligan.rpc_id(1, returned_keys)
 
-func request_flip_card(card_name: String):
-	server_process_flip_request.rpc_id(1, card_name)
+func request_flip_card(card_name: String, target_card_names: Array = []):
+	server_process_flip_request.rpc_id(1, card_name, target_card_names)
 
 func request_move_card(card_name: String, target_slot_name: StringName):
 	server_process_move_request.rpc_id(1, card_name, target_slot_name)
@@ -323,12 +323,12 @@ func server_process_cast_spell(card_name: String, target_card_names: Array = [])
 	battle_manager.handle_cast_spell_request(sender_id, player_num, card_name, target_card_names)
 
 @rpc("any_peer", "call_remote", "reliable")
-func server_process_flip_request(card_name: String):
+func server_process_flip_request(card_name: String, target_card_names: Array = []):
 	if not multiplayer.is_server(): return
 	var sender_id = multiplayer.get_remote_sender_id()
 	var player_num = ConnectionManager.get_player_num_for_peer_id(sender_id)
 	
-	battle_manager.handle_flip_request(player_num, card_name)
+	battle_manager.handle_flip_request(player_num, card_name, target_card_names)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_process_mulligan(returned_names: Array): # Rename this for clarity

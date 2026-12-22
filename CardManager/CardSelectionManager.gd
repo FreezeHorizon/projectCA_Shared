@@ -57,6 +57,10 @@ func get_selected_card() -> BaseCard:
 	return selected_card
 
 # --- NEW VISUAL LOGIC ---
+func display_valid_actions_for_card(card: BaseCard) -> void:
+	_display_valid_actions(card)
+
+
 func _display_valid_actions(card: BaseCard) -> void:
 	var board_state = card_manager.board_state
 	var card_key = card.name

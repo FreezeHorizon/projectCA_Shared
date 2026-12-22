@@ -26,8 +26,11 @@ func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 		current_slot.card_in_slot = null
 
 		# Update the card's position and references
-		card.global_position = target_slot.global_position # Use Global!
 		card.card_is_in_slot = target_slot
+		if ConnectionManager.is_dedicated_server:
+			card.global_position = target_slot.global_position
+		else:
+			animate_card_board_glide(card, current_slot, target_slot, 0.32, 12)
 
 		# Mark the new slot as occupied
 		target_slot.is_occupied = true
@@ -88,23 +91,61 @@ func perform_direct_swap(card1: Node2D, card2: Node2D, slot1: Node2D, slot2: Nod
 	slot2.is_occupied = false
 	slot2.card_in_slot = null
 
-	card1.global_position = slot2.global_position
 	card1.card_is_in_slot = slot2
 	slot2.is_occupied = true
 	slot2.card_in_slot = card1
 
-	card2.global_position = slot1.global_position
 	card2.card_is_in_slot = slot1
 	slot1.is_occupied = true
 	slot1.card_in_slot = card2
 
+	if ConnectionManager.is_dedicated_server:
+		card1.global_position = slot2.global_position
+		card2.global_position = slot1.global_position
+	else:
+		animate_card_board_glide(card1, slot1, slot2, 0.34, 13)
+		animate_card_board_glide(card2, slot2, slot1, 0.34, 12)
+
 	card1.use_action(card1.ActionType.MOVE, 0) # Assuming 0 is PLAYER_CHOICE enum value
 	card2.use_action(card2.ActionType.MOVE, 0)
-	card1.set_meta("original_y", card1.position.y)
-	card2.set_meta("original_y", card2.position.y)
+	card1.set_meta("original_y", slot2.global_position.y)
+	card2.set_meta("original_y", slot1.global_position.y)
 	card1.state_machine.transition_to(card1.state_machine.State.ON_BOARD_IDLE, {})
 	card2.state_machine.transition_to(card2.state_machine.State.ON_BOARD_IDLE, {})
 	card_manager.board_state.precompute_all_movement_maps()
+
+
+func animate_card_board_glide(card: Node2D, origin_slot: Node2D, target_slot: Node2D, duration: float, travel_z_index: int) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(target_slot):
+		return
+	if "is_animating_move" in card:
+		card.is_animating_move = true
+	if card.has_method("set_board_lift_visual"):
+		card.set_board_lift_visual(false, true)
+	if is_instance_valid(origin_slot) and card_manager != null and card_manager.client_event_handler != null:
+		if card_manager.client_event_handler.has_method("play_move_trail_puff"):
+			card_manager.client_event_handler.play_move_trail_puff(origin_slot)
+
+	var base_scale := Vector2(0.5, 0.5)
+	var lifted_scale := Vector2(0.545, 0.545)
+	card.z_index = travel_z_index
+	card.set_meta("original_y", target_slot.global_position.y)
+
+	var move_tween := card.create_tween()
+	move_tween.set_parallel(true)
+	move_tween.tween_property(card, "global_position", target_slot.global_position, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	move_tween.tween_property(card, "scale", lifted_scale, duration * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	move_tween.tween_property(card, "scale", base_scale, duration * 0.55).set_delay(duration * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	move_tween.chain().tween_callback(func() -> void:
+		if not is_instance_valid(card):
+			return
+		card.scale = base_scale
+		card.z_index = 1
+		if "is_animating_move" in card:
+			card.is_animating_move = false
+		if card_manager != null and card_manager.client_event_handler != null and card_manager.client_event_handler.has_method("refresh_all_board_lift_visuals"):
+			card_manager.client_event_handler.refresh_all_board_lift_visuals()
+	)
 	
 func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 	# 1. Update Hierarchy

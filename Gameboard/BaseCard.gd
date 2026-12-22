@@ -50,6 +50,14 @@ var base_attacks_per_turn: int = 1
 var attacks_remaining: int = 1
 var revealed_to_players: Array[int] = []
 var pending_hp_target: int = -1
+const BOARD_SHADOW_SHADER_PATH := "res://Assets/Shaders/Card/board_card_shadow.gdshader"
+const BADGE_MOVE_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI01_01_A.png"
+const BADGE_ATTACK_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI02_01_A.png"
+const BADGE_DOUBLE_ATTACK_PATH := "res://Assets/Battle/VFX/EF_UI03_01_A.png"
+var is_board_lift_active: bool = false
+var is_animating_move: bool = false
+var board_lift_tween: Tween = null
+var board_shadow_rect: ColorRect = null
 
 # 'performed_action_type' might become less central, or track the *last* major board action.
 # Let's keep it for now as it can inform visuals or other logic.
@@ -243,6 +251,8 @@ func use_action(action: ActionType, trigger_source: GameConstants.TriggerSource)
 
 	# After any action, apply the visual cue if all actions are now used up.
 	if not OS.has_feature("server"):
+		if not has_move_action_available and is_board_lift_active:
+			set_board_lift_visual(false)
 		if not has_move_action_available and not has_attack_action_available and not has_flip_action_available:
 			_apply_action_used_visuals()
 
@@ -362,6 +372,8 @@ func heal(amount: int) -> void:
 
 func _die() -> void: # This is the base implementation, can be overridden
 	print(name, " (", db_key, ") is initiating its death sequence (_die called). Current health: ", current_health)
+	if is_instance_valid(board_shadow_rect):
+		board_shadow_rect.visible = false
 
 	if state_machine and is_instance_valid(state_machine):
 		state_machine.transition_to(state_machine.State.DEATH)
@@ -494,6 +506,7 @@ func _update_visuals_from_data() -> void:
 	
 	_update_health_visual()
 	_update_visual_state()
+	update_trait_badge_visuals()
 
 func _update_health_visual(force_red: bool = false) -> void:
 	var health_label = get_node_or_null("CardImage/Stats/HealthImage/Health")
@@ -543,6 +556,7 @@ func _update_visual_state() -> void:
 		# By default on board, we hide AP cost but show Type (per your previous fix)
 		if ap_cost: ap_cost.visible = false 
 		if type_img: type_img.visible = true
+		update_trait_badge_visuals()
 
 func update_health_display(new_hp: int, is_lethal: bool = false):
 	current_health = new_hp
@@ -612,3 +626,103 @@ func setup_for_mulligan_display() -> void:
 	if state_machine and state_machine.get_current_state() != state_machine.State.MULLIGAN:
 		# print("BaseCard '", name, "': Transitioning to MULLIGAN state via setup_for_mulligan_display.")
 		state_machine.transition_to(state_machine.State.MULLIGAN, {"trigger_source": GameConstants.TriggerSource.PLAYER_CHOICE})
+
+
+func ensure_board_shadow_node() -> ColorRect:
+	if OS.has_feature("server"):
+		return null
+	if is_instance_valid(board_shadow_rect):
+		return board_shadow_rect
+	if not ResourceLoader.exists(BOARD_SHADOW_SHADER_PATH):
+		return null
+	var shadow_shader := load(BOARD_SHADOW_SHADER_PATH) as Shader
+	if shadow_shader == null:
+		return null
+	var shadow_material := ShaderMaterial.new()
+	shadow_material.shader = shadow_shader
+	board_shadow_rect = ColorRect.new()
+	board_shadow_rect.name = "BoardDropShadow"
+	board_shadow_rect.material = shadow_material
+	board_shadow_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_shadow_rect.size = Vector2(246.0, 296.0)
+	board_shadow_rect.position = -board_shadow_rect.size * 0.5 + Vector2(0.0, 18.0)
+	board_shadow_rect.z_index = -2
+	board_shadow_rect.modulate.a = 0.0
+	add_child(board_shadow_rect)
+	return board_shadow_rect
+
+
+func set_board_lift_visual(should_lift: bool, immediate: bool = false) -> void:
+	if OS.has_feature("server") or not is_inside_tree() or not is_instance_valid(card_is_in_slot):
+		return
+	if is_board_lift_active == should_lift and not immediate:
+		return
+	is_board_lift_active = should_lift
+	if board_lift_tween != null and board_lift_tween.is_valid():
+		board_lift_tween.kill()
+		board_lift_tween = null
+
+	var shadow_node: ColorRect = ensure_board_shadow_node() if should_lift else board_shadow_rect
+	var target_y: float = card_is_in_slot.global_position.y - (6.5 if should_lift else 0.0)
+	var target_shadow_alpha: float = 1.0 if should_lift else 0.0
+
+	if immediate:
+		if not is_animating_move:
+			global_position.y = target_y
+		if is_instance_valid(shadow_node):
+			shadow_node.modulate.a = target_shadow_alpha
+		return
+
+	board_lift_tween = create_tween()
+	board_lift_tween.set_parallel(true)
+	if not is_animating_move:
+		board_lift_tween.tween_property(self, "global_position:y", target_y, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		board_lift_tween.tween_property(shadow_node, "modulate:a", target_shadow_alpha, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func update_trait_badge_visuals() -> void:
+	if OS.has_feature("server"):
+		return
+	var card_image_node := get_node_or_null("CardImage")
+	if not is_instance_valid(card_image_node):
+		return
+
+	var badge_container := card_image_node.get_node_or_null("BoardTraitBadges") as Node2D
+	var active_paths: Array[String] = []
+	if card_type_enum == GameConstants.CardType.HERO or card_type_enum == GameConstants.CardType.EMPEROR:
+		if current_move_range >= 2 and ResourceLoader.exists(BADGE_MOVE_RANGE_PATH):
+			active_paths.append(BADGE_MOVE_RANGE_PATH)
+		if current_attack_range >= 2 and ResourceLoader.exists(BADGE_ATTACK_RANGE_PATH):
+			active_paths.append(BADGE_ATTACK_RANGE_PATH)
+		if base_attacks_per_turn >= 2 and ResourceLoader.exists(BADGE_DOUBLE_ATTACK_PATH):
+			active_paths.append(BADGE_DOUBLE_ATTACK_PATH)
+
+	if active_paths.is_empty() or not is_instance_valid(card_is_in_slot):
+		if is_instance_valid(badge_container):
+			badge_container.visible = false
+		return
+
+	if not is_instance_valid(badge_container):
+		badge_container = Node2D.new()
+		badge_container.name = "BoardTraitBadges"
+		badge_container.position = Vector2(-64.0, -88.0)
+		badge_container.z_index = 4
+		card_image_node.add_child(badge_container)
+
+	badge_container.visible = true
+	for child in badge_container.get_children():
+		child.queue_free()
+
+	var additive_mat := CanvasItemMaterial.new()
+	additive_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for badge_index in range(active_paths.size()):
+		var badge_texture := load(active_paths[badge_index]) as Texture2D
+		if badge_texture == null:
+			continue
+		var badge_sprite := Sprite2D.new()
+		badge_sprite.texture = badge_texture
+		badge_sprite.material = additive_mat
+		badge_sprite.scale = Vector2(0.11, 0.11)
+		badge_sprite.position = Vector2(0.0, float(badge_index) * 44.0)
+		badge_container.add_child(badge_sprite)

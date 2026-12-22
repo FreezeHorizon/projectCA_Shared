@@ -147,17 +147,15 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
 ---
 
 ## Live Battle UI/UX Polish Backlog (Next After Spell/Placement Milestone)
-1. **Drag-to-Move & Drag-to-Attack on Board:**
-   - Dragging an allied board unit highlights valid move/swap (blue) and attack (red) slots, glows the hovered target tile, and executes move/swap/attack on drop.
-   - Active-turn units with movement available subtly float/lift with a soft drop shadow; exhausted units and opponent-turn units rest flat (units with `CANNOT_ATTACK` that still have actions remain lit up).
-2. **Card Inspection & Keyword Tooltip Panel (Hover / Hold):**
+1. **[x] Drag-to-Move & Drag-to-Attack on Board:**
+   - Dragging an allied board unit (`>= 14px` drag threshold, preserving click-to-select and double-click-to-flip) highlights valid move/swap (blue) and attack (red) slots, glows the hovered target tile (cyan for move/swap, crimson + targeting arrow for attack), and executes move/swap/attack on drop (with smooth client glide tweens).
+   - Active-turn units with movement available subtly float/lift (`-6.5px`) with a soft drop shadow (`board_card_shadow.gdshader`); exhausted units and opponent-turn units rest flat (units with `CANNOT_ATTACK` that still have actions remain lit up).
+2. **[ ] Card Inspection & Keyword Tooltip Panel (Hover / Hold):**
    - Hovering/holding a card (hand or board) displays a dark translucent panel wrapped cleanly around the card: name, ATK/HP icons (board units), effect text, and `Buff effect:` status icon strip (board units).
    - Auto-appends a secondary keyword glossary box only when the card contains keywords (`Battlecry`, `Deathrattle`, `Taunt`, `Ambush`, etc.); cards without keywords show a single box.
-3. **Set Card Flip Prompt & Target Selection Banner:**
-   - Selecting a set card keeps it highlighted and shows a bottom prompt (e.g. double-click to flip / select target with `X` cancel).
-4. **Emperor Skill Button + Shared Drag-to-Target Pointer:**
+3. **[x] Set Card Flip Prompt & Target Selection Banner:**
+   - Editor-editable `Scenes/TargetSelectionBanner.tscn` (`placement_choice_band.gdshader` + `✕` cancel button) shared by targeted Set-card flips (`EffectManager.get_card_flip_targeting_info()` + `request_flip_card(card_name, target_card_names)`) and multi-target spells, with whiff-safe instant double-click flips when no targets exist and an upgraded 3D flip-pop reveal animation in `CombatUtil._play_flip_animation()`.
+4. **[ ] Emperor Skill Button + Shared Drag-to-Target Pointer:**
    - Emperor portrait + AP cost button beside the hand; dragging upward shares the same `SpellCastVisuals` curved targeting pointer + `"Drag to select a target"` prompt used by single-target spells.
-5. **Draw & Opponent Hand Polish:**
-   - Deck draw gesture: allow either clicking the deck or dragging upward slightly (with a subtle indicator, no arrow) and releasing to draw, with a curved arc into `PlayerHand`.
-   - Clean up opponent draw arc from deck → `EnemyHand` and add subtle card-edge contrast.
-   - Clean up deck draw animations (including opponent draw arc from deck → hand) and subtle card-edge contrast in `EnemyHand` so opponent card counts are easy to read at a glance.
+5. **[x] Draw & Opponent Hand Polish:**
+   - Click-or-drag-upward deck draw gesture (`ClientDeck` + `InputManager`), expressive draw arc into `PlayerHand`, and opponent draw glide from `EnemyDeck` → `EnemyHand`.

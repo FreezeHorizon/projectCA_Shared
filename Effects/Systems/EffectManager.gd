@@ -202,7 +202,8 @@ func resolve_card_entry_or_flip(
 	is_entering_board: bool,
 	trigger_source: GameConstants.TriggerSource,
 	selected_target: Variant = null,
-	is_silent: bool = false
+	is_silent: bool = false,
+	selected_targets: Array = []
 ) -> void:
 	if not is_instance_valid(unit) or unit.card_data == null:
 		return
@@ -210,12 +211,16 @@ func resolve_card_entry_or_flip(
 	if unit.card_type_enum == GameConstants.CardType.PLOY and unit.card_data.ploy_subtype == GameConstants.PloySubtype.PLOY_UNIT and is_entering_board:
 		register_timed_ploy(unit, unit.get_owner_player_id(), 3)
 
+	var extra_context: Dictionary = {}
+	if not selected_targets.is_empty():
+		extra_context["selected_targets"] = selected_targets
+
 	if is_entering_board:
 		if unit.is_face_down:
 			return
 		apply_innate_statuses(unit)
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FACE_UP_ENTRY, selected_target)
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FACE_UP_ENTRY, selected_target, extra_context)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target, extra_context)
 		return
 
 	# Flipping from face-down -> face-up
@@ -227,12 +232,12 @@ func resolve_card_entry_or_flip(
 	var is_active_flip := (trigger_source == GameConstants.TriggerSource.PLAYER_CHOICE)
 	apply_innate_statuses(unit)
 	if is_active_flip:
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ACTIVE_FLIP, selected_target)
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target)
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ACTIVE_FLIP, selected_target, extra_context)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target, extra_context)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ENTER, selected_target, extra_context)
 	else:
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_PASSIVE_FLIP, selected_target)
-		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_PASSIVE_FLIP, selected_target, extra_context)
+		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target, extra_context)
 
 	# Auto-remove Switch / Trap Ploys after their flip resolves
 	if unit.card_type_enum == GameConstants.CardType.PLOY:
@@ -307,6 +312,8 @@ func trigger_card_effects(
 	if (trigger == GameConstants.EffectTrigger.ON_ENTER or trigger == GameConstants.EffectTrigger.ON_FLIP_UP) and not source_card.is_face_down:
 		apply_innate_statuses(source_card)
 	var effect_context := build_context(source_card, trigger, selected_target, extra_context)
+	if extra_context.has("selected_targets") and extra_context["selected_targets"] is Array:
+		effect_context.selected_targets = extra_context["selected_targets"]
 	if source_card.card_data != null:
 		enqueue_card_data_effects(source_card, source_card.card_data, trigger, effect_context)
 	if source_card.equipped_artifact != null:
@@ -422,6 +429,37 @@ func record_hero_battlecry(hero_card: BaseCard) -> void:
 					return
 			_last_hero_battlecry_by_player[hero_card.get_owner_player_id()] = hero_card.card_data.clone_for_match()
 			return
+
+
+func get_card_flip_targeting_info(unit: BaseCard, owner_player_id: int) -> Dictionary:
+	if not is_instance_valid(unit) or unit.card_data == null:
+		return {"mode": "none", "max_targets": 0, "candidates": []}
+	var active_flip_triggers: Array = [
+		GameConstants.EffectTrigger.ON_ACTIVE_FLIP,
+		GameConstants.EffectTrigger.ON_FLIP_UP,
+		GameConstants.EffectTrigger.ON_ENTER,
+	]
+	for card_effect in unit.card_data.effects:
+		if card_effect == null or not active_flip_triggers.has(card_effect.trigger):
+			continue
+		var effect_context := build_context(unit, card_effect.trigger)
+		effect_context.owner_player_id = owner_player_id
+		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
+			if not selector_candidates.is_empty():
+				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
+				return {
+					"mode": "multi" if target_count > 1 else "single",
+					"max_targets": target_count,
+					"candidates": selector_candidates,
+				}
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
+				var script_candidates: Array = script_info.get("candidates", [])
+				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
+					return script_info
+	return {"mode": "none", "max_targets": 0, "candidates": []}
 
 
 func get_spell_targeting_info(spell_data: CardData, owner_player_id: int) -> Dictionary:

@@ -21,6 +21,11 @@ func precompute_all_movement_maps() -> void:
 		if is_instance_valid(card) and card.card_is_in_slot != null:
 			_calculate_options_for_unit(card)
 
+func precompute_unit_options(card: BaseCard) -> void:
+	if is_instance_valid(card) and is_instance_valid(card.card_is_in_slot):
+		_calculate_options_for_unit(card)
+
+
 func _calculate_options_for_unit(card: BaseCard) -> void:
 	var card_key = card.name 
 	var start_slot = card.card_is_in_slot

@@ -2,16 +2,25 @@ class_name CardManager extends Node2D
 
 signal card_drag_placement_attempted(dragged_card_node: BaseCard, target_slot_node: Node2D)
 signal spell_drag_cast_attempted(dragged_spell_card: BaseCard, target_slot_node: Node2D, is_in_cast_zone: bool)
+signal board_unit_drag_move_attempted(dragged_unit: BaseCard, target_slot_node: Node2D)
+signal board_unit_drag_attack_attempted(attacking_unit: BaseCard, defending_unit: BaseCard)
 
 const SPELL_CAST_Y_THRESHOLD: float = 540.0
 ## Higher = snappier. Lower = heavier, more "weighted" drag that settles behind the cursor.
 const DRAG_FOLLOW_SHARPNESS: float = 11.0
 const DRAG_MAX_TILT: float = 0.16
 const DRAG_TILT_PER_PIXEL_SPEED: float = 0.00035
+## Board unit drags feel tighter/stronger and stay tethered to reachable move/attack tiles.
+const BOARD_DRAG_FOLLOW_SHARPNESS: float = 20.0
+const BOARD_DRAG_MAX_TILT: float = 0.08
+const BOARD_DRAG_SLOT_HALF_EXTENTS := Vector2(56.0, 68.0)
+const BOARD_DRAG_OVERSHOOT_FACTOR: float = 0.12
+const BOARD_DRAG_MAX_OVERSHOOT_PX: float = 18.0
 
 # Core game state variables
 var screen_size:Vector2
 var card_being_dragged: BaseCard
+var board_unit_being_dragged: BaseCard = null
 var is_hovering_on_card:bool
 var player_hand_reference:Node2D
 var game_board_reference:Node2D
@@ -101,26 +110,51 @@ func _process(delta: float) -> void:
 			if card_being_dragged.card_type_enum == GameConstants.CardType.SPELL and client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
 				client_event_handler.update_spell_cast_indicator(card_being_dragged, mouse_pos.y <= SPELL_CAST_Y_THRESHOLD)
 			elif client_event_handler and client_event_handler.has_method("update_drag_hover_slot"):
-				var hovered_slot: Node2D = raycast_check_for_card_slot()
+				# Use the card's visual position so the highlighted tile always matches where the card drops.
+				var hovered_slot: Node2D = raycast_check_for_card_slot_at(card_being_dragged.global_position)
 				if is_instance_valid(hovered_slot) and hovered_slot.is_highlighted and not hovered_slot.is_occupied:
 					client_event_handler.update_drag_hover_slot(hovered_slot)
 				else:
 					client_event_handler.update_drag_hover_slot(null)
+		elif is_instance_valid(board_unit_being_dragged):
+			var mouse_pos: Vector2 = get_global_mouse_position()
+			var bounded_mouse_pos := Vector2(clamp(mouse_pos.x, 0, screen_size.x), clamp(mouse_pos.y, 0, screen_size.y))
+			var target_position: Vector2 = clamp_board_drag_position(board_unit_being_dragged, bounded_mouse_pos)
+			if client_event_handler and client_event_handler.has_method("update_board_drag_ghost_position"):
+				client_event_handler.update_board_drag_ghost_position(target_position, delta, BOARD_DRAG_FOLLOW_SHARPNESS, DRAG_TILT_PER_PIXEL_SPEED, BOARD_DRAG_MAX_TILT)
+			if client_event_handler and client_event_handler.has_method("update_board_drag_visuals"):
+				var hovered_slot: Node2D = raycast_check_for_card_slot()
+				var hover_mode: String = ""
+				if is_instance_valid(hovered_slot) and hovered_slot.is_highlighted:
+					if hovered_slot.attack_circle.visible and hovered_slot.is_occupied and is_instance_valid(hovered_slot.card_in_slot):
+						hover_mode = "attack"
+					elif hovered_slot.move_circle.visible and hovered_slot != board_unit_being_dragged.card_is_in_slot:
+						hover_mode = "move"
+				client_event_handler.update_board_drag_visuals(board_unit_being_dragged, hovered_slot if hover_mode != "" else null, hover_mode)
 
 # Handle mouse release events - primarily for finishing card drags
 func on_left_click_released():
+	if is_instance_valid(board_unit_being_dragged):
+		finish_board_unit_drag()
+		return
 	if card_being_dragged: # Check if card_being_dragged is valid
-		var target_slot: Node2D = raycast_check_for_card_slot()
+		var card_that_was_dragged: BaseCard = card_being_dragged
+		var target_slot: Node2D
+		if card_that_was_dragged.card_type_enum == GameConstants.CardType.SPELL:
+			target_slot = raycast_check_for_card_slot()
+		else:
+			# Match the release drop to the dragged card's visual position (what was highlighted),
+			# preventing fast mouse flicks from dropping onto a different tile than the one shown.
+			target_slot = raycast_check_for_card_slot_at(card_that_was_dragged.global_position)
 		var target_slot_name_str: String
 		if is_instance_valid(target_slot):
 			target_slot_name_str = target_slot.name
 		else:
 			target_slot_name_str = "None"
-		print("CardManager: Drag released for ", card_being_dragged.name, ". Target slot: ", target_slot_name_str)
+		print("CardManager: Drag released for ", card_that_was_dragged.name, ". Target slot: ", target_slot_name_str)
 		
-		# We still need to know which card was dragged and where it was attempted
-		var card_that_was_dragged = card_being_dragged 
-		card_being_dragged = null # Clear the reference for the next drag
+		# Clear the reference for the next drag
+		card_being_dragged = null
 		card_that_was_dragged.rotation = 0.0
 		if client_event_handler and client_event_handler.has_method("on_card_drag_ended"):
 			client_event_handler.on_card_drag_ended(card_that_was_dragged)
@@ -189,10 +223,113 @@ func start_drag(card: Node2D) -> void:
 		else:
 			printerr("CardManager: Cannot display placements - ClientEventHandler is missing!")
 
+
+func can_start_board_unit_drag(card: BaseCard) -> bool:
+	if input_locked or OS.has_feature("server"):
+		return false
+	if not is_instance_valid(card) or not card.is_player_card or not is_instance_valid(card.card_is_in_slot):
+		return false
+	if card.current_health <= 0 and card.base_health > 0:
+		return false
+	if board_state == null:
+		return false
+	if not board_state.movement_map.has(card.name) or not board_state.attack_map.has(card.name):
+		board_state.precompute_unit_options(card)
+	var valid_moves: Dictionary = board_state.movement_map.get(card.name, {})
+	var valid_attacks: Dictionary = board_state.attack_map.get(card.name, {})
+	return (not valid_moves.is_empty()) or (not valid_attacks.is_empty())
+
+
+func start_board_unit_drag(card: BaseCard) -> void:
+	if not can_start_board_unit_drag(card):
+		return
+	if selection != null:
+		selection.deselect_all_cards()
+	board_unit_being_dragged = card
+	if card.has_method("set_board_lift_visual"):
+		card.set_board_lift_visual(false, true)
+	# Keep the real card anchored on its origin tile (subtly tinted) while dragging the ghost preview.
+	card.modulate = Color(0.75, 0.86, 1.0, 0.65)
+	reset_all_slot_overlays()
+	if selection != null and selection.has_method("display_valid_actions_for_card"):
+		selection.display_valid_actions_for_card(card)
+	if client_event_handler != null and client_event_handler.has_method("on_board_drag_started"):
+		client_event_handler.on_board_drag_started(card)
+
+
+func finish_board_unit_drag() -> void:
+	var dragged_unit: BaseCard = board_unit_being_dragged
+	board_unit_being_dragged = null
+	if not is_instance_valid(dragged_unit):
+		reset_all_slot_overlays()
+		return
+
+	var target_slot: Node2D = raycast_check_for_card_slot()
+	var is_valid_attack: bool = false
+	var is_valid_move: bool = false
+	var target_defender: BaseCard = null
+
+	if is_instance_valid(target_slot) and target_slot.is_highlighted:
+		if target_slot.attack_circle.visible and target_slot.is_occupied and is_instance_valid(target_slot.card_in_slot):
+			if placement != null and placement.is_enemy_card(dragged_unit, target_slot.card_in_slot):
+				is_valid_attack = true
+				target_defender = target_slot.card_in_slot as BaseCard
+		elif target_slot.move_circle.visible and target_slot != dragged_unit.card_is_in_slot:
+			is_valid_move = true
+
+	if client_event_handler != null and client_event_handler.has_method("on_board_drag_ended"):
+		client_event_handler.on_board_drag_ended(dragged_unit)
+
+	dragged_unit.modulate = Color.WHITE
+	reset_all_slot_overlays()
+
+	if is_valid_attack and is_instance_valid(target_defender):
+		emit_signal("board_unit_drag_attack_attempted", dragged_unit, target_defender)
+	elif is_valid_move and is_instance_valid(target_slot):
+		emit_signal("board_unit_drag_move_attempted", dragged_unit, target_slot)
+	elif client_event_handler != null and client_event_handler.has_method("refresh_all_board_lift_visuals"):
+		client_event_handler.refresh_all_board_lift_visuals()
+
+
+## Clamps a dragged board-unit ghost to the union of its origin slot and valid move/attack slots,
+## allowing only a slight rubber-band pull past the boundary so dragging feels tethered and grounded.
+func clamp_board_drag_position(dragged_unit: BaseCard, raw_mouse_pos: Vector2) -> Vector2:
+	var closest_point: Vector2 = raw_mouse_pos
+	var shortest_distance_sq: float = INF
+	var found_any_slot: bool = false
+
+	for slot in get_tree().get_nodes_in_group("CardSlots"):
+		if not is_instance_valid(slot):
+			continue
+		var is_origin: bool = (slot == dragged_unit.card_is_in_slot)
+		if not is_origin and not slot.is_highlighted:
+			continue
+		found_any_slot = true
+		var slot_center: Vector2 = slot.global_position
+		var clamped_x: float = clampf(raw_mouse_pos.x, slot_center.x - BOARD_DRAG_SLOT_HALF_EXTENTS.x, slot_center.x + BOARD_DRAG_SLOT_HALF_EXTENTS.x)
+		var clamped_y: float = clampf(raw_mouse_pos.y, slot_center.y - BOARD_DRAG_SLOT_HALF_EXTENTS.y, slot_center.y + BOARD_DRAG_SLOT_HALF_EXTENTS.y)
+		var candidate_point := Vector2(clamped_x, clamped_y)
+		var distance_sq: float = raw_mouse_pos.distance_squared_to(candidate_point)
+		if distance_sq < shortest_distance_sq:
+			shortest_distance_sq = distance_sq
+			closest_point = candidate_point
+			if distance_sq == 0.0:
+				return raw_mouse_pos
+
+	if not found_any_slot:
+		return raw_mouse_pos
+	var pull_offset: Vector2 = raw_mouse_pos - closest_point
+	var resisted_length: float = minf(pull_offset.length() * BOARD_DRAG_OVERSHOOT_FACTOR, BOARD_DRAG_MAX_OVERSHOOT_PX)
+	return closest_point + pull_offset.normalized() * resisted_length
+
 func _perform_raycast(collision_mask: int) -> Array: # Returns Array[Dictionary]
+	return _perform_raycast_at(collision_mask, get_global_mouse_position())
+
+
+func _perform_raycast_at(collision_mask: int, world_position: Vector2) -> Array: # Returns Array[Dictionary]
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var parameters: PhysicsPointQueryParameters2D = PhysicsPointQueryParameters2D.new()
-	parameters.position = get_global_mouse_position()
+	parameters.position = world_position
 	parameters.collide_with_areas = true
 	parameters.collision_mask = collision_mask
 	return space_state.intersect_point(parameters)
@@ -219,7 +356,12 @@ func _get_topmost_card_from_results(raycast_results: Array) -> Card: # Returns C
 
 # raycasting to check for a card slot at the mouse position
 func raycast_check_for_card_slot() -> Node2D: # Stays Node2D as CardSlot might not have class_name
-	var results: Array = _perform_raycast(GameConstants.COLLISION_MASK_CARD_SLOT) # Use your constant
+	return raycast_check_for_card_slot_at(get_global_mouse_position())
+
+
+# raycasting to check for a card slot at an explicit world position
+func raycast_check_for_card_slot_at(world_position: Vector2) -> Node2D:
+	var results: Array = _perform_raycast_at(GameConstants.COLLISION_MASK_CARD_SLOT, world_position)
 	
 	if results.size() > 0:
 		# Assuming the first result is sufficient and its parent is the CardSlot node
