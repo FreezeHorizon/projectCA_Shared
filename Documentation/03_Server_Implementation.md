@@ -135,7 +135,7 @@ All active signals are connected by `NetworkInterface.setup_server_connections(b
   - **Responsibilities:** Returns `player1` if `current_player_id == 1`, `player2` if `current_player_id == 2`, else `null`.
   - **Callers:** `execute_player_flip()`, `execute_extra_draw()`, `execute_play_card()`.
 - `func broadcast_game_state()`
-  - **Responsibilities:** Packs a state dictionary (`round`, `active_player`, and `p1`/`p2` sub-dictionaries containing `ap`, `max_ap`, `deck_count`, `deck_out_counter` from `turns_since_empty_deck`, and `draw_cost` from `extra_draw_cost`) and emits `game_state_updated`.
+  - **Responsibilities:** Packs a state dictionary (`round`, `active_player`, and `p1`/`p2` sub-dictionaries containing `ap`, `max_ap`, `deck_count`, `deck_out_counter` from `turns_since_empty_deck`, `draw_cost` from `extra_draw_cost`, `extra_draw_used` from `has_used_extra_draw`, `emperor_skill_used`, and `player_curse_queue`) and emits `game_state_updated`.
   - **Callers:** `on_turn_started()`, `execute_player_flip()`, `execute_extra_draw()`, `execute_play_card()`, `TurnManager.start_turn()`.
   - **Signals/RPCs:** Emits `game_state_updated(state)` -> `NetworkInterface.client_update_game_state.rpc(state)`.
 - `func server_draw_card(player_id: int) -> BaseCard`
