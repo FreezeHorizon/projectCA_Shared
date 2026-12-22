@@ -462,6 +462,46 @@ func get_card_flip_targeting_info(unit: BaseCard, owner_player_id: int) -> Dicti
 	return {"mode": "none", "max_targets": 0, "candidates": []}
 
 
+func get_emperor_skill_targeting_info(emperor: BaseCard, owner_player_id: int) -> Dictionary:
+	if not is_instance_valid(emperor) or emperor.card_data == null:
+		return {"mode": "none", "max_targets": 0, "candidates": []}
+	for card_effect in emperor.card_data.effects:
+		if card_effect == null or card_effect.trigger != GameConstants.EffectTrigger.PLAYER_ACTIVATION:
+			continue
+		var effect_context := build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
+		effect_context.owner_player_id = owner_player_id
+		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
+			if not selector_candidates.is_empty():
+				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
+				return {
+					"mode": "multi" if target_count > 1 else "single",
+					"max_targets": target_count,
+					"candidates": selector_candidates,
+				}
+		for action in card_effect.actions:
+			if action is ScriptedEffectAction:
+				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
+				var script_candidates: Array = script_info.get("candidates", [])
+				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
+					return script_info
+	return {"mode": "none", "max_targets": 0, "candidates": []}
+
+
+func resolve_emperor_skill(emperor: BaseCard, owner_player_id: int, selected_targets: Array = []) -> void:
+	if not is_instance_valid(emperor) or emperor.card_data == null:
+		return
+	var primary_target: BaseCard = null
+	if not selected_targets.is_empty() and is_instance_valid(selected_targets[0]):
+		primary_target = selected_targets[0] as BaseCard
+	var effect_context := build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION, primary_target)
+	effect_context.owner_player_id = owner_player_id
+	if not selected_targets.is_empty():
+		effect_context.selected_targets = selected_targets.duplicate()
+	enqueue_card_data_effects(emperor, emperor.card_data, GameConstants.EffectTrigger.PLAYER_ACTIVATION, effect_context)
+	drain_queue()
+
+
 func get_spell_targeting_info(spell_data: CardData, owner_player_id: int) -> Dictionary:
 	if spell_data == null:
 		return {"mode": "none", "max_targets": 0, "candidates": []}

@@ -38,7 +38,10 @@ Server (Node)                                   [res://ServerMain.gd]
 │   ├── BoardStateManager (Node)                [res://Shared/CardManager/BoardStateManager.gd]
 │   └── PlacementValidator (Node)               [res://Shared/CardManager/PlacementValidator.gd]
 ├── GameBoard (Node2D)                          [res://Server/GameBoardServer.gd]
-└── TurnManager (Node)                          [res://Server/TurnManager.gd]
+├── TurnManager (Node)                          [res://Server/TurnManager.gd]
+└── DevControlsLayer (CanvasLayer)              [temporary Reset Server + Copy IPv4 UI]
+    ├── ... / CopyIpButton (Button)      ──pressed──▶ ServerMain.on_copy_ip_button_pressed()
+    └── ... / ResetServerButton (Button) ──pressed──▶ ServerMain.on_reset_server_button_pressed()
 ```
 - **Dynamically Instantiated Server Scenes:**
   - `res://Server/ServerCard.tscn` (`uid://mac1ojfloj0c`):
@@ -60,13 +63,17 @@ Server (Node)                                   [res://ServerMain.gd]
 | Declaration | Type | Description & Integration |
 | :--- | :--- | :--- |
 | `@onready var battle_manager` | Untyped (`Node` / `BattleManager` at `$BattleManager`) | Reference to the child `BattleManager` node passed to `NetworkInterface.setup_server_connections()`. |
+| `@onready var server_status_label` | `Label` | Displays `"Server running on port <port>"`, `"Failed to bind port <port>"`, or `"Resetting server..."`. |
+| `@onready var reset_server_button` | `Button` | Temporary dev button that resets lobby/connection state and reloads `Server.tscn`. |
 
 #### Functions
 - `func _ready()`
-  - **Responsibilities:** Prints `"Server Root Node Ready."`, sets `ConnectionManager.is_dedicated_server = true`, connects `BattleManager` signals to `NetworkInterface` via `NetworkInterface.setup_server_connections(battle_manager)`, and calls `ConnectionManager.host_game()` (binds ENet server on `DEFAULT_PORT = 7777`).
+  - **Responsibilities:** Prints `"Server Root Node Ready."`, sets `ConnectionManager.is_dedicated_server = true`, connects `BattleManager` signals to `NetworkInterface` via `NetworkInterface.setup_server_connections(battle_manager)`, calls `ConnectionManager.host_game()` (binds ENet server on `DEFAULT_PORT = 7777`), and updates `server_status_label`.
   - **Callers:** Godot Engine lifecycle (`_ready`).
   - **Callees:** `NetworkInterface.setup_server_connections()`, `ConnectionManager.host_game()`.
   - **State Mutations:** `ConnectionManager.is_dedicated_server = true`; initializes `NetworkInterface.battle_manager` and signal bindings; sets `ConnectionManager.connection_status = HOSTING_SERVER`.
+- `func on_reset_server_button_pressed() -> void`
+  - **Responsibilities:** Temporary dev reset handler — stops/frees any running `ConnectionManager._countdown_timer`, clears `_loaded_peers` / `players_loaded_count` / `game_has_started`, calls `ConnectionManager.disconnect_from_game()`, and reloads `Server.tscn` so clients can reconnect without relaunching the server project.
 
 ---
 

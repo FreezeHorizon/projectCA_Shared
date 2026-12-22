@@ -77,6 +77,9 @@ GameBoard (Node2D) [Script_GameBoard/GameBoardClient.gd]
 ├── %MulliganManager (Control) [instance of Scenes/MulliganManager.tscn]
 ├── %PlacementChoice (Control, z_index=50) [instance of Scenes/PlacementChoice.tscn]
 ├── %TargetSelectionBanner (Control, z_index=52) [instance of Scenes/TargetSelectionBanner.tscn]
+├── %StatusQueuePanel (PanelContainer, z_index=12) [instance of Scenes/StatusQueuePanel.tscn]
+├── %EmperorSkillButton (PanelContainer, z_index=14) [instance of Scenes/EmperorSkillButton.tscn]
+├── %CardEffectPreview (PanelContainer, z_index=95) [instance of Scenes/CardEffectPreview.tscn]
 ├── TurnInfoDisplay (RichTextLabel) [Scenes/TurnInfoDisplay.gd]
 ├── WaitingForOpponent (Panel, visible=false) → RichTextLabel, AnimationPlayer (Fade, RESET)
 └── [Runtime children] 16x CardSlot (Scenes/CardSlot.tscn) named A1..D4 via GameBoardClient._ready()
@@ -128,7 +131,7 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 - `_ready()`, `_safe_connect(sig, method)`
 - `_on_mulligan_options(card_info_list)` — Creates visual cards via `Deck.create_visual_card()` and launches `MulliganManager.start_mulligan()`.
 - `_on_mulligan_confirmed(kept_cards, returned_names)` — Shows `WaitingForOpponent`, frees mulligan cards, sends `NetworkInterface.request_mulligan_confirm()`.
-- `_on_game_started()` — Fades out waiting panel, hides `MulliganManager`, calls `NetworkInterface.request_initial_hand_state()`.
+- `_on_game_started()` — Waits briefly for the first `game_state_updated` RPC (`wait_for_active_player_id()`), plays `MulliganManager.play_coin_flip_reveal()` (`YOU GO FIRST!` / `YOU GO SECOND!`), fades out `MulliganManager`, runs `play_match_start_intro()`, and calls `NetworkInterface.request_initial_hand_state()`.
 - `_on_game_over(winner_id)` — Forces zero deck-out display, shows Victory/Draw/Defeat overlay, disables `TurnEndButton`, locks `$CardManager.input_locked`.
 - `_on_initial_state_received(my_cards_data, enemy_count)` — Spawns local `PlayerHand` cards and `EnemyHand` dummy cards.
 - `_on_turn_end_pressed()` — Checks turn & Emperor on board, sends `NetworkInterface.request_end_turn()`.
@@ -194,10 +197,11 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 
 ### `InputScripts/MulliganManager.gd` (`class_name MulliganManager extends Control`)
 - **Signal:** `mulligan_choices_confirmed(kept_card_nodes: Array[BaseCard], card_db_keys_to_return: Array[String])`
-- **Scene Layout (`Scenes/MulliganManager.tscn`):** Holds all static UI and template nodes editable directly in the Godot editor (`MulliganBackBuffer`, `MulliganBackdropBlur`, `MulliganHeader` with `LeftLine`/`ReplaceTitle`/`RightLine`/`ReplaceSubtitle`, `CardGlowLayer/CardGlowTemplate`, `ReplaceOverlayLayer/ReplaceOverlayTemplate` with `DimScrim`/`ReverseIcon`, `MulliganTimerContainer` with `TimerRingRect`/`TimerNumberLabel`, and `ConfirmButton` with `ConfirmButtonShaderBg`).
-- **Dedicated Shaders (`Assets/Shaders/Mulligan/`):** All 5 shaders (`mulligan_backdrop_blur.gdshader`, `mulligan_card_glow.gdshader`, `mulligan_replace_icon.gdshader`, `mulligan_timer_ring.gdshader`, `mulligan_confirm_button.gdshader`) are assigned directly in `MulliganManager.tscn`; per-card glow & reverse overlays are duplicated from the scene templates at runtime.
+- **Scene Layout (`Scenes/MulliganManager.tscn`):** Holds all static UI and template nodes editable directly in the Godot editor (`MulliganBackBuffer`, `MulliganBackdropBlur`, `MulliganHeader` with `LeftLine`/`ReplaceTitle`/`RightLine`/`ReplaceSubtitle`, `CardGlowLayer/CardGlowTemplate`, `ReplaceOverlayLayer/ReplaceOverlayTemplate` with `DimScrim`/`ReverseIcon`, `MulliganTimerContainer` with `TimerRingRect`/`TimerNumberLabel`, `ConfirmButton` with `ConfirmButtonShaderBg`, and `CoinFlipContainer` with `CoinPivot/CoinRect`, `CoinFaceLabel`, `CoinResultLabel`, and `CoinSubLabel`).
+- **Dedicated Shaders (`Assets/Shaders/Mulligan/`):** All 6 shaders (`mulligan_backdrop_blur.gdshader`, `mulligan_card_glow.gdshader`, `mulligan_replace_icon.gdshader`, `mulligan_timer_ring.gdshader`, `mulligan_confirm_button.gdshader`, `mulligan_coin.gdshader`) are assigned directly in `MulliganManager.tscn`; per-card glow & reverse overlays are duplicated from the scene templates at runtime.
+- **Behavior:** Shown immediately on `Main.tscn` load (`show_loading_backdrop()`) so the unblurred board/HUD never flashes during the ~1s handshake; kept cards preserve their slanted fan rotation on confirm; returned cards glide toward `%Deck` while continuously shrinking to zero and fading out (without flipping face-down onto the hidden deck); `play_coin_flip_reveal()` spins a gold/silver coin (`1ST` / `2ND`) and holds the `"YOU GO FIRST!"` / `"YOU GO SECOND!"` banner for `1.65s` before fading into the live board.
 - **Constants & Variables:** `CARD_SPACING = 38.0`, `CARD_BASE_WIDTH = 227.0`, `CARD_BASE_HEIGHT = 276.0`, `FAN_MAX_DEGREES = 4.5`, `FAN_ARCH_DROP_Y = 14.0`, `MULLIGAN_DURATION_SECONDS = 30.0`, `cards_in_mulligan: Array[BaseCard]`, `selected_mulled_cards: Array[BaseCard]`, `mull_phase: bool`, `timer_active: bool`, `time_remaining: float`, `confirm_button: Button`.
-- **Functions:** `_ready()`, `_process(delta)`, `sync_size_to_viewport()`, `connect_confirm_button_feedback()`, `reset_header_text()`, `show_waiting_state()`, `fade_out_and_stop(duration)`, `start_mulligan(cards_in_mull)`, `display_mulligan(card_node, index, card_count, screen_center_x, display_y)`, `toggle_mulligan_selection(card_node)`, `update_card_selection_visuals(card_node, is_selected)`, `update_timer_visuals()`, `stop_mulligan_ui()`, `_on_ConfirmButton_pressed()`, `animate_card_return(card_node)`.
+- **Functions:** `_ready()`, `_process(delta)`, `sync_size_to_viewport()`, `connect_confirm_button_feedback()`, `reset_header_text()`, `show_loading_backdrop()`, `show_waiting_state()`, `hide_coin_flip_ui()`, `set_coin_face_visuals(show_first_face)`, `play_coin_flip_reveal(is_going_first, hold_seconds)`, `fade_out_and_stop(duration)`, `start_mulligan(cards_in_mull)`, `display_mulligan(card_node, index, card_count, screen_center_x, display_y)`, `toggle_mulligan_selection(card_node)`, `update_card_selection_visuals(card_node, is_selected)`, `update_timer_visuals()`, `stop_mulligan_ui()`, `_on_ConfirmButton_pressed()`, `animate_card_return(card_node)`.
 
 ### `InputScripts/PlacementChoice.gd` (`extends Control`)
 - **Signals:** `choice_made(place_is_face_up: bool)`, `placement_cancelled`, `choice_hovered(is_face_up: bool)`

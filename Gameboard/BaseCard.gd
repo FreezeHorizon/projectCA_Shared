@@ -54,6 +54,27 @@ const BOARD_SHADOW_SHADER_PATH := "res://Assets/Shaders/Card/board_card_shadow.g
 const BADGE_MOVE_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI01_01_A.png"
 const BADGE_ATTACK_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI02_01_A.png"
 const BADGE_DOUBLE_ATTACK_PATH := "res://Assets/Battle/VFX/EF_UI03_01_A.png"
+
+const STATUS_ICON_PATHS := {
+	GameConstants.StatusType.CHARGE: "res://Assets/StatusIcons/charge.png",
+	GameConstants.StatusType.INVISIBILITY: "res://Assets/StatusIcons/invisibility.png",
+	GameConstants.StatusType.SACRED_SHIELD: "res://Assets/StatusIcons/sacred_shield.png",
+	GameConstants.StatusType.TAUNT: "res://Assets/StatusIcons/taunt.png",
+	GameConstants.StatusType.SLUMBER: "res://Assets/StatusIcons/slumber.png",
+	GameConstants.StatusType.BLINDNESS: "res://Assets/StatusIcons/blindness.png",
+	GameConstants.StatusType.PARALYZED: "res://Assets/StatusIcons/paralysis.png",
+	GameConstants.StatusType.GROUNDED: "res://Assets/StatusIcons/grounded.png",
+	GameConstants.StatusType.SILENCED: "res://Assets/StatusIcons/silence.png",
+	GameConstants.StatusType.NEGATIVE_EFFECT_IMMUNE: "res://Assets/StatusIcons/debuff_immune.png",
+	GameConstants.StatusType.CURSE_IMMUNE: "res://Assets/StatusIcons/curse_immune.png",
+	GameConstants.StatusType.UNTARGETABLE: "res://Assets/StatusIcons/untargetable.png",
+	GameConstants.StatusType.DAMAGE_IMMUNITY: "res://Assets/StatusIcons/damage_immune.png",
+	GameConstants.StatusType.CANNOT_ATTACK: "res://Assets/StatusIcons/cant_actively_attack.png",
+	GameConstants.StatusType.IGNORE_RETALIATION: "res://Assets/StatusIcons/ignore_retaliation.png",
+	GameConstants.StatusType.CRIPPLED: "res://Assets/StatusIcons/crippled.png",
+}
+
+var synced_status_ids: Array[int] = []
 var is_board_lift_active: bool = false
 var is_animating_move: bool = false
 var board_lift_tween: Tween = null
@@ -455,6 +476,11 @@ func sync_state_from_data(data: Dictionary):
 	
 	# 5. REFRESH VISUALS
 	_update_visuals_from_data()
+	if data.has("statuses"):
+		synced_status_ids.clear()
+		for raw_status_id in data["statuses"]:
+			synced_status_ids.append(int(raw_status_id))
+		update_status_icon_visuals(synced_status_ids)
 
 func _update_visuals_from_data() -> void:
 	var card_image_node = get_node_or_null("CardImage")
@@ -726,3 +752,66 @@ func update_trait_badge_visuals() -> void:
 		badge_sprite.scale = Vector2(0.11, 0.11)
 		badge_sprite.position = Vector2(0.0, float(badge_index) * 44.0)
 		badge_container.add_child(badge_sprite)
+
+
+func update_status_icon_visuals(active_status_ids: Array) -> void:
+	if OS.has_feature("server"):
+		return
+	var icon_root := get_node_or_null("BoardStatusIcons") as Node2D
+	if not is_instance_valid(card_is_in_slot) or active_status_ids.is_empty():
+		if is_instance_valid(icon_root):
+			icon_root.visible = false
+		return
+
+	if icon_root == null:
+		icon_root = Node2D.new()
+		icon_root.name = "BoardStatusIcons"
+		icon_root.z_index = 4
+		add_child(icon_root)
+
+	icon_root.visible = true
+	for child in icon_root.get_children():
+		child.queue_free()
+
+	var active_paths: Array[String] = []
+	var extra_badges: Array[Dictionary] = []
+	for raw_status_id in active_status_ids:
+		var status_id := int(raw_status_id)
+		if STATUS_ICON_PATHS.has(status_id):
+			var icon_path: String = str(STATUS_ICON_PATHS[status_id])
+			if ResourceLoader.exists(icon_path):
+				active_paths.append(icon_path)
+		elif status_id == GameConstants.StatusType.SEALED:
+			extra_badges.append({"text": "SEAL", "color": Color(0.95, 0.42, 0.42)})
+		elif status_id == GameConstants.StatusType.CANNOT_MOVE:
+			extra_badges.append({"text": "ROOT", "color": Color(0.95, 0.72, 0.30)})
+
+	if active_paths.is_empty() and extra_badges.is_empty():
+		icon_root.visible = false
+		return
+
+	var spacing := 44.0
+	var start_x := -((active_paths.size() - 1) * spacing * 0.5)
+	for icon_index in range(active_paths.size()):
+		var icon_texture := load(active_paths[icon_index]) as Texture2D
+		if icon_texture == null:
+			continue
+		var icon_sprite := Sprite2D.new()
+		icon_sprite.texture = icon_texture
+		icon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon_sprite.position = Vector2(start_x + float(icon_index) * spacing, -108.0)
+		icon_sprite.scale = Vector2(1.0, 1.0)
+		icon_root.add_child(icon_sprite)
+
+	if not extra_badges.is_empty():
+		var badge_y := -138.0 if not active_paths.is_empty() else -108.0
+		var badge_spacing := 72.0
+		var badge_start_x := -((extra_badges.size() - 1) * badge_spacing * 0.5)
+		for badge_index in range(extra_badges.size()):
+			var badge_info: Dictionary = extra_badges[badge_index]
+			var badge_label := Label.new()
+			badge_label.text = str(badge_info["text"])
+			badge_label.add_theme_font_size_override("font_size", 22)
+			badge_label.add_theme_color_override("font_color", badge_info["color"])
+			badge_label.position = Vector2(badge_start_x + float(badge_index) * badge_spacing - 30.0, badge_y)
+			icon_root.add_child(badge_label)

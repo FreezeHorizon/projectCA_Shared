@@ -249,6 +249,10 @@ func request_mulligan_confirm(kept_cards: Array, returned_keys: Array):
 func request_flip_card(card_name: String, target_card_names: Array = []):
 	server_process_flip_request.rpc_id(1, card_name, target_card_names)
 
+
+func request_emperor_skill(target_card_names: Array = []) -> void:
+	server_process_emperor_skill.rpc_id(1, target_card_names)
+
 func request_move_card(card_name: String, target_slot_name: StringName):
 	server_process_move_request.rpc_id(1, card_name, target_slot_name)
 
@@ -329,6 +333,17 @@ func server_process_flip_request(card_name: String, target_card_names: Array = [
 	var player_num = ConnectionManager.get_player_num_for_peer_id(sender_id)
 	
 	battle_manager.handle_flip_request(player_num, card_name, target_card_names)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_process_emperor_skill(target_card_names: Array = []) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	var player_num := ConnectionManager.get_player_num_for_peer_id(sender_id)
+	if player_num == -1:
+		return
+	battle_manager.handle_emperor_skill_request(player_num, target_card_names)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_process_mulligan(returned_names: Array): # Rename this for clarity

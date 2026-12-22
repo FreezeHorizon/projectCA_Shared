@@ -231,9 +231,6 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 	var pop_scale := Vector2(0.58, 0.58)
 	card.z_index = 20
 
-	# Overlay the 4x4 3D border flipbook (cyan->violet for allied flips, gold->orange for enemy/forced flips)
-	spawn_flip_border_vfx(lifted_pos, not card.is_player_card, 0.36)
-
 	# Phase 1: Lift & compress horizontally (first half of 3D flip)
 	var flip_in := create_tween()
 	flip_in.set_parallel(true)

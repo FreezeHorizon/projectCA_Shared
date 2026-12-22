@@ -53,6 +53,20 @@ func peek_lp_queue(player_id: int, offset: int = 0) -> GameConstants.StatusType:
 	return order[posmod(int(q["index"]) + offset, order.size())]
 
 
+func get_lp_queue_snapshot(player_id: int) -> Dictionary:
+	if not _lp_queues.has(player_id):
+		set_lp_queue(player_id, NEGATIVE_STATUSES)
+	var queue_state: Dictionary = _lp_queues[player_id]
+	var raw_order: Array = queue_state["order"]
+	var order_ids: Array[int] = []
+	for status_entry in raw_order:
+		order_ids.append(int(status_entry))
+	return {
+		"order": order_ids,
+		"index": int(queue_state["index"]),
+	}
+
+
 func advance_lp_queue(player_id: int, steps: int = 1) -> GameConstants.StatusType:
 	if not _lp_queues.has(player_id):
 		set_lp_queue(player_id, NEGATIVE_STATUSES)
