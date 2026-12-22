@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ks3d1"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_76q83"]
 
-[sub_resource type="Resource" id="Resource_cfqkw"]
+[sub_resource type="Resource" id="Resource_ksip2"]
 script = ExtResource("3_euryr")
 statements = [{
 "expr": {
@@ -50,10 +50,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_5m36o"]
+[sub_resource type="Resource" id="Resource_mmq25"]
 script = ExtResource("1_ksip2")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_mmq25")]([SubResource("Resource_cfqkw")])
+actions = Array[ExtResource("2_mmq25")]([SubResource("Resource_ksip2")])
 
 [resource]
 script = ExtResource("5_76q83")
@@ -64,9 +64,10 @@ rarity = 1
 ap_cost = 4
 attack = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(211, 1018, 207, 252)
 description = "Battlecry: Deal 3 damage randomly split between enemy {face_up} units within 2 spaces."
 card_script = "on_enter(self):
     target = within(2, ENEMY, UNIT, FACE_UP)
     split_damage(target, 3)
 "
-effects = Array[ExtResource("1_ksip2")]([SubResource("Resource_5m36o")])
+effects = Array[ExtResource("1_ksip2")]([SubResource("Resource_mmq25")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_fgl6u"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_uaorn"]
 
-[sub_resource type="Resource" id="Resource_mp74n"]
+[sub_resource type="Resource" id="Resource_eg0sn"]
 script = ExtResource("3_l0e8d")
 statements = [{
 "expr": {
@@ -47,11 +47,11 @@ source_script = "on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):
 "
 watch_filters = Array[String](["ALLY", "UNIT", "FACE_DOWN", "exclude(self)"])
 
-[sub_resource type="Resource" id="Resource_ub70d"]
+[sub_resource type="Resource" id="Resource_3m4sv"]
 script = ExtResource("1_eg0sn")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_3m4sv")]([SubResource("Resource_mp74n")])
+actions = Array[ExtResource("2_3m4sv")]([SubResource("Resource_eg0sn")])
 
 [resource]
 script = ExtResource("5_uaorn")
@@ -62,10 +62,11 @@ rarity = 1
 ap_cost = 6
 attack = 4
 health = 6
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(211, 514, 207, 252)
 description = "Whenever an allied {set} set card is destroyed, deal 2 damage to a random enemy {face_up} hero."
 card_script = "on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):
     target = random_one(ENEMY, HERO, FACE_UP)
     damage(target, 2)
 "
-effects = Array[ExtResource("1_eg0sn")]([SubResource("Resource_ub70d")])
+effects = Array[ExtResource("1_eg0sn")]([SubResource("Resource_3m4sv")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ls5qv"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_j0daa"]
 
-[sub_resource type="Resource" id="Resource_kn3nq"]
+[sub_resource type="Resource" id="Resource_6w5o3"]
 script = ExtResource("3_whgq4")
 statements = [{
 "expr": {
@@ -71,11 +71,11 @@ source_script = "on_turn_end(ally_turn):
 "
 watch_filters = Array[String](["ally_turn"])
 
-[sub_resource type="Resource" id="Resource_88o8y"]
+[sub_resource type="Resource" id="Resource_tdmqv"]
 script = ExtResource("1_6w5o3")
 effect_name = "on_turn_end"
 trigger = 7
-actions = Array[ExtResource("2_tdmqv")]([SubResource("Resource_kn3nq")])
+actions = Array[ExtResource("2_tdmqv")]([SubResource("Resource_6w5o3")])
 
 [resource]
 script = ExtResource("5_j0daa")
@@ -86,10 +86,11 @@ rarity = 1
 ap_cost = 4
 attack = 3
 health = 3
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(260, 2, 207, 252)
 description = "At the end of your turn, deal 1-2 damage to a random enemy {face_up} unit based on distance (1 if adjacent, 2 if 2+ tiles away)."
 card_script = "on_turn_end(ally_turn):
     target = random_one(ENEMY, UNIT, FACE_UP)
     damage(target, min(2, max(1, distance(self, target))))
 "
-effects = Array[ExtResource("1_6w5o3")]([SubResource("Resource_88o8y")])
+effects = Array[ExtResource("1_6w5o3")]([SubResource("Resource_tdmqv")])

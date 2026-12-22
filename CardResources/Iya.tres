@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_7rb75"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_4sekp"]
 
-[sub_resource type="Resource" id="Resource_hl2mk"]
+[sub_resource type="Resource" id="Resource_l1ov3"]
 script = ExtResource("3_756ei")
 statements = [{
 "cond": {
@@ -46,11 +46,11 @@ source_script = "on_attack(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_n22ay"]
+[sub_resource type="Resource" id="Resource_c3pma"]
 script = ExtResource("1_l1ov3")
 effect_name = "on_attack"
 trigger = 3
-actions = Array[ExtResource("2_c3pma")]([SubResource("Resource_hl2mk")])
+actions = Array[ExtResource("2_c3pma")]([SubResource("Resource_l1ov3")])
 
 [resource]
 script = ExtResource("5_4sekp")
@@ -59,10 +59,11 @@ display_name = "Iya"
 character_name = "Gita"
 ap_cost = 2
 attack = 1
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(2, 1022, 207, 252)
 description = "After attacking a hero, destroy it."
 card_script = "on_attack(self):
     if selected.card_type == \"HERO\":
         destroy(selected)
 "
-effects = Array[ExtResource("1_l1ov3")]([SubResource("Resource_n22ay")])
+effects = Array[ExtResource("1_l1ov3")]([SubResource("Resource_c3pma")])

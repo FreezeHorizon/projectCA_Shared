@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_gfhqr"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_1o4u6"]
 
-[sub_resource type="Resource" id="Resource_4auiy"]
+[sub_resource type="Resource" id="Resource_6dpcy"]
 script = ExtResource("3_mbyyt")
 statements = [{
 "expr": {
@@ -50,16 +50,16 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_qxkvs"]
+[sub_resource type="Resource" id="Resource_003yk"]
 script = ExtResource("5_gfhqr")
 state_filter = 2
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_4bdt7"]
+[sub_resource type="Resource" id="Resource_mbyyt"]
 script = ExtResource("1_6dpcy")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_qxkvs")
-actions = Array[ExtResource("2_003yk")]([SubResource("Resource_4auiy")])
+target_selector = SubResource("Resource_003yk")
+actions = Array[ExtResource("2_003yk")]([SubResource("Resource_6dpcy")])
 
 [resource]
 script = ExtResource("6_1o4u6")
@@ -71,9 +71,10 @@ ap_cost = 4
 attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(629, 1018, 207, 252)
 description = "Battlecry: Flip a {set} set card without triggering its flipped effect."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_DOWN)
     flip_up(target, silent=true)
 "
-effects = Array[ExtResource("1_6dpcy")]([SubResource("Resource_4bdt7")])
+effects = Array[ExtResource("1_6dpcy")]([SubResource("Resource_mbyyt")])

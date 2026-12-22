@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_af3b7"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_s366w"]
 
-[sub_resource type="Resource" id="Resource_1o7bg"]
+[sub_resource type="Resource" id="Resource_qyuyb"]
 script = ExtResource("3_4dc33")
 statements = [{
 "expr": {
@@ -47,10 +47,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_o1c01"]
+[sub_resource type="Resource" id="Resource_tqtcl"]
 script = ExtResource("1_qyuyb")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_tqtcl")]([SubResource("Resource_1o7bg")])
+actions = Array[ExtResource("2_tqtcl")]([SubResource("Resource_qyuyb")])
 
 [resource]
 script = ExtResource("5_s366w")
@@ -61,10 +61,11 @@ rarity = 1
 ap_cost = 3
 attack = 3
 health = 3
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(420, 256, 207, 252)
 description = "Battlecry: Switch teams with a random enemy {face_up} hero."
 card_script = "on_enter(self):
     target = random_one(ENEMY, HERO, FACE_UP)
     swap_teams(self, target)
 "
-effects = Array[ExtResource("1_qyuyb")]([SubResource("Resource_o1c01")])
+effects = Array[ExtResource("1_qyuyb")]([SubResource("Resource_tqtcl")])

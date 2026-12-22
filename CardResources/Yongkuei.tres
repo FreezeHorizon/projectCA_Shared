@@ -11,4 +11,5 @@ character_name = "Yeo Bin"
 ap_cost = 3
 attack = 4
 health = 2
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(2, 514, 207, 252)

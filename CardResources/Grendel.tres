@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_76yja"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_joiry"]
 
-[sub_resource type="Resource" id="Resource_7x14x"]
+[sub_resource type="Resource" id="Resource_65dnl"]
 script = ExtResource("3_3mfyb")
 statements = [{
 "expr": {
@@ -94,18 +94,18 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_6jsk1"]
+[sub_resource type="Resource" id="Resource_q2fbk"]
 script = ExtResource("5_76yja")
 target_type = 1
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_i53rw"]
+[sub_resource type="Resource" id="Resource_3mfyb"]
 script = ExtResource("1_65dnl")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_6jsk1")
-actions = Array[ExtResource("2_q2fbk")]([SubResource("Resource_7x14x")])
+target_selector = SubResource("Resource_q2fbk")
+actions = Array[ExtResource("2_q2fbk")]([SubResource("Resource_65dnl")])
 
 [resource]
 script = ExtResource("6_joiry")
@@ -117,6 +117,7 @@ ap_cost = 5
 attack = 4
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(508, 764, 207, 252)
 description = "Battlecry: Destroy a {face_up} hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
@@ -124,4 +125,4 @@ card_script = "on_enter(self):
         destroy(target)
         damage(allied_emperor, target.ap_cost)
 "
-effects = Array[ExtResource("1_65dnl")]([SubResource("Resource_i53rw")])
+effects = Array[ExtResource("1_65dnl")]([SubResource("Resource_3mfyb")])

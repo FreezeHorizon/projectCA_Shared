@@ -10,3 +10,4 @@ display_name = "Hai Uri"
 character_name = "Lopez"
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(299, 764, 207, 252)

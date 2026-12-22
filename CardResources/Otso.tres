@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0ffyn"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_thanx"]
 
-[sub_resource type="Resource" id="Resource_i4jnr"]
+[sub_resource type="Resource" id="Resource_pvamt"]
 script = ExtResource("3_ktbtx")
 statements = [{
 "expr": {
@@ -54,11 +54,11 @@ source_script = "on_attack(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_gn8i6"]
+[sub_resource type="Resource" id="Resource_ua2yw"]
 script = ExtResource("1_pvamt")
 effect_name = "on_attack"
 trigger = 3
-actions = Array[ExtResource("2_ua2yw")]([SubResource("Resource_i4jnr")])
+actions = Array[ExtResource("2_ua2yw")]([SubResource("Resource_pvamt")])
 
 [resource]
 script = ExtResource("5_thanx")
@@ -70,9 +70,10 @@ ap_cost = 6
 attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1465, 1526, 207, 252)
 description = "Attacks also damage the enemy unit behind the target."
 card_script = "on_attack(self):
     target = behind(self, selected, ENEMY, UNIT)
     damage(target, self.atk)
 "
-effects = Array[ExtResource("1_pvamt")]([SubResource("Resource_gn8i6")])
+effects = Array[ExtResource("1_pvamt")]([SubResource("Resource_ua2yw")])

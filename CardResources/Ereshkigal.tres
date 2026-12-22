@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_tj4ro"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_j8xp0"]
 
-[sub_resource type="Resource" id="Resource_50fe1"]
+[sub_resource type="Resource" id="Resource_jdfgb"]
 script = ExtResource("3_0sjh4")
 statements = [{
 "expr": {
@@ -45,10 +45,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_uhfxt"]
+[sub_resource type="Resource" id="Resource_by0lm"]
 script = ExtResource("1_jdfgb")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_by0lm")]([SubResource("Resource_50fe1")])
+actions = Array[ExtResource("2_by0lm")]([SubResource("Resource_jdfgb")])
 
 [resource]
 script = ExtResource("5_j8xp0")
@@ -65,4 +65,4 @@ description = "Battlecry: Double the allied emperor's current HP. If doubled HP 
 card_script = "on_enter(self):
     set_hp(allied_emperor, allied_emperor.hp * 2, raise_max=true)
 "
-effects = Array[ExtResource("1_jdfgb")]([SubResource("Resource_uhfxt")])
+effects = Array[ExtResource("1_jdfgb")]([SubResource("Resource_by0lm")])

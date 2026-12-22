@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_s6ybq"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_r5t42"]
 
-[sub_resource type="Resource" id="Resource_eb2pt"]
+[sub_resource type="Resource" id="Resource_l4ly7"]
 script = ExtResource("3_58y6j")
 statements = [{
 "expr": {
@@ -56,17 +56,17 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_vdsbd"]
+[sub_resource type="Resource" id="Resource_6fnki"]
 script = ExtResource("5_s6ybq")
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_bpvef"]
+[sub_resource type="Resource" id="Resource_58y6j"]
 script = ExtResource("1_l4ly7")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_vdsbd")
-actions = Array[ExtResource("2_6fnki")]([SubResource("Resource_eb2pt")])
+target_selector = SubResource("Resource_6fnki")
+actions = Array[ExtResource("2_6fnki")]([SubResource("Resource_l4ly7")])
 
 [resource]
 script = ExtResource("6_r5t42")
@@ -77,9 +77,10 @@ ap_cost = 2
 attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1553, 510, 207, 252)
 description = "Battlecry: Deal 1 damage to a {face_up} unit."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, exclude(self))
     damage(target, 1)
 "
-effects = Array[ExtResource("1_l4ly7")]([SubResource("Resource_bpvef")])
+effects = Array[ExtResource("1_l4ly7")]([SubResource("Resource_58y6j")])

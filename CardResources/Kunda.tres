@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_avfk8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_3xih0"]
 
-[sub_resource type="Resource" id="Resource_ugs16"]
+[sub_resource type="Resource" id="Resource_nbwih"]
 script = ExtResource("3_2feao")
 statements = [{
 "expr": {
@@ -28,11 +28,11 @@ source_script = "on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_auv07"]
+[sub_resource type="Resource" id="Resource_e7wr5"]
 script = ExtResource("1_nbwih")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_e7wr5")]([SubResource("Resource_ugs16")])
+actions = Array[ExtResource("2_e7wr5")]([SubResource("Resource_nbwih")])
 
 [resource]
 script = ExtResource("5_3xih0")
@@ -43,8 +43,9 @@ ap_cost = 5
 attack = 5
 health = 7
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(520, 256, 207, 252)
 description = "Deathrattle: Restore 5 HP to the enemy emperor."
 card_script = "on_death(self):
     heal(enemy_emperor, 5)
 "
-effects = Array[ExtResource("1_nbwih")]([SubResource("Resource_auv07")])
+effects = Array[ExtResource("1_nbwih")]([SubResource("Resource_e7wr5")])

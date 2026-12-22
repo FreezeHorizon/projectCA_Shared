@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_0sbwe"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_jjexp"]
 
-[sub_resource type="Resource" id="Resource_a8yn6"]
+[sub_resource type="Resource" id="Resource_vlmds"]
 script = ExtResource("3_e2vtv")
 statements = [{
 "expr": {
@@ -39,11 +39,11 @@ source_script = "on_move(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_n0mos"]
+[sub_resource type="Resource" id="Resource_xxkjv"]
 script = ExtResource("1_vlmds")
 effect_name = "on_move"
 trigger = 26
-actions = Array[ExtResource("2_xxkjv")]([SubResource("Resource_a8yn6")])
+actions = Array[ExtResource("2_xxkjv")]([SubResource("Resource_vlmds")])
 
 [resource]
 script = ExtResource("5_jjexp")
@@ -60,4 +60,4 @@ description = "After moving, deal 1 damage to all enemy {face_up} units."
 card_script = "on_move(self):
     damage(all(ENEMY, UNIT, FACE_UP), 1)
 "
-effects = Array[ExtResource("1_vlmds")]([SubResource("Resource_n0mos")])
+effects = Array[ExtResource("1_vlmds")]([SubResource("Resource_xxkjv")])

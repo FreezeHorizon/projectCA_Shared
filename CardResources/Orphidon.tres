@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jqone"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_8hwes"]
 
-[sub_resource type="Resource" id="Resource_oi88y"]
+[sub_resource type="Resource" id="Resource_pw5yk"]
 script = ExtResource("3_nsu0h")
 statements = [{
 "expr": {
@@ -31,11 +31,11 @@ source_script = "continuous(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_pid4k"]
+[sub_resource type="Resource" id="Resource_rhw0g"]
 script = ExtResource("1_pw5yk")
 effect_name = "continuous"
 trigger = 13
-actions = Array[ExtResource("2_rhw0g")]([SubResource("Resource_oi88y")])
+actions = Array[ExtResource("2_rhw0g")]([SubResource("Resource_pw5yk")])
 
 [resource]
 script = ExtResource("5_8hwes")
@@ -47,8 +47,9 @@ ap_cost = 5
 attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1674, 1018, 207, 252)
 description = "All heroes cost 1 more."
 card_script = "continuous(self):
     cost_aura(ANY, HERO, 1)
 "
-effects = Array[ExtResource("1_pw5yk")]([SubResource("Resource_pid4k")])
+effects = Array[ExtResource("1_pw5yk")]([SubResource("Resource_rhw0g")])

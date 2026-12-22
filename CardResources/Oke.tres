@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ljtx5"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_xkf8n"]
 
-[sub_resource type="Resource" id="Resource_mebkg"]
+[sub_resource type="Resource" id="Resource_383oc"]
 script = ExtResource("3_ejeac")
 statements = [{
 "expr": {
@@ -61,11 +61,11 @@ source_script = "on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_qmvvt"]
+[sub_resource type="Resource" id="Resource_bj6o2"]
 script = ExtResource("1_383oc")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_bj6o2")]([SubResource("Resource_mebkg")])
+actions = Array[ExtResource("2_bj6o2")]([SubResource("Resource_383oc")])
 
 [resource]
 script = ExtResource("5_xkf8n")
@@ -76,10 +76,11 @@ rarity = 1
 ap_cost = 3
 attack = 3
 health = 3
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(1465, 256, 207, 252)
 description = "Deathrattle: Give an allied {face_up} hero +1/+2."
 card_script = "on_death(self):
     target = random_one(ALLY, HERO, FACE_UP, exclude(self))
     buff(target, atk=1, hp=2)
 "
-effects = Array[ExtResource("1_383oc")]([SubResource("Resource_qmvvt")])
+effects = Array[ExtResource("1_383oc")]([SubResource("Resource_bj6o2")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ocqyp"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_kkyy1"]
 
-[sub_resource type="Resource" id="Resource_3tapp"]
+[sub_resource type="Resource" id="Resource_uyfft"]
 script = ExtResource("3_3k8r2")
 statements = [{
 "expr": {
@@ -25,10 +25,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_ceuyo"]
+[sub_resource type="Resource" id="Resource_0iwqv"]
 script = ExtResource("1_uyfft")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_0iwqv")]([SubResource("Resource_3tapp")])
+actions = Array[ExtResource("2_0iwqv")]([SubResource("Resource_uyfft")])
 
 [resource]
 script = ExtResource("5_kkyy1")
@@ -38,8 +38,9 @@ character_name = "Zoltan"
 ap_cost = 2
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(926, 764, 207, 252)
 description = "Battlecry: Draw a card."
 card_script = "on_enter(self):
     draw(1)
 "
-effects = Array[ExtResource("1_uyfft")]([SubResource("Resource_ceuyo")])
+effects = Array[ExtResource("1_uyfft")]([SubResource("Resource_0iwqv")])

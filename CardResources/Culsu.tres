@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_pemso"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_6absa"]
 
-[sub_resource type="Resource" id="Resource_kqoou"]
+[sub_resource type="Resource" id="Resource_ethgu"]
 script = ExtResource("3_yevp7")
 statements = [{
 "expr": {
@@ -29,11 +29,11 @@ source_script = "on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:
 watch_filters = Array[String](["ENEMY", "HERO", "FACE_UP"])
 event_bindings = Array[String](["unit"])
 
-[sub_resource type="Resource" id="Resource_eal37"]
+[sub_resource type="Resource" id="Resource_i3vny"]
 script = ExtResource("1_ethgu")
 effect_name = "on_face_up_entry"
 trigger = 17
-actions = Array[ExtResource("2_i3vny")]([SubResource("Resource_kqoou")])
+actions = Array[ExtResource("2_i3vny")]([SubResource("Resource_ethgu")])
 
 [resource]
 script = ExtResource("5_6absa")
@@ -45,8 +45,9 @@ ap_cost = 5
 attack = 3
 health = 5
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1565, 256, 207, 252)
 description = "Whenever your opponent plays a {face_up} hero, deal 1 damage to it."
 card_script = "on_face_up_entry(ENEMY, HERO, FACE_UP) as unit:
     damage(unit, 1)
 "
-effects = Array[ExtResource("1_ethgu")]([SubResource("Resource_eal37")])
+effects = Array[ExtResource("1_ethgu")]([SubResource("Resource_i3vny")])

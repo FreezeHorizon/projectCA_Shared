@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8glu3"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_2y4jy"]
 
-[sub_resource type="Resource" id="Resource_hwbpm"]
+[sub_resource type="Resource" id="Resource_8nimt"]
 script = ExtResource("3_l6jox")
 statements = [{
 "expr": {
@@ -28,10 +28,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_00qm6"]
+[sub_resource type="Resource" id="Resource_hdbq0"]
 script = ExtResource("1_8nimt")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_hdbq0")]([SubResource("Resource_hwbpm")])
+actions = Array[ExtResource("2_hdbq0")]([SubResource("Resource_8nimt")])
 
 [resource]
 script = ExtResource("5_2y4jy")
@@ -41,9 +41,10 @@ character_name = "Belinda"
 ap_cost = 4
 attack = 4
 health = 4
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(420, 510, 207, 252)
 description = "Battlecry: Restore 4 HP to the allied emperor."
 card_script = "on_enter(self):
     heal(allied_emperor, 4)
 "
-effects = Array[ExtResource("1_8nimt")]([SubResource("Resource_00qm6")])
+effects = Array[ExtResource("1_8nimt")]([SubResource("Resource_hdbq0")])

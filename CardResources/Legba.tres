@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_k6y2c"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7qj2x"]
 
-[sub_resource type="Resource" id="Resource_003et"]
+[sub_resource type="Resource" id="Resource_442n3"]
 script = ExtResource("3_bpw47")
 statements = [{
 "expr": {
@@ -85,10 +85,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_bwx4m"]
+[sub_resource type="Resource" id="Resource_3mk1q"]
 script = ExtResource("1_442n3")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_3mk1q")]([SubResource("Resource_003et")])
+actions = Array[ExtResource("2_3mk1q")]([SubResource("Resource_442n3")])
 
 [resource]
 script = ExtResource("5_7qj2x")
@@ -100,6 +100,7 @@ ap_cost = 5
 attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1565, 2, 207, 252)
 description = "Battlecry: All enemy {face_up} units lose {taunt} Taunt. For every target that loses Taunt, gain +1/+1."
 card_script = "on_enter(self):
     target = all(ENEMY, UNIT, FACE_UP)
@@ -107,4 +108,4 @@ card_script = "on_enter(self):
     if removed_count > 0:
         buff(self, atk=removed_count, hp=removed_count)
 "
-effects = Array[ExtResource("1_442n3")]([SubResource("Resource_bwx4m")])
+effects = Array[ExtResource("1_442n3")]([SubResource("Resource_3mk1q")])

@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_7glmt"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_hgjyt"]
 
-[sub_resource type="Resource" id="Resource_1y0sa"]
+[sub_resource type="Resource" id="Resource_wpxhg"]
 script = ExtResource("3_by2sq")
 statements = [{
 "cond": {
@@ -62,10 +62,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_ehig3"]
+[sub_resource type="Resource" id="Resource_0sptj"]
 script = ExtResource("1_wpxhg")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_0sptj")]([SubResource("Resource_1y0sa")])
+actions = Array[ExtResource("2_0sptj")]([SubResource("Resource_wpxhg")])
 
 [resource]
 script = ExtResource("5_hgjyt")
@@ -77,9 +77,10 @@ ap_cost = 3
 attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1344, 764, 207, 252)
 description = "Battlecry: If there are 3 or more allied {face_up} heroes in play, gain +3/+3."
 card_script = "on_enter(self):
     if count(ALLY, HERO, FACE_UP) >= 3:
         buff(self, atk=3, hp=3)
 "
-effects = Array[ExtResource("1_wpxhg")]([SubResource("Resource_ehig3")])
+effects = Array[ExtResource("1_wpxhg")]([SubResource("Resource_0sptj")])

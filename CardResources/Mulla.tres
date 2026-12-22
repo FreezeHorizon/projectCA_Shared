@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_bjeqp"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ykn83"]
 
-[sub_resource type="Resource" id="Resource_b3rlr"]
+[sub_resource type="Resource" id="Resource_ihpyr"]
 script = ExtResource("3_rd53j")
 statements = [{
 "expr": {
@@ -62,7 +62,7 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_5v7w3"]
+[sub_resource type="Resource" id="Resource_grlsp"]
 script = ExtResource("5_bjeqp")
 team = 1
 target_type = 1
@@ -70,11 +70,11 @@ state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_rfppn"]
+[sub_resource type="Resource" id="Resource_rd53j"]
 script = ExtResource("1_ihpyr")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_5v7w3")
-actions = Array[ExtResource("2_grlsp")]([SubResource("Resource_b3rlr")])
+target_selector = SubResource("Resource_grlsp")
+actions = Array[ExtResource("2_grlsp")]([SubResource("Resource_ihpyr")])
 
 [resource]
 script = ExtResource("6_ykn83")
@@ -85,10 +85,11 @@ rarity = 1
 ap_cost = 6
 attack = 6
 health = 5
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(420, 1780, 207, 252)
 description = "Battlecry: Give an allied {face_up} hero +2 ATK this turn."
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))
     buff(target, atk=2, duration=UNTIL_END_OF_TURN)
 "
-effects = Array[ExtResource("1_ihpyr")]([SubResource("Resource_rfppn")])
+effects = Array[ExtResource("1_ihpyr")]([SubResource("Resource_rd53j")])

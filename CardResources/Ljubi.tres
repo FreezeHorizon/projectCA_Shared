@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_feske"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_5mocc"]
 
-[sub_resource type="Resource" id="Resource_i1xbi"]
+[sub_resource type="Resource" id="Resource_n6y5q"]
 script = ExtResource("3_ob3e8")
 statements = [{
 "expr": {
@@ -45,10 +45,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_pjwf6"]
+[sub_resource type="Resource" id="Resource_bx0a5"]
 script = ExtResource("1_n6y5q")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_bx0a5")]([SubResource("Resource_i1xbi")])
+actions = Array[ExtResource("2_bx0a5")]([SubResource("Resource_n6y5q")])
 
 [resource]
 script = ExtResource("5_5mocc")
@@ -60,8 +60,9 @@ ap_cost = 5
 attack = 4
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(938, 2, 207, 252)
 description = "Battlecry: Give adjacent allied {face_up} heroes +1/+1."
 card_script = "on_enter(self):
     buff(adjacent(ALLY, HERO, FACE_UP), atk=1, hp=1)
 "
-effects = Array[ExtResource("1_n6y5q")]([SubResource("Resource_pjwf6")])
+effects = Array[ExtResource("1_n6y5q")]([SubResource("Resource_bx0a5")])

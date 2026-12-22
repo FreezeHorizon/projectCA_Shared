@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_mnnh8"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_lbkr5"]
 
-[sub_resource type="Resource" id="Resource_v5rkf"]
+[sub_resource type="Resource" id="Resource_rvdho"]
 script = ExtResource("3_bgkrs")
 statements = [{
 "expr": {
@@ -78,18 +78,18 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_0u02k"]
+[sub_resource type="Resource" id="Resource_rjfji"]
 script = ExtResource("5_mnnh8")
 target_type = 1
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_mfm6o"]
+[sub_resource type="Resource" id="Resource_bgkrs"]
 script = ExtResource("1_rvdho")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_0u02k")
-actions = Array[ExtResource("2_rjfji")]([SubResource("Resource_v5rkf")])
+target_selector = SubResource("Resource_rjfji")
+actions = Array[ExtResource("2_rjfji")]([SubResource("Resource_rvdho")])
 
 [resource]
 script = ExtResource("6_lbkr5")
@@ -101,10 +101,11 @@ ap_cost = 3
 attack = 2
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(211, 1780, 207, 252)
 description = "Battlecry: Transform into a 1/1 copy of a {face_up} hero."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))
     if target:
         transform(self, target.id, atk=1, hp=1)
 "
-effects = Array[ExtResource("1_rvdho")]([SubResource("Resource_mfm6o")])
+effects = Array[ExtResource("1_rvdho")]([SubResource("Resource_bgkrs")])

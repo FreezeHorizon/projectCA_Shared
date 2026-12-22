@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_geaht"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_lmho4"]
 
-[sub_resource type="Resource" id="Resource_nqct0"]
+[sub_resource type="Resource" id="Resource_5dpgl"]
 script = ExtResource("3_h5ngh")
 statements = [{
 "expr": {
@@ -39,10 +39,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_is4bk"]
+[sub_resource type="Resource" id="Resource_ilqei"]
 script = ExtResource("1_5dpgl")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_ilqei")]([SubResource("Resource_nqct0")])
+actions = Array[ExtResource("2_ilqei")]([SubResource("Resource_5dpgl")])
 
 [resource]
 script = ExtResource("5_lmho4")
@@ -52,9 +52,10 @@ character_name = "Tanya"
 ap_cost = 4
 attack = 2
 health = 6
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(1047, 256, 207, 252)
 description = "Battlecry: Restore 1 HP to all allied {face_up} units."
 card_script = "on_enter(self):
     heal(all(ALLY, UNIT, FACE_UP), 1)
 "
-effects = Array[ExtResource("1_5dpgl")]([SubResource("Resource_is4bk")])
+effects = Array[ExtResource("1_5dpgl")]([SubResource("Resource_ilqei")])

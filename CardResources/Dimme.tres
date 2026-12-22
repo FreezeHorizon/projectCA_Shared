@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_dsxy0"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_s7kkh"]
 
-[sub_resource type="Resource" id="Resource_4k6dd"]
+[sub_resource type="Resource" id="Resource_82w8e"]
 script = ExtResource("3_rdpnh")
 statements = [{
 "expr": {
@@ -28,10 +28,10 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_jmp1p"]
+[sub_resource type="Resource" id="Resource_88ldp"]
 script = ExtResource("1_82w8e")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_88ldp")]([SubResource("Resource_4k6dd")])
+actions = Array[ExtResource("2_88ldp")]([SubResource("Resource_82w8e")])
 
 [resource]
 script = ExtResource("5_s7kkh")
@@ -42,8 +42,9 @@ ap_cost = 4
 attack = 3
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(420, 1272, 207, 252)
 description = "Battlecry: Deal 3 damage to the enemy emperor."
 card_script = "on_enter(self):
     damage(enemy_emperor, 3)
 "
-effects = Array[ExtResource("1_82w8e")]([SubResource("Resource_jmp1p")])
+effects = Array[ExtResource("1_82w8e")]([SubResource("Resource_88ldp")])

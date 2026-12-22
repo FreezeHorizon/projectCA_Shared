@@ -12,6 +12,7 @@ ap_cost = 3
 attack = 2
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(629, 1526, 207, 252)
 description = "{sacred_shield} Sacred Shield."
 card_script = "innate:
     keywords = [SACRED_SHIELD]

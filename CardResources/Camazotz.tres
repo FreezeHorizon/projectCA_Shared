@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_xwcor"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_qcc4h"]
 
-[sub_resource type="Resource" id="Resource_0140k"]
+[sub_resource type="Resource" id="Resource_effl3"]
 script = ExtResource("3_7elwi")
 statements = [{
 "expr": {
@@ -52,12 +52,12 @@ on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_dboxe"]
+[sub_resource type="Resource" id="Resource_pgsis"]
 script = ExtResource("1_effl3")
 effect_name = "on_enter"
-actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_0140k")])
+actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_effl3")])
 
-[sub_resource type="Resource" id="Resource_cmy8t"]
+[sub_resource type="Resource" id="Resource_7elwi"]
 script = ExtResource("3_7elwi")
 statements = [{
 "expr": {
@@ -107,11 +107,11 @@ on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_u6lys"]
+[sub_resource type="Resource" id="Resource_xwcor"]
 script = ExtResource("1_effl3")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_cmy8t")])
+actions = Array[ExtResource("2_pgsis")]([SubResource("Resource_7elwi")])
 
 [resource]
 script = ExtResource("5_qcc4h")
@@ -123,6 +123,7 @@ ap_cost = 2
 attack = 2
 health = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1774, 256, 207, 252)
 description = "Battlecry: Give all other allied {face_up} heroes +1 ATK. Deathrattle: Give all other allied {face_up} heroes -1 ATK."
 card_script = "on_enter(self):
     buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=1)
@@ -130,4 +131,4 @@ card_script = "on_enter(self):
 on_death(self):
     buff(all(ALLY, HERO, FACE_UP, exclude(self)), atk=-1)
 "
-effects = Array[ExtResource("1_effl3")]([SubResource("Resource_dboxe"), SubResource("Resource_u6lys")])
+effects = Array[ExtResource("1_effl3")]([SubResource("Resource_pgsis"), SubResource("Resource_xwcor")])

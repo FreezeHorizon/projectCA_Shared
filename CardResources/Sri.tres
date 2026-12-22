@@ -11,4 +11,5 @@ character_name = "Ciren Lamu"
 ap_cost = 7
 attack = 6
 health = 7
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(1096, 2, 207, 252)

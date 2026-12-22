@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_5co5v"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_wbdll"]
 
-[sub_resource type="Resource" id="Resource_ere2m"]
+[sub_resource type="Resource" id="Resource_i0568"]
 script = ExtResource("3_al75f")
 statements = [{
 "expr": {
@@ -96,18 +96,18 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_i6dc4"]
+[sub_resource type="Resource" id="Resource_rro45"]
 script = ExtResource("5_5co5v")
 target_type = 1
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_rxf3g"]
+[sub_resource type="Resource" id="Resource_al75f"]
 script = ExtResource("1_i0568")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_i6dc4")
-actions = Array[ExtResource("2_rro45")]([SubResource("Resource_ere2m")])
+target_selector = SubResource("Resource_rro45")
+actions = Array[ExtResource("2_rro45")]([SubResource("Resource_i0568")])
 
 [resource]
 script = ExtResource("6_wbdll")
@@ -117,7 +117,8 @@ character_name = "Nemo"
 rarity = 1
 ap_cost = 2
 attack = 1
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(469, 2, 207, 252)
 description = "Battlecry: Destroy a {face_up} hero with 1 ATK, gain +2/+2."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(atk == 1))
@@ -125,4 +126,4 @@ card_script = "on_enter(self):
         destroy(target)
         buff(self, atk=2, hp=2)
 "
-effects = Array[ExtResource("1_i0568")]([SubResource("Resource_rxf3g")])
+effects = Array[ExtResource("1_i0568")]([SubResource("Resource_al75f")])

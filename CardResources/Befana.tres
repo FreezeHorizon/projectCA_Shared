@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_h124t"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_6hfsq"]
 
-[sub_resource type="Resource" id="Resource_c3a7r"]
+[sub_resource type="Resource" id="Resource_i42j0"]
 script = ExtResource("3_eueue")
 statements = [{
 "expr": {
@@ -109,16 +109,16 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_ts0yw"]
+[sub_resource type="Resource" id="Resource_xippx"]
 script = ExtResource("5_h124t")
 state_filter = 2
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_jqvya"]
+[sub_resource type="Resource" id="Resource_eueue"]
 script = ExtResource("1_i42j0")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_ts0yw")
-actions = Array[ExtResource("2_xippx")]([SubResource("Resource_c3a7r")])
+target_selector = SubResource("Resource_xippx")
+actions = Array[ExtResource("2_xippx")]([SubResource("Resource_i42j0")])
 
 [resource]
 script = ExtResource("6_6hfsq")
@@ -130,6 +130,7 @@ ap_cost = 4
 attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1256, 1018, 207, 252)
 description = "Battlecry: Flip a {set} set card without triggering its flipped effect. If its cost is less than or equal to Befana, destroy it. If not, destroy Befana."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_DOWN)
@@ -140,4 +141,4 @@ card_script = "on_enter(self):
         else:
             destroy(self)
 "
-effects = Array[ExtResource("1_i42j0")]([SubResource("Resource_jqvya")])
+effects = Array[ExtResource("1_i42j0")]([SubResource("Resource_eueue")])

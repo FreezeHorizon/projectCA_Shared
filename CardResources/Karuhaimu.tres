@@ -11,6 +11,7 @@ character_name = "Poppy"
 ap_cost = 1
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1344, 510, 207, 252)
 description = "{invisibility} Invisibility."
 card_script = "innate:
     keywords = [INVISIBILITY]

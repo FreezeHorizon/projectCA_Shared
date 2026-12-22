@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sj0dg"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_0ovgj"]
 
-[sub_resource type="Resource" id="Resource_d6dsq"]
+[sub_resource type="Resource" id="Resource_owvcg"]
 script = ExtResource("3_uacjv")
 statements = [{
 "expr": {
@@ -25,11 +25,11 @@ source_script = "on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_umtvf"]
+[sub_resource type="Resource" id="Resource_gf2bh"]
 script = ExtResource("1_owvcg")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_gf2bh")]([SubResource("Resource_d6dsq")])
+actions = Array[ExtResource("2_gf2bh")]([SubResource("Resource_owvcg")])
 
 [resource]
 script = ExtResource("5_0ovgj")
@@ -40,9 +40,10 @@ rarity = 1
 ap_cost = 4
 attack = 4
 health = 2
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(211, 1784, 207, 252)
 description = "Deathrattle: Reduce the cost of a random card in your hand by 3."
 card_script = "on_death(self):
     reduce_random_hand_cost(3)
 "
-effects = Array[ExtResource("1_owvcg")]([SubResource("Resource_umtvf")])
+effects = Array[ExtResource("1_owvcg")]([SubResource("Resource_gf2bh")])

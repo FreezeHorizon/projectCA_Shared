@@ -11,3 +11,4 @@ character_name = "Korra"
 ap_cost = 1
 attack = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1465, 1018, 207, 252)

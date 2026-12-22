@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_4g7m4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_mcvth"]
 
-[sub_resource type="Resource" id="Resource_c7x7s"]
+[sub_resource type="Resource" id="Resource_7o86j"]
 script = ExtResource("3_22aff")
 statements = [{
 "expr": {
@@ -59,17 +59,17 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_8ndjj"]
+[sub_resource type="Resource" id="Resource_6cthc"]
 script = ExtResource("5_4g7m4")
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_p2prp"]
+[sub_resource type="Resource" id="Resource_22aff"]
 script = ExtResource("1_7o86j")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_8ndjj")
-actions = Array[ExtResource("2_6cthc")]([SubResource("Resource_c7x7s")])
+target_selector = SubResource("Resource_6cthc")
+actions = Array[ExtResource("2_6cthc")]([SubResource("Resource_7o86j")])
 
 [resource]
 script = ExtResource("6_mcvth")
@@ -81,9 +81,10 @@ ap_cost = 4
 attack = 4
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(838, 1018, 207, 252)
 description = "Battlecry: Silence a non-emperor {face_up} unit."
 card_script = "on_enter(self):
     target = select_one(ANY, UNIT, FACE_UP, exclude(EMPEROR, self))
     apply_status(target, SILENCED)
 "
-effects = Array[ExtResource("1_7o86j")]([SubResource("Resource_p2prp")])
+effects = Array[ExtResource("1_7o86j")]([SubResource("Resource_22aff")])

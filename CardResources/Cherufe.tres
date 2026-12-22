@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_r5tif"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_pe80b"]
 
-[sub_resource type="Resource" id="Resource_i07mi"]
+[sub_resource type="Resource" id="Resource_phta8"]
 script = ExtResource("3_j8auh")
 statements = [{
 "cond": {
@@ -46,11 +46,11 @@ source_script = "on_kill(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_gd8um"]
+[sub_resource type="Resource" id="Resource_4ldtp"]
 script = ExtResource("1_phta8")
 effect_name = "on_kill"
 trigger = 24
-actions = Array[ExtResource("2_4ldtp")]([SubResource("Resource_i07mi")])
+actions = Array[ExtResource("2_4ldtp")]([SubResource("Resource_phta8")])
 
 [resource]
 script = ExtResource("5_pe80b")
@@ -62,9 +62,10 @@ ap_cost = 4
 attack = 3
 health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(1356, 256, 207, 252)
 description = "After destroying a hero, draw a card."
 card_script = "on_kill(self):
     if trigger_unit.card_type == \"HERO\":
         draw(1)
 "
-effects = Array[ExtResource("1_phta8")]([SubResource("Resource_gd8um")])
+effects = Array[ExtResource("1_phta8")]([SubResource("Resource_4ldtp")])

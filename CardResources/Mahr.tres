@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_lhl4v"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_cp4aa"]
 
-[sub_resource type="Resource" id="Resource_m4kom"]
+[sub_resource type="Resource" id="Resource_m5xxw"]
 script = ExtResource("3_aobmx")
 statements = [{
 "expr": {
@@ -56,7 +56,7 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_smyc8"]
+[sub_resource type="Resource" id="Resource_h1ucg"]
 script = ExtResource("5_lhl4v")
 team = 1
 target_type = 1
@@ -64,11 +64,11 @@ state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_28j6x"]
+[sub_resource type="Resource" id="Resource_aobmx"]
 script = ExtResource("1_m5xxw")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_smyc8")
-actions = Array[ExtResource("2_h1ucg")]([SubResource("Resource_m4kom")])
+target_selector = SubResource("Resource_h1ucg")
+actions = Array[ExtResource("2_h1ucg")]([SubResource("Resource_m5xxw")])
 
 [resource]
 script = ExtResource("6_cp4aa")
@@ -80,9 +80,10 @@ ap_cost = 6
 attack = 4
 health = 6
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(2, 1434, 207, 252)
 description = "Battlecry: Swap HP and ATK values with an allied {face_up} hero."
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, exclude(self))
     swap_stats(self, target)
 "
-effects = Array[ExtResource("1_m5xxw")]([SubResource("Resource_28j6x")])
+effects = Array[ExtResource("1_m5xxw")]([SubResource("Resource_aobmx")])

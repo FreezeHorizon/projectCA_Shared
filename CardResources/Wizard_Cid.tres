@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8unbx"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_c66j7"]
 
-[sub_resource type="Resource" id="Resource_ucusr"]
+[sub_resource type="Resource" id="Resource_2tw0c"]
 script = ExtResource("3_20acn")
 statements = [{
 "expr": {
@@ -25,11 +25,11 @@ source_script = "on_death(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_yx1vs"]
+[sub_resource type="Resource" id="Resource_64fsg"]
 script = ExtResource("1_2tw0c")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_64fsg")]([SubResource("Resource_ucusr")])
+actions = Array[ExtResource("2_64fsg")]([SubResource("Resource_2tw0c")])
 
 [resource]
 script = ExtResource("5_c66j7")
@@ -38,9 +38,10 @@ display_name = "Wizard: Cid"
 character_name = "Tina"
 ap_cost = 2
 attack = 2
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(420, 1526, 207, 252)
 description = "Deathrattle: Add a random spell to your hand."
 card_script = "on_death(self):
     add_to_hand(\"RANDOM_SPELL\")
 "
-effects = Array[ExtResource("1_2tw0c")]([SubResource("Resource_yx1vs")])
+effects = Array[ExtResource("1_2tw0c")]([SubResource("Resource_64fsg")])
