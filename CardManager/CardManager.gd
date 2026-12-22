@@ -109,6 +109,8 @@ func _process(delta: float) -> void:
 			card_being_dragged.rotation = lerpf(card_being_dragged.rotation, target_tilt, follow_weight)
 			if card_being_dragged.card_type_enum == GameConstants.CardType.SPELL and client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
 				client_event_handler.update_spell_cast_indicator(card_being_dragged, mouse_pos.y <= SPELL_CAST_Y_THRESHOLD)
+			elif card_being_dragged.card_type_enum == GameConstants.CardType.ARTIFACT and client_event_handler and client_event_handler.has_method("update_artifact_equip_indicator"):
+				client_event_handler.update_artifact_equip_indicator(card_being_dragged)
 			elif client_event_handler and client_event_handler.has_method("update_drag_hover_slot"):
 				# Use the card's visual position so the highlighted tile always matches where the card drops.
 				var hovered_slot: Node2D = raycast_check_for_card_slot_at(card_being_dragged.global_position)
@@ -164,6 +166,10 @@ func on_left_click_released():
 				client_event_handler.hide_spell_cast_indicator()
 			var is_in_cast_zone: bool = get_global_mouse_position().y <= SPELL_CAST_Y_THRESHOLD
 			emit_signal("spell_drag_cast_attempted", card_that_was_dragged as BaseCard, target_slot, is_in_cast_zone)
+		elif card_that_was_dragged.card_type_enum == GameConstants.CardType.ARTIFACT:
+			if client_event_handler and client_event_handler.has_method("hide_artifact_equip_indicator"):
+				client_event_handler.hide_artifact_equip_indicator()
+			emit_signal("card_drag_placement_attempted", card_that_was_dragged as BaseCard, target_slot)
 		else:
 			emit_signal("card_drag_placement_attempted", card_that_was_dragged as BaseCard, target_slot)
 		
@@ -210,6 +216,9 @@ func start_drag(card: Node2D) -> void:
 		if card.card_type_enum == GameConstants.CardType.SPELL:
 			if client_event_handler and client_event_handler.has_method("update_spell_cast_indicator"):
 				client_event_handler.update_spell_cast_indicator(card, get_global_mouse_position().y <= SPELL_CAST_Y_THRESHOLD)
+		elif card.card_type_enum == GameConstants.CardType.ARTIFACT:
+			if client_event_handler and client_event_handler.has_method("update_artifact_equip_indicator"):
+				client_event_handler.update_artifact_equip_indicator(card)
 		elif client_event_handler:
 			# Get Game State for Validation
 			var my_id = ConnectionManager.my_player_number
