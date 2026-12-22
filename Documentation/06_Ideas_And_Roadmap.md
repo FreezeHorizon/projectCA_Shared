@@ -155,7 +155,9 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
    - Auto-appends a secondary keyword glossary box only when the card contains keywords (`Battlecry`, `Deathrattle`, `Taunt`, `Ambush`, etc.); cards without keywords show a single box.
 3. **Set Card Flip Prompt & Target Selection Banner:**
    - Selecting a set card keeps it highlighted and shows a bottom prompt (e.g. double-click to flip / select target with `X` cancel).
-4. **Emperor Skill Button + Drag-to-Target Pointer:**
-   - Emperor portrait + AP cost button beside the hand; dragging upward shows `"Drag to select a target"` with a curved targeting beam to valid targets.
+4. **Emperor Skill Button + Shared Drag-to-Target Pointer:**
+   - Emperor portrait + AP cost button beside the hand; dragging upward shares the same `SpellCastVisuals` curved targeting pointer + `"Drag to select a target"` prompt used by single-target spells.
 5. **Draw & Opponent Hand Polish:**
+   - Deck draw gesture: allow either clicking the deck or dragging upward slightly (with a subtle indicator, no arrow) and releasing to draw, with a curved arc into `PlayerHand`.
+   - Clean up opponent draw arc from deck → `EnemyHand` and add subtle card-edge contrast.
    - Clean up deck draw animations (including opponent draw arc from deck → hand) and subtle card-edge contrast in `EnemyHand` so opponent card counts are easy to read at a glance.

@@ -76,6 +76,9 @@ func _play_combat_sequence(data: Dictionary):
 	var defender = _find_card(data.def) as BaseCard
 	if not attacker or not defender: return
 
+	var defender_hp_before: int = defender.current_health
+	var attacker_hp_before: int = attacker.current_health
+
 	# --- PRE-STEP: DATA PREPARATION (Silent) ---
 	# If this is a reveal, load the visual data for the defender now.
 	# We also set the final health value. No visual updates happen yet.
@@ -83,6 +86,7 @@ func _play_combat_sequence(data: Dictionary):
 		var r_data = data.reveal_data
 		if r_data.has("db_key"):
 			defender.sync_state_from_data(r_data)
+			defender_hp_before = int(r_data.get("current_hp", defender_hp_before))
 	defender.current_health = data.def_hp
 
 	# --- PHASE 1: THE ATTACK ---
@@ -90,6 +94,8 @@ func _play_combat_sequence(data: Dictionary):
 		attacker.state_machine.transition_to(attacker.state_machine.State.ATTACKING)
 		
 	var dir_anim = attacker.get_attack_animation_direction(defender.card_is_in_slot)
+	var defender_damage_taken: int = maxi(0, defender_hp_before - int(data.def_hp))
+	var attacker_damage_taken: int = maxi(0, attacker_hp_before - int(data.atk_hp))
 	
 	if attacker.has_node("AnimationPlayer"):
 		var anim = attacker.get_node("AnimationPlayer")
@@ -102,11 +108,14 @@ func _play_combat_sequence(data: Dictionary):
 			else:
 				await get_tree().create_timer(0.2).timeout
 				
-			# At Impact:
-			# - Attacker's animation called apply_primed_health_update(), so its HP is visually correct.
-			# - If defender was already face up, update their HP now for simultaneous feel.
+			# At Impact: update both units' HP and spawn floating damage numbers simultaneously
 			if data.reveal_data.is_empty():
 				defender.update_health_display(data.def_hp, data.def_dead)
+				if defender_damage_taken > 0:
+					spawn_floating_damage_text(defender, defender_damage_taken)
+			attacker.update_health_display(data.atk_hp, data.atk_dead)
+			if attacker_damage_taken > 0:
+				spawn_floating_damage_text(attacker, attacker_damage_taken)
 			
 			await anim.animation_finished # Wait for retract
 
@@ -115,19 +124,21 @@ func _play_combat_sequence(data: Dictionary):
 
 	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY ---
 	if not data.reveal_data.is_empty():
-		# Play the smooth flip animation
 		defender._update_health_visual()
-		
 		await _play_flip_animation(defender.name, false)
-		
-		# Now that it's face up, call the visual update to show the red text
-		
-		
+		if defender_damage_taken > 0:
+			spawn_floating_damage_text(defender, defender_damage_taken)
 		await get_tree().create_timer(0.5).timeout
-		
-	# --- PHASE 3: DEATH ---
-	if data.def_dead: await _kill_unit(defender)
-	if data.atk_dead: await _kill_unit(attacker)
+
+	# --- PHASE 3: BRIEF BEAT FOR DAMAGE TEXT & 0 HP BEFORE DISSOLVE ---
+	if data.def_dead or data.atk_dead:
+		await get_tree().create_timer(0.52).timeout
+		if data.def_dead and data.atk_dead:
+			_kill_unit(defender)
+			await _kill_unit(attacker)
+		else:
+			if data.def_dead: await _kill_unit(defender)
+			if data.atk_dead: await _kill_unit(attacker)
 	
 	# Final Refresh
 	card_manager.board_state.precompute_all_movement_maps()
@@ -203,10 +214,16 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			continue
 		if live_snapshot_by_name.has(board_unit.name):
 			var snapshot_data: Dictionary = live_snapshot_by_name[board_unit.name]
+			var previous_hp: int = board_unit.current_health
 			board_unit.sync_state_from_data(snapshot_data)
+			var taken_damage: int = maxi(0, previous_hp - board_unit.current_health)
+			if taken_damage > 0:
+				spawn_floating_damage_text(board_unit, taken_damage)
 			if board_unit.current_health <= 0:
 				units_to_remove.append(board_unit)
 		else:
+			if board_unit.current_health > 0:
+				spawn_floating_damage_text(board_unit, board_unit.current_health)
 			board_unit.update_health_display(0, true)
 			units_to_remove.append(board_unit)
 
@@ -223,24 +240,39 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
 
-func _toggle_shader_inheritance(card: Node, enable: bool):
-	# List the specific visual nodes that need to dissolve
-	# Adjust paths based on your exact tree structure
-	var visual_paths = [
-		"CardImage",
-		"CardBackImage",
-		"CardImage/Stats",
-		"ApCostImage",
-		"CardImage/Stats/AttackImage",
-		"CardImage/Stats/HealthImage",
-		"CardOutline",
-		"TypeImage"
-	]
-	
-	for path in visual_paths:
-		var node = card.get_node_or_null(path)
-		if node and node is CanvasItem:
-			node.use_parent_material = enable
+func spawn_floating_damage_text(target_card: BaseCard, damage_amount: int) -> void:
+	if not is_instance_valid(target_card) or damage_amount <= 0 or not is_instance_valid(card_manager):
+		return
+	var popup_label := Label.new()
+	popup_label.text = "-%d" % damage_amount
+	popup_label.z_index = 90
+	popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	popup_label.add_theme_font_size_override("font_size", 38)
+	popup_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25, 1.0))
+	popup_label.add_theme_color_override("font_outline_color", Color(0.08, 0.0, 0.0, 1.0))
+	popup_label.add_theme_constant_override("outline_size", 6)
+	popup_label.size = Vector2(96.0, 48.0)
+	popup_label.pivot_offset = popup_label.size * 0.5
+	popup_label.global_position = target_card.global_position + Vector2(-48.0, -34.0)
+	popup_label.scale = Vector2(1.35, 1.35)
+	card_manager.add_child(popup_label)
+
+	var popup_tween := popup_label.create_tween()
+	popup_tween.set_parallel(true)
+	popup_tween.tween_property(popup_label, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	popup_tween.tween_property(popup_label, "global_position:y", popup_label.global_position.y - 36.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	popup_tween.tween_property(popup_label, "modulate:a", 0.0, 0.30).set_delay(0.32).set_trans(Tween.TRANS_SINE)
+	popup_tween.chain().tween_callback(popup_label.queue_free)
+
+
+func _toggle_shader_inheritance(node: Node, enable: bool) -> void:
+	# Recursively enable use_parent_material on every CanvasItem child (including Stats/Panel,
+	# Attack, Health, Cost, Type) so the entire card dissolves together with no leftover panel.
+	for child in node.get_children():
+		if child is CanvasItem:
+			(child as CanvasItem).use_parent_material = enable
+		_toggle_shader_inheritance(child, enable)
 
 # In CombatUtil.gd
 
