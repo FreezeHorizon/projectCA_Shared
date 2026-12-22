@@ -30,7 +30,8 @@ var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
 # Master / Room browser state
-var master_server_ip: String = "127.0.0.1"
+const DEFAULT_MASTER_SERVER_IP: String = "192.168.100.20"
+var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
 var master_server_port: int = DEFAULT_PORT
 var is_connecting_to_master: bool = false
 var current_room_code: String = ""
@@ -89,10 +90,8 @@ func load_player_profile() -> void:
 	var saved_emperor := str(config.get_value("profile", "selected_emperor_id", "")).strip_edges()
 	if not saved_emperor.is_empty():
 		selected_emperor_id = saved_emperor
-	var saved_ip := str(config.get_value("network", "server_ip", "127.0.0.1")).strip_edges()
-	if not saved_ip.is_empty():
-		master_server_ip = saved_ip
-	master_server_port = int(config.get_value("network", "server_port", DEFAULT_PORT))
+	master_server_ip = DEFAULT_MASTER_SERVER_IP
+	master_server_port = DEFAULT_PORT
 
 
 func save_player_profile() -> void:
