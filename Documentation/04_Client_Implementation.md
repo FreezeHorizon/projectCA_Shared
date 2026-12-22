@@ -213,6 +213,17 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 - **Variables:** `_active_player_id: int = 0`, `_current_ap: int = 0`, `_max_ap: int = 0`, `_turn_num: int = 0`, `_temp_error_message: String = ""`, `_error_timer: Timer`.
 - **Functions:** `_ready()` (connects `NetworkInterface.game_state_updated`, builds `3.0s` one-shot `_error_timer`), `_on_game_state_updated(state)`, `show_error_message(msg)`, `_clear_error()`, `update_text()` (renders BBCode player vs. opponent names, round, active turn, AP, and error banner).
 
+### `InputScripts/EmperorSkillButton.gd` & `Scenes/EmperorSkillButton.tscn` (`class_name EmperorSkillButton extends Control`)
+- **Visual Design:** Bottom-left Emperor combat widget built with original battle sprites (`Assets/Battle/battle_clip_left_bg.png` angled backdrop glow, `Assets/EmperorPortraits/Skin_*_initial_Combat.png` faction portraits, and `CombatAtlas2.png` slanted ribbon bar + cyan AP cost diamond badge).
+- **Cutoff-Art Handling (`Assets/Shaders/UI/emperor_portrait_mask.gdshader`):** Anchored flush to the bottom-left screen corner while the shader gently feathers the right diagonal cutoff and bottom tuck behind the ribbon bar, keeping the top edge unclipped so hair, hats, and shoulders pop above the frame; also applies desaturation/dimming when unavailable.
+- **Behavior:** Binds as soon as the player's Emperor is known (hand or board) so the faction portrait and AP cost (`CardData.get_emperor_skill_ap_cost()`, default `2` AP) appear immediately; enforces turn ownership, once-per-turn usage, Emperor placement, and AP cost (cost turns red when unaffordable, clicking when unavailable shows a feedback message on `TurnInfoDisplay`); supports click, drag-with-pointer targeting, and hover skill preview.
+
+### `InputScripts/CardEffectPreview.gd` & `Scenes/CardEffectPreview.tscn` (`class_name CardEffectPreview extends VBoxContainer`)
+- **Visual Design:** Translucent dark rounded dual-panel layout (`bg_color` alpha `0.78` / `0.74`, matching the original game reference):
+  - `MainCardPanel`: Cyan card title, inline ATK/HP icons (`UniversalCard Attr Atlas.png`) for units, auto-highlighted cyan keyword BBCode description with explicit `custom_minimum_size.x` so `RichTextLabel(fit_content = true)` never collapses vertically, optional `MiniCardFrame` thumbnail and `Buff effect:` status icon strip in `BOARD` inspection mode.
+  - `KeywordPanel`: Separate compact box below `MainCardPanel`, shown only when keywords/active statuses match `KEYWORD_GLOSSARY`.
+- **Modes (`enum PreviewMode { HAND, BOARD, MULLIGAN, EMPEROR_SKILL }`):** Renders at `z_index = 110` so it works cleanly above **Mulligan** cards (`MulliganManager` at `z_index = 80`), **Hand** cards (above hand), **Board** units (above/below unit), and **Emperor Skill** button hover.
+
 ---
 
 ## 6. Menu & Lobby UI (`UI/`)

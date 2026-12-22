@@ -23,6 +23,7 @@ extends Resource
 @export var can_retaliate: bool = true
 @export var attacks_per_turn: int = 1
 @export var emperor_only: bool = false
+@export var emperor_skill_ap_cost: int = 2
 
 @export_group("Visuals")
 @export var atlas_path: String = ""
@@ -71,6 +72,17 @@ func validate_schema() -> Array[String]:
 
 func clone_for_match() -> CardData:
 	return duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardData
+
+
+func get_emperor_skill_ap_cost() -> int:
+	return maxi(0, emperor_skill_ap_cost)
+
+
+func has_active_emperor_skill() -> bool:
+	for card_effect in effects:
+		if card_effect != null and card_effect.trigger == GameConstants.EffectTrigger.PLAYER_ACTIVATION:
+			return true
+	return false
 
 
 func to_legacy_dict() -> Dictionary:

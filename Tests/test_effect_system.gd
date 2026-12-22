@@ -113,6 +113,7 @@ func run_all() -> void:
 	run_test("card_pools_chemosh_katar_and_dynamic_zone_values", test_card_pools_chemosh_katar_and_dynamic_zone_values)
 	run_test("combat_triggers_kaumodaki_mystical_bell_and_prickly_robe", test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe)
 	run_test("continuous_auras_and_bystander_watchers", test_continuous_auras_and_bystander_watchers)
+	run_test("emperor_skill_ap_cost_and_active_flag", test_emperor_skill_ap_cost_and_active_flag)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1922,3 +1923,19 @@ func test_continuous_auras_and_bystander_watchers() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, p2_emperor, enemy_attacker, alambusa, hariti, niv, vala, kubera, mulciber, demon_ally, fragile_enemy, abdiel, shielded_ally])
+
+
+func test_emperor_skill_ap_cost_and_active_flag() -> void:
+	var veda_emperor := load("res://Shared/CardResources/VedaEmperor1.tres") as CardData
+	var lp_emperor := load("res://Shared/CardResources/Emperor_of_Lost_Paradise.tres") as CardData
+	var king_ashura := load("res://Shared/CardResources/King_Ashura.tres") as CardData
+
+	assert_true(veda_emperor != null, "VedaEmperor1 CardData must load")
+	assert_true(lp_emperor != null, "Emperor of Lost Paradise CardData must load")
+	assert_true(king_ashura != null, "King Ashura CardData must load")
+
+	assert_true(veda_emperor.get_emperor_skill_ap_cost() == 2, "Veda Emperor skill must default to 2 AP, got %d" % veda_emperor.get_emperor_skill_ap_cost())
+	assert_true(lp_emperor.get_emperor_skill_ap_cost() == 2, "LP Emperor skill must default to 2 AP, got %d" % lp_emperor.get_emperor_skill_ap_cost())
+	assert_true(veda_emperor.has_active_emperor_skill(), "Veda Emperor must report an active PLAYER_ACTIVATION skill")
+	assert_true(lp_emperor.has_active_emperor_skill(), "LP Emperor must report an active PLAYER_ACTIVATION skill")
+	assert_true(not king_ashura.has_active_emperor_skill(), "King Ashura has only a turn-end passive and must not report an active Emperor skill")
