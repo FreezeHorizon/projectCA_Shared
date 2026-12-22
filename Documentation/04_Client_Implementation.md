@@ -80,6 +80,7 @@ GameBoard (Node2D) [Script_GameBoard/GameBoardClient.gd]
 ├── %StatusQueuePanel (PanelContainer, z_index=12) [instance of Scenes/StatusQueuePanel.tscn] — reads `player_curse_queue`; hidden until the allied Emperor is on the board, then visible for Lost Paradise or if a non-LP player executes a queue-driven effect (like "random status")
 ├── %EmperorSkillButton (PanelContainer, z_index=14) [instance of Scenes/EmperorSkillButton.tscn]
 ├── %CardEffectPreview (PanelContainer, z_index=95) [instance of Scenes/CardEffectPreview.tscn]
+├── %FlipPromptOverlay (Node2D) [instance of Scenes/FlipPromptOverlay.tscn] — editor-editable 3-layer flip cue (`GlowHaloSprite` using `battle_turn_shadow.png`, `SheenSprite` using `battle_turn.png`, `FlipArrowSprite` using `battle_turn_icon.png`, looped via `AnimationPlayer` `FlipPromptLoop`) shown on a selected face-down allied card that can be actively flipped (1 AP)
 ├── TurnInfoDisplay (RichTextLabel) [Scenes/TurnInfoDisplay.gd]
 ├── WaitingForOpponent (Panel, visible=false) → RichTextLabel, AnimationPlayer (Fade, RESET)
 └── [Runtime children] 16x CardSlot (Scenes/CardSlot.tscn) named A1..D4 via GameBoardClient._ready()
@@ -140,10 +141,10 @@ Card (Node2D, scale=(0.7, 0.7), material=Dissolve.tres) [Shared/Gameboard/Card.g
 - `_on_game_state_updated(state)` — Updates HUD/deck counters, resets local turn card visuals on turn change, recomputes maps.
 - `_on_unit_attack_initiated(...)` — Queues combat into `combat_util.queue_combat_sequence()`.
 - `_on_deck_draw_intent()`, `_on_attack_intent(attacker, defender)`
-- `_on_unit_placed(card_name, slot_name, card_data)` — Places local card or pops/initializes an `EnemyHand` dummy, syncs face-down state, calls `CardMovementSystem.place_card_in_slot()`.
+- `_on_unit_placed(card_name, slot_name, card_data)` — Queues into `combat_util.queue_unit_placed()` -> `play_unit_placed_sequence()` so unit placement & landing impact finish cleanly before subsequent `board_units_synced` Battlecry effects/deaths execute; places local card or pops/initializes an `EnemyHand` dummy, syncs face-down state, marks `my_emperor_skill_used = true` on local Emperor placement (cooldown overlay), and calls `CardMovementSystem.place_card_in_slot()`.
 - `_on_unit_flipped(card_name, is_face_down, card_data)` — Syncs reveal data if face-up and queues `combat_util.queue_flip()`.
 - `_on_unit_moved(card_name, slot_name)` — Executes swap or move via `CardMovementSystem` and recomputes maps.
-- `_on_move_intent(card, target_slot)`, `_on_card_clicked(card)`, `_on_deselection(_card)`, `_on_slot_clicked_empty(_slot, _unused)`, `_on_card_double_click(card)`
+- `_on_move_intent(card, target_slot)`, `_on_card_clicked(card)` (selecting an already-selected flippable face-down allied card confirms the flip, while fast double-click via `_on_card_double_click(card)` remains active; calls `refresh_flip_prompt_overlay()`), `_on_deselection(_card)`, `_on_slot_clicked_empty(_slot, _unused)`, `refresh_flip_prompt_overlay()`, `_on_card_double_click(card)`
 - `_process_draw(card_key, card_name, owner_id)`, `_find_card_node_by_name(c_name)`, `_get_placement_user_selection(ui_node)`, `_reset_local_card_visuals()`, `_return_card_to_hand(card, reset_overlays)`, `_unlock_player_input()`.
 
 ### `ClientMain.gd` *(Unused Stub)*

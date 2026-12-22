@@ -1070,6 +1070,8 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext) -> 
 	damage_system.clear_redirections_for(dead_unit)
 	damage_system.clear_min_hp_clamps_from(dead_unit)
 	unregister_unit(dead_unit)
+	if is_instance_valid(card_manager) and "board_state" in card_manager and is_instance_valid(card_manager.board_state):
+		card_manager.board_state.precompute_all_movement_maps()
 
 
 func has_trigger_effects(card_data: CardData, trigger: GameConstants.EffectTrigger) -> bool:

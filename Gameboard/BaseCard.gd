@@ -477,7 +477,9 @@ func sync_state_from_data(data: Dictionary):
 	#if data.has("atlasPath"): self.atlas_path_info = data.atlasPath
 	#if data.has("atlasRegion"): self.atlas_region_info = data.atlasRegion
 	
-	# 5. REFRESH VISUALS
+	# 5. REFRESH VISUALS (apply synced_artifact_info first so ATK display separates artifact bonus from innate ATK)
+	if data.has("artifact") and data["artifact"] is Dictionary:
+		synced_artifact_info = data["artifact"]
 	_update_visuals_from_data()
 	if data.has("statuses"):
 		synced_status_ids.clear()
@@ -485,7 +487,6 @@ func sync_state_from_data(data: Dictionary):
 			synced_status_ids.append(int(raw_status_id))
 		update_status_icon_visuals(synced_status_ids)
 	if data.has("artifact") and data["artifact"] is Dictionary:
-		synced_artifact_info = data["artifact"]
 		update_artifact_badge_visuals(synced_artifact_info)
 	update_trait_badge_visuals()
 
@@ -551,17 +552,31 @@ func _update_health_visual(force_red: bool = false) -> void:
 			if health_label.has_theme_color_override("default_color"):
 				health_label.remove_theme_color_override("default_color")
 
+func get_artifact_bonus_attack() -> int:
+	if equipped_artifact != null:
+		return maxi(0, equipped_artifact.bonus_attack)
+	if bool(synced_artifact_info.get("has_artifact", false)):
+		return maxi(0, int(synced_artifact_info.get("artifact_attack", 0)))
+	return 0
+
+
+func get_displayed_innate_attack() -> int:
+	# Keep the unit's pink ATK badge strictly for innate + unit-buff attack; artifact bonus ATK is displayed separately in its cyan badge.
+	return maxi(0, current_attack - get_artifact_bonus_attack())
+
+
 func _update_attack_visual() -> void:
 	var stats_node = get_node_or_null("CardImage/Stats")
 	if not is_instance_valid(stats_node): return
 	
 	var attack_label = stats_node.get_node_or_null("AttackImage/Attack")
 	if is_instance_valid(attack_label):
-		attack_label.text = str(current_attack)
+		var displayed_attack: int = get_displayed_innate_attack()
+		attack_label.text = str(displayed_attack)
 		
-		if current_attack > base_attack:
+		if displayed_attack > base_attack:
 			attack_label.add_theme_color_override("default_color", Color.GREEN)
-		elif current_attack < base_attack:
+		elif displayed_attack < base_attack:
 			attack_label.add_theme_color_override("default_color", Color.RED)
 		else:
 			if attack_label.has_theme_color_override("default_color"):
@@ -813,7 +828,7 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 			if clock_texture != null:
 				var clock_rect := TextureRect.new()
 				clock_rect.texture = clock_texture
-				clock_rect.custom_minimum_size = Vector2(22.0, 22.0)
+				clock_rect.custom_minimum_size = Vector2(26.0, 26.0)
 				clock_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				clock_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				clock_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -823,7 +838,7 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 		timer_label.text = str(turns_left)
 		if badge_font != null:
 			timer_label.add_theme_font_override("font", badge_font)
-		timer_label.add_theme_font_size_override("font_size", 24)
+		timer_label.add_theme_font_size_override("font_size", 30)
 		timer_label.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0, 1.0))
 		timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		timer_row.add_child(timer_label)
@@ -832,22 +847,22 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 		timer_pill.position = Vector2(-102.0, -124.0)
 		badge_root.add_child(timer_pill)
 
-	# 2. Small round artifact bonus stat pills tucked snugly right next to ATK and HP
+	# 2. Small round artifact bonus stat pills layered tightly beside ATK (right of sword) and HP (right of drop)
 	if bonus_atk > 0:
-		badge_root.add_child(create_artifact_stat_pill(str(bonus_atk), Vector2(-60.0, 92.0), badge_font))
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_atk), Vector2(-78.0, 94.0), badge_font))
 	if bonus_hp > 0:
-		badge_root.add_child(create_artifact_stat_pill(str(bonus_hp), Vector2(24.0, 92.0), badge_font))
+		badge_root.add_child(create_artifact_stat_pill(str(bonus_hp), Vector2(94.0, 94.0), badge_font))
 
 
 func create_artifact_stat_pill(value_text: String, pill_position: Vector2, badge_font: Font = null) -> PanelContainer:
 	var stat_pill := PanelContainer.new()
 	stat_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stat_pill.custom_minimum_size = Vector2(36.0, 36.0)
+	stat_pill.custom_minimum_size = Vector2(38.0, 38.0)
 	var circle_style := StyleBoxFlat.new()
 	circle_style.bg_color = Color(0.04, 0.06, 0.10, 0.95)
 	circle_style.border_color = Color(0.42, 0.90, 1.0, 0.95)
 	circle_style.set_border_width_all(3)
-	circle_style.set_corner_radius_all(18)
+	circle_style.set_corner_radius_all(19)
 	stat_pill.add_theme_stylebox_override("panel", circle_style)
 
 	var stat_label := Label.new()
@@ -856,7 +871,7 @@ func create_artifact_stat_pill(value_text: String, pill_position: Vector2, badge
 		stat_label.add_theme_font_override("font", badge_font)
 	stat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stat_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stat_label.add_theme_font_size_override("font_size", 22)
+	stat_label.add_theme_font_size_override("font_size", 26)
 	stat_label.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0, 1.0))
 	stat_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stat_pill.add_child(stat_label)

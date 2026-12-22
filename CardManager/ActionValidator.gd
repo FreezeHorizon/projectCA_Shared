@@ -146,7 +146,9 @@ func validate_move(player: Player, card: BaseCard, target_slot: Node2D) -> bool:
 		print("  Move Denied: Cannot move to own slot.")
 		return false
 
-	# 4. Check Movement Range (Using the Map)
+	# 4. Check Movement Range (Recompute live options so effect-driven deaths/teleports never leave a stale map)
+	if is_instance_valid(board_state_manager):
+		board_state_manager.precompute_unit_options(card)
 	var card_id = card.name
 	if not board_state_manager.movement_map.has(card_id) or \
 	   not board_state_manager.movement_map[card_id].has(target_slot.name):

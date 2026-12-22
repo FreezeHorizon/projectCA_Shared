@@ -24,6 +24,16 @@ func queue_flip(card_name: String, is_face_down: bool):
 	_process_queue()
 
 
+func queue_unit_placed(card_name: String, slot_name: StringName, card_data: Dictionary) -> void:
+	combat_queue.append({
+		"type": "unit_placed",
+		"card_name": card_name,
+		"slot_name": slot_name,
+		"card_data": card_data,
+	})
+	_process_queue()
+
+
 func queue_board_sync(units_snapshot: Array) -> void:
 	combat_queue.append({
 		"type": "board_sync",
@@ -51,6 +61,13 @@ func _process_queue():
 	var event = combat_queue.pop_front()
 	
 	match event.type:
+		"unit_placed":
+			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_unit_placed_sequence"):
+				await client_event_handler.play_unit_placed_sequence(
+					str(event["card_name"]),
+					event["slot_name"],
+					event["card_data"]
+				)
 		"combat":
 			await _play_combat_sequence(event)
 		"flip":
