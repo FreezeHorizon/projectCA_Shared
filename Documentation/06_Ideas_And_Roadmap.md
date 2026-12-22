@@ -72,6 +72,7 @@ Living document for tracking architecture ideas, Phase 1+ feature designs, futur
 - Fix `BaseCard._die()` `emit_signal("died")` argument count (or remove unused arg from `signal died`), `CardManager._ready()` missing `left_mouse_button_clicked()` handler, `CardSelectionManager` calling `precompute_unit_options()` instead of `_calculate_options_for_unit()`, `HostLobby.gd` connecting nonexistent `ConnectionManager.start_game_now`, `ConnectionManager.disconnect_from_game()` full state reset, and `ConnectionManager._on_mp_api_connection_failed()` `get_tree().multiplayer_peer` line.
 - Replay `ClientEventHandler.pending_draws` if a draw arrives before `initial_hand_received`.
 - Align `.gitmodules` casing (`ProjectCA_Shared` vs `projectCA_Shared`) if cloning on case-sensitive Linux CI.
+- *Completed:* Deck Editor (`UI/DeckEditor.tscn`, `Shared/Deck/DeckData.gd`, `Shared/Deck/DeckValidator.gd`, `Scripts/DeckStorage.gd`), Master Room Browser (`ServerMain.gd` multi-port worker pool), and legacy `LANMenu`/`HostLobby` cleanup.
 
 ---
 

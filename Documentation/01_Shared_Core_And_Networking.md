@@ -26,8 +26,12 @@ All four Autoload singletons (`GameConstants`, `CardDatabase`, `ConnectionManage
 | `Rarity` | `BASIC = 0` (`B`), `R = 1` (`Rare`), `SR = 2` (`Special Rare`), `SSR = 3` (`Super Special Rare`), `NORMAL = 4` (`N`) | Card rarity enum with `get_rarity_short_code()`, `get_rarity_display_name()`, and `get_max_copies_for_card()` (`3×` B/N/R, `2×` SR, `1×` SSR, `1×` Emperor; Tokens use `B`). |
 
 > **Master Lobby Browser & Forfeit Extensions (`ConnectionManager.gd` & `NetworkInterface.gd`):**
-> - `ConnectionManager` supports `host_master_lobby_server()` (port `7777`, up to `64` browser clients), `join_master_server()`, `join_room_server()`, profile persistence (`user://player_profile.cfg`), room browser RPCs (`server_request_room_list`, `server_create_room`, `server_join_room_by_code`, `client_receive_room_list`, `client_receive_room_join_approved`, `client_receive_room_action_failed`), and `unexpected_server_disconnect`.
+> - `ConnectionManager` supports `host_master_lobby_server()` (port `7777`, up to `64` browser clients), `join_master_server()`, `join_room_server()`, profile persistence (`user://player_profile.cfg`), room browser RPCs (`server_request_room_list`, `server_create_room`, `server_join_room_by_code`, `client_receive_room_list`, `client_receive_room_join_approved`, `client_receive_room_action_failed`), `server_set_player_deck` (authoritatively validates submitted deck via `DeckValidator` and stores full `card_ids` privately in `server_player_decks` — never broadcast to opponents), `get_deck_payload_for_player()`, and `unexpected_server_disconnect`.
 > - `NetworkInterface` supports `request_forfeit()` / `server_request_forfeit()`, and `broadcast_game_over(winner_id, reason)` emitting `game_over_with_reason(winner_id, reason)` (`"forfeit"`, `"opponent_disconnected"`, `"deck_out"`, etc.).
+>
+> **Shared Deck System (`Shared/Deck/`):**
+> - `DeckData.gd` (`Resource`): `deck_id`, `deck_name`, `emperor_id`, `card_ids` (30 cards), `curse_queue` (ordered LP 4-Curse Queue with `sanitize_curse_queue()`), JSON serialization (`to_dict()` / `from_dict()`).
+> - `DeckValidator.gd` (`RefCounted`): Authoritative rule validator enforcing 1 valid non-token Emperor, exact 30 non-token/non-Emperor cards from Emperor faction + Neutral, and copy caps (`3× B/N/R`, `2× SR`, `1× SSR`). Also provides `can_add_card_to_deck()`, `create_starter_lp_deck()`, and `create_starter_veda_deck()`.
 
 ### Constants (`const`)
 

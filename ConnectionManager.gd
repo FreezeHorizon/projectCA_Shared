@@ -56,9 +56,16 @@ enum ConnectionStatus {
 }
 var connection_status: ConnectionStatus = ConnectionStatus.DISCONNECTED
 
-# Stores info about connected players {peer_id: {"name": "PlayerName", "is_ready": false}}
+# Stores info about connected players {peer_id: {"name": "PlayerName", "is_ready": false, "emperor_id": ..., "deck_valid": true}}
 # For the server, peer_id 1 is itself.
-var players: Dictionary = {} 
+var players: Dictionary = {}
+# Server-only private storage {peer_id: deck_payload_dict}. NEVER broadcast card_ids to opponent!
+var server_player_decks: Dictionary = {}
+# Client-side active deck snapshot sent when joining or changing decks in a room.
+var active_deck_payload: Dictionary = {}
+
+const DECK_DATA_SCRIPT_PATH: String = "res://Shared/Deck/DeckData.gd"
+const DECK_VALIDATOR_SCRIPT_PATH: String = "res://Shared/Deck/DeckValidator.gd"
 
 var game_multiplayer_api: MultiplayerAPI
 
@@ -159,6 +166,13 @@ func get_player_num_for_peer_id(peer_id: int) -> int:
 		
 	# 5. If the peer was not found, return an invalid number.
 	return -1
+
+
+func get_deck_payload_for_player(player_num: int) -> Dictionary:
+	var peer_id := get_peer_id_for_player(player_num)
+	if peer_id != -1 and server_player_decks.has(peer_id):
+		return (server_player_decks[peer_id] as Dictionary).duplicate(true)
+	return {}
 
 
 # --- Hosting Master Lobby Browser Server ---
@@ -351,6 +365,7 @@ func _on_mp_api_peer_disconnected(id: int):
 			var disconnected_player_name = players[id].name
 			var disconnected_player_num = int(players[id].get("player_num", -1))
 			players.erase(id)
+			server_player_decks.erase(id)
 			emit_signal("peer_disconnected_from_server", id)
 			if not game_has_started:
 				rpc("client_receive_initial_lobby_state", players)
@@ -372,8 +387,10 @@ func _on_mp_api_connected_to_server():
 		rpc_id(1, "server_request_room_list")
 		emit_signal("connection_succeeded", false)
 		return
-	# Client now needs to send its name and chosen Emperor to the match room server.
+	# Client now needs to send its name, chosen Emperor, and active deck payload to the match room server.
 	rpc_id(1, "server_receive_player_info", player_name, selected_emperor_id) # RPC to server (ID 1)
+	if not active_deck_payload.is_empty():
+		rpc_id(1, "server_set_player_deck", active_deck_payload)
 	emit_signal("connection_succeeded", false) # false for is_server
 
 func _on_mp_api_connection_failed():
@@ -472,6 +489,35 @@ func server_set_player_emperor(emperor_id: String) -> void:
 	if clean_emperor.is_empty():
 		return
 	players[sender_id]["emperor_id"] = clean_emperor
+	rpc("client_receive_initial_lobby_state", players)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_set_player_deck(deck_payload: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not players.has(sender_id):
+		return
+	var deck_data_script := load(DECK_DATA_SCRIPT_PATH) as GDScript
+	var deck_validator_script := load(DECK_VALIDATOR_SCRIPT_PATH) as GDScript
+	if deck_data_script == null or deck_validator_script == null:
+		return
+	var parsed_deck: Resource = deck_data_script.call("from_dict", deck_payload)
+	var validation_result: Dictionary = deck_validator_script.call("validate_deck", parsed_deck)
+	var is_valid := bool(validation_result.get("valid", false))
+	var emp_id := str(parsed_deck.get("emperor_id")).strip_edges()
+	if emp_id.is_empty():
+		emp_id = "Emperor of Lost Paradise"
+	players[sender_id]["emperor_id"] = emp_id
+	players[sender_id]["deck_valid"] = is_valid
+	if is_valid:
+		server_player_decks[sender_id] = parsed_deck.call("to_dict")
+		print("Server: Peer ", sender_id, " submitted VALID deck (", emp_id, ", ", parsed_deck.get("card_ids").size(), " cards).")
+	else:
+		server_player_decks.erase(sender_id)
+		var errors: Array = validation_result.get("errors", [])
+		print("Server: Peer ", sender_id, " submitted INVALID deck: ", errors)
 	rpc("client_receive_initial_lobby_state", players)
 
 @rpc("reliable") # Called by server on all clients
