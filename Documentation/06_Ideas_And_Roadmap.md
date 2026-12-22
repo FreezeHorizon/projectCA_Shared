@@ -159,3 +159,5 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
    - Emperor portrait + AP cost button beside the hand; dragging upward shares the same `SpellCastVisuals` curved targeting pointer + `"Drag to select a target"` prompt used by single-target spells.
 5. **[x] Draw & Opponent Hand Polish:**
    - Click-or-drag-upward deck draw gesture (`ClientDeck` + `InputManager`), expressive draw arc into `PlayerHand`, and opponent draw glide from `EnemyDeck` → `EnemyHand`.
+6. **[ ] Deck Editor & Faction Selection (Next Milestone After Live Gameplay Stabilization):**
+   - Build a dedicated Deck Editor UI where players select their Faction, Emperor, deck list, and (for Lost Paradise) custom Curse Queue order, and transmit the chosen deck/faction into Lobby → Match Start instead of hardcoded test decks.

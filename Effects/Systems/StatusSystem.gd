@@ -30,6 +30,8 @@ var _unit_statuses: Dictionary = {}
 
 # { player_id: { "order": Array[StatusType], "index": int } }
 var _lp_queues: Dictionary = {}
+# Tracks whether a player has executed a queue-driven effect (e.g., "random status")
+var _curse_queue_used_by_player: Dictionary = {}
 
 var effect_manager: Variant = null
 
@@ -41,6 +43,7 @@ func set_lp_queue(player_id: int, order: Array) -> void:
 	if typed_order.is_empty():
 		typed_order = NEGATIVE_STATUSES.duplicate()
 	_lp_queues[player_id] = {"order": typed_order, "index": 0}
+	_curse_queue_used_by_player[player_id] = false
 
 
 func peek_lp_queue(player_id: int, offset: int = 0) -> GameConstants.StatusType:
@@ -53,7 +56,7 @@ func peek_lp_queue(player_id: int, offset: int = 0) -> GameConstants.StatusType:
 	return order[posmod(int(q["index"]) + offset, order.size())]
 
 
-func get_lp_queue_snapshot(player_id: int) -> Dictionary:
+func get_player_curse_queue_snapshot(player_id: int) -> Dictionary:
 	if not _lp_queues.has(player_id):
 		set_lp_queue(player_id, NEGATIVE_STATUSES)
 	var queue_state: Dictionary = _lp_queues[player_id]
@@ -64,6 +67,7 @@ func get_lp_queue_snapshot(player_id: int) -> Dictionary:
 	return {
 		"order": order_ids,
 		"index": int(queue_state["index"]),
+		"has_been_used": bool(_curse_queue_used_by_player.get(player_id, false)),
 	}
 
 
@@ -74,6 +78,7 @@ func advance_lp_queue(player_id: int, steps: int = 1) -> GameConstants.StatusTyp
 	var order: Array = q["order"]
 	if order.is_empty():
 		return GameConstants.StatusType.NONE
+	_curse_queue_used_by_player[player_id] = true
 	q["index"] = posmod(int(q["index"]) + steps, order.size())
 	return order[q["index"]]
 
