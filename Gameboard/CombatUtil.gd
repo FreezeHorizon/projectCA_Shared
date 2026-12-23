@@ -181,6 +181,11 @@ func _play_combat_sequence(data: Dictionary):
 	card_manager.board_state.precompute_all_movement_maps()
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
+	if is_instance_valid(client_event_handler):
+		if client_event_handler.has_method("refresh_all_board_lift_visuals"):
+			client_event_handler.refresh_all_board_lift_visuals()
+		if client_event_handler.has_method("refresh_emperor_skill_button"):
+			client_event_handler.refresh_emperor_skill_button()
 
 func _kill_unit(card: BaseCard):
 	print("CombatUtil: Killing ", card.name)
@@ -340,6 +345,8 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			live_snapshot_by_name[str(unit_entry["name"])] = unit_entry
 
 	var units_to_remove: Array[BaseCard] = []
+	var deferred_unit_updates: Array[Dictionary] = []
+	var had_damage_removal: bool = false
 	for child_node in card_manager.get_children():
 		if not (child_node is BaseCard):
 			continue
@@ -349,42 +356,63 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 		if live_snapshot_by_name.has(board_unit.name):
 			var snapshot_data: Dictionary = live_snapshot_by_name[board_unit.name]
 			var previous_hp: int = board_unit.current_health
-			board_unit.sync_state_from_data(snapshot_data)
-			if snapshot_data.has("slot_name") and is_instance_valid(card_manager.game_board_reference):
-				var desired_slot_name := StringName(str(snapshot_data["slot_name"]))
-				if board_unit.card_is_in_slot.data != null and board_unit.card_is_in_slot.data.slot_name != desired_slot_name:
-					var dest_slot: Node2D = card_manager.game_board_reference.get_slot_by_name(desired_slot_name)
-					if is_instance_valid(dest_slot):
-						board_unit.card_is_in_slot.is_occupied = false
-						board_unit.card_is_in_slot.card_in_slot = null
-						dest_slot.is_occupied = true
-						dest_slot.card_in_slot = board_unit
-						board_unit.card_is_in_slot = dest_slot
-						var slide_tween := board_unit.create_tween()
-						slide_tween.tween_property(board_unit, "global_position", dest_slot.global_position, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			var taken_damage: int = maxi(0, previous_hp - board_unit.current_health)
-			if taken_damage > 0:
-				spawn_floating_damage_text(board_unit, taken_damage)
-			if board_unit.current_health <= 0:
+			# Defer artifact/stat updates on surviving units if other units are being dissolved
+			# so Deathrattle rewards (e.g. random Artifact) appear after the destroyed unit begins dissolving.
+			if int(snapshot_data.get("current_health", previous_hp)) <= 0:
+				board_unit.sync_state_from_data(snapshot_data)
+				var lethal_damage: int = maxi(0, previous_hp - board_unit.current_health)
+				if lethal_damage > 0:
+					spawn_floating_damage_text(board_unit, lethal_damage)
+					had_damage_removal = true
 				units_to_remove.append(board_unit)
+			else:
+				deferred_unit_updates.append({"unit": board_unit, "data": snapshot_data, "previous_hp": previous_hp})
 		else:
-			if board_unit.current_health > 0:
-				spawn_floating_damage_text(board_unit, board_unit.current_health)
+			# Unit disappeared from snapshot due to non-damage effect removal (e.g. Mastema destroy).
+			# Dissolve immediately without spawning a fake "-HP" floating damage number.
 			board_unit.update_health_display(0, true)
 			units_to_remove.append(board_unit)
 
-	if not units_to_remove.is_empty():
-		# Show 0 HP / lethal damage for a brief beat before dissolving dead units.
+	if had_damage_removal:
+		# Show 0 HP / lethal damage for a brief beat before dissolving damage-killed units.
 		await get_tree().create_timer(0.35).timeout
 
 	for dead_unit in units_to_remove:
 		if is_instance_valid(dead_unit):
 			await _kill_unit(dead_unit)
 
+	for pending in deferred_unit_updates:
+		var surviving_unit: BaseCard = pending["unit"]
+		if not is_instance_valid(surviving_unit):
+			continue
+		var snapshot_data: Dictionary = pending["data"]
+		var previous_hp: int = int(pending["previous_hp"])
+		surviving_unit.sync_state_from_data(snapshot_data)
+		if snapshot_data.has("slot_name") and is_instance_valid(card_manager.game_board_reference):
+			var desired_slot_name := StringName(str(snapshot_data["slot_name"]))
+			if surviving_unit.card_is_in_slot.data != null and surviving_unit.card_is_in_slot.data.slot_name != desired_slot_name:
+				var dest_slot: Node2D = card_manager.game_board_reference.get_slot_by_name(desired_slot_name)
+				if is_instance_valid(dest_slot):
+					surviving_unit.card_is_in_slot.is_occupied = false
+					surviving_unit.card_is_in_slot.card_in_slot = null
+					dest_slot.is_occupied = true
+					dest_slot.card_in_slot = surviving_unit
+					surviving_unit.card_is_in_slot = dest_slot
+					var slide_tween := surviving_unit.create_tween()
+					slide_tween.tween_property(surviving_unit, "global_position", dest_slot.global_position, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var taken_damage: int = maxi(0, previous_hp - surviving_unit.current_health)
+		if taken_damage > 0:
+			spawn_floating_damage_text(surviving_unit, taken_damage)
+
 	if card_manager.board_state != null:
 		card_manager.board_state.precompute_all_movement_maps()
 	if card_manager.has_node("CardSelectionManager"):
 		card_manager.get_node("CardSelectionManager").refresh_selection_overlays()
+	if is_instance_valid(client_event_handler):
+		if client_event_handler.has_method("refresh_all_board_lift_visuals"):
+			client_event_handler.refresh_all_board_lift_visuals()
+		if client_event_handler.has_method("refresh_emperor_skill_button"):
+			client_event_handler.refresh_emperor_skill_button()
 
 func spawn_floating_damage_text(target_card: BaseCard, damage_amount: int, custom_text: String = "") -> void:
 	if not is_instance_valid(target_card) or (damage_amount <= 0 and custom_text.is_empty()) or not is_instance_valid(card_manager):

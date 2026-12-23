@@ -232,5 +232,4 @@ static func get_max_copies_for_card(card_type: CardType, rarity: Rarity) -> int:
 		return 1
 	match rarity:
 		Rarity.SSR: return 1
-		Rarity.SR: return 2
-		_: return 3
+		_: return 2

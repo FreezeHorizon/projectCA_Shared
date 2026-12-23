@@ -99,33 +99,34 @@ func test_copy_limits_b_n_r_sr_ssr(card_lookup: Dictionary) -> void:
 	for i in range(15):
 		synthetic_lookup["Pad_%d" % i] = make_temp_card("Pad_%d" % i, GameConstants.Faction.NEUTRAL, GameConstants.Rarity.BASIC)
 
-	# Valid mix: 3x B, 3x N, 3x R, 2x SR, 1x SSR = 12 + 18 pads = 30
+	# Valid mix: 2x B, 2x N, 2x R, 2x SR, 1x SSR = 9 + 21 pads = 30
 	var valid_deck := DeckDataScript.new()
 	valid_deck.emperor_id = "Emperor of Lost Paradise"
-	for _i in range(3): valid_deck.card_ids.append("TestB")
-	for _i in range(3): valid_deck.card_ids.append("TestN")
-	for _i in range(3): valid_deck.card_ids.append("TestR")
+	for _i in range(2): valid_deck.card_ids.append("TestB")
+	for _i in range(2): valid_deck.card_ids.append("TestN")
+	for _i in range(2): valid_deck.card_ids.append("TestR")
 	for _i in range(2): valid_deck.card_ids.append("TestSR")
 	valid_deck.card_ids.append("TestSSR")
-	for i in range(9):
+	for i in range(10):
 		valid_deck.card_ids.append("Pad_%d" % i)
 		valid_deck.card_ids.append("Pad_%d" % i)
-	assert_true(bool(DeckValidatorScript.validate_deck(valid_deck, synthetic_lookup)["valid"]), "3B/3N/3R/2SR/1SSR deck must be valid")
+	valid_deck.card_ids.append("Pad_10")
+	assert_true(bool(DeckValidatorScript.validate_deck(valid_deck, synthetic_lookup)["valid"]), "2B/2N/2R/2SR/1SSR deck must be valid")
 
-	# 4x B rejected
+	# 3x B rejected
 	var bad_b := valid_deck.duplicate_deck()
 	bad_b.card_ids[bad_b.card_ids.size() - 1] = "TestB"
-	assert_true(not bool(DeckValidatorScript.validate_deck(bad_b, synthetic_lookup)["valid"]), "4x Basic must be rejected")
+	assert_true(not bool(DeckValidatorScript.validate_deck(bad_b, synthetic_lookup)["valid"]), "3x Basic must be rejected")
 
-	# 4x N rejected
+	# 3x N rejected
 	var bad_n := valid_deck.duplicate_deck()
 	bad_n.card_ids[bad_n.card_ids.size() - 1] = "TestN"
-	assert_true(not bool(DeckValidatorScript.validate_deck(bad_n, synthetic_lookup)["valid"]), "4x Normal must be rejected")
+	assert_true(not bool(DeckValidatorScript.validate_deck(bad_n, synthetic_lookup)["valid"]), "3x Normal must be rejected")
 
-	# 4x R rejected
+	# 3x R rejected
 	var bad_r := valid_deck.duplicate_deck()
 	bad_r.card_ids[bad_r.card_ids.size() - 1] = "TestR"
-	assert_true(not bool(DeckValidatorScript.validate_deck(bad_r, synthetic_lookup)["valid"]), "4x Rare must be rejected")
+	assert_true(not bool(DeckValidatorScript.validate_deck(bad_r, synthetic_lookup)["valid"]), "3x Rare must be rejected")
 
 	# 3x SR rejected
 	var bad_sr := valid_deck.duplicate_deck()

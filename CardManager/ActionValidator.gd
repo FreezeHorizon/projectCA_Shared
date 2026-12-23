@@ -5,9 +5,9 @@ extends Node
 @onready var battle_manager = get_node("/root/Server/BattleManager")
 
 func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> int:
-	# Spells and Artifacts cannot be placed as standalone board units.
-	if card.card_type_enum == GameConstants.CardType.SPELL or card.card_type_enum == GameConstants.CardType.ARTIFACT:
-		print("Validation Failed: Spells/Artifacts cannot be placed on board slots.")
+	# Spells cannot be placed on board slots.
+	if card.card_type_enum == GameConstants.CardType.SPELL:
+		print("Validation Failed: Spells cannot be placed on board slots.")
 		return GameConstants.PlacementReply.INVALID_POSITION
 
 	# 1. Check if target_slot exists
@@ -27,6 +27,32 @@ func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> in
 	if player.current_ap < effective_card_cost:
 		print("Validation Failed: Not enough AP.")
 		return GameConstants.PlacementReply.NOT_ENOUGH_AP
+
+	# 3b. Artifacts equip directly onto a valid face-up allied unit (Emperor or Hero)
+	if card.card_type_enum == GameConstants.CardType.ARTIFACT:
+		if not target_slot.is_occupied or not is_instance_valid(target_slot.card_in_slot):
+			print("Validation Failed: Artifact requires an occupied allied unit slot.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+		var target_unit: BaseCard = target_slot.card_in_slot
+		var is_player_1: bool = (player.player_id == 1)
+		if is_player_1 != target_unit.is_player_card or target_unit.is_face_down or target_unit.current_health <= 0:
+			print("Validation Failed: Artifact target must be a face-up living allied unit.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+		if not (target_unit.card_type_enum in [GameConstants.CardType.EMPEROR, GameConstants.CardType.HERO]):
+			print("Validation Failed: Artifact can only equip to an Emperor or Hero.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+		var emp_only: bool = card.card_data != null and (
+			card.card_data.emperor_only
+			or (card.card_data.artifact_data != null and card.card_data.artifact_data.allowed_target_type == GameConstants.TargetType.EMPEROR)
+		)
+		var hero_only: bool = card.card_data != null and card.card_data.artifact_data != null and card.card_data.artifact_data.allowed_target_type == GameConstants.TargetType.HERO
+		if emp_only and not target_unit.is_emperor_card:
+			print("Validation Failed: Artifact can only be equipped to the Emperor.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+		if hero_only and target_unit.card_type_enum != GameConstants.CardType.HERO:
+			print("Validation Failed: Artifact can only be equipped to a Hero.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+		return GameConstants.PlacementReply.SUCCESS
 
 	# 4. Check if slot is occupied
 	if target_slot.is_occupied:

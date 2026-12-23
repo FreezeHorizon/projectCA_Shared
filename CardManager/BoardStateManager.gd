@@ -32,9 +32,25 @@ func _calculate_options_for_unit(card: BaseCard) -> void:
 	
 	movement_map[card_key] = {}
 	attack_map[card_key] = {}
+
+	var unit_statuses: Array = card.synced_status_ids
+	var is_action_locked_by_status: bool = (
+		unit_statuses.has(GameConstants.StatusType.PARALYZED)
+		or unit_statuses.has(GameConstants.StatusType.SLUMBER)
+	)
+	var is_move_blocked_by_status: bool = (
+		is_action_locked_by_status
+		or unit_statuses.has(GameConstants.StatusType.GROUNDED)
+		or unit_statuses.has(GameConstants.StatusType.CANNOT_MOVE)
+	)
+	var is_attack_blocked_by_status: bool = (
+		is_action_locked_by_status
+		or unit_statuses.has(GameConstants.StatusType.BLINDNESS)
+		or unit_statuses.has(GameConstants.StatusType.CANNOT_ATTACK)
+	)
 	
 	# 1. MOVEMENT
-	if card.can_perform_action(BaseCard.ActionType.MOVE):
+	if card.can_perform_action(BaseCard.ActionType.MOVE) and not is_move_blocked_by_status:
 		var move_range = card.current_move_range
 		if card.card_type_enum == GameConstants.CardType.EMPEROR:
 			move_range = GameConstants.EMPEROR_MOVE_RANGE
@@ -44,8 +60,12 @@ func _calculate_options_for_unit(card: BaseCard) -> void:
 			movement_map[card_key][tile_data["slot"].name] = tile_data["distance"]
 
 	# 2. ATTACK
-	if card.can_perform_action(BaseCard.ActionType.ATTACK):
+	if card.can_perform_action(BaseCard.ActionType.ATTACK) and not is_attack_blocked_by_status:
 		var attack_range = card.current_attack_range
+		var ignores_taunt: bool = unit_statuses.has(GameConstants.StatusType.IGNORE_TAUNT)
+		var ignores_invisibility: bool = unit_statuses.has(GameConstants.StatusType.IGNORE_INVISIBILITY)
+		var valid_enemy_slots: Array = []
+		var taunt_enemy_slots: Array = []
 		
 		for slot in get_tree().get_nodes_in_group("CardSlots"):
 			if slot == start_slot: continue
@@ -59,13 +79,19 @@ func _calculate_options_for_unit(card: BaseCard) -> void:
 					var is_enemy = (card.is_player_card != target.is_player_card)
 					
 					if is_enemy:
-						# --- THE FIX ---
-						# If it is Face Down, we CANNOT see stats, so we MUST be able to target it.
-						# If it is Face Up, we CAN see stats, so check if it is still alive.
 						if target.is_face_down:
-							attack_map[card_key][slot.name] = true
+							valid_enemy_slots.append(slot)
 						elif target.current_health > 0:
-							attack_map[card_key][slot.name] = true
+							var target_statuses: Array = target.synced_status_ids
+							if target_statuses.has(GameConstants.StatusType.INVISIBILITY) and not ignores_invisibility:
+								continue
+							valid_enemy_slots.append(slot)
+							if target_statuses.has(GameConstants.StatusType.TAUNT):
+								taunt_enemy_slots.append(slot)
+
+		var final_attack_slots: Array = taunt_enemy_slots if (not ignores_taunt and not taunt_enemy_slots.is_empty()) else valid_enemy_slots
+		for attack_slot in final_attack_slots:
+			attack_map[card_key][attack_slot.name] = true
 
 func clear_all_movement_maps() -> void:
 	movement_map.clear()

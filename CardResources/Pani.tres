@@ -93,7 +93,7 @@ atlas_region = Rect2i(211, 1176, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(1706, 224, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Pani.png"
-description = "Self-destruct when attacked, dealing damage equivalent to Pani's remaining HP to all non-emperor enemy {face_up} Face Up units."
+description = "When being attacked (before combat damage), self-destruct to deal damage equal to Pani's remaining HP to all enemy {face_up} Face Up units (except the Emperor)."
 card_script = "on_attacked(self):
     target = all(ENEMY, UNIT, FACE_UP, exclude(EMPEROR))
     damage(target, self.hp)

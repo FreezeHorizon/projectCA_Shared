@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Shared authoritative deck validator and starter deck factory used by both Client and Server.
 ## Rules: 1 valid non-token Emperor + exact 30 non-token, non-Emperor cards belonging to the
-## Emperor's faction or Neutral; copy limits: 3x Basic/Normal/Rare, 2x Special Rare, 1x Super Special Rare.
+## Emperor's faction or Neutral; copy limits: 2x Basic/Normal/Rare/Special Rare, 1x Super Special Rare.
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const REQUIRED_DECK_SIZE: int = 30
