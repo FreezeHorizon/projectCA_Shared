@@ -160,8 +160,8 @@ static func decorate_bbcode_with_links(bbcode: String, card_data: CardData, card
 				continue
 			for i in range(matches.size() - 1, -1, -1):
 				var m := matches[i]
-				# Skip if inside an existing BBCode tag (e.g. [img=...])
-				if is_inside_bbcode_tag(result, m.get_start()):
+				# Skip if inside an existing BBCode tag or [img]...[/img] / [url]...[/url] span
+				if is_inside_bbcode_tag(result, m.get_start()) or is_inside_img_span(result, m.get_start()):
 					continue
 				var matched_text := m.get_string(0).trim_prefix("\"").trim_suffix("\"")
 				if matched_text.is_empty():
@@ -196,6 +196,14 @@ static func is_inside_bbcode_tag(text: String, pos: int) -> bool:
 		return false
 	var last_close := text.rfind("]", pos)
 	return last_open > last_close
+
+
+static func is_inside_img_span(text: String, pos: int) -> bool:
+	var last_img_open := text.rfind("[img", pos)
+	if last_img_open < 0:
+		return false
+	var last_img_close := text.rfind("[/img]", pos)
+	return last_img_open > last_img_close
 
 
 static func escape_regex_literal(raw: String) -> String:
