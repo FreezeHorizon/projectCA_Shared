@@ -559,14 +559,12 @@ func _update_visual_state() -> void:
 	var card_back = get_node_or_null("CardBackImage")
 	var ap_cost = get_node_or_null("ApCostImage")
 	var type_img = get_node_or_null("TypeImage")
-	var highlight = get_node_or_null("Highlight")
 
 	if is_face_down:
 		if card_image: card_image.visible = false
 		if card_back: card_back.visible = true
 		if ap_cost: ap_cost.visible = false
 		if type_img: type_img.visible = false
-		if highlight: highlight.visible = false
 	else:
 		if card_image: card_image.visible = true
 		if card_back: card_back.visible = false
@@ -650,6 +648,10 @@ func ensure_board_shadow_node() -> ColorRect:
 		return null
 	if is_instance_valid(board_shadow_rect):
 		return board_shadow_rect
+	var existing_shadow := get_node_or_null("BoardDropShadow") as ColorRect
+	if existing_shadow != null:
+		board_shadow_rect = existing_shadow
+		return board_shadow_rect
 	if not ResourceLoader.exists(BOARD_SHADOW_SHADER_PATH):
 		return null
 	var shadow_shader := load(BOARD_SHADOW_SHADER_PATH) as Shader
@@ -680,12 +682,19 @@ func set_board_lift_visual(should_lift: bool, immediate: bool = false) -> void:
 		board_lift_tween = null
 
 	var shadow_node: ColorRect = ensure_board_shadow_node() if should_lift else board_shadow_rect
-	var target_y: float = card_is_in_slot.global_position.y - (6.5 if should_lift else 0.0)
+	if is_instance_valid(shadow_node) and should_lift:
+		shadow_node.visible = true
+	var use_local_space: bool = (get_parent() == card_is_in_slot.get_parent())
+	var lift_offset_y: float = 6.5 if should_lift else 0.0
+	var target_y: float = (card_is_in_slot.position.y if use_local_space else card_is_in_slot.global_position.y) - lift_offset_y
 	var target_shadow_alpha: float = 1.0 if should_lift else 0.0
 
 	if immediate:
 		if not is_animating_move:
-			global_position.y = target_y
+			if use_local_space:
+				position.y = target_y
+			else:
+				global_position.y = target_y
 		if is_instance_valid(shadow_node):
 			shadow_node.modulate.a = target_shadow_alpha
 		return
@@ -693,7 +702,7 @@ func set_board_lift_visual(should_lift: bool, immediate: bool = false) -> void:
 	board_lift_tween = create_tween()
 	board_lift_tween.set_parallel(true)
 	if not is_animating_move:
-		board_lift_tween.tween_property(self, "global_position:y", target_y, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		board_lift_tween.tween_property(self, "position:y" if use_local_space else "global_position:y", target_y, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(shadow_node):
 		board_lift_tween.tween_property(shadow_node, "modulate:a", target_shadow_alpha, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 

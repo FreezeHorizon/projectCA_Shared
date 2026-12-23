@@ -253,13 +253,16 @@ func _start_drag() -> void:
 	if _is_server(): return
 	card.scale = state_config[State.DRAGGING]["scale"]
 	card.z_index = state_config[State.DRAGGING]["z_index"]
-	var old_highlight := card.get_node_or_null("Highlight")
-	if old_highlight: old_highlight.visible = false
+	var shadow_node: ColorRect = card.ensure_board_shadow_node() if card.has_method("ensure_board_shadow_node") else null
+	if is_instance_valid(shadow_node):
+		shadow_node.visible = true
+		shadow_node.modulate.a = 0.9
 
 func _finish_drag() -> void:
 	if _is_server(): return
-	var old_highlight := card.get_node_or_null("Highlight")
-	if old_highlight: old_highlight.visible = false
+	var shadow_node: ColorRect = card.get_node_or_null("BoardDropShadow") as ColorRect
+	if is_instance_valid(shadow_node) and not card.is_board_lift_active:
+		shadow_node.modulate.a = 0.0
 
 func _place_on_board() -> void:
 	if not _is_server():
@@ -296,23 +299,28 @@ func _start_hover() -> void:
 	if not _is_server():
 		card.scale = state_config[State.HOVERING]["scale"]
 		card.z_index = state_config[State.HOVERING]["z_index"]
-		var old_highlight := card.get_node_or_null("Highlight")
-		if old_highlight: old_highlight.visible = false
+		var shadow_node: ColorRect = card.ensure_board_shadow_node() if card.has_method("ensure_board_shadow_node") else null
+		if is_instance_valid(shadow_node):
+			shadow_node.visible = true
+			shadow_node.modulate.a = 0.85
 
 func _reset_hover_state() -> void:
 	if not _is_server():
 		card.scale = state_config[State.IN_HAND]["scale"]
 		card.z_index = state_config[State.IN_HAND]["z_index"]
-		var old_highlight := card.get_node_or_null("Highlight")
-		if old_highlight: old_highlight.visible = false
+		var shadow_node: ColorRect = card.get_node_or_null("BoardDropShadow") as ColorRect
+		if is_instance_valid(shadow_node):
+			shadow_node.modulate.a = 0.0
 
 func _select_on_board() -> void:
 	if not _is_server():
 		card.get_node("CardImage").position -= state_config[State.SELECTED]["y_offset"]
 		card.get_node("CardBackImage").position -= state_config[State.SELECTED]["y_offset"]
 		card.get_node("TypeImage").position -= state_config[State.SELECTED]["y_offset"]
-		card.get_node("CardOutline").scale -= Vector2(0.05,0.05)
-		card.get_node("CardOutline").position += Vector2(0,6)
+		var shadow_node: ColorRect = card.ensure_board_shadow_node() if card.has_method("ensure_board_shadow_node") else null
+		if is_instance_valid(shadow_node):
+			shadow_node.visible = true
+			shadow_node.modulate.a = 0.95
 		card.get_node("Selected").play("Selected")
 		card.scale = state_config[State.SELECTED]["scale"]
 		card.z_index = state_config[State.SELECTED]["z_index"]
@@ -323,8 +331,9 @@ func _deselect_on_board() -> void:
 		card.get_node("CardBackImage").position += state_config[State.SELECTED]["y_offset"]
 		card.get_node("CardImage").position += state_config[State.SELECTED]["y_offset"]
 		card.get_node("TypeImage").position += state_config[State.SELECTED]["y_offset"]
-		card.get_node("CardOutline").scale += Vector2(0.05,0.05)
-		card.get_node("CardOutline").position -= Vector2(0,6)
+		var shadow_node: ColorRect = card.get_node_or_null("BoardDropShadow") as ColorRect
+		if is_instance_valid(shadow_node) and not card.is_board_lift_active:
+			shadow_node.modulate.a = 0.0
 		card.scale = state_config[State.ON_BOARD_IDLE]["scale"]
 		card.z_index = state_config[State.ON_BOARD_IDLE]["z_index"]
 

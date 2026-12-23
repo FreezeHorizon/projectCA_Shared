@@ -2,6 +2,7 @@ class_name CombatUtil
 extends Node
 
 const DEFAULT_ATTACK_MOTION_PATH := "res://Assets/Animations/DefaultAttackMotion.tres"
+const ATTACK_LUNGE_TIMELINE_PATH := "res://Assets/Animations/AttackLungeTimeline.tres"
 
 # Reference to the managers (Assign these in _ready or initialize)
 var card_manager: Node2D
@@ -213,6 +214,11 @@ static func run_attack_lunge(
 		return
 
 	var config: AttackMotionConfig = load_attack_motion_config(override_config)
+	if override_config == null and ResourceLoader.exists(ATTACK_LUNGE_TIMELINE_PATH):
+		var timeline_anim := load(ATTACK_LUNGE_TIMELINE_PATH) as Animation
+		if timeline_anim != null and timeline_anim.length > 0.0:
+			await run_attack_lunge_from_timeline(host_node, attacker, defender, timeline_anim, config, on_impact, override_base_scale)
+			return
 
 	if attacker.has_method("set_board_lift_visual"):
 		attacker.set_board_lift_visual(false, true)
@@ -334,6 +340,137 @@ static func run_attack_lunge(
 		attacker.skew = 0.0
 		attacker.z_index = maxi(1, original_z)
 		attacker.is_animating_move = false
+
+
+## Samples the editor-authored AttackLungeTimeline.tres frame-by-frame and projects it dynamically
+## along any attack direction (melee or ranged) for both real matches and CardSandbox.
+static func run_attack_lunge_from_timeline(
+	host_node: Node,
+	attacker: BaseCard,
+	defender: BaseCard,
+	timeline_anim: Animation,
+	config: AttackMotionConfig,
+	on_impact: Callable = Callable(),
+	override_base_scale: Vector2 = Vector2.ZERO
+) -> void:
+	if attacker.has_method("set_board_lift_visual"):
+		attacker.set_board_lift_visual(false, true)
+	if attacker.has_node("AnimationPlayer"):
+		var attacker_anim := attacker.get_node("AnimationPlayer") as AnimationPlayer
+		if attacker_anim.is_playing():
+			attacker_anim.stop()
+
+	var attacker_rest_pos: Vector2 = attacker.card_is_in_slot.global_position if is_instance_valid(attacker.card_is_in_slot) else attacker.global_position
+	var defender_rest_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+	var to_defender: Vector2 = defender_rest_pos - attacker_rest_pos
+	var distance: float = maxf(to_defender.length(), 1.0)
+	var attack_dir: Vector2 = to_defender / distance
+	var perp_dir: Vector2 = Vector2(-attack_dir.y, attack_dir.x)
+	var is_horizontal: bool = absf(attack_dir.x) >= absf(attack_dir.y)
+	var horiz_sign: float = 1.0 if attack_dir.x >= 0.0 else -1.0
+
+	var base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else attacker.scale
+	var defender_base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+	var defender_rest_modulate: Color = defender.modulate
+
+	var tracks: Dictionary = {}
+	var impact_time: float = timeline_anim.length * 0.6
+	for track_idx in range(timeline_anim.get_track_count()):
+		var track_type := timeline_anim.track_get_type(track_idx)
+		if track_type == Animation.TYPE_VALUE:
+			var sub_path := String(timeline_anim.track_get_path(track_idx))
+			var colon_idx := sub_path.find(":")
+			var prop_name := sub_path.substr(colon_idx + 1) if colon_idx != -1 else sub_path
+			tracks[prop_name] = track_idx
+		elif track_type == Animation.TYPE_METHOD:
+			for key_idx in range(timeline_anim.track_get_key_count(track_idx)):
+				if String(timeline_anim.method_track_get_name(track_idx, key_idx)) == "on_impact_frame":
+					impact_time = timeline_anim.track_get_key_time(track_idx, key_idx)
+					break
+
+	# Compute scale factor for positive forward travel so melee hits cleanly and 2-tile ranged attacks stay capped.
+	var peak_forward: float = 1.0
+	if tracks.has("forward_offset"):
+		var fwd_track: int = tracks["forward_offset"]
+		for key_idx in range(timeline_anim.track_get_key_count(fwd_track)):
+			var key_val: float = float(timeline_anim.track_get_key_value(fwd_track, key_idx))
+			if key_val > peak_forward:
+				peak_forward = key_val
+	var desired_forward: float = minf(maxf(0.0, distance - config.contact_stop_offset), config.max_forward_lunge_distance)
+	var forward_positive_scale: float = desired_forward / maxf(peak_forward, 1.0)
+
+	var original_z: int = attacker.z_index
+	attacker.z_index = 30
+	attacker.is_animating_move = true
+	attacker.rotation = 0.0
+	attacker.skew = 0.0
+
+	var shadow_node: ColorRect = attacker.ensure_board_shadow_node() if attacker.has_method("ensure_board_shadow_node") else null
+	var shadow_rest_pos: Vector2 = Vector2.ZERO
+	if is_instance_valid(shadow_node):
+		shadow_rest_pos = -shadow_node.size * 0.5 + Vector2(0.0, 18.0)
+		shadow_node.visible = true
+
+	var state := {"impact_fired": false}
+	var sample_float := func(prop_name: String, time_sec: float, fallback: float) -> float:
+		if not tracks.has(prop_name):
+			return fallback
+		return float(timeline_anim.value_track_interpolate(tracks[prop_name], time_sec))
+
+	var apply_sample := func(time_sec: float) -> void:
+		if not state["impact_fired"] and time_sec >= impact_time:
+			state["impact_fired"] = true
+			if on_impact.is_valid():
+				on_impact.call()
+
+		if is_instance_valid(attacker) and not attacker.has_meta("dying"):
+			var raw_fwd: float = sample_float.call("forward_offset", time_sec, 0.0)
+			var fwd: float = raw_fwd * forward_positive_scale if raw_fwd > 0.0 else raw_fwd
+			var perp: float = sample_float.call("perp_offset", time_sec, 0.0)
+			var lift: float = sample_float.call("lift_y", time_sec, 0.0)
+			var sp: float = sample_float.call("scale_parallel", time_sec, 1.0)
+			var sq: float = sample_float.call("scale_perpendicular", time_sec, 1.0)
+			var tilt: float = sample_float.call("tilt_degrees", time_sec, 0.0)
+			attacker.global_position = attacker_rest_pos + attack_dir * fwd + perp_dir * perp + Vector2(0.0, lift)
+			attacker.scale = base_scale * (Vector2(sp, sq) if is_horizontal else Vector2(sq, sp))
+			attacker.rotation = deg_to_rad(tilt * horiz_sign) if is_horizontal else deg_to_rad(tilt)
+			if is_instance_valid(shadow_node):
+				shadow_node.modulate.a = clampf(sample_float.call("shadow_alpha", time_sec, 0.0), 0.0, 1.0)
+				shadow_node.position = shadow_rest_pos + Vector2(0.0, sample_float.call("shadow_offset_y", time_sec, 0.0))
+
+		if is_instance_valid(defender) and not defender.has_meta("dying"):
+			var kb: float = sample_float.call("defender_knockback", time_sec, 0.0)
+			var dshake: float = sample_float.call("defender_shake", time_sec, 0.0)
+			var dflash: float = clampf(sample_float.call("defender_flash", time_sec, 0.0), 0.0, 1.0)
+			var dsp: float = sample_float.call("defender_scale_parallel", time_sec, 1.0)
+			var dsq: float = sample_float.call("defender_scale_perpendicular", time_sec, 1.0)
+			defender.global_position = defender_rest_pos + attack_dir * kb + perp_dir * dshake
+			defender.scale = defender_base_scale * (Vector2(dsp, dsq) if is_horizontal else Vector2(dsq, dsp))
+			defender.modulate = defender_rest_modulate.lerp(config.defender_flash_color, dflash)
+
+	var playback_tween := host_node.create_tween()
+	playback_tween.tween_method(apply_sample, 0.0, timeline_anim.length, timeline_anim.length)
+	await playback_tween.finished
+
+	if not state["impact_fired"] and on_impact.is_valid():
+		state["impact_fired"] = true
+		on_impact.call()
+
+	if is_instance_valid(attacker) and not attacker.has_meta("dying"):
+		attacker.global_position = attacker_rest_pos
+		attacker.scale = base_scale
+		attacker.rotation = 0.0
+		attacker.skew = 0.0
+		attacker.z_index = maxi(1, original_z)
+		attacker.is_animating_move = false
+		if is_instance_valid(shadow_node):
+			shadow_node.position = shadow_rest_pos
+			if not attacker.is_board_lift_active:
+				shadow_node.modulate.a = 0.0
+	if is_instance_valid(defender) and not defender.has_meta("dying"):
+		defender.global_position = defender_rest_pos
+		defender.scale = defender_base_scale
+		defender.modulate = defender_rest_modulate
 
 
 ## Crisp white impact flash + directional knockback + rapid damped hit-shake on the defender.
