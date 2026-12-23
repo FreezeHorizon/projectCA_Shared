@@ -50,6 +50,7 @@ script = ExtResource("5_wug75")
 id = "Diwe"
 display_name = "Diwe"
 character_name = "Mandy"
+rarity = 4
 ap_cost = 4
 attack = 4
 health = 2

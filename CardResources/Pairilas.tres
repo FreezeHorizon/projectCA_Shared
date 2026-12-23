@@ -49,6 +49,7 @@ script = ExtResource("5_lmho4")
 id = "Pairilas"
 display_name = "Pairilas"
 character_name = "Tanya"
+rarity = 4
 ap_cost = 4
 attack = 2
 health = 6

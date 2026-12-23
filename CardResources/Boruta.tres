@@ -66,6 +66,7 @@ script = ExtResource("6_w8k1g")
 id = "Boruta"
 display_name = "Boruta"
 character_name = "Norma"
+rarity = 4
 ap_cost = 6
 attack = 5
 health = 5

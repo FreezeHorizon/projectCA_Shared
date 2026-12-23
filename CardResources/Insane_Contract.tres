@@ -156,6 +156,7 @@ id = "Insane Contract"
 display_name = "Insane Contract"
 card_type = 3
 faction = 1
+rarity = 4
 ap_cost = 2
 attack = 3
 health = 3

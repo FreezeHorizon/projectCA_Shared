@@ -115,6 +115,7 @@ func run_all() -> void:
 	run_test("continuous_auras_and_bystander_watchers", test_continuous_auras_and_bystander_watchers)
 	run_test("emperor_skill_ap_cost_and_active_flag", test_emperor_skill_ap_cost_and_active_flag)
 	run_test("enter_battlecry_targeting_and_artifact_snapshot", test_enter_battlecry_targeting_and_artifact_snapshot)
+	run_test("danava_reflect_damage_non_artifact_and_duration", test_danava_reflect_damage_non_artifact_and_duration)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -1503,14 +1504,14 @@ func test_all_base_tres_cards_visual_blocks_and_durations() -> void:
 	effect_manager.on_turn_end(1)
 	assert_true(p1_emperor.equipped_artifact == null, "Katar must expire after turn 3")
 
-	# Thorns: expires at start of next turn
-	var thorns_card := CardCatalog.find_card_template("Thorns")
-	assert_true(thorns_card != null and thorns_card.artifact_data.duration_mode == GameConstants.EffectDuration.UNTIL_NEXT_TURN, "Thorns must last UNTIL_NEXT_TURN")
-	assert_true(effect_manager.equip_artifact(p1_emperor, thorns_card.artifact_data), "Veda Emperor must be able to equip Thorns")
+	# Danava REFLECT_DAMAGE status: expires at start of next allied turn (non-artifact)
+	var danava_card := CardCatalog.find_card_template("Danava")
+	assert_true(danava_card != null and danava_card.card_script.contains("REFLECT_DAMAGE"), "Danava must use non-artifact REFLECT_DAMAGE status")
+	effect_manager.status_system.apply_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE, GameConstants.EffectDuration.UNTIL_NEXT_TURN, 1, effect_manager.build_context(p1_emperor, GameConstants.EffectTrigger.ON_ENTER))
 	effect_manager.on_turn_end(1)
-	assert_true(p1_emperor.equipped_artifact != null, "Thorns must stay active during opponent turn")
+	assert_true(effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE), "REFLECT_DAMAGE must stay active during opponent turn")
 	effect_manager.on_turn_start(1)
-	assert_true(p1_emperor.equipped_artifact == null, "Thorns must expire at start of next allied turn")
+	assert_true(not effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE), "REFLECT_DAMAGE must expire at start of next allied turn")
 
 	# Blood Offering: destroys non-cursed face-up heroes ONLY
 	var cursed_hero := MockCard.new("CursedHero", false, 2, 4)
@@ -1982,3 +1983,64 @@ func test_enter_battlecry_targeting_and_artifact_snapshot() -> void:
 
 	test_board.cleanup()
 	cleanup_units([ally_hero, ganesa_unit, emperor])
+
+
+func test_danava_reflect_damage_non_artifact_and_duration() -> void:
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.active_turn_player_id = 1
+
+	var p1_emperor := MockCard.new("VedaEmperor1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var enemy_attacker := MockCard.new("EnemyBrute", false, 3, 6, GameConstants.CardType.HERO)
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(enemy_attacker, 1, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(enemy_attacker)
+
+	# Equip a real Artifact (Katar) on Emperor before playing Danava
+	var katar_data := load("res://Shared/CardResources/Katar.tres") as CardData
+	effect_manager.equip_artifact(p1_emperor, katar_data.artifact_data)
+	assert_true(p1_emperor.equipped_artifact != null and p1_emperor.equipped_artifact.artifact_name == "Katar", "Emperor starts with Katar equipped")
+
+	# Play Danava -> must apply REFLECT_DAMAGE status WITHOUT overwriting Katar
+	var danava_data := load("res://Shared/CardResources/Danava.tres") as CardData
+	var danava_unit := MockCard.new("Danava", true, danava_data.attack, danava_data.health, GameConstants.CardType.HERO)
+	danava_unit.initialize_from_card_data(danava_data.clone_for_match())
+	test_board.place(danava_unit, 0, 1)
+	effect_manager.resolve_card_entry_or_flip(danava_unit, true, GameConstants.TriggerSource.PLAYER_CHOICE)
+
+	assert_true(
+		effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE),
+		"Danava Battlecry must grant REFLECT_DAMAGE status to allied Emperor"
+	)
+	assert_true(
+		p1_emperor.equipped_artifact != null and p1_emperor.equipped_artifact.artifact_name == "Katar",
+		"Danava REFLECT_DAMAGE must NOT overwrite or break the Emperor's equipped Katar artifact"
+	)
+
+	# Give enemy_attacker REFLECT_DAMAGE too to verify anti-infinite-loop guard!
+	effect_manager.status_system.apply_status(enemy_attacker, GameConstants.StatusType.REFLECT_DAMAGE, GameConstants.EffectDuration.PERMANENT)
+
+	# Enemy damages Emperor for 3 -> Emperor takes 3 (20->17) and enemy takes 3 reflected (6->3), no loop!
+	var attack_ctx := effect_manager.build_context(enemy_attacker, GameConstants.EffectTrigger.ON_ATTACK)
+	effect_manager.damage_system.apply_combat_damage(enemy_attacker, p1_emperor, 3, attack_ctx)
+	assert_true(p1_emperor.current_health == 17, "Emperor should take 3 damage (20->17), got %d" % p1_emperor.current_health)
+	assert_true(enemy_attacker.current_health == 3, "Enemy attacker must take 3 reflected damage (6->3) without looping, got %d" % enemy_attacker.current_health)
+
+	# Still active during enemy's turn (P2), expires at start of owner's next turn (P1)
+	effect_manager.on_turn_end(1)
+	effect_manager.on_turn_start(2)
+	assert_true(
+		effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE),
+		"Danava REFLECT_DAMAGE must remain active during opponent's turn"
+	)
+	effect_manager.on_turn_end(2)
+	effect_manager.on_turn_start(1)
+	assert_true(
+		not effect_manager.status_system.has_status(p1_emperor, GameConstants.StatusType.REFLECT_DAMAGE),
+		"Danava REFLECT_DAMAGE must expire at start of owner's next turn"
+	)
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, enemy_attacker, danava_unit])

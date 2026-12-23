@@ -133,7 +133,8 @@ enum StatusType {
 	NO_DEATHRATTLE_KILL = 21, # Units destroyed by this card do not trigger their Deathrattle
 	IGNORE_TAUNT = 22,        # Ignores Taunt when choosing attack targets
 	IGNORE_SACRED_SHIELD = 23,# Damage dealt by this card bypasses Sacred Shield
-	IGNORE_INVISIBILITY = 24  # Can attack units with Invisibility
+	IGNORE_INVISIBILITY = 24, # Can attack units with Invisibility
+	REFLECT_DAMAGE = 25       # Reflects incoming damage back to the damaging unit (non-artifact)
 }
 
 enum TargetTeam {

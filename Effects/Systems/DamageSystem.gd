@@ -216,4 +216,17 @@ func resolve_damage(
 				effect_manager.notify_unit_killed(source, actual_target)
 			effect_manager.handle_unit_lethal(actual_target, effect_context, source)
 
+	# 6. Damage Reflection (non-artifact timed/permanent REFLECT_DAMAGE status, e.g. Danava)
+	var total_damage_taken := damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact
+	if (
+		not is_reflected
+		and total_damage_taken > 0
+		and status_system != null
+		and status_system.has_status(actual_target, GameConstants.StatusType.REFLECT_DAMAGE)
+		and is_instance_valid(source)
+		and source != actual_target
+		and source.current_health > 0
+	):
+		apply_effect_damage(actual_target, source, total_damage_taken, effect_context, true)
+
 	return damage_event

@@ -71,6 +71,7 @@ script = ExtResource("6_iaeh0")
 id = "Jehu"
 display_name = "Jehu"
 character_name = "Julice"
+rarity = 4
 ap_cost = 6
 attack = 6
 health = 5

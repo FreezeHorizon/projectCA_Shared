@@ -44,6 +44,7 @@ id = "Mulciber"
 display_name = "Mulciber"
 character_name = "Woodrow"
 faction = 1
+rarity = 4
 ap_cost = 8
 attack = 6
 health = 8

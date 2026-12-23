@@ -66,6 +66,7 @@ id = "Pipedream Reverb"
 display_name = "Pipedream Reverb"
 card_type = 4
 faction = 1
+rarity = 4
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"

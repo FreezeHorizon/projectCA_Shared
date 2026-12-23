@@ -36,6 +36,7 @@ script = ExtResource("5_ljm0v")
 id = "Giribito"
 display_name = "Giribito"
 character_name = "Fate"
+rarity = 4
 ap_cost = 8
 attack = 6
 health = 9

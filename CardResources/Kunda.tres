@@ -39,6 +39,7 @@ script = ExtResource("5_3xih0")
 id = "Kunda"
 display_name = "Kunda"
 character_name = "Simon"
+rarity = 4
 ap_cost = 5
 attack = 5
 health = 7

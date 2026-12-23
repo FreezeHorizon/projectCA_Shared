@@ -79,6 +79,7 @@ id = "Belial"
 display_name = "Belial"
 character_name = "Jasper"
 faction = 1
+rarity = 4
 ap_cost = 5
 attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"

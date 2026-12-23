@@ -57,6 +57,7 @@ script = ExtResource("5_4sekp")
 id = "Iya"
 display_name = "Iya"
 character_name = "Gita"
+rarity = 4
 ap_cost = 2
 attack = 1
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"

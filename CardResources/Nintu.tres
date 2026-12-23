@@ -38,6 +38,7 @@ script = ExtResource("5_2y4jy")
 id = "Nintu"
 display_name = "Nintu"
 character_name = "Belinda"
+rarity = 4
 ap_cost = 4
 attack = 4
 health = 4

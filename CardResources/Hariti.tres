@@ -74,6 +74,7 @@ id = "Hariti"
 display_name = "Hariti"
 character_name = "Kaivalya"
 faction = 4
+rarity = 4
 ap_cost = 5
 attack = 3
 health = 6

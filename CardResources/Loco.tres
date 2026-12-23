@@ -39,6 +39,7 @@ script = ExtResource("5_bn8d3")
 id = "Loco"
 display_name = "Loco"
 character_name = "Ely"
+rarity = 4
 ap_cost = 6
 attack = 5
 health = 6

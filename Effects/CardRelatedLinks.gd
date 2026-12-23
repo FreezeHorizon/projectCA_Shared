@@ -21,7 +21,6 @@ const TOKEN_PHRASE_MAP: Array[Dictionary] = [
 	{"phrase": "Belief Crystal", "ids": ["Belief Crystal"], "key": "token_belief_crystal"},
 	{"phrase": "King Ashura", "ids": ["King Ashura"], "key": "token_king_ashura"},
 	{"phrase": "Katar", "ids": ["Katar"], "key": "token_katar"},
-	{"phrase": "Thorns", "ids": ["Thorns"], "key": "token_thorns"},
 	{"phrase": "Demon", "ids": ["Demon"], "key": "token_demon"},
 	{"phrase": "Frog", "ids": ["Frog"], "key": "token_frog"},
 ]

@@ -73,6 +73,7 @@ id = "Dhanuka"
 display_name = "Dhanuka"
 character_name = "Simran"
 faction = 4
+rarity = 4
 ap_cost = 2
 attack = 3
 health = 2

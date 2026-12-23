@@ -76,6 +76,7 @@ id = "Degenerate"
 display_name = "Degenerate"
 card_type = 4
 faction = 1
+rarity = 4
 ap_cost = 5
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"

@@ -66,7 +66,7 @@ The sandbox adapts automatically to any window size or aspect ratio (compact `80
 ## 3. Card Script Language & Guardrails
 
 - See [08_Card_Script_Language.md](08_Card_Script_Language.md) for the full language specification.
-- **Catalog Template Lookups:** `summon("Demon")`, `transform(target, "Demon")`, `equip_artifact(self, "Katar")`, `equip_artifact(allied_emperor, "Thorns")`, and `teleport_random(self, leave_token="Demon", transfer_status=true)` automatically pull stats and effects from `Shared/CardResources/*.tres`.
+- **Catalog Template Lookups:** `summon("Demon")`, `transform(target, "Demon")`, `equip_artifact(self, "Katar")`, and `teleport_random(self, leave_token="Demon", transfer_status=true)` automatically pull stats and effects from `Shared/CardResources/*.tres`. Timed damage reflection uses the non-artifact `REFLECT_DAMAGE` status (e.g., `Danava`: `apply_status(allied_emperor, REFLECT_DAMAGE, duration=UNTIL_NEXT_TURN)`).
 - **Automatic Compiler Guardrails:**
   - Rejects triggers incompatible with the card's `CardType`.
   - Rejects impossible/dead rules (`self.is_injured` in `on_enter`, `self` in `on_activate`, `heal(self)` in `on_death`, `not target.is_alive` before any lethal action, `on_before_damaged` without `negate_damage()`, context-variable leaks, and reading member properties on a list without a `for` loop).

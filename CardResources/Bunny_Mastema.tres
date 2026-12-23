@@ -107,6 +107,7 @@ id = "Bunny Mastema"
 display_name = "Bunny Mastema"
 character_name = "Snow Rabbit Expat-Layla"
 faction = 1
+rarity = 2
 ap_cost = 2
 attack = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"

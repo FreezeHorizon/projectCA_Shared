@@ -14,18 +14,22 @@ statements = [{
 "kind": "ident",
 "name": "allied_emperor"
 }, {
-"kind": "literal",
-"value": "Thorns"
+"kind": "ident",
+"name": "REFLECT_DAMAGE"
 }],
 "kind": "call",
-"kwargs": {},
-"name": "equip_artifact"
+"kwargs": {
+"duration": {
+"kind": "ident",
+"name": "UNTIL_NEXT_TURN"
+}
+},
+"name": "apply_status"
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
-    equip_artifact(allied_emperor, \"Thorns\")
+source_script = "on_enter(self):
+    apply_status(allied_emperor, REFLECT_DAMAGE, duration=UNTIL_NEXT_TURN)
 "
 watch_filters = Array[String](["self"])
 
@@ -51,8 +55,7 @@ small_atlas_region = Rect2i(270, 1778, 254, 109)
 small_atlas_margin = Rect2i(1, 0, 28, 0)
 full_art_path = "res://Assets/CardFullArt/Danava.png"
 description = "Battlecry: Until the start of your next turn, any unit that deals damage to your emperor will be damaged by an equal amount."
-card_script = "
-on_enter(self):
-    equip_artifact(allied_emperor, \"Thorns\")
+card_script = "on_enter(self):
+    apply_status(allied_emperor, REFLECT_DAMAGE, duration=UNTIL_NEXT_TURN)
 "
 effects = Array[ExtResource("1_wbucy")]([SubResource("Resource_ufa3e")])

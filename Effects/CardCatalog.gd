@@ -367,29 +367,6 @@ static func _build_starter_presets() -> Array[CardData]:
 	)
 	presets.append(king_ashura)
 
-	var thorns_artifact := ArtifactData.new()
-	thorns_artifact.artifact_name = "Thorns"
-	thorns_artifact.bonus_attack = 0
-	thorns_artifact.bonus_health = 0
-	thorns_artifact.duration_mode = GameConstants.EffectDuration.UNTIL_NEXT_TURN
-	thorns_artifact.custom_turns = 1
-	thorns_artifact.allowed_target_type = GameConstants.TargetType.ANY_UNIT
-	var thorns_compiler := CardScriptCompiler.new()
-	var thorns_script := "on_damaged(self):\n    damage(attacker, damage_taken)\n"
-	var thorns_res := thorns_compiler.compile(thorns_script)
-	if thorns_res.success:
-		for eff in thorns_res.effects:
-			thorns_artifact.effects.append(eff)
-	var thorns_card := _make_card(
-		"Thorns", "Thorns", "", GameConstants.CardType.ARTIFACT, GameConstants.Faction.VEDA,
-		0, 0, 0, "res://Assets/CardAtlas/ArtifactAtlas.tres", Rect2i(0, 0, 207, 252),
-		"When holder takes damage, deal equal damage back to the attacker."
-	)
-	thorns_card.is_token = true
-	thorns_card.card_script = thorns_script
-	thorns_card.artifact_data = thorns_artifact
-	presets.append(thorns_card)
-
 	var insane_contract_art := ArtifactData.new()
 	insane_contract_art.artifact_name = "Insane Contract"
 	insane_contract_art.bonus_attack = 3
@@ -403,7 +380,8 @@ static func _build_starter_presets() -> Array[CardData]:
 	)
 	insane_contract_card.card_script = "on_equip(self):\n    equip_artifact(self, \"Insane Contract\", atk=3, hp=3)\n\non_turn_end(ally_turn):\n    apply_lp_curse(self, 0, true)\n    unequip_artifact(self)\n"
 	insane_contract_card.artifact_data = insane_contract_art
-	thorns_compiler.compile_into_card(insane_contract_card.card_script, insane_contract_card)
+	var preset_compiler := CardScriptCompiler.new()
+	preset_compiler.compile_into_card(insane_contract_card.card_script, insane_contract_card)
 	presets.append(insane_contract_card)
 
 	return presets

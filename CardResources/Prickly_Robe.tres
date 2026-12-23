@@ -142,6 +142,7 @@ id = "Prickly Robe"
 display_name = "Prickly Robe"
 card_type = 3
 faction = 4
+rarity = 4
 ap_cost = 3
 attack = 1
 health = 4
