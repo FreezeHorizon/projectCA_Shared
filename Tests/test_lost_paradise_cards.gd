@@ -18,6 +18,7 @@ func run_all() -> void:
 	run_test("decompiler_roundtrip_smoke", test_decompiler_roundtrip_smoke)
 	run_test("all_lost_paradise_cards_compile_and_execute", test_all_lost_paradise_cards)
 	run_test("lp_satan_dumuzid_and_insane_contract", test_lp_satan_dumuzid_and_insane_contract)
+	run_test("pipedream_reverb_replay_and_belial_taunt", test_pipedream_reverb_and_belial_taunt)
 	print("=== Lost Paradise Script Suite: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(1 if tests_failed > 0 else 0)
 
@@ -594,3 +595,70 @@ func test_lp_satan_dumuzid_and_insane_contract() -> void:
 	for token in spawned_units:
 		if is_instance_valid(token):
 			token.free()
+
+
+func test_pipedream_reverb_and_belial_taunt() -> void:
+	tests_run += 1
+	var test_script = preload("res://Shared/Tests/test_effect_system.gd")
+	var test_board = test_script.MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.active_turn_player_id = 1
+	effect_manager.status_system.set_lp_queue(1, StatusSystem.NEGATIVE_STATUSES)
+
+	var p1_emperor = test_script.MockCard.new("Emperor of Lost Paradise", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var ally_hero_a = test_script.MockCard.new("AllyHeroA", true, 2, 4, GameConstants.CardType.HERO)
+	var ally_hero_b = test_script.MockCard.new("AllyHeroB", true, 2, 4, GameConstants.CardType.HERO)
+	var ally_set_hero = test_script.MockCard.new("AllySetHero", true, 2, 4, GameConstants.CardType.HERO)
+	ally_set_hero.is_face_down = true
+	test_board.place(p1_emperor, 0, 0)
+	test_board.place(ally_hero_a, 1, 0)
+	test_board.place(ally_hero_b, 2, 0)
+	test_board.place(ally_set_hero, 3, 0)
+	for unit in [p1_emperor, ally_hero_a, ally_hero_b, ally_set_hero]:
+		effect_manager.register_unit(unit)
+
+	# 1. Pipedream Reverb: 4 AP, SR; replays for each Face-Up allied unit (Emperor + 2 Heroes = 3)
+	var pr_card := load("res://Shared/CardResources/Pipedream_Reverb.tres") as CardData
+	assert_true(pr_card != null and pr_card.ap_cost == 4 and pr_card.rarity == GameConstants.Rarity.SR, "Pipedream Reverb must be 4 AP SR")
+	effect_manager.trigger_spell_activation(pr_card, 1)
+
+	# Queue started at 0 (BLINDNESS); 3 activations apply BLINDNESS, GROUNDED, PARALYZED and advance queue to index 3 (SLUMBER)
+	for hero in [ally_hero_a, ally_hero_b]:
+		assert_true(
+			effect_manager.status_system.has_status(hero, GameConstants.StatusType.BLINDNESS)
+			and effect_manager.status_system.has_status(hero, GameConstants.StatusType.GROUNDED)
+			and effect_manager.status_system.has_status(hero, GameConstants.StatusType.PARALYZED)
+			and not effect_manager.status_system.has_status(hero, GameConstants.StatusType.SLUMBER),
+			"Pipedream Reverb must replay 3x (for 3 Face-Up allied units) applying Blindness, Grounded, Paralyzed"
+		)
+	var queue_snap := effect_manager.status_system.get_player_curse_queue_snapshot(1)
+	assert_true(int(queue_snap["index"]) == 3, "Pipedream Reverb must advance LP curse queue by 3 (0->3), got %d" % int(queue_snap["index"]))
+
+	# All 3 statuses must clear at end of owner's turn
+	effect_manager.on_turn_end(1)
+	assert_true(
+		not effect_manager.status_system.has_negative_status(ally_hero_a)
+		and not effect_manager.status_system.has_negative_status(ally_hero_b),
+		"Pipedream Reverb curses must expire at end of turn"
+	)
+
+	# 2. Belial: transforms cursed allied Face-Up Hero into a 6/6 Demon WITH Taunt
+	var belial_data := load("res://Shared/CardResources/Belial.tres") as CardData
+	var belial_unit = test_script.MockCard.new("Belial", true, belial_data.attack, belial_data.health, GameConstants.CardType.HERO)
+	belial_unit.initialize_from_card_data(belial_data.clone_for_match())
+	effect_manager.status_system.apply_status(ally_hero_a, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT)
+	test_board.place(belial_unit, 0, 1)
+	effect_manager.resolve_card_entry_or_flip(belial_unit, true, GameConstants.TriggerSource.PLAYER_CHOICE, ally_hero_a, false, [ally_hero_a])
+	assert_true(
+		ally_hero_a.db_key == "Demon"
+		and ally_hero_a.current_attack == 6
+		and ally_hero_a.current_health == 6
+		and effect_manager.status_system.has_status(ally_hero_a, GameConstants.StatusType.TAUNT),
+		"Belial must transform target into a 6/6 Demon and grant it TAUNT"
+	)
+
+	test_board.cleanup()
+	for unit in [p1_emperor, ally_hero_a, ally_hero_b, ally_set_hero, belial_unit]:
+		if is_instance_valid(unit):
+			unit.free()

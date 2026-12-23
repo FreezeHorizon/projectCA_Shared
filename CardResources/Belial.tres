@@ -53,10 +53,25 @@ statements = [{
 "name": "transform"
 },
 "kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
 }]
 source_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, HAS_STATUS)
     transform(target, \"Demon\", atk=6, hp=6)
+    apply_status(target, TAUNT)
 "
 watch_filters = Array[String](["self"])
 
@@ -88,9 +103,10 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 890, 281, 109)
 small_atlas_margin = Rect2i(0, 0, 1, 0)
 full_art_path = "res://Assets/CardFullArt/Belial.png"
-description = "Battlecry: Transform an allied {face_up} Face Up hero with a Status Effect into a 6/6 Demon"
+description = "Battlecry: Transform an allied {face_up} Face Up hero with a Status Effect into a 6/6 Demon with {taunt} Taunt."
 card_script = "on_enter(self):
     target = select_one(ALLY, HERO, FACE_UP, HAS_STATUS)
     transform(target, \"Demon\", atk=6, hp=6)
+    apply_status(target, TAUNT)
 "
 effects = Array[ExtResource("1_d6xiu")]([SubResource("Resource_ox2yk")])

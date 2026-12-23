@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="Resource_lrka0"]
 script = ExtResource("3_m2275")
 statements = [{
+"body": [{
 "expr": {
 "args": [{
 "kind": "ident",
@@ -25,18 +26,18 @@ statements = [{
 "name": "all"
 },
 "kind": "assign",
-"name": "target"
+"name": "targets"
 }, {
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "target"
+"name": "targets"
 }, {
 "kind": "literal",
 "value": 0
 }, {
 "kind": "literal",
-"value": true
+"value": false
 }],
 "kind": "call",
 "kwargs": {
@@ -48,10 +49,40 @@ statements = [{
 "name": "apply_lp_curse"
 },
 "kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "advance_curse_queue"
+},
+"kind": "call"
+}],
+"count": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+},
+"kind": "repeat"
 }]
 source_script = "on_activate():
-    target = all(ALLY, HERO, FACE_UP)
-    apply_lp_curse(target, 0, true, duration=UNTIL_END_OF_TURN)
+    repeat(count(ALLY, UNIT, FACE_UP)):
+        targets = all(ALLY, HERO, FACE_UP)
+        apply_lp_curse(targets, 0, false, duration=UNTIL_END_OF_TURN)
+        advance_curse_queue(1)
 "
 
 [sub_resource type="Resource" id="Resource_jlngo"]
@@ -66,17 +97,19 @@ id = "Pipedream Reverb"
 display_name = "Pipedream Reverb"
 card_type = 4
 faction = 1
-rarity = 4
-ap_cost = 2
+rarity = 2
+ap_cost = 4
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(1256, 510, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 224, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Pipedream_Reverb.png"
-description = "Give all allied {face_up} Face Up heroes a Status Effect. Will be removed at the end of your turn. "
+description = "Give all allied {face_up} Face Up heroes the current Curse Effect until the end of your turn and advance the queue. Repeat for each allied {face_up} Face Up unit on the board."
 card_script = "on_activate():
-    target = all(ALLY, HERO, FACE_UP)
-    apply_lp_curse(target, 0, true, duration=UNTIL_END_OF_TURN)
+    repeat(count(ALLY, UNIT, FACE_UP)):
+        targets = all(ALLY, HERO, FACE_UP)
+        apply_lp_curse(targets, 0, false, duration=UNTIL_END_OF_TURN)
+        advance_curse_queue(1)
 "
 effects = Array[ExtResource("1_lrka0")]([SubResource("Resource_jlngo")])
