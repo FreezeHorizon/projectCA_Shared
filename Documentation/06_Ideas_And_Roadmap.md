@@ -160,5 +160,15 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
    - Emperor portrait + AP cost button beside the hand; dragging upward shares the same `SpellCastVisuals` curved targeting pointer + `"Drag to select a target"` prompt used by single-target spells.
 5. **[x] Draw & Opponent Hand Polish:**
    - Click-or-drag-upward deck draw gesture (`ClientDeck` + `InputManager`), expressive draw arc into `PlayerHand`, and opponent draw glide from `EnemyDeck` → `EnemyHand`.
-6. **[ ] Deck Editor & Faction Selection (Next Milestone After Live Gameplay Stabilization):**
-   - Build a dedicated Deck Editor UI where players select their Faction, Emperor, deck list, and (for Lost Paradise) custom Curse Queue order, and transmit the chosen deck/faction into Lobby → Match Start instead of hardcoded test decks.
+6. **[x] Deck Editor & Faction Selection:**
+   - Built dedicated local-persistence Deck Editor (`UI/DeckEditor.tscn`, `user://decks/*.json`) with Faction/Emperor selection, 8-faction Small Atlas deck list (`Assets/CardSmallAtlas/`), drag-and-drop Lost Paradise Curse Queue order, bidirectional drag-and-drop, rich tooltips, clickable related-card links, and swipeable live `FullCardView` modal.
+
+---
+
+## 10. Cosmetics, Skins & Lore Showcase (Future)
+
+- **Emperor & Card Skin Selector:**
+  - Dedicated **Skins** screen / tab (inspired by Chaos Academy's Emperor Skin selector with faction icon strip across the top, full-body live skin preview on the left, and selectable skin cards like *Snowy Salutation* on the right with `In Use` / `Use` / `Return` buttons).
+  - Supports alternate Emperor portraits (`MainMenu`, `ClientLobby`, `DeckEditor`, and in-match Emperor Skill button / board card) and alternate card full-art/mini-art skins saved per player profile (`user://player_profile.cfg` + deck metadata), synced purely as visual skin IDs over the network (zero gameplay impact).
+- **Full-Card Lore Speech Bubble:**
+  - Wire the extracted English character lore (`scratch/*_en.json`) into `CardData` (or a dedicated `CardLoreCatalog`) so tapping the Lore Book button (`LoreButton`) on `FullCardView` pops up the authentic translucent purple speech bubble anchored above the Lore icon.
