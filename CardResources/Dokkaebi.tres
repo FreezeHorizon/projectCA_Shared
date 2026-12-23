@@ -13,4 +13,7 @@ attack = 3
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(211, 1272, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+small_atlas_region = Rect2i(832, 1667, 253, 109)
+small_atlas_margin = Rect2i(2, 0, 29, 0)
 full_art_path = "res://Assets/CardFullArt/Dokkaebi.png"

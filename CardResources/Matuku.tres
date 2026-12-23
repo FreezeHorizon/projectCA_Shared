@@ -13,4 +13,7 @@ attack = 12
 health = 12
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(729, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 668, 267, 109)
+small_atlas_margin = Rect2i(0, 0, 15, 0)
 full_art_path = "res://Assets/CardFullArt/Matuku.png"

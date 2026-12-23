@@ -12,4 +12,7 @@ ap_cost = 1
 attack = 2
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1465, 1018, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+small_atlas_region = Rect2i(1320, 1223, 234, 109)
+small_atlas_margin = Rect2i(5, 0, 48, 0)
 full_art_path = "res://Assets/CardFullArt/Baba_Yaga.png"
