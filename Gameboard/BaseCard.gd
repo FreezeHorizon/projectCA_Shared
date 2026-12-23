@@ -6,7 +6,6 @@ extends Node2D
 signal card_flipped(card_instance: BaseCard, is_now_face_up: bool)
 signal health_changed(new_health: int, old_health: int, card_instance: BaseCard)
 signal died(card_instance: BaseCard) # This signal means "I have completed my death process and am being removed"
-signal attack_impact_moment
 
 
 var animation_player: AnimationPlayer
@@ -50,7 +49,6 @@ var has_flipped_up_this_turn: bool = false
 var base_attacks_per_turn: int = 1
 var attacks_remaining: int = 1
 var revealed_to_players: Array[int] = []
-var pending_hp_target: int = -1
 const BOARD_SHADOW_SHADER_PATH := "res://Assets/Shaders/Card/board_card_shadow.gdshader"
 const BADGE_MOVE_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI01_01_A.png"
 const BADGE_ATTACK_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI02_01_A.png"
@@ -198,44 +196,6 @@ func get_current_card_data_dict() -> Dictionary:
 		"can_move": has_move_action_available,        # Specific status
 		"can_attack": has_attack_action_available     # Specific status
 	}
-
-func get_attack_animation_direction(target_slot: Node2D) -> String:
-	if not is_instance_valid(card_is_in_slot) or not is_instance_valid(target_slot):
-		return "AttackDown" # Fallback
-
-	var my_pos = card_is_in_slot.data.grid_position
-	var target_pos = target_slot.data.grid_position
-	
-	var diff = target_pos - my_pos
-	
-	# Priority Logic:
-	# If Y distance is greater than X, it's strictly Up/Down.
-	# If X distance is greater OR equal (diagonals), it's Left/Right.
-	if abs(diff.x) >= abs(diff.y):
-		return "Attacks/AttackRight" if diff.x > 0 else "Attacks/AttackLeft"
-	else:
-		return "Attacks/AttackDown" if diff.y > 0 else "Attacks/AttackUp"
-
-func prime_health_update(server_final_hp: int):
-	pending_hp_target = server_final_hp
-
-func take_combat_damage():
-	# 1. Emit signal so CombatUtil knows impact happened
-	emit_signal("attack_impact_moment")
-
-	if pending_hp_target != -1:
-		# 2. Calculate Delta for Visuals (Particles)
-		var damage_taken = current_health - pending_hp_target
-		var is_dying = pending_hp_target <= 0
-		# 3. Update State (Absolute Authority)
-		update_health_display(pending_hp_target, is_dying)
-		
-		# 4. Show Particle (If damage was taken)
-		if damage_taken > 0:
-			_spawn_damage_particle(damage_taken)
-		
-		# Reset
-		pending_hp_target = -1
 
 func set_as_emperor(is_emp: bool = true) -> void:
 	is_emperor_card = is_emp

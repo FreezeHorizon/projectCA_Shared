@@ -1,9 +1,12 @@
 class_name CombatUtil
 extends Node
 
+const DEFAULT_ATTACK_MOTION_PATH := "res://Assets/Animations/DefaultAttackMotion.tres"
+
 # Reference to the managers (Assign these in _ready or initialize)
 var card_manager: Node2D
 var client_event_handler: Node # If needed for callbacks
+@export var attack_motion_config: AttackMotionConfig = null
 
 var combat_queue: Array = []
 var processing_paused: bool = false
@@ -130,33 +133,23 @@ func _play_combat_sequence(data: Dictionary):
 	if attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ATTACKING)
 		
-	var dir_anim = attacker.get_attack_animation_direction(defender.card_is_in_slot)
 	var defender_damage_taken: int = maxi(0, defender_hp_before - int(data.def_hp))
 	var attacker_damage_taken: int = maxi(0, attacker_hp_before - int(data.atk_hp))
-	
-	if attacker.has_node("AnimationPlayer"):
-		var anim = attacker.get_node("AnimationPlayer")
-		if anim.has_animation(dir_anim):
-			attacker.prime_health_update(data.atk_hp) # Load retaliation damage
-			anim.play(dir_anim)
-			
-			if attacker.has_signal("attack_impact_moment"):
-				await attacker.attack_impact_moment
-			else:
-				await get_tree().create_timer(0.2).timeout
-				
-			# At Impact: update both units' HP and spawn floating damage numbers simultaneously
-			if data.reveal_data.is_empty():
-				defender.update_health_display(data.def_hp, data.def_dead)
-				if defender_damage_taken > 0:
-					spawn_floating_damage_text(defender, defender_damage_taken)
-			attacker.update_health_display(data.atk_hp, data.atk_dead)
-			if attacker_damage_taken > 0:
-				spawn_floating_damage_text(attacker, attacker_damage_taken)
-			
-			await anim.animation_finished # Wait for retract
+	var on_impact_callback := func() -> void:
+		if not is_instance_valid(attacker) or not is_instance_valid(defender):
+			return
+		# At Impact: update both units' HP and spawn floating damage numbers simultaneously
+		if data.reveal_data.is_empty():
+			defender.update_health_display(data.def_hp, data.def_dead)
+			if defender_damage_taken > 0:
+				spawn_floating_damage_text(defender, defender_damage_taken)
+		attacker.update_health_display(data.atk_hp, data.atk_dead)
+		if attacker_damage_taken > 0:
+			spawn_floating_damage_text(attacker, attacker_damage_taken)
 
-	if attacker.state_machine:
+	await play_attack_lunge_animation(attacker, defender, on_impact_callback)
+
+	if is_instance_valid(attacker) and attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ON_BOARD_IDLE)
 
 	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY ---
@@ -186,6 +179,193 @@ func _play_combat_sequence(data: Dictionary):
 			client_event_handler.refresh_all_board_lift_visuals()
 		if client_event_handler.has_method("refresh_emperor_skill_button"):
 			client_event_handler.refresh_emperor_skill_button()
+
+
+## Resolves the active AttackMotionConfig (Inspector override -> DefaultAttackMotion.tres -> fallback defaults).
+static func load_attack_motion_config(override_config: AttackMotionConfig = null) -> AttackMotionConfig:
+	if override_config != null:
+		return override_config
+	if ResourceLoader.exists(DEFAULT_ATTACK_MOTION_PATH):
+		var loaded := load(DEFAULT_ATTACK_MOTION_PATH) as AttackMotionConfig
+		if loaded != null:
+			return loaded
+	return AttackMotionConfig.new()
+
+
+## Replicates the weighty original-game attack lunge using Inspector-editable AttackMotionConfig:
+## Lift & deep pull-back -> tense apex tremor -> upright body slam (capped for ranged) -> hitstop + defender shake -> elastic rebound.
+func play_attack_lunge_animation(attacker: BaseCard, defender: BaseCard, on_impact: Callable) -> void:
+	await run_attack_lunge(self, attacker, defender, on_impact, attack_motion_config, GameConstants.DEFAULT_SCALING)
+
+
+## Shared static entry point used by both real matches (CombatUtil) and CardSandbox.
+static func run_attack_lunge(
+	host_node: Node,
+	attacker: BaseCard,
+	defender: BaseCard,
+	on_impact: Callable = Callable(),
+	override_config: AttackMotionConfig = null,
+	override_base_scale: Vector2 = Vector2.ZERO
+) -> void:
+	if OS.has_feature("server") or not is_instance_valid(host_node) or not is_instance_valid(attacker) or not is_instance_valid(defender):
+		if on_impact.is_valid():
+			on_impact.call()
+		return
+
+	var config: AttackMotionConfig = load_attack_motion_config(override_config)
+
+	if attacker.has_method("set_board_lift_visual"):
+		attacker.set_board_lift_visual(false, true)
+	if attacker.has_node("AnimationPlayer"):
+		var attacker_anim := attacker.get_node("AnimationPlayer") as AnimationPlayer
+		if attacker_anim.is_playing():
+			attacker_anim.stop()
+
+	var attacker_rest_pos: Vector2 = attacker.card_is_in_slot.global_position if is_instance_valid(attacker.card_is_in_slot) else attacker.global_position
+	var defender_rest_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+	var to_defender: Vector2 = defender_rest_pos - attacker_rest_pos
+	var distance: float = maxf(to_defender.length(), 1.0)
+	var attack_dir: Vector2 = to_defender / distance
+	var base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else attacker.scale
+	var defender_base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+
+	var is_horizontal: bool = absf(attack_dir.x) >= absf(attack_dir.y)
+	var horiz_sign: float = 1.0 if attack_dir.x >= 0.0 else -1.0
+
+	var windup_pos: Vector2 = attacker_rest_pos - attack_dir * config.pullback_distance + Vector2(0.0, config.windup_lift_y)
+	# Cap forward lunge distance so 2-tile ranged attacks lunge cleanly in the target's direction without flying across the board.
+	var forward_travel: float = minf(maxf(0.0, distance - config.contact_stop_offset), config.max_forward_lunge_distance)
+	var impact_pos: Vector2 = attacker_rest_pos + attack_dir * forward_travel
+
+	var windup_scale: Vector2 = base_scale * config.windup_scale_mult
+	var strike_scale: Vector2 = base_scale * (
+		Vector2(config.strike_scale_parallel, config.strike_scale_perpendicular)
+		if is_horizontal else
+		Vector2(config.strike_scale_perpendicular, config.strike_scale_parallel)
+	)
+	var subtle_windup_tilt: float = (-horiz_sign * deg_to_rad(config.windup_tilt_degrees)) if is_horizontal else 0.0
+
+	var original_z: int = attacker.z_index
+	attacker.z_index = 30
+	attacker.is_animating_move = true
+	attacker.rotation = 0.0
+	attacker.skew = 0.0
+
+	var shadow_node: ColorRect = attacker.ensure_board_shadow_node() if attacker.has_method("ensure_board_shadow_node") else null
+	var shadow_rest_pos: Vector2 = Vector2.ZERO
+	if is_instance_valid(shadow_node):
+		shadow_rest_pos = -shadow_node.size * 0.5 + Vector2(0.0, 18.0)
+		shadow_node.visible = true
+
+	# Phase 1: Lift & deep anticipation pull-back
+	var windup_tween := host_node.create_tween().set_parallel(true)
+	windup_tween.tween_property(attacker, "global_position", windup_pos, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	windup_tween.tween_property(attacker, "scale", windup_scale, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	windup_tween.tween_property(attacker, "rotation", subtle_windup_tilt, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		windup_tween.tween_property(shadow_node, "modulate:a", 0.95, config.windup_duration * 0.88).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		windup_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 18.0), config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await windup_tween.finished
+	if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+		return
+
+	# Phase 2: Tense charge-up tremor / micro-shake at peak pullback before launch
+	var perp_dir: Vector2 = Vector2(-attack_dir.y, attack_dir.x)
+	if config.tremor_amplitude > 0.0 or config.tremor_tilt_degrees > 0.0:
+		var amp: float = config.tremor_amplitude
+		var rot_rad: float = deg_to_rad(config.tremor_tilt_degrees)
+		var step_dur: float = config.tremor_step_duration
+		var shake_tween := host_node.create_tween()
+		var tremor_steps: Array[Dictionary] = [
+			{"offset": perp_dir * amp - attack_dir * 2.5, "rot": rot_rad, "scale": windup_scale * 1.015},
+			{"offset": -perp_dir * amp - attack_dir * 4.0, "rot": -rot_rad, "scale": windup_scale * 1.025},
+			{"offset": perp_dir * (amp * 0.8) - attack_dir * 5.0, "rot": rot_rad * 0.8, "scale": windup_scale * 1.03},
+			{"offset": -attack_dir * 5.5, "rot": 0.0, "scale": windup_scale * 1.035},
+		]
+		for step in tremor_steps:
+			shake_tween.tween_property(attacker, "global_position", windup_pos + step["offset"], step_dur).set_trans(Tween.TRANS_SINE)
+			shake_tween.parallel().tween_property(attacker, "rotation", step["rot"], step_dur).set_trans(Tween.TRANS_SINE)
+			shake_tween.parallel().tween_property(attacker, "scale", step["scale"], step_dur).set_trans(Tween.TRANS_SINE)
+		await shake_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+			return
+
+	# Phase 3: Explosive upright body slam (rotation = 0.0 so it hits squarely side-to-side)
+	var slam_tween := host_node.create_tween().set_parallel(true)
+	slam_tween.tween_property(attacker, "global_position", impact_pos, config.slam_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	slam_tween.tween_property(attacker, "scale", strike_scale, config.slam_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	slam_tween.tween_property(attacker, "rotation", 0.0, minf(0.05, config.slam_duration)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		slam_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 4.0), config.slam_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	await slam_tween.finished
+	if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+		return
+
+	# Phase 4: Impact moment (defender white flash & shake + HP/damage numbers + brief hitstop shudder)
+	if on_impact.is_valid():
+		on_impact.call()
+	if is_instance_valid(defender):
+		run_defender_hit_reaction(defender, attack_dir, config, defender_base_scale)
+
+	if config.hitstop_duration > 0.0:
+		var half_hitstop: float = config.hitstop_duration * 0.5
+		var shudder: float = config.hitstop_shudder_amplitude
+		var hitstop_tween := host_node.create_tween()
+		hitstop_tween.tween_property(attacker, "global_position", impact_pos + perp_dir * shudder, half_hitstop)
+		hitstop_tween.tween_property(attacker, "global_position", impact_pos - perp_dir * (shudder * 0.8), half_hitstop)
+		await hitstop_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+			return
+
+	# Phase 5: Snappy elastic rebound back into home slot
+	var retract_tween := host_node.create_tween().set_parallel(true)
+	retract_tween.tween_property(attacker, "global_position", attacker_rest_pos, config.retract_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	retract_tween.tween_property(attacker, "scale", base_scale, config.retract_duration * 0.91).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	retract_tween.tween_property(attacker, "rotation", 0.0, config.retract_duration * 0.82).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		retract_tween.tween_property(shadow_node, "modulate:a", 0.0, config.retract_duration * 0.82).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		retract_tween.tween_property(shadow_node, "position", shadow_rest_pos, config.retract_duration * 0.91).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await retract_tween.finished
+
+	if is_instance_valid(attacker):
+		attacker.global_position = attacker_rest_pos
+		attacker.scale = base_scale
+		attacker.rotation = 0.0
+		attacker.skew = 0.0
+		attacker.z_index = maxi(1, original_z)
+		attacker.is_animating_move = false
+
+
+## Crisp white impact flash + directional knockback + rapid damped hit-shake on the defender.
+static func run_defender_hit_reaction(
+	defender: BaseCard,
+	impact_dir: Vector2,
+	override_config: AttackMotionConfig = null,
+	override_base_scale: Vector2 = Vector2.ZERO
+) -> void:
+	if OS.has_feature("server") or not is_instance_valid(defender):
+		return
+	var config: AttackMotionConfig = load_attack_motion_config(override_config)
+	var rest_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+	var base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+	var is_horizontal: bool = absf(impact_dir.x) >= absf(impact_dir.y)
+	var perp_dir: Vector2 = Vector2(-impact_dir.y, impact_dir.x)
+	var kb: float = config.defender_knockback_distance
+	var shake: float = config.defender_shake_amplitude
+	var knockback_pos: Vector2 = rest_pos + impact_dir * kb
+	var squash_scale: Vector2 = base_scale * (Vector2(0.92, 1.07) if is_horizontal else Vector2(1.07, 0.92))
+
+	defender.modulate = config.defender_flash_color
+	var hit_tween := defender.create_tween()
+	hit_tween.tween_property(defender, "global_position", knockback_pos + perp_dir * shake, 0.045).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	hit_tween.parallel().tween_property(defender, "scale", squash_scale, 0.045).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	hit_tween.tween_property(defender, "global_position", rest_pos + impact_dir * (kb * 0.54) - perp_dir * (shake * 0.88), 0.04)
+	hit_tween.tween_property(defender, "global_position", rest_pos + impact_dir * (kb * 0.27) + perp_dir * (shake * 0.66), 0.04)
+	hit_tween.parallel().tween_property(defender, "modulate", Color.WHITE, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	hit_tween.tween_property(defender, "global_position", rest_pos - perp_dir * (shake * 0.33), 0.035)
+	hit_tween.tween_property(defender, "global_position", rest_pos, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	hit_tween.parallel().tween_property(defender, "scale", base_scale, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _kill_unit(card: BaseCard):
 	print("CombatUtil: Killing ", card.name)
