@@ -29,9 +29,19 @@ var is_room_worker_server: bool = false
 var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
+# Offline local vs-Bot match configuration (keeps ENet multiplayer untouched when false)
+var is_local_bot_match: bool = false
+var local_bot_selected_preset_id: String = "random"
+var local_bot_resolved_preset_id: String = "lp_curse_control"
+var local_bot_difficulty: int = 1 # BotAI.Difficulty.TACTICAL
+var local_bot_display_name: String = "Bot"
+
 # Master / Room browser state (routed via playit.gg public UDP tunnels — direct IPv4 avoids ISP DNS failures)
 const DEFAULT_MASTER_SERVER_IP: String = "147.185.221.220"
 const DEFAULT_MASTER_SERVER_PORT: int = 27835
+const LOCAL_MASTER_SERVER_IP: String = "127.0.0.1"
+const LOCAL_MASTER_SERVER_PORT: int = 7777
+var use_local_server: bool = false
 var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
 var master_server_port: int = DEFAULT_MASTER_SERVER_PORT
 var is_connecting_to_master: bool = false
@@ -98,8 +108,22 @@ func load_player_profile() -> void:
 	var saved_emperor := str(config.get_value("profile", "selected_emperor_id", "")).strip_edges()
 	if not saved_emperor.is_empty():
 		selected_emperor_id = saved_emperor
-	master_server_ip = DEFAULT_MASTER_SERVER_IP
-	master_server_port = DEFAULT_MASTER_SERVER_PORT
+	var saved_local: bool = bool(config.get_value("network", "use_local_server", false))
+	if OS.get_cmdline_user_args().has("--local") or OS.get_cmdline_args().has("--local"):
+		saved_local = true
+	set_use_local_server(saved_local, false)
+
+
+func set_use_local_server(enabled: bool, should_save: bool = true) -> void:
+	use_local_server = enabled
+	if use_local_server:
+		master_server_ip = LOCAL_MASTER_SERVER_IP
+		master_server_port = LOCAL_MASTER_SERVER_PORT
+	else:
+		master_server_ip = DEFAULT_MASTER_SERVER_IP
+		master_server_port = DEFAULT_MASTER_SERVER_PORT
+	if should_save:
+		save_player_profile()
 
 
 func save_player_profile() -> void:
@@ -109,6 +133,7 @@ func save_player_profile() -> void:
 	config.set_value("profile", "selected_emperor_id", selected_emperor_id)
 	config.set_value("network", "server_ip", master_server_ip)
 	config.set_value("network", "server_port", master_server_port)
+	config.set_value("network", "use_local_server", use_local_server)
 	config.save(PROFILE_CONFIG_PATH)
 
 
@@ -303,6 +328,8 @@ func disconnect_from_game(intentional: bool = true):
 	print("ConnectionManager: Disconnecting... (intentional=", intentional, ")")
 	if intentional:
 		suppress_next_disconnect_notice = true
+	if is_local_bot_match:
+		clear_local_bot_match()
 	if is_instance_valid(multiplayer.multiplayer_peer): 
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
@@ -315,6 +342,51 @@ func disconnect_from_game(intentional: bool = true):
 	emit_signal("all_players_ready_status_changed", false)
 	if intentional:
 		suppress_next_disconnect_notice = false
+
+
+func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 1) -> void:
+	disconnect_from_game(true)
+	var bot_presets_script = load("res://Shared/Bot/BotPresetDecks.gd")
+	var chosen_preset: Dictionary = bot_presets_script.get_preset_by_id(preset_id)
+
+	is_local_bot_match = true
+	game_has_started = true
+	my_player_number = 1
+	local_bot_selected_preset_id = preset_id
+	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_curse_control"))
+	local_bot_difficulty = difficulty
+	local_bot_display_name = str(chosen_preset.get("bot_name", "Bot"))
+	current_room_code = "BOT_%04d" % (randi() % 10000)
+	current_room_name = "Practice vs Bot"
+	if not p1_deck_dict.is_empty():
+		active_deck_payload = p1_deck_dict.duplicate(true)
+		var chosen_emp := str(active_deck_payload.get("emperor_id", "")).strip_edges()
+		if not chosen_emp.is_empty():
+			selected_emperor_id = chosen_emp
+
+	var local_peer_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var bot_peer_id := 2 if local_peer_id != 2 else 999
+	players.clear()
+	players[local_peer_id] = {
+		"name": player_name,
+		"is_ready": true,
+		"player_num": 1,
+		"emperor_id": selected_emperor_id,
+	}
+	players[bot_peer_id] = {
+		"name": local_bot_display_name,
+		"is_ready": true,
+		"player_num": 2,
+		"emperor_id": str(chosen_preset.get("emperor_id", "Emperor of Lost Paradise")),
+	}
+
+
+func clear_local_bot_match() -> void:
+	is_local_bot_match = false
+	game_has_started = false
+	var net_iface := get_node_or_null("/root/NetworkInterface")
+	if net_iface != null and net_iface.has_method("stop_local_bot_host"):
+		net_iface.stop_local_bot_host()
 
 @rpc("authority", "call_remote", "reliable")
 func assign_player_number(p_num: int):

@@ -18,6 +18,29 @@ signal effect_damage_step(target_name: String, damage_amount: int, new_hp: int, 
 signal game_over(winner_id: int)
 signal game_over_with_reason(winner_id: int, reason: String)
 
+var local_match_host: Node = null
+
+
+func is_local_bot_mode_active() -> bool:
+	return ConnectionManager.is_local_bot_match and is_instance_valid(local_match_host)
+
+
+func start_local_bot_host(p1_deck: DeckData, preset_id: String, difficulty: int = 1) -> void:
+	stop_local_bot_host()
+	var host_script = load("res://Shared/Bot/LocalMatchHost.gd")
+	local_match_host = host_script.new()
+	add_child(local_match_host)
+	local_match_host.configure_match(p1_deck, preset_id, difficulty, false)
+	local_match_host.start_new_match()
+
+
+func stop_local_bot_host() -> void:
+	if is_instance_valid(local_match_host):
+		if local_match_host.has_method("shutdown"):
+			local_match_host.shutdown()
+		local_match_host.queue_free()
+	local_match_host = null
+
 # --- SERVER SIDE: CONNECT SIGNALS ---
 func setup_server_connections(bm_node: Node):
 	battle_manager = bm_node
@@ -159,6 +182,9 @@ func client_handle_game_over(winner_id: int, reason: String = ""):
 
 
 func request_forfeit() -> void:
+	if is_local_bot_mode_active():
+		local_match_host.handle_forfeit_request(1)
+		return
 	if multiplayer.multiplayer_peer == null or multiplayer.is_server():
 		return
 	rpc_id(1, "server_request_forfeit")
@@ -252,43 +278,76 @@ func client_handle_spell_cast(caster_id: int, card_name: String, card_data: Dict
 	emit_signal("spell_cast", caster_id, card_name, card_data, target_card_names)
 
 func request_initial_hand_state():
+	if is_local_bot_mode_active():
+		local_match_host.handle_initial_hand_request()
+		return
 	# Ask server for my cards
 	server_process_hand_request.rpc_id(1)
 
 func request_end_turn():
+	if is_local_bot_mode_active():
+		local_match_host.execute_end_turn(1)
+		return
 	server_process_end_turn.rpc_id(1)
 
 func request_extra_draw():
+	if is_local_bot_mode_active():
+		local_match_host.execute_extra_draw(1)
+		return
 	server_process_extra_draw.rpc_id(1)
 
 
 func request_placement_validate(card_db_key: String, slot_name: StringName):
+	if is_local_bot_mode_active():
+		local_match_host.handle_placement_validation_request(1, card_db_key, slot_name)
+		return
 	server_validate_placement.rpc_id(1, card_db_key, slot_name)
 
 func request_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool, target_card_names: Array = []):
+	if is_local_bot_mode_active():
+		local_match_host.handle_play_card_request(1, card_db_key, slot_name, is_face_down, target_card_names)
+		return
 	# Send to Server (ID 1)
 	server_process_play_card.rpc_id(1, card_db_key, slot_name, is_face_down, target_card_names)
 
 
 func request_cast_spell(card_name: String, target_card_names: Array = []) -> void:
+	if is_local_bot_mode_active():
+		local_match_host.handle_cast_spell_request(1, card_name, target_card_names)
+		return
 	server_process_cast_spell.rpc_id(1, card_name, target_card_names)
 
 func request_attack(attacker_key: String, defender_key: String):
+	if is_local_bot_mode_active():
+		local_match_host.handle_attack_request(1, attacker_key, defender_key)
+		return
 	server_process_attack_request.rpc_id(1, attacker_key, defender_key)
 
 @warning_ignore("unused_parameter")
 func request_mulligan_confirm(kept_cards: Array, returned_keys: Array):
+	if is_local_bot_mode_active():
+		local_match_host.execute_mulligan_resolution(1, returned_keys)
+		return
 	# We probably only need to send the returned keys to the server
 	server_process_mulligan.rpc_id(1, returned_keys)
 
 func request_flip_card(card_name: String, target_card_names: Array = []):
+	if is_local_bot_mode_active():
+		local_match_host.handle_flip_request(1, card_name, target_card_names)
+		return
 	server_process_flip_request.rpc_id(1, card_name, target_card_names)
 
 
 func request_emperor_skill(target_card_names: Array = []) -> void:
+	if is_local_bot_mode_active():
+		local_match_host.handle_emperor_skill_request(1, target_card_names)
+		return
 	server_process_emperor_skill.rpc_id(1, target_card_names)
 
 func request_move_card(card_name: String, target_slot_name: StringName):
+	if is_local_bot_mode_active():
+		local_match_host.handle_move_request(1, card_name, target_slot_name)
+		return
 	server_process_move_request.rpc_id(1, card_name, target_slot_name)
 
 func notify_client_mulligan_start(player_num: int, cards: Array):

@@ -16,9 +16,10 @@ func precompute_all_movement_maps() -> void:
 	movement_map.clear()
 	attack_map.clear()
 	
-	# Every unit on the board gets its options calculated
-	for card in get_tree().get_nodes_in_group("AllCards"):
-		if is_instance_valid(card) and card.card_is_in_slot != null:
+	# Every unit owned by this CardManager on the board gets its options calculated
+	var unit_candidates: Array = card_manager.get_children() if is_instance_valid(card_manager) else get_tree().get_nodes_in_group("AllCards")
+	for card in unit_candidates:
+		if is_instance_valid(card) and card is BaseCard and card.card_is_in_slot != null:
 			_calculate_options_for_unit(card)
 
 func precompute_unit_options(card: BaseCard) -> void:
@@ -67,7 +68,16 @@ func _calculate_options_for_unit(card: BaseCard) -> void:
 		var valid_enemy_slots: Array = []
 		var taunt_enemy_slots: Array = []
 		
-		for slot in get_tree().get_nodes_in_group("CardSlots"):
+		var all_board_slots: Array = []
+		if is_instance_valid(game_board_reference) and "board_slots" in game_board_reference:
+			for column_slots in game_board_reference.board_slots:
+				for board_slot in column_slots:
+					if is_instance_valid(board_slot):
+						all_board_slots.append(board_slot)
+		else:
+			all_board_slots = get_tree().get_nodes_in_group("CardSlots")
+
+		for slot in all_board_slots:
 			if slot == start_slot: continue
 			var dist = card_manager.placement.calculate_manhattan_distance(start_slot, slot)
 			

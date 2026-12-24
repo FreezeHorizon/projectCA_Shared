@@ -36,7 +36,7 @@ statements = [{
 "kind": "binary",
 "left": {
 "kind": "literal",
-"value": 1
+"value": 2
 },
 "op": "+",
 "right": {
@@ -64,10 +64,9 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_enter(self):
+source_script = "on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_UP)
-    damage(target, 1 + count(ALLY, UNIT, FACE_UP, INJURED))
+    damage(target, 2 + count(ALLY, UNIT, FACE_UP, INJURED))
 "
 watch_filters = Array[String](["self"])
 
@@ -92,13 +91,13 @@ faction = 4
 rarity = 2
 ap_cost = 3
 attack = 3
-health = 2
+health = 3
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas.tres"
 atlas_region = Rect2i(420, 720, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(570, 335, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Raka.png"
-description = "Battlecry: Deal 1 damage to an enemy {face_up} Face Up unit. Deal 1 additional damage for every injured ally on the board."
+description = "Battlecry: Deal 2 damage to an enemy {face_up} Face Up unit. Deal 1 additional damage for every injured ally on the board."
 card_script = "
 on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_UP)

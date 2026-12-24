@@ -52,7 +52,6 @@ display_name = "Iron Body"
 card_type = 4
 faction = 4
 rarity = 1
-ap_cost = 2
 health = 0
 can_retaliate = false
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"

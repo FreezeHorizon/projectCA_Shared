@@ -2,7 +2,7 @@ extends Node
 
 @onready var placement_validator = $"../CardManager/PlacementValidator"
 @onready var board_state_manager = $"../CardManager/BoardStateManager"
-@onready var battle_manager = get_node("/root/Server/BattleManager")
+@onready var battle_manager = get_node_or_null("../BattleManager") if get_node_or_null("../BattleManager") != null else get_node_or_null("/root/Server/BattleManager")
 
 func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> int:
 	# Spells cannot be placed on board slots.

@@ -167,8 +167,8 @@ func resolve_damage(
 			damage_event.prevent_reason = "SACRED_SHIELD"
 			return damage_event
 
-	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity, anti-retaliation)
-	if effect_manager != null and effect_manager.has_method("check_before_damaged_negated"):
+	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity applies to unit combat attacks, not Spell/Battlecry pings)
+	if is_combat and effect_manager != null and effect_manager.has_method("check_before_damaged_negated"):
 		if effect_manager.check_before_damaged_negated(target, source, damage_event.amount, effect_context, is_retaliation):
 			damage_event.prevented = true
 			damage_event.prevent_reason = "ON_BEFORE_DAMAGED"

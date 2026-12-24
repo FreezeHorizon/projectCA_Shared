@@ -52,6 +52,7 @@ attack = 6
 health = 8
 atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
 atlas_region = Rect2i(838, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Puadotaci.png"
 description = "{taunt} Taunt. At the end of your turn, heal HP fully."
 card_script = "innate:
     keywords = [TAUNT]

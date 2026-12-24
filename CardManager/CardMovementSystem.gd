@@ -18,6 +18,12 @@ func initialize(manager: Node2D, board: Node2D) -> void:
 	card_manager = manager
 	game_board_reference = board
 
+
+func is_headless_simulation() -> bool:
+	if ConnectionManager.is_dedicated_server:
+		return true
+	return is_instance_valid(card_manager) and bool(card_manager.get("is_headless_manager"))
+
 func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 	if card.card_is_in_slot != null:
 		# Clear the current slot
@@ -27,7 +33,7 @@ func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 
 		# Update the card's position and references
 		card.card_is_in_slot = target_slot
-		if ConnectionManager.is_dedicated_server:
+		if is_headless_simulation():
 			card.global_position = target_slot.global_position
 		else:
 			animate_card_board_glide(card, current_slot, target_slot, 0.32, 12)
@@ -43,7 +49,7 @@ func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 			# On Server use battle_manager.current_player_id if needed, but local index logic is safer for shared code
 			card_manager.emperor_position[player_idx] = target_slot
 			print("Emperor moved to: ", target_slot.name) 
-		if not ConnectionManager.is_dedicated_server:
+		if not is_headless_simulation():
 			card_manager.reset_all_slot_overlays()
 			# We use GameConstants.TriggerSource.PLAYER_CHOICE (0) as the source.
 		if card.has_method("use_action"):
@@ -58,7 +64,8 @@ func swap_card_positions(card1: Node2D, card2: Node2D) -> void:
 	if slot1 == null or slot2 == null: return
 		
 	if not card2.can_perform_action(card2.ActionType.MOVE):
-		card_manager.reset_all_slot_overlays()
+		if not is_headless_simulation():
+			card_manager.reset_all_slot_overlays()
 		return
 	
 	var card1_data = card1.get_current_card_data_dict()
@@ -79,9 +86,10 @@ func swap_card_positions(card1: Node2D, card2: Node2D) -> void:
 
 		perform_direct_swap(card1, card2, slot1, slot2)
 	else:
-		card_manager.reset_all_slot_overlays()
+		if not is_headless_simulation():
+			card_manager.reset_all_slot_overlays()
 		return
-	if not ConnectionManager.is_dedicated_server:
+	if not is_headless_simulation():
 		card_manager.reset_all_slot_overlays()
 	card_manager.board_state.precompute_all_movement_maps()
 
@@ -99,7 +107,7 @@ func perform_direct_swap(card1: Node2D, card2: Node2D, slot1: Node2D, slot2: Nod
 	slot1.is_occupied = true
 	slot1.card_in_slot = card2
 
-	if ConnectionManager.is_dedicated_server:
+	if is_headless_simulation():
 		card1.global_position = slot2.global_position
 		card2.global_position = slot1.global_position
 	else:
