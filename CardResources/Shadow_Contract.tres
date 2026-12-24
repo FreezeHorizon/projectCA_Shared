@@ -56,7 +56,7 @@ atlas_region = Rect2i(1047, 1780, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1445, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Shadow_Contract.png"
-description = "Remove Status Effects from all allied FaceUp heroes."
+description = "Remove all Curses from allied {face_up} Face Up heroes."
 card_script = "
 on_activate():
     remove_all_statuses(all(ALLY, HERO, FACE_UP))

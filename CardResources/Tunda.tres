@@ -50,7 +50,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(570, 113, 281, 109)
 small_atlas_margin = Rect2i(0, 0, 1, 0)
 full_art_path = "res://Assets/CardFullArt/Tunda.png"
-description = "Battlecry: Give the allied Emperor Sacred Shield."
+description = "Battlecry: Give the allied emperor {sacred_shield} Sacred Shield."
 card_script = "
 on_enter(self):
     apply_status(allied_emperor, SACRED_SHIELD)

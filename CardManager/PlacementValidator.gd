@@ -12,10 +12,21 @@ func initialize(manager: Node2D, board: Node) -> void:
 	card_manager = manager
 	game_board_reference = board
 
+func is_slot_occupied_by_living_unit(slot: Node) -> bool:
+	if not is_instance_valid(slot) or not slot.is_occupied:
+		return false
+	if not is_instance_valid(slot.card_in_slot):
+		return false
+	var occupant = slot.card_in_slot
+	if occupant is BaseCard and occupant.base_health > 0 and occupant.current_health <= 0:
+		return false
+	return true
+
+
 # Check if a card can be legally placed at a given slot according to game rules
 func is_valid_card_placement(slot: Node, card: BaseCard, current_player_id: int, p1_emperor_slot: Node, p2_emperor_slot: Node) -> bool:
 	# --- 1. THE MOST IMPORTANT CHECK (Must be first) ---
-	if slot.is_occupied:
+	if is_slot_occupied_by_living_unit(slot):
 		return false
 	
 	var card_data = card.get_current_card_data_dict()
@@ -56,8 +67,8 @@ func display_valid_placements(card: Node, current_player_id: int, p1_emperor_slo
 	for slot in card_slots:
 		var valid_placement = is_valid_card_placement(slot, card, current_player_id, p1_emperor_slot, p2_emperor_slot)
 		
-		# Update the slot's visual state if it's a valid placement and not occupied
-		if valid_placement and not slot.is_occupied:
+		# Update the slot's visual state if it's a valid placement and not occupied by a living unit
+		if valid_placement and not is_slot_occupied_by_living_unit(slot):
 			slot.update_highlight("placement", true)
 
 # Calculate Manhattan distance between two slots (used for placement and attack range)

@@ -65,6 +65,13 @@ func clear_min_hp_clamp(unit: BaseCard) -> void:
 	_min_hp_clamps.erase(unit)
 
 
+func get_min_hp_clamp(unit: BaseCard) -> int:
+	var clamp_info: Variant = _min_hp_clamps.get(unit, null)
+	if clamp_info is Dictionary:
+		return int(clamp_info.get("min_hp", 0))
+	return int(clamp_info) if clamp_info != null else 0
+
+
 func clear_min_hp_clamps_from(source_card: BaseCard) -> void:
 	for clamped_unit in _min_hp_clamps.keys():
 		var info: Dictionary = _min_hp_clamps[clamped_unit]

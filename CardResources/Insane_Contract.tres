@@ -165,7 +165,7 @@ atlas_region = Rect2i(1130, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 557, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Insane_Contract.png"
-description = "Gain +3/+3. At end of turn, gain a Status Effect and unequip."
+description = "Gain +3/+3. At the end of your turn, gain a Curse and unequip."
 card_script = "on_equip(self):
     equip_artifact(self, \"Insane Contract\", atk=3, hp=3)
 

@@ -1880,10 +1880,10 @@ func test_continuous_auras_and_bystander_watchers() -> void:
 	# Damaging Kubera itself must NOT trigger Kubera (exclude(self))
 	effect_manager.damage_system.apply_effect_damage(enemy_attacker, kubera, 1, dmg_ctx)
 	assert_true(kubera.current_health == 1, "Kubera must NOT heal itself on damage (2->1), got %d" % kubera.current_health)
-	# During enemy turn, Kubera must NOT heal
+	# During enemy turn, Kubera ALSO heals another allied face-up hero (4 - 1 + 1 = 4)
 	effect_manager.on_turn_start(2)
 	effect_manager.damage_system.apply_effect_damage(enemy_attacker, alambusa, 1, dmg_ctx)
-	assert_true(alambusa.current_health == 3, "Kubera must NOT heal during enemy turn (4->3), got %d" % alambusa.current_health)
+	assert_true(alambusa.current_health == 4, "Kubera must also heal during enemy turn (4->3->4), got %d" % alambusa.current_health)
 
 	# 5. Mulciber bystander watcher: heals by excess combat damage when an allied Demon overkills
 	var mulciber_card := CardCatalog.find_card_template("Mulciber")

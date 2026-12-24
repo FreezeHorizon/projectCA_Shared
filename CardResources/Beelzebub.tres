@@ -94,7 +94,6 @@ id = "Beelzebub"
 display_name = "Beelzebub"
 character_name = "Bianca"
 faction = 1
-rarity = 0
 ap_cost = 6
 attack = 6
 health = 6
@@ -104,7 +103,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1778, 280, 109)
 small_atlas_margin = Rect2i(0, 0, 2, 0)
 full_art_path = "res://Assets/CardFullArt/Beelzebub.png"
-description = "Battlecry: Deal 1 damage to all other FaceUp units. If the target has a Status Effect, deal 2 damage instead."
+description = "Battlecry: Deal 1 damage to all other {face_up} Face Up units. If the target has a Curse, deal 2 damage instead."
 card_script = "
 on_enter(self):
     for target in all(UNIT, FACE_UP, exclude(self)):

@@ -57,7 +57,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(284, 1778, 272, 109)
 small_atlas_margin = Rect2i(1, 0, 10, 0)
 full_art_path = "res://Assets/CardFullArt/Satan.png"
-description = "Whenever this card would receive a Status Effect, teleport it to a random empty tile (tiles with Snares count as empty), then summon a 6/6 Demon on Satan's previous tile to inherit the Status Effect instead. If no empty tile exists, Satan stays in place and no Demon is summoned."
+description = "Whenever Satan would receive a Curse, teleport it to a random empty tile (tiles with Snares count as empty), then summon a 6/6 Demon on Satan's previous tile to inherit the Curse instead. If no empty tile exists, Satan stays in place and no Demon is summoned."
 card_script = "
 on_status_applied(self):
     teleport_random(self, leave_token=\"Demon\", transfer_status=true)

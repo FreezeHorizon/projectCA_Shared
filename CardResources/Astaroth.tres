@@ -66,7 +66,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(560, 1778, 259, 109)
 small_atlas_margin = Rect2i(2, 0, 23, 0)
 full_art_path = "res://Assets/CardFullArt/Astaroth.png"
-description = "At the end of your turn, remove all allied {face_up} Face Up heroes' Status Effects."
+description = "At the end of your turn, remove all Curses from allied {face_up} Face Up heroes."
 card_script = "on_turn_end(ally_turn):
     target = all(ALLY, HERO, FACE_UP)
     remove_all_statuses(target)

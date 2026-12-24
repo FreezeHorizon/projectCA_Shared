@@ -93,7 +93,7 @@ atlas_region = Rect2i(420, 1272, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 335, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Soul_Freeze.png"
-description = "Deal 1 damage to all FaceUp heroes. Deal 2 additional damage to targets with Status Effects"
+description = "Deal 1 damage to all {face_up} Face Up heroes. Deal 2 additional damage to targets with a Curse."
 card_script = "on_activate():
     for target in all(HERO, FACE_UP):
         if target.has_negative_status:

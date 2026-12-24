@@ -10,12 +10,11 @@ display_name = "Mirror Familiars"
 character_name = "Rosemary"
 faction = 1
 is_token = true
-rarity = 0
 ap_cost = 1
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(629, 1738, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Mirror_Familiars.png"
-description = "Taunt."
+description = "{taunt} Taunt."
 card_script = "innate:
     keywords = [TAUNT]
 "

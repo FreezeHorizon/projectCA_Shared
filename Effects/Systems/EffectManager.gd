@@ -22,6 +22,8 @@ var death_animation_defer_handler: Callable = Callable()
 var split_damage_step_handler: Callable = Callable()
 var live_draw_handler: Callable = Callable()
 var live_add_to_hand_handler: Callable = Callable()
+var live_add_to_deck_handler: Callable = Callable()
+var live_summon_from_deck_handler: Callable = Callable()
 var script_hook_log: Array = []
 var _delayed_turn_effects: Array = []
 var _temporary_stat_buffs: Array = []
@@ -541,7 +543,10 @@ func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effe
 		"add_to_deck":
 			if not args.is_empty():
 				var deck_count: int = int(kwargs.get("count", 1))
-				zone_manager.add_card_to_deck(owner_id, str(args[0]), deck_count)
+				if live_add_to_deck_handler.is_valid():
+					live_add_to_deck_handler.call(owner_id, str(args[0]), deck_count)
+				else:
+					zone_manager.add_card_to_deck(owner_id, str(args[0]), deck_count)
 		"summon_from_deck":
 			var deck_id_filter: String = str(args[0]) if not args.is_empty() else ""
 			var deck_type_filter: int = -1
@@ -549,7 +554,10 @@ func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effe
 				var deck_type_name := str(kwargs["type"])
 				if GameConstants.CardType.has(deck_type_name):
 					deck_type_filter = int(GameConstants.CardType[deck_type_name])
-			zone_manager.summon_from_deck(owner_id, deck_id_filter, deck_type_filter)
+			if live_summon_from_deck_handler.is_valid():
+				live_summon_from_deck_handler.call(owner_id, deck_id_filter, deck_type_filter)
+			else:
+				zone_manager.summon_from_deck(owner_id, deck_id_filter, deck_type_filter)
 		"reduce_next_spell_cost":
 			var reduction_player_id: int = owner_id
 			var reduction: int = 1

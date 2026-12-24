@@ -76,13 +76,12 @@ character_name = "Jardin"
 card_type = 0
 faction = 4
 is_token = true
-rarity = 0
 attack = 3
 health = 10
 atlas_path = "res://Assets/CardAtlas/VedaUnitAtlas2.tres"
 atlas_region = Rect2i(2, 1696, 207, 252)
 full_art_path = "res://Assets/CardFullArt/King_Ashura.png"
-description = "At the end of your turn, deal 3 damage to a surrounding enemy Face-Up unit."
+description = "At the end of your turn, deal 3 damage to a random surrounding enemy {face_up} Face Up unit."
 card_script = "on_turn_end(ally_turn):
     target = random_one(around(1, ENEMY, UNIT, FACE_UP, exclude(self)))
     damage(target, 3)

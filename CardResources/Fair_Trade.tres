@@ -91,7 +91,7 @@ atlas_region = Rect2i(1047, 764, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 779, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Fair_Trade.png"
-description = "Deal 3 damage to an enemy FaceUp hero. Heal the allied emperor by 3 HP."
+description = "Deal 3 damage to an enemy {face_up} Face Up hero. Heal the allied emperor by 3 HP."
 card_script = "
 on_activate():
     target = select_one(ENEMY, HERO, FACE_UP)

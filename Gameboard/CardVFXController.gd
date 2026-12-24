@@ -1259,7 +1259,12 @@ static func play_artifact_break_vfx(card: BaseCard) -> void:
 static func play_emperor_flare_vfx(parent_node: Node2D, world_pos: Vector2, is_lp: bool) -> void:
 	if not is_visual_runtime() or not is_instance_valid(parent_node):
 		return
-	play_sfx_preset(parent_node, "util_flare_lp" if is_lp else "util_flare_veda")
+	if runtime_audio_enabled:
+		var audio_mgr := parent_node.get_node_or_null("/root/AudioManager")
+		if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+			audio_mgr.play_sfx("emperor_skill")
+		else:
+			play_sfx_preset(parent_node, "util_flare_lp" if is_lp else "util_flare_veda")
 	var shader := load_shader_safe(SHADER_EMPEROR_FLARE)
 	if shader == null:
 		return
@@ -1294,7 +1299,8 @@ static func play_directional_hit_vfx(defender: BaseCard, attack_dir: Vector2, st
 	if not is_visual_runtime() or not is_instance_valid(defender):
 		return
 	var dir := attack_dir.normalized() if attack_dir.length() > 0.01 else Vector2.RIGHT
-	var chosen := style_idx if style_idx >= 0 else (absi(defender.name.hash() + Time.get_ticks_msec()) % 5)
+	const DEFAULT_MELEE_HIT_STYLES: Array[int] = [0, 1, 4] # Slash, Heavy Slam (Generic), Claw
+	var chosen: int = style_idx if style_idx >= 0 else DEFAULT_MELEE_HIT_STYLES[absi(defender.name.hash() + Time.get_ticks_msec()) % DEFAULT_MELEE_HIT_STYLES.size()]
 	var hit_sfx := ["hit_slash", "hit_slam", "hit_zap", "hit_pierce", "hit_claw"]
 	play_sfx_preset(defender, hit_sfx[clampi(chosen, 0, hit_sfx.size() - 1)])
 	var shader_path := SHADER_HIT_SLASH
@@ -1397,7 +1403,8 @@ static func play_death_vfx(card: BaseCard, style_idx: int = -1, hit_origin: Vect
 	if not is_visual_runtime() or not is_instance_valid(card):
 		return
 	clear_all_card_vfx(card)
-	var chosen := style_idx if style_idx >= 0 else (absi(card.name.hash() + Time.get_ticks_msec()) % 5)
+	# All units use the generic death style (0 = Supernova) by default unless a specific style_idx is requested
+	var chosen := style_idx if style_idx >= 0 else 0
 	var death_sfx := ["death_supernova", "death_burning", "death_void", "death_fry", "death_crack"]
 	play_sfx_preset(card, death_sfx[clampi(chosen, 0, death_sfx.size() - 1)])
 	var shadow := card.get_node_or_null("BoardDropShadow") as CanvasItem

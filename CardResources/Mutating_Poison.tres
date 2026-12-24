@@ -81,7 +81,7 @@ atlas_region = Rect2i(211, 764, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1001, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Mutating_Poison.png"
-description = "Transform a FaceUp hero into a 1/1 Frog."
+description = "Transform a {face_up} Face Up hero into a 1/1 Frog."
 card_script = "
 on_activate():
     target = select_one(HERO, FACE_UP)

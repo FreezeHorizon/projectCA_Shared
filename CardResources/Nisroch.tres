@@ -46,7 +46,7 @@ atlas_region = Rect2i(518, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(1706, 113, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Nisroch.png"
-description = "When this card is given a Status Effect, add 1 Demon to your deck."
+description = "When given a Curse, add 1 Demon to your deck."
 card_script = "
 on_status_applied(self):
     add_to_deck(\"Demon\")

@@ -84,7 +84,7 @@ atlas_region = Rect2i(838, 1526, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 668, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Degenerate.png"
-description = "Transform 1 allied {face_up} Face Up hero into a 6/6 Demon"
+description = "Transform 1 allied {face_up} Face Up hero into a 6/6 Demon."
 card_script = "on_activate():
     target = select_one(ALLY, HERO, FACE_UP)
     transform(target, \"Demon\", atk=6, hp=6)

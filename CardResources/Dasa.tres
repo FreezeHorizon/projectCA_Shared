@@ -72,7 +72,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(282, 1445, 257, 109)
 small_atlas_margin = Rect2i(0, 0, 25, 0)
 full_art_path = "res://Assets/CardFullArt/Dasa.png"
-description = "Battlecry: Deal 1 damage to all other Face-Up Heroes."
+description = "Battlecry: Deal 1 damage to all other {face_up} Face Up heroes."
 card_script = "on_enter(self):
     target = all(HERO, FACE_UP, exclude(self))
     damage(target, 1)

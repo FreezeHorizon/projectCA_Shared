@@ -45,7 +45,7 @@ statements = [{
 "name": "UNIT"
 }, {
 "kind": "ident",
-"name": "HAS_STATUS"
+"name": "HAS_CURSE"
 }],
 "kind": "call",
 "kwargs": {},
@@ -60,7 +60,7 @@ statements = [{
 }]
 source_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)
-    damage(target, 1 + count(UNIT, HAS_STATUS))
+    damage(target, 1 + count(UNIT, HAS_CURSE))
 "
 watch_filters = Array[String](["self"])
 
@@ -93,7 +93,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(832, 446, 262, 109)
 small_atlas_margin = Rect2i(1, 0, 20, 0)
 full_art_path = "res://Assets/CardFullArt/Daagon.png"
-description = "Battlecry: Deal damage equal to 1 + the number of units in play with Status Effects to an enemy FaceUp hero."
+description = "Battlecry: Deal damage equal to 1 + the number of units in play with a Curse to an enemy {face_up} Face Up hero."
 card_script = "on_enter(self):
     target = select_one(ENEMY, HERO, FACE_UP)
     damage(target, 1 + count(UNIT, HAS_STATUS))

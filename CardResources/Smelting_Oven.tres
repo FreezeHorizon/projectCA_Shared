@@ -12,7 +12,7 @@ statements = [{
 "expr": {
 "args": [{
 "kind": "literal",
-"value": "RANDOM_ARTIFACT"
+"value": "RANDOM_VEDA_ARTIFACT"
 }],
 "kind": "call",
 "kwargs": {
@@ -25,9 +25,8 @@ statements = [{
 },
 "kind": "call"
 }]
-source_script = "
-on_activate():
-    add_to_hand(\"RANDOM_ARTIFACT\", count=2)
+source_script = "on_activate():
+    add_to_hand(\"RANDOM_VEDA_ARTIFACT\", count=2)
 "
 
 [sub_resource type="Resource" id="Resource_abxky"]
@@ -51,7 +50,7 @@ atlas_region = Rect2i(838, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(854, 224, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Smelting_Oven.png"
-description = "Draw 2 artifacts."
+description = "Add 2 random Veda artifacts to your hand."
 card_script = "
 on_activate():
     add_to_hand(\"RANDOM_ARTIFACT\", count=2)

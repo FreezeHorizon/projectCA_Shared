@@ -65,13 +65,12 @@ display_name = "Curse: Slumber"
 card_type = 4
 faction = 1
 is_token = true
-rarity = 0
 ap_cost = 1
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
 atlas_region = Rect2i(420, 256, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Curse_Slumber.png"
-description = "Give 1 FaceUp hero Slumber."
+description = "Give a {face_up} Face Up hero Slumber."
 card_script = "
 on_activate():
     target = select_one(HERO, FACE_UP)

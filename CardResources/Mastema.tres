@@ -77,7 +77,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(565, 446, 248, 109)
 small_atlas_margin = Rect2i(1, 0, 34, 0)
 full_art_path = "res://Assets/CardFullArt/Mastema.png"
-description = "Battlecry: Destroy a random enemy FaceUp hero with an ATK of 2 or less."
+description = "Battlecry: Destroy a random enemy {face_up} Face Up hero with 2 ATK or less."
 card_script = "on_enter(self):
     target = random_one(ENEMY, HERO, FACE_UP, where=(atk <= 2))
     destroy(target)

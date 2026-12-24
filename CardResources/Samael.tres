@@ -56,7 +56,7 @@ atlas_region = Rect2i(211, 1698, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(1422, 113, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Samael.png"
-description = "Movement distance of 2 spaces. Battlecry: Gain a Status Effect."
+description = "Movement distance of 2 spaces. Battlecry: Gain a Curse."
 card_script = "
 innate:
     move_range = 2

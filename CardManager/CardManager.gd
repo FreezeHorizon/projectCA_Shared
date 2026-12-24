@@ -114,7 +114,8 @@ func _process(delta: float) -> void:
 			elif client_event_handler and client_event_handler.has_method("update_drag_hover_slot"):
 				# Use the card's visual position so the highlighted tile always matches where the card drops.
 				var hovered_slot: Node2D = raycast_check_for_card_slot_at(card_being_dragged.global_position)
-				if is_instance_valid(hovered_slot) and hovered_slot.is_highlighted and not hovered_slot.is_occupied:
+				var slot_blocked: bool = placement.is_slot_occupied_by_living_unit(hovered_slot) if (is_instance_valid(placement) and is_instance_valid(hovered_slot)) else (is_instance_valid(hovered_slot) and hovered_slot.is_occupied)
+				if is_instance_valid(hovered_slot) and hovered_slot.is_highlighted and not slot_blocked:
 					client_event_handler.update_drag_hover_slot(hovered_slot)
 				else:
 					client_event_handler.update_drag_hover_slot(null)

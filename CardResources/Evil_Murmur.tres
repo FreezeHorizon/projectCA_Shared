@@ -58,7 +58,6 @@ id = "Evil Murmur"
 display_name = "Evil Murmur"
 card_type = 4
 faction = 1
-rarity = 0
 ap_cost = 2
 health = 0
 atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
@@ -66,7 +65,7 @@ atlas_region = Rect2i(211, 802, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 113, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Evil_Murmur.png"
-description = "Give all FaceUp heroes on the board the selected curse, then increment the counter."
+description = "Give all {face_up} Face Up heroes on the board the current Curse, then advance the queue."
 card_script = "on_activate():
     target = all(HERO, FACE_UP)
     apply_lp_curse(target, 0, true)

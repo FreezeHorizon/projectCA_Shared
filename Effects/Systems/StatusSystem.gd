@@ -124,7 +124,7 @@ func apply_status(
 	if status == GameConstants.StatusType.SILENCED and effect_manager != null and effect_manager.has_method("refresh_continuous_auras"):
 		effect_manager.refresh_continuous_auras()
 
-	if effect_manager != null and effect_context != null:
+	if effect_manager != null and effect_context != null and is_curse(status):
 		effect_manager.notify_status_applied(unit, status, effect_context)
 	return true
 
@@ -211,7 +211,11 @@ func tick_turn_start(starting_player_id: int) -> void:
 
 
 func has_status(unit: BaseCard, status: GameConstants.StatusType) -> bool:
-	return _unit_statuses.has(unit) and _unit_statuses[unit].has(status)
+	if _unit_statuses.has(unit):
+		return _unit_statuses[unit].has(status)
+	if not OS.has_feature("server") and is_instance_valid(unit) and "synced_status_ids" in unit:
+		return unit.synced_status_ids.has(int(status))
+	return false
 
 
 func get_status_magnitude(unit: BaseCard, status: GameConstants.StatusType, default_value: int = 100) -> int:
@@ -240,7 +244,11 @@ func convert_debuffs(unit: BaseCard, effect_context: EffectContext = null) -> in
 
 
 func has_any_status(unit: BaseCard) -> bool:
-	return _unit_statuses.has(unit) and not _unit_statuses[unit].is_empty()
+	if _unit_statuses.has(unit) and not _unit_statuses[unit].is_empty():
+		return true
+	if not OS.has_feature("server") and is_instance_valid(unit) and "synced_status_ids" in unit:
+		return not unit.synced_status_ids.is_empty()
+	return false
 
 
 func get_first_active_curse(unit: BaseCard) -> GameConstants.StatusType:

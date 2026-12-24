@@ -110,7 +110,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1556, 279, 109)
 small_atlas_margin = Rect2i(0, 0, 3, 0)
 full_art_path = "res://Assets/CardFullArt/Abadon.png"
-description = "Battlecry: Remove Status Effects from all surrounding allied FaceUp heroes and give them +1/+1."
+description = "Battlecry: Remove Curses from all surrounding allied {face_up} Face Up heroes and give them +1/+1."
 card_script = "on_enter(self):
     for target in around(1, ALLY, HERO, FACE_UP, exclude(self)):
         if target.has_curse:

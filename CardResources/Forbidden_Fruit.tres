@@ -99,7 +99,7 @@ atlas_region = Rect2i(1674, 510, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(1138, 335, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Forbidden_Fruit.png"
-description = "When the enemy target is a {face_up} Face Up unit, deal 4 damage. When the target is an ally {face_up} Face Up unit, restore 4 HP"
+description = "Choose a {face_up} Face Up unit. If it is an enemy, deal 4 damage to it; if it is an ally, restore 4 HP to it."
 card_script = "on_activate():
     target = select_one(UNIT, FACE_UP)
     if target.is_enemy:

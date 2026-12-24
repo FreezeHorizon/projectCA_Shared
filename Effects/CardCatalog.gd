@@ -7,6 +7,7 @@ const CARD_RESOURCES_DIR := "res://Shared/CardResources/"
 const RANDOM_POOL_KEYS: Array[String] = [
 	"RANDOM_TAUNT_HERO",
 	"RANDOM_ARTIFACT",
+	"RANDOM_VEDA_ARTIFACT",
 	"LP_SPELL",
 	"VEDA_SPELL",
 	"RANDOM_HERO",
@@ -31,6 +32,9 @@ static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 					pool_cards.append(card_item)
 			"RANDOM_ARTIFACT":
 				if card_item.card_type == GameConstants.CardType.ARTIFACT:
+					pool_cards.append(card_item)
+			"RANDOM_VEDA_ARTIFACT":
+				if card_item.card_type == GameConstants.CardType.ARTIFACT and card_item.faction == GameConstants.Faction.VEDA:
 					pool_cards.append(card_item)
 			"LP_SPELL":
 				if card_item.faction == GameConstants.Faction.LP and card_item.card_type == GameConstants.CardType.SPELL:

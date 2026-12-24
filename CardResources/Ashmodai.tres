@@ -57,7 +57,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(287, 446, 228, 109)
 small_atlas_margin = Rect2i(12, 0, 54, 0)
 full_art_path = "res://Assets/CardFullArt/Ashmodai.png"
-description = "When given a Status Effect, gain +1/+1."
+description = "When given a Curse, gain +1/+1."
 card_script = "
 on_status_applied(self):
     buff(self, atk=1, hp=1)

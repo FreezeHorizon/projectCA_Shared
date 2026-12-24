@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_va85q"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_iaeh0"]
 
-[sub_resource type="Resource" id="Resource_qla34"]
+[sub_resource type="Resource" id="Resource_owrgi"]
 script = ExtResource("3_n4xxn")
 statements = [{
 "expr": {
@@ -53,18 +53,18 @@ source_script = "on_enter(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_5mg1p"]
+[sub_resource type="Resource" id="Resource_pliow"]
 script = ExtResource("5_va85q")
 target_type = 1
 state_filter = 1
 exclude_self = true
 selection_mode = 1
 
-[sub_resource type="Resource" id="Resource_0oiuw"]
+[sub_resource type="Resource" id="Resource_n4xxn"]
 script = ExtResource("1_owrgi")
 effect_name = "on_enter"
-target_selector = SubResource("Resource_5mg1p")
-actions = Array[ExtResource("2_pliow")]([SubResource("Resource_qla34")])
+target_selector = SubResource("Resource_pliow")
+actions = Array[ExtResource("2_pliow")]([SubResource("Resource_owrgi")])
 
 [resource]
 script = ExtResource("6_iaeh0")
@@ -75,10 +75,11 @@ rarity = 4
 ap_cost = 6
 attack = 6
 health = 5
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(211, 260, 207, 252)
 description = "Battlecry: Choose a {face_up} Face Up hero to move 1 space in a random direction."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))
     move_random_step(target)
 "
-effects = Array[ExtResource("1_owrgi")]([SubResource("Resource_0oiuw")])
+effects = Array[ExtResource("1_owrgi")]([SubResource("Resource_n4xxn")])

@@ -78,7 +78,7 @@ atlas_region = Rect2i(211, 1056, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 113, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Blood_Offering.png"
-description = "Destroy all {face_up} Face Up heroes that do not have a Status Effect."
+description = "Destroy all {face_up} Face Up heroes that do not have a Curse."
 card_script = "on_activate():
     for target in all(HERO, FACE_UP):
         if not target.has_negative_status:

@@ -12,8 +12,9 @@ rarity = 4
 ap_cost = 4
 attack = 6
 health = 6
-atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
-description = "Can't Actively Attack."
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(211, 768, 207, 252)
+description = "Cannot actively attack."
 card_script = "innate:
     keywords = [CANNOT_ATTACK]
 "

@@ -59,7 +59,7 @@ atlas_region = Rect2i(304, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(1138, 224, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Kala.png"
-description = "{taunt} Taunt Can't counterattack. When being attacked (before combat damage), deal damage equal to Kala's remaining HP to the attacker."
+description = "{taunt} Taunt. Cannot counterattack. When attacked (before combat damage), deal damage equal to Kala's remaining HP to the attacker."
 card_script = "
 innate:
     keywords = [TAUNT]

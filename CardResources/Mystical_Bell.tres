@@ -154,7 +154,7 @@ atlas_region = Rect2i(211, 294, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 335, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Mystical_Bell.png"
-description = "May only be equipped to an emperor. Gain +2/+2. whenever you destroy a unit, reduce Mystical Bell's ATK by 1."
+description = "Can only be equipped to the emperor. Gain +2/+2. Whenever you destroy a unit, reduce Mystical Bell's ATK by 1."
 card_script = "on_equip(self):
     equip_artifact(allied_emperor, \"Mystical Bell\", atk=2, hp=2)
 

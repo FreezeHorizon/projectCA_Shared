@@ -336,7 +336,11 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 			"has_taunt":
 				return effect_context.status_system != null and effect_context.status_system.has_status(card, GameConstants.StatusType.TAUNT)
 			"has_artifact":
-				return card.equipped_artifact != null
+				if card.equipped_artifact != null:
+					return true
+				if not OS.has_feature("server") and "synced_artifact_info" in card and card.synced_artifact_info is Dictionary:
+					return bool(card.synced_artifact_info.get("has_artifact", false))
+				return false
 			"has_deathrattle":
 				return card.card_data != null and effect_context.effect_manager != null and effect_context.effect_manager.has_trigger_effects(card.card_data, GameConstants.EffectTrigger.ON_DEATH)
 	return 0

@@ -18,7 +18,7 @@ atlas_region = Rect2i(1767, 256, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1334, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Azrael.png"
-description = "Taunt. Is not affected by Status Effects."
+description = "{taunt} Taunt. Unaffected by Curses."
 card_script = "innate:
     keywords = [TAUNT, NEGATIVE_EFFECT_IMMUNE]
 "

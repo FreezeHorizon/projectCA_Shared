@@ -246,7 +246,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(1099, 557, 236, 109)
 small_atlas_margin = Rect2i(2, 0, 46, 0)
 full_art_path = "res://Assets/CardFullArt/Adrammelech.png"
-description = "Battlecry: Turn the following debuffs on all allied FaceUp units into buffs:Paralysis can move within a range of 2 spaces, Slumber can attack within a range of 2 spaces,Grounded becomes {invisibility} Invisibility, and Blind becomes {sacred_shield} Sacred Shield)"
+description = "Battlecry: Convert Curses on all allied {face_up} Face Up units into buffs: Paralysis grants 2-space movement, Slumber grants 2-space attack range, Grounded becomes {invisibility} Invisibility, and Blind becomes {sacred_shield} Sacred Shield."
 card_script = "on_enter(self):
     for target in all(ALLY, UNIT, FACE_UP):
         if has_status(target, PARALYZED):

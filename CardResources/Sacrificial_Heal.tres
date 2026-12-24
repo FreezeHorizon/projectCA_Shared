@@ -90,7 +90,7 @@ atlas_region = Rect2i(2, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 2, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Sacrificial_Heal.png"
-description = "Deal 5 damage to an emperor. At the start of your turn, heal the targeted emperor by 10HP."
+description = "Deal 5 damage to an emperor. At the start of your next turn, heal the targeted emperor by 10 HP."
 card_script = "
 on_activate():
     target = select_one(EMPEROR)

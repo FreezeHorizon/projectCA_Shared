@@ -429,8 +429,10 @@ func sync_state_from_data(data: Dictionary):
 			var conn_mgr := get_node_or_null("/root/ConnectionManager")
 			if conn_mgr != null and "my_player_number" in conn_mgr and int(conn_mgr.my_player_number) > 0:
 				self.is_player_card = (server_owner_id == int(conn_mgr.my_player_number))
+	var face_down_changed: bool = false
 	if data.has("is_face_down") and self.is_face_down != bool(data.is_face_down):
 		self.is_face_down = bool(data.is_face_down)
+		face_down_changed = true
 	if data.has("current_attack"): self.current_attack = data.current_attack
 	if data.has("current_health"):
 		self.current_health = data.current_health
@@ -471,6 +473,8 @@ func sync_state_from_data(data: Dictionary):
 	if data.has("artifact") and data["artifact"] is Dictionary:
 		synced_artifact_info = data["artifact"]
 	_update_visuals_from_data()
+	if face_down_changed:
+		_update_visual_state()
 	if data.has("statuses"):
 		synced_status_ids.clear()
 		for raw_status_id in data["statuses"]:

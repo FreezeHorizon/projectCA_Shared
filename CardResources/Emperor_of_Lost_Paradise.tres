@@ -66,12 +66,11 @@ display_name = "Emperor of Lost Paradise"
 character_name = "Patricia"
 card_type = 0
 faction = 1
-rarity = 0
 health = 20
 atlas_path = "res://Assets/CardAtlas/LostParadiseUnitAtlas.tres"
 atlas_region = Rect2i(211, 1444, 207, 252)
 full_art_path = "res://Assets/CardFullArt/Emperor_of_Lost_Paradise.png"
-description = "Skill: Give a Face Up unit the next Curse Effect in your Curse queue and advance the queue."
+description = "Skill: Give a {face_up} Face Up unit the current Curse and advance the queue."
 card_script = "on_player_skill():
     target = select_one(UNIT, FACE_UP)
     apply_lp_curse(target, 0, true)

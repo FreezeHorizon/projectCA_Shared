@@ -105,7 +105,7 @@ atlas_region = Rect2i(1256, 510, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/LostParadiseSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 224, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Pipedream_Reverb.png"
-description = "Give all allied {face_up} Face Up heroes the current Curse Effect until the end of your turn and advance the queue. Repeat for each allied {face_up} Face Up unit on the board."
+description = "Give all allied {face_up} Face Up heroes the current Curse until the end of your turn and advance the queue. Repeat for each allied {face_up} Face Up unit on the board."
 card_script = "on_activate():
     repeat(count(ALLY, UNIT, FACE_UP)):
         targets = all(ALLY, HERO, FACE_UP)
