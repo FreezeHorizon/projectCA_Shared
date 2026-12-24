@@ -833,7 +833,8 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 	if not GameConstants.StatusType.has(status_name):
 		return
 	var status_val: GameConstants.StatusType = GameConstants.StatusType[status_name]
-	var duration_val: int = GameConstants.EffectDuration.UNTIL_NEXT_TURN if StatusSystem.is_curse(status_val) else GameConstants.EffectDuration.PERMANENT
+	var default_is_one_turn := StatusSystem.is_debuff(status_val) and status_val != GameConstants.StatusType.SILENCED
+	var duration_val: int = GameConstants.EffectDuration.UNTIL_NEXT_TURN if default_is_one_turn else GameConstants.EffectDuration.PERMANENT
 	if kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):

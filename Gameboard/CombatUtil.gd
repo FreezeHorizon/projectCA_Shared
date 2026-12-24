@@ -214,6 +214,21 @@ static func run_attack_lunge(
 		return
 
 	var config: AttackMotionConfig = load_attack_motion_config(override_config)
+	# Range >= 2 units fire the animated directional Crossbow + Bolt projectile instead of body-slamming!
+	if attacker.current_attack_range >= 2:
+		var attacker_pos: Vector2 = attacker.card_is_in_slot.global_position if is_instance_valid(attacker.card_is_in_slot) else attacker.global_position
+		var defender_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+		var shot_dir: Vector2 = (defender_pos - attacker_pos).normalized() if defender_pos.distance_to(attacker_pos) > 1.0 else Vector2.RIGHT
+		var ranged_defender_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+		await CardVFXController.play_ranged_crossbow_vfx(host_node, attacker, defender, func() -> void:
+			if is_instance_valid(defender):
+				run_defender_hit_reaction(defender, shot_dir, config, ranged_defender_scale)
+			if on_impact.is_valid():
+				on_impact.call()
+		)
+		await host_node.get_tree().create_timer(0.18).timeout
+		return
+
 	if override_config == null and ResourceLoader.exists(ATTACK_LUNGE_TIMELINE_PATH):
 		var timeline_anim := load(ATTACK_LUNGE_TIMELINE_PATH) as Animation
 		if timeline_anim != null and timeline_anim.length > 0.0:
@@ -420,6 +435,8 @@ static func run_attack_lunge_from_timeline(
 	var apply_sample := func(time_sec: float) -> void:
 		if not state["impact_fired"] and time_sec >= impact_time:
 			state["impact_fired"] = true
+			if is_instance_valid(defender):
+				CardVFXController.play_directional_hit_vfx(defender, attack_dir)
 			if on_impact.is_valid():
 				on_impact.call()
 
@@ -522,13 +539,16 @@ func _kill_unit(card: BaseCard):
 	if sel_mgr.get_selected_card() == card:
 		sel_mgr.deselect_all_cards()
 	
-	# 2. Play Death Animation
-	if card.has_node("AnimationPlayer"):
+	# 2. Play Finalized Death VFX (falls back to AnimationPlayer if shader unavailable)
+	if CardVFXController.is_visual_runtime():
+		await CardVFXController.play_death_vfx(card)
+	elif card.has_node("AnimationPlayer"):
 		var anim = card.get_node("AnimationPlayer")
 		if anim.has_animation("Actions/Death"):
 			anim.play("Actions/Death")
-			await anim.animation_finished # WAIT for the dissolve
-	card.queue_free()
+			await anim.animation_finished
+	if is_instance_valid(card):
+		card.queue_free()
 
 const FLIP_BORDER_ALLY_PATH := "res://Assets/Battle/VFX/EF_shapeF55_01_A.png"
 const FLIP_BORDER_GOLD_PATH := "res://Assets/Battle/VFX/EF_shapeF55_02_A.png"
@@ -645,6 +665,7 @@ func play_effect_damage_step(target_name: String, damage_amount: int, new_hp: in
 		return
 	target_card.update_health_display(new_hp, is_dead)
 	if damage_amount > 0:
+		CardVFXController.play_ping_damage_vfx(target_card)
 		spawn_floating_damage_text(target_card, damage_amount)
 	await get_tree().create_timer(0.24).timeout
 	if is_dead and is_instance_valid(target_card):

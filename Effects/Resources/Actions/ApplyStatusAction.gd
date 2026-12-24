@@ -15,9 +15,10 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 	if effect_context.status_system == null:
 		return
 	var effective_duration := int(duration_mode)
+	var is_timed_debuff := use_lp_queue or (StatusSystem.is_debuff(status_type) and status_type != GameConstants.StatusType.SILENCED)
 	if duration_mode == GameConstants.EffectDuration.CUSTOM_TURNS:
 		effective_duration = max(1, custom_turns)
-	elif (use_lp_queue or StatusSystem.is_curse(status_type)) and duration_mode == GameConstants.EffectDuration.PERMANENT and not force_permanent:
+	elif is_timed_debuff and duration_mode == GameConstants.EffectDuration.PERMANENT and not force_permanent:
 		effective_duration = int(GameConstants.EffectDuration.UNTIL_NEXT_TURN)
 
 	var applied_any := false

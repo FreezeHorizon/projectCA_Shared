@@ -29,10 +29,11 @@ var is_room_worker_server: bool = false
 var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
-# Master / Room browser state
-const DEFAULT_MASTER_SERVER_IP: String = "192.168.100.20"
+# Master / Room browser state (routed via playit.gg public UDP tunnels)
+const DEFAULT_MASTER_SERVER_IP: String = "lotion-india.tun.ply.gg"
+const DEFAULT_MASTER_SERVER_PORT: int = 27835
 var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
-var master_server_port: int = DEFAULT_PORT
+var master_server_port: int = DEFAULT_MASTER_SERVER_PORT
 var is_connecting_to_master: bool = false
 var current_room_code: String = ""
 var current_room_name: String = ""
@@ -98,11 +99,12 @@ func load_player_profile() -> void:
 	if not saved_emperor.is_empty():
 		selected_emperor_id = saved_emperor
 	master_server_ip = DEFAULT_MASTER_SERVER_IP
-	master_server_port = DEFAULT_PORT
+	master_server_port = DEFAULT_MASTER_SERVER_PORT
 
 
 func save_player_profile() -> void:
 	var config := ConfigFile.new()
+	config.load(PROFILE_CONFIG_PATH)
 	config.set_value("profile", "player_name", player_name)
 	config.set_value("profile", "selected_emperor_id", selected_emperor_id)
 	config.set_value("network", "server_ip", master_server_ip)
@@ -218,13 +220,16 @@ func join_master_server(ip_address: String = "", port: int = -1) -> bool:
 
 
 func join_room_server(room_info: Dictionary) -> bool:
+	var target_host := str(room_info.get("host", master_server_ip)).strip_edges()
+	if target_host.is_empty():
+		target_host = master_server_ip
 	var target_port := int(room_info.get("port", DEFAULT_PORT))
 	current_room_code = str(room_info.get("room_code", ""))
 	current_room_name = str(room_info.get("room_name", "Match Room"))
 	current_room_port = target_port
 	is_connecting_to_master = false
 	suppress_next_disconnect_notice = true
-	var ok := join_game(master_server_ip, target_port)
+	var ok := join_game(target_host, target_port)
 	suppress_next_disconnect_notice = false
 	return ok
 

@@ -24,6 +24,7 @@ var base_attack_range: int = 1
 
 var current_attack: int
 var current_health: int
+var max_health: int = 1
 var current_cost: int
 var current_move_range: int
 var current_attack_range: int
@@ -77,6 +78,8 @@ const STATUS_ICON_PATHS := {
 
 var synced_status_ids: Array[int] = []
 var synced_artifact_info: Dictionary = {}
+var had_synced_artifact: bool = false
+var last_synced_artifact_turns: int = 0
 var is_board_lift_active: bool = false
 var is_animating_move: bool = false
 var board_lift_tween: Tween = null
@@ -159,6 +162,7 @@ func initialize_card_from_database(database_key: String, card_data_dict: Diction
 func reset_dynamic_stats_to_base() -> void:
 	current_attack = base_attack
 	current_health = base_health
+	max_health = base_health
 	current_cost = base_cost
 	current_move_range = base_move_range
 	current_attack_range = base_attack_range
@@ -346,12 +350,13 @@ func take_damage(amount: int) -> void: # No longer returns a boolean for this ap
 		state_machine.transition_to(state_machine.State.DAMAGED)
 
 func heal(amount: int) -> void:
-	if amount <= 0 or current_health <= 0 or current_health == base_health: return
+	var hp_cap: int = maxi(base_health, max_health)
+	if amount <= 0 or current_health <= 0 or current_health >= hp_cap: return
 
 	var previous_health = current_health
-	current_health = min(base_health, current_health + amount)
+	current_health = mini(hp_cap, current_health + amount)
 	
-	print(name, " (", db_key, ") healed ", amount, ". Health: ", current_health, "/", base_health)
+	print(name, " (", db_key, ") healed ", amount, ". Health: ", current_health, "/", hp_cap)
 	emit_signal("health_changed", current_health, previous_health, self)
 	_update_health_visual()
 
@@ -403,8 +408,15 @@ func sync_state_from_data(data: Dictionary):
 	
 	# 2. OVERRIDE BASE STATS (Permanent Buffs)
 	# If server sends these, it means the base value itself has changed
+	var was_on_board_face_up: bool = is_instance_valid(card_is_in_slot) and not is_face_down
+	var previous_attack_val: int = current_attack
+	var previous_health_val: int = current_health
 	if data.has("base_attack"): self.base_attack = data.base_attack
-	if data.has("base_health"): self.base_health = data.base_health
+	if data.has("base_health"):
+		self.base_health = data.base_health
+		self.max_health = maxi(self.max_health, self.base_health)
+	if data.has("max_health"): self.max_health = maxi(1, int(data["max_health"]))
+	if data.has("min_hp_clamp"): set_meta("min_hp_clamp", int(data["min_hp_clamp"]))
 	if data.has("base_move_range"): self.base_move_range = data.base_move_range
 	if data.has("base_attack_range"): self.base_attack_range = data.base_attack_range
 	
@@ -420,12 +432,21 @@ func sync_state_from_data(data: Dictionary):
 	if data.has("is_face_down") and self.is_face_down != bool(data.is_face_down):
 		self.is_face_down = bool(data.is_face_down)
 	if data.has("current_attack"): self.current_attack = data.current_attack
-	if data.has("current_health"): self.current_health = data.current_health
+	if data.has("current_health"):
+		self.current_health = data.current_health
+		if self.current_health > self.max_health:
+			self.max_health = self.current_health
 	if data.has("current_cost"): self.current_cost = data.current_cost
 	if data.has("current_move_range"): self.current_move_range = data.current_move_range
 	if data.has("current_attack_range"): self.current_attack_range = data.current_attack_range
 	if data.has("can_retaliate"): self.can_retaliate = data.can_retaliate
 	if data.has("attacks_remaining"): self.attacks_remaining = int(data.attacks_remaining)
+	if was_on_board_face_up and not is_face_down and not OS.has_feature("server"):
+		if current_health > previous_health_val:
+			var is_max_hp_boost: bool = current_health > base_health and previous_health_val >= base_health
+			CardVFXController.play_heal_vfx(self, current_health - previous_health_val, is_max_hp_boost)
+		if current_attack < previous_attack_val:
+			CardVFXController.play_atk_debuff_vfx(self, previous_attack_val - current_attack)
 	var had_board_action := has_move_action_available or has_attack_action_available or has_flip_action_available
 	if data.has("can_move"): self.has_move_action_available = bool(data.can_move)
 	if data.has("can_attack"): self.has_attack_action_available = bool(data.can_attack)
@@ -515,8 +536,11 @@ func _update_health_visual(force_red: bool = false) -> void:
 	var health_label = get_node_or_null("CardImage/Stats/HealthImage/Health")
 	if is_instance_valid(health_label):
 		health_label.text = str(current_health)
-		if current_health < base_health or force_red:
+		var effective_max_hp: int = maxi(base_health, max_health)
+		if current_health < effective_max_hp or current_health < base_health or force_red:
 			health_label.add_theme_color_override("default_color", Color("#f16d87"))
+		elif current_health > base_health:
+			health_label.add_theme_color_override("default_color", Color("#52ffaa"))
 		else:
 			if health_label.has_theme_color_override("default_color"):
 				health_label.remove_theme_color_override("default_color")
@@ -544,7 +568,7 @@ func _update_attack_visual() -> void:
 		attack_label.text = str(displayed_attack)
 		
 		if displayed_attack > base_attack:
-			attack_label.add_theme_color_override("default_color", Color.GREEN)
+			attack_label.add_theme_color_override("default_color", Color(0.22, 1.0, 0.25, 1.0))
 		elif displayed_attack < base_attack:
 			attack_label.add_theme_color_override("default_color", Color.RED)
 		else:
@@ -762,6 +786,19 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 		return
 	var badge_root := card_image_node.get_node_or_null("BoardArtifactBadges") as Node2D
 	var has_artifact: bool = bool(artifact_info.get("has_artifact", false))
+	var incoming_turns: int = int(artifact_info.get("artifact_turns", 0))
+	var destroyed_by_effect: bool = bool(artifact_info.get("destroyed_by_effect", false))
+	var was_artifact := had_synced_artifact
+	had_synced_artifact = has_artifact and is_instance_valid(card_is_in_slot) and not is_face_down
+	last_synced_artifact_turns = incoming_turns if has_artifact else 0
+	if is_instance_valid(card_is_in_slot) and not is_face_down:
+		if not was_artifact and has_artifact:
+			CardVFXController.play_artifact_equip_vfx(self)
+		elif was_artifact and not has_artifact:
+			# Natural timer expiration (1 -> 0) simply hides the timer & stat pill;
+			# only play the crisp shatter VFX when an artifact is actively destroyed by a card effect!
+			if destroyed_by_effect:
+				CardVFXController.play_artifact_break_vfx(self)
 	if not has_artifact or not is_instance_valid(card_is_in_slot) or is_face_down:
 		if is_instance_valid(badge_root):
 			badge_root.visible = false
@@ -860,6 +897,7 @@ func create_artifact_stat_pill(value_text: String, pill_position: Vector2, badge
 func update_status_icon_visuals(active_status_ids: Array) -> void:
 	if OS.has_feature("server"):
 		return
+	CardVFXController.sync_card_vfx(self, active_status_ids)
 	var icon_root := get_node_or_null("BoardStatusIcons") as Node2D
 	if not is_instance_valid(card_is_in_slot) or active_status_ids.is_empty():
 		if is_instance_valid(icon_root):

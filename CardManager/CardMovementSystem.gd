@@ -118,6 +118,9 @@ func perform_direct_swap(card1: Node2D, card2: Node2D, slot1: Node2D, slot2: Nod
 func animate_card_board_glide(card: Node2D, origin_slot: Node2D, target_slot: Node2D, duration: float, travel_z_index: int) -> void:
 	if not is_instance_valid(card) or not is_instance_valid(target_slot):
 		return
+	var audio_mgr := get_node_or_null("/root/AudioManager")
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.play_sfx("move", 0.0, randf_range(0.95, 1.05), 80)
 	if "is_animating_move" in card:
 		card.is_animating_move = true
 	if card.has_method("set_board_lift_visual"):
