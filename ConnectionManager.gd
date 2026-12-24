@@ -29,8 +29,8 @@ var is_room_worker_server: bool = false
 var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
-# Master / Room browser state (routed via playit.gg public UDP tunnels)
-const DEFAULT_MASTER_SERVER_IP: String = "lotion-india.tun.ply.gg"
+# Master / Room browser state (routed via playit.gg public UDP tunnels — direct IPv4 avoids ISP DNS failures)
+const DEFAULT_MASTER_SERVER_IP: String = "147.185.221.220"
 const DEFAULT_MASTER_SERVER_PORT: int = 27835
 var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
 var master_server_port: int = DEFAULT_MASTER_SERVER_PORT
