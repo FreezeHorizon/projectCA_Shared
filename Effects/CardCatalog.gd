@@ -68,7 +68,7 @@ static func ensure_starter_cards() -> Array[CardData]:
 	for preset in presets:
 		var safe_name := preset.id.replace(" ", "_").replace(":", "").replace("'", "")
 		var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
-		if not FileAccess.file_exists(file_path):
+		if not ResourceLoader.exists(file_path):
 			ResourceSaver.save(preset, file_path)
 		var loaded := ResourceLoader.load(file_path, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
 		if loaded != null:
@@ -84,13 +84,17 @@ static func load_all_cards() -> Array[CardData]:
 	if dir == null:
 		return ensure_starter_cards()
 
+	var seen_files: Dictionary = {}
 	dir.list_dir_begin()
 	var file_name := dir.get_next()
 	while file_name != "":
-		if not dir.current_is_dir() and file_name.ends_with(".tres"):
-			var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + file_name, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
-			if loaded != null:
-				cards.append(loaded)
+		if not dir.current_is_dir():
+			var normalized_name := file_name.trim_suffix(".remap")
+			if normalized_name.ends_with(".tres") and not seen_files.has(normalized_name):
+				seen_files[normalized_name] = true
+				var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + normalized_name, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
+				if loaded != null:
+					cards.append(loaded)
 		file_name = dir.get_next()
 	dir.list_dir_end()
 
@@ -140,7 +144,7 @@ static func find_card_template(card_id: String) -> CardData:
 		return null
 	var safe_name := clean_id.replace(" ", "_").replace(":", "").replace("'", "")
 	var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
-	if FileAccess.file_exists(file_path):
+	if ResourceLoader.exists(file_path):
 		var loaded := ResourceLoader.load(file_path) as CardData
 		if loaded != null:
 			return loaded
