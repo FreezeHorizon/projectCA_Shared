@@ -51,7 +51,9 @@ func set_owner_is_player(is_player: bool) -> void:
 			add_to_group("EnemyCards")
 	var col_shape := get_node_or_null("Area2D/CollisionShape2D") as CollisionShape2D
 	if is_instance_valid(col_shape):
-		col_shape.disabled = not is_player
+		# Only disable hit collision for enemy cards sitting face-down in EnemyHand;
+		# board units (allied or enemy) must always remain raycastable for combat and inspection.
+		col_shape.disabled = (not is_player) and (not is_instance_valid(card_is_in_slot))
 	apply_owner_bar_color()
 	if is_inside_tree():
 		_update_visual_state()

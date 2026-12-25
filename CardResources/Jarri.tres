@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_jarr1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_jarr2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_jarr3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jarr4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_jarr5"]
+
+[sub_resource type="Resource" id="Resource_bf478"]
+script = ExtResource("3_jarr3")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_death(ANY, UNIT, exclude(self)):
+    damage(all(ANY, HERO, exclude(self)), 1)
+"
+watch_filters = Array[String](["ANY", "UNIT", "exclude(self)"])
+
+[sub_resource type="Resource" id="Resource_n3dr0"]
+script = ExtResource("1_jarr1")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_jarr2")]([SubResource("Resource_bf478")])
+
+[resource]
+script = ExtResource("5_jarr5")
+id = "Jarri"
+display_name = "Jarri"
+character_name = "Hester"
+rarity = 3
+ap_cost = 4
+attack = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(717, 510, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Jarri.png"
+description = "Whenever a unit dies, deal 1 damage to all other heroes."
+card_script = "on_death(ANY, UNIT, exclude(self)):
+    damage(all(ANY, HERO, exclude(self)), 1)
+"
+effects = Array[ExtResource("1_jarr1")]([SubResource("Resource_n3dr0")])

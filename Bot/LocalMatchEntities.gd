@@ -57,6 +57,7 @@ class HeadlessCardSlot extends Node2D:
 
 class HeadlessGameBoard extends Node2D:
 	var board_slots: Array = []
+	var slot_lookup: Dictionary = {}
 
 	func _ready() -> void:
 		build_board_slots()
@@ -72,13 +73,21 @@ class HeadlessGameBoard extends Node2D:
 				var grid_pos := Vector2i(column_index, row_index)
 				var slot_data := CardSlotData.new(slot_name, grid_pos)
 				var slot_node := HeadlessCardSlot.new()
+				slot_data.slot_name = slot_name
 				slot_node.data = slot_data
 				slot_node.name = slot_name
 				add_child(slot_node)
 				column_array.append(slot_node)
+				slot_lookup[slot_name] = slot_node
 			board_slots.append(column_array)
 
 	func get_slot_by_name(slot_name: StringName) -> Node2D:
+		var cached := slot_lookup.get(slot_name, null) as Node2D
+		if is_instance_valid(cached):
+			return cached
+		var fallback := slot_lookup.get(StringName(str(slot_name)), null) as Node2D
+		if is_instance_valid(fallback):
+			return fallback
 		for column_array in board_slots:
 			for slot_node in column_array:
 				if is_instance_valid(slot_node) and slot_node.name == slot_name:
@@ -115,6 +124,10 @@ class HeadlessCardManager extends Node2D:
 		board_state.movement_map = {}
 
 	func find_card_by_name(card_name: String) -> BaseCard:
+		if not card_name.is_empty():
+			var direct := get_node_or_null(NodePath(card_name))
+			if direct is BaseCard:
+				return direct as BaseCard
 		for child in get_children():
 			if child is BaseCard and child.name == card_name:
 				return child as BaseCard

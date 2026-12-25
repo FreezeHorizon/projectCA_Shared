@@ -389,14 +389,14 @@ func is_attack_targetable(unit: BaseCard, attacker: BaseCard = null) -> bool:
 	return true
 
 
-func can_unit_retaliate(attacker: BaseCard, defender: BaseCard) -> bool:
+func can_unit_retaliate(attacker: BaseCard, defender: BaseCard, ignore_range: bool = false) -> bool:
 	if not is_instance_valid(defender) or not defender.can_retaliate:
 		return false
 	if has_status(defender, GameConstants.StatusType.INVISIBILITY):
 		return false
 	if is_instance_valid(attacker) and has_status(attacker, GameConstants.StatusType.IGNORE_RETALIATION):
 		return false
-	if is_instance_valid(attacker) and attacker.card_is_in_slot != null and defender.card_is_in_slot != null:
+	if not ignore_range and is_instance_valid(attacker) and attacker.card_is_in_slot != null and defender.card_is_in_slot != null:
 		var temp_context := EffectContext.new()
 		var dist := temp_context.get_manhattan_distance(attacker.card_is_in_slot, defender.card_is_in_slot)
 		if dist > defender.current_attack_range:
@@ -445,3 +445,13 @@ func get_valid_attack_targets(attacker: BaseCard, game_board: Variant) -> Array:
 
 func wake_on_damage(unit: BaseCard, effect_context: EffectContext = null) -> bool:
 	return remove_status(unit, GameConstants.StatusType.SLUMBER, effect_context)
+
+
+func get_active_status_ids(unit: BaseCard) -> Array[int]:
+	var active_ids: Array[int] = []
+	if not _unit_statuses.has(unit):
+		return active_ids
+	var statuses: Dictionary = _unit_statuses[unit]
+	for status_key in statuses.keys():
+		active_ids.append(int(status_key))
+	return active_ids

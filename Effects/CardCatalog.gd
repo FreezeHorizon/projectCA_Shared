@@ -3,6 +3,7 @@ extends RefCounted
 
 ## Builds, saves, and loads starter CardData .tres resources under Shared/CardResources/.
 
+const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const CARD_RESOURCES_DIR := "res://Shared/CardResources/"
 const RANDOM_POOL_KEYS: Array[String] = [
 	"RANDOM_TAUNT_HERO",
@@ -15,6 +16,18 @@ const RANDOM_POOL_KEYS: Array[String] = [
 	"RANDOM_PLOY",
 ]
 
+static var _silent_all_cards_cache: Array[CardData] = []
+static var _pool_cache: Dictionary = {}
+static var _template_cache: Dictionary = {}
+static var _starter_presets_cache: Array[CardData] = []
+
+
+static func invalidate_cache() -> void:
+	_silent_all_cards_cache.clear()
+	_pool_cache.clear()
+	_template_cache.clear()
+	_starter_presets_cache.clear()
+
 
 static func is_random_pool_key(card_key: String) -> bool:
 	return RANDOM_POOL_KEYS.has(card_key.strip_edges())
@@ -22,6 +35,8 @@ static func is_random_pool_key(card_key: String) -> bool:
 
 static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 	var clean_key := pool_key.strip_edges()
+	if _pool_cache.has(clean_key):
+		return _pool_cache[clean_key]
 	var pool_cards: Array[CardData] = []
 	for card_item in load_all_cards():
 		if card_item == null or card_item.is_token or card_item.card_type == GameConstants.CardType.EMPEROR:
@@ -51,6 +66,7 @@ static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 			"RANDOM_PLOY":
 				if card_item.card_type == GameConstants.CardType.PLOY:
 					pool_cards.append(card_item)
+	_pool_cache[clean_key] = pool_cards
 	return pool_cards
 
 
@@ -79,6 +95,8 @@ static func ensure_starter_cards() -> Array[CardData]:
 
 
 static func load_all_cards() -> Array[CardData]:
+	if GameConstantsScript.silent_simulation and not _silent_all_cards_cache.is_empty():
+		return _silent_all_cards_cache
 	var cards: Array[CardData] = []
 	var dir := DirAccess.open(CARD_RESOURCES_DIR)
 	if dir == null:
@@ -92,7 +110,8 @@ static func load_all_cards() -> Array[CardData]:
 			var normalized_name := file_name.trim_suffix(".remap")
 			if normalized_name.ends_with(".tres") and not seen_files.has(normalized_name):
 				seen_files[normalized_name] = true
-				var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + normalized_name, "", ResourceLoader.CACHE_MODE_IGNORE) as CardData
+				var cache_mode := ResourceLoader.CACHE_MODE_REUSE if GameConstantsScript.silent_simulation else ResourceLoader.CACHE_MODE_IGNORE
+				var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + normalized_name, "", cache_mode) as CardData
 				if loaded != null:
 					cards.append(loaded)
 		file_name = dir.get_next()
@@ -101,6 +120,8 @@ static func load_all_cards() -> Array[CardData]:
 	if cards.is_empty():
 		return ensure_starter_cards()
 	cards.sort_custom(compare_cards_by_faction)
+	if GameConstantsScript.silent_simulation:
+		_silent_all_cards_cache = cards
 	return cards
 
 
@@ -142,14 +163,20 @@ static func find_card_template(card_id: String) -> CardData:
 	var clean_id := card_id.strip_edges()
 	if clean_id.is_empty():
 		return null
+	if _template_cache.has(clean_id):
+		return _template_cache[clean_id] as CardData
 	var safe_name := clean_id.replace(" ", "_").replace(":", "").replace("'", "")
 	var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
 	if ResourceLoader.exists(file_path):
 		var loaded := ResourceLoader.load(file_path) as CardData
 		if loaded != null:
+			_template_cache[clean_id] = loaded
 			return loaded
-	for preset in _build_starter_presets():
+	if _starter_presets_cache.is_empty():
+		_starter_presets_cache = _build_starter_presets()
+	for preset in _starter_presets_cache:
 		if preset.id == clean_id or preset.display_name == clean_id:
+			_template_cache[clean_id] = preset
 			return preset
 	return null
 

@@ -9,11 +9,25 @@ const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd"
 const PRESET_RANDOM_ID: String = "random"
 const PRESET_LP_CURSE_CONTROL: String = "lp_curse_control"
 const PRESET_LP_DEMON_TEMPO: String = "lp_demon_tempo"
+const PRESET_LP_HYPER_AGGRO: String = "lp_hyper_aggro"
 const PRESET_LP_META_CONTROL: String = "lp_meta_control"
+const PRESET_LP_FROG_ANTI_SET: String = "lp_frog_anti_set"
 const PRESET_VEDA_INJURED_FURY: String = "veda_injured_fury"
 const PRESET_VEDA_IRON_FORTRESS: String = "veda_iron_fortress"
 const PRESET_VEDA_AGGRO_META: String = "veda_aggro_meta"
 const PRESET_VEDA_STALL4ROBE_OTK: String = "veda_stall4robe_otk"
+const PRESET_VEDA_CONTROL_EVO: String = "veda_control_evo"
+const PRESET_VEDA_CONTROL_JARRI_ELEL: String = "veda_control_jarri_elel"
+
+## Top-winrate evolved & meta decks used when the Bot picks a randomized deck.
+const TOP_WINRATE_RANDOM_PRESET_IDS: Array[String] = [
+	PRESET_VEDA_CONTROL_EVO,
+	PRESET_VEDA_CONTROL_JARRI_ELEL,
+	PRESET_VEDA_AGGRO_META,
+	PRESET_VEDA_STALL4ROBE_OTK,
+	PRESET_LP_FROG_ANTI_SET,
+	PRESET_LP_META_CONTROL,
+]
 
 
 static func get_all_presets() -> Array[Dictionary]:
@@ -155,7 +169,7 @@ static func get_all_presets() -> Array[Dictionary]:
 			"bot_name": "Bot: Gagan (AGRO!Veda)",
 			"emperor_id": "VedaEmperor1",
 			"archetype": "aggro_meta",
-			"summary": "Fast meta Veda aggro with Emperor artifacts (Kaumodaki, Jade Sphere, Prickly Robe), Sinhika/Heart Devourer bursts, and Neutral tempo staples.",
+			"summary": "Evolved hyper-aggro Veda deck (Gen-10 champion: 59.4% WR, 9.5 avg rounds) using 1-drop pressure, Charge (Aesma/Beng/Eratemu), Emperor weapons (Vajra/Mystical Bell/Jade Sphere), and Heart Devourer/Sinhika/Dimme burst.",
 			"curse_queue": [
 				GameConstantsScript.StatusType.BLINDNESS,
 				GameConstantsScript.StatusType.GROUNDED,
@@ -163,22 +177,26 @@ static func get_all_presets() -> Array[Dictionary]:
 				GameConstantsScript.StatusType.SLUMBER,
 			],
 			"card_ids": [
-				"Dasa", "Dasa",
+				"Baba Yaga", "Baba Yaga",
+				"Beng",
+				"Karuhaimu",
+				"Vajra", "Vajra",
+				"Aesma", "Aesma",
 				"Heart Devourer", "Heart Devourer",
 				"Irad", "Irad",
-				"Drud", "Drud",
-				"Tunda", "Tunda",
-				"Moksha", "Moksha",
-				"Prickly Robe", "Prickly Robe",
-				"Danava",
-				"Bhuta", "Bhuta",
-				"Jade Sphere", "Jade Sphere",
-				"Sinhika", "Sinhika",
-				"Erge", "Erge",
-				"Etemmu",
-				"Vodnik", "Vodnik",
-				"Kaumodaki", "Kaumodaki",
+				"Mystical Bell",
+				"Tunda",
+				"Jade Sphere",
+				"Vanth",
 				"Dimme", "Dimme",
+				"Diwe",
+				"Dullahan",
+				"Erge", "Erge",
+				"Manibhadra", "Manibhadra",
+				"Nintu",
+				"Sinhika", "Sinhika",
+				"Eratemu", "Eratemu",
+				"Heros",
 			],
 		},
 		{
@@ -223,10 +241,10 @@ static func get_all_presets() -> Array[Dictionary]:
 			"archetype": "meta_control",
 			"summary": "Heavy Neutral-value LP control with Blood Offering, Heros, Vodnik, Befana, Puadotaci, Ereshkigal, and Satan.",
 			"curse_queue": [
-				GameConstantsScript.StatusType.PARALYZED,
 				GameConstantsScript.StatusType.SLUMBER,
 				GameConstantsScript.StatusType.GROUNDED,
 				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.PARALYZED,
 			],
 			"card_ids": [
 				"Ashmodai", "Ashmodai",
@@ -250,12 +268,165 @@ static func get_all_presets() -> Array[Dictionary]:
 				"Orphidon",
 			],
 		},
+		{
+			"preset_id": PRESET_LP_FROG_ANTI_SET,
+			"display_name": "LP — Frog Anti-Set (Meta)",
+			"bot_name": "Bot: Patricia (Frog Anti-Set)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "meta_control",
+			"summary": "Disrupts Set cards with Aesma, controls board with Mutating Poison/Vodnik/Blood Offering, and finishes with Nisroch, Satan, Jarri, and Elel.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.SLUMBER,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.PARALYZED,
+			],
+			"card_ids": [
+				"Aesma", "Aesma",
+				"Sappo Feruso", "Sappo Feruso",
+				"Dice",
+				"Leviathan", "Leviathan",
+				"Fair Trade", "Fair Trade",
+				"Nintu", "Nintu",
+				"Erge",
+				"Vodnik", "Vodnik",
+				"Mutating Poison", "Mutating Poison",
+				"Befana",
+				"Jarri",
+				"Sion",
+				"Nisroch", "Nisroch",
+				"Heros", "Heros",
+				"Vicious Wish", "Vicious Wish",
+				"Blood Offering", "Blood Offering",
+				"Ereshkigal",
+				"Satan",
+				"Elel",
+			],
+		},
+		{
+			"preset_id": PRESET_LP_HYPER_AGGRO,
+			"display_name": "LP — Hyper Aggro",
+			"bot_name": "Bot: Patricia (Hyper Aggro)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "tempo",
+			"summary": "Fast low-curve LP aggro with Charge (Beng/Aesma/Eratemu), Insane Contract bursts, Camazotz board buffs, and Dimme/Erge/Forbidden Fruit reach.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Fog Raven", "Fog Raven",
+				"Baba Yaga", "Baba Yaga",
+				"Beng", "Beng",
+				"Karuhaimu", "Karuhaimu",
+				"Aesma", "Aesma",
+				"Irad", "Irad",
+				"Jall", "Jall",
+				"Lilith", "Lilith",
+				"Camazotz", "Camazotz",
+				"Insane Contract", "Insane Contract",
+				"Soul Smasher", "Soul Smasher",
+				"Forbidden Fruit", "Forbidden Fruit",
+				"Erge", "Erge",
+				"Dimme", "Dimme",
+				"Eratemu",
+				"Zu",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_CONTROL_EVO,
+			"display_name": "Veda — Evolved Control",
+			"bot_name": "Bot: Gagan (Evolved Control)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "fortress",
+			"summary": "Co-evolution champion (87.5% WR, 42-3-3) blending Neutral stall staples (Pulgasari, Yongkuei, Ljubi, Lamastu, Nintu, Heros) with Veda's Calamity/Kuvalayapida/Prickly Robe core.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Calamity", "Calamity",
+				"Diti",
+				"Irad",
+				"Piety Test",
+				"Tunda",
+				"Alaksmi",
+				"Bali",
+				"Jade Sphere",
+				"Kubera",
+				"Lamastu", "Lamastu",
+				"Prickly Robe",
+				"Pulgasari",
+				"Sappo Feruso",
+				"Yongkuei",
+				"Daitya",
+				"Erge", "Erge",
+				"Nintu", "Nintu",
+				"Vodnik",
+				"Heros", "Heros",
+				"Kuvalayapida", "Kuvalayapida",
+				"Ljubi",
+				"Pani",
+				"Ereshkigal",
+				"Puadotaci",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_CONTROL_JARRI_ELEL,
+			"display_name": "Veda — Jarri & Elel Control",
+			"bot_name": "Bot: Gagan (Jarri & Elel Control)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "fortress",
+			"summary": "Evolved Veda control shell upgraded with Tawiskala deck insurance, Jarri death-ping synergy, and Elel outer/inner ring finisher.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Calamity", "Calamity",
+				"Piety Test",
+				"Alaksmi",
+				"Bali",
+				"Jade Sphere",
+				"Kubera",
+				"Lamastu", "Lamastu",
+				"Prickly Robe",
+				"Pulgasari",
+				"Sappo Feruso",
+				"Tawiskala",
+				"Yongkuei",
+				"Daitya",
+				"Erge", "Erge",
+				"Jarri",
+				"Nintu", "Nintu",
+				"Vodnik",
+				"Heros", "Heros",
+				"Kuvalayapida", "Kuvalayapida",
+				"Ljubi",
+				"Pani",
+				"Ereshkigal",
+				"Puadotaci",
+				"Elel",
+			],
+		},
 	]
 
 
 static func get_preset_by_id(preset_id: String) -> Dictionary:
 	var all_presets := get_all_presets()
 	if preset_id.is_empty() or preset_id == PRESET_RANDOM_ID:
+		var top_pool: Array[Dictionary] = []
+		for candidate in all_presets:
+			if TOP_WINRATE_RANDOM_PRESET_IDS.has(str(candidate.get("preset_id", ""))):
+				top_pool.append(candidate)
+		if not top_pool.is_empty():
+			return top_pool[randi() % top_pool.size()]
 		return all_presets[randi() % all_presets.size()]
 	for preset in all_presets:
 		if str(preset.get("preset_id", "")) == preset_id:

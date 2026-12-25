@@ -21,6 +21,7 @@ var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
 var death_animation_defer_handler: Callable = Callable()
 var split_damage_step_handler: Callable = Callable()
+var force_attack_step_handler: Callable = Callable()
 var live_draw_handler: Callable = Callable()
 var live_add_to_hand_handler: Callable = Callable()
 var live_add_to_deck_handler: Callable = Callable()
@@ -76,6 +77,18 @@ func unregister_unit(unit: BaseCard) -> void:
 func notify_split_damage_step(target_unit: BaseCard, damage_event: DamageEvent) -> void:
 	if split_damage_step_handler.is_valid():
 		split_damage_step_handler.call(target_unit, damage_event)
+
+
+func notify_force_attack_step(
+	attacker: BaseCard,
+	defender: BaseCard,
+	atk_hp: int,
+	def_hp: int,
+	atk_dead: bool,
+	def_dead: bool
+) -> void:
+	if force_attack_step_handler.is_valid():
+		force_attack_step_handler.call(attacker, defender, atk_hp, def_hp, atk_dead, def_dead)
 
 
 func extend_artifact_duration(unit: BaseCard, extra_turns: int) -> bool:

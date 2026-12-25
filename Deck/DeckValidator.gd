@@ -100,12 +100,25 @@ static func create_starter_lp_deck() -> DeckData:
 		GameConstantsScript.StatusType.PARALYZED,
 		GameConstantsScript.StatusType.SLUMBER,
 	]
-	deck.card_ids = build_legal_starter_card_list(GameConstantsScript.Faction.LP, [
-		"Fog Raven", "Moloch", "Asmodeus", "Adrammelech", "Belial",
-		"Beelzebub", "Samael", "Leviathan", "Soul Freeze", "Evil Murmur",
-		"Purge", "Soul Smasher", "Fair Trade", "Grim Reaper", "Curse",
-		"Aesma", "Inguma", "Irad", "Sappo Feruso", "Befana",
-	])
+	deck.card_ids = [
+		"Fog Raven", "Fog Raven",
+		"Ashmodai", "Ashmodai",
+		"Aesma", "Aesma",
+		"Sappo Feruso", "Sappo Feruso",
+		"Soul Smasher", "Soul Smasher",
+		"Leviathan", "Leviathan",
+		"Fair Trade", "Fair Trade",
+		"Gospel", "Gospel",
+		"Nintu", "Nintu",
+		"Erge", "Erge",
+		"Vodnik", "Vodnik",
+		"Mutating Poison", "Mutating Poison",
+		"Heros", "Heros",
+		"Blood Offering",
+		"Jarri",
+		"Satan",
+		"Ereshkigal",
+	]
 	return deck
 
 
@@ -120,12 +133,24 @@ static func create_starter_veda_deck() -> DeckData:
 		GameConstantsScript.StatusType.PARALYZED,
 		GameConstantsScript.StatusType.SLUMBER,
 	]
-	deck.card_ids = build_legal_starter_card_list(GameConstantsScript.Faction.VEDA, [
-		"Dasa", "Ganesa", "Tunda", "Bali", "Aghora",
-		"Andhaka", "Hariti", "Kala", "Scorch", "Evil Fury",
-		"Iron Body", "Heart Devourer", "Piety Test", "Calamity", "Pious Prayer",
-		"Aesma", "Inguma", "Irad", "Sappo Feruso", "Befana",
-	])
+	deck.card_ids = [
+		"Ganesa", "Ganesa",
+		"Vajra", "Vajra",
+		"Tunda", "Tunda",
+		"Diti", "Diti",
+		"Dasa", "Dasa",
+		"Scorch", "Scorch",
+		"Piety Test", "Piety Test",
+		"Kubera", "Kubera",
+		"Raka", "Raka",
+		"Erge", "Erge",
+		"Nintu", "Nintu",
+		"Aghora", "Aghora",
+		"Hariti", "Hariti",
+		"Pani", "Pani",
+		"Puadotaci",
+		"Ereshkigal",
+	]
 	return deck
 
 

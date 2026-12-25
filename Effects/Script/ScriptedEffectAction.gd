@@ -615,6 +615,7 @@ func query_board(
 
 	var exclude_emperor := false
 	var exclude_selected := false
+	var ring_filter := ""
 	for arg in raw_args:
 		if arg is Dictionary and arg.get("kind") == "call" and arg.get("name") == "exclude":
 			for ex_arg in arg.get("args", []):
@@ -645,6 +646,8 @@ func query_board(
 				"HORIZONTAL": selector.direction_filter = GameConstants.DirectionFilter.HORIZONTAL
 				"VERTICAL": selector.direction_filter = GameConstants.DirectionFilter.VERTICAL
 				"DIAGONAL": selector.direction_filter = GameConstants.DirectionFilter.DIAGONAL
+				"OUTER_RING": ring_filter = "OUTER_RING"
+				"INNER_RING": ring_filter = "INNER_RING"
 
 	if kwargs.has("id"):
 		selector.required_card_name = str(eval_expr(kwargs["id"], effect_context, scope))
@@ -659,12 +662,30 @@ func query_board(
 
 	var candidates: Array = selector.get_candidates(effect_context)
 	var excluded_selected_unit: Variant = scope.get("selected", null)
+	var board_cols: int = 0
+	var board_rows: int = 0
+	if not ring_filter.is_empty() and effect_context != null and effect_context.game_board != null:
+		var slots_grid: Variant = effect_context.game_board.get("board_slots")
+		if slots_grid is Array and not (slots_grid as Array).is_empty():
+			board_cols = (slots_grid as Array).size()
+			var first_col: Variant = (slots_grid as Array)[0]
+			if first_col is Array:
+				board_rows = (first_col as Array).size()
 	var filtered: Array = []
 	for unit in candidates:
 		if exclude_emperor and unit.card_type_enum == GameConstants.CardType.EMPEROR:
 			continue
 		if exclude_selected and is_instance_valid(excluded_selected_unit) and unit == excluded_selected_unit:
 			continue
+		if not ring_filter.is_empty() and board_cols > 0 and board_rows > 0:
+			var unit_pos: Vector2i = get_unit_grid_position(unit)
+			if unit_pos.x < 0 or unit_pos.y < 0:
+				continue
+			var is_outer: bool = unit_pos.x == 0 or unit_pos.x == board_cols - 1 or unit_pos.y == 0 or unit_pos.y == board_rows - 1
+			if ring_filter == "OUTER_RING" and not is_outer:
+				continue
+			if ring_filter == "INNER_RING" and is_outer:
+				continue
 		if kwargs.has("where"):
 			var prev_unit: Variant = scope.get("it", null)
 			scope["it"] = unit
@@ -731,8 +752,6 @@ func exec_split_damage(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 			break
 		var picked: BaseCard = alive[randi() % alive.size()]
 		var damage_event: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, picked, 1, effect_context)
-		if effect_context.effect_manager != null and effect_context.effect_manager.has_method("notify_split_damage_step"):
-			effect_context.effect_manager.notify_split_damage_step(picked, damage_event)
 		if damage_event.hp_damage_dealt > 0 and not damaged.has(picked):
 			damaged.append(picked)
 	if kwargs.has("apply_lp_curse") and to_bool(eval_expr(kwargs["apply_lp_curse"], effect_context, scope)) and not damaged.is_empty():

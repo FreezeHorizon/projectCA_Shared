@@ -11,6 +11,7 @@ const LocalMatchEntitiesScript := preload("res://Shared/Bot/LocalMatchEntities.g
 const BotAIScript := preload("res://Shared/Bot/BotAI.gd")
 const BotPresetDecksScript := preload("res://Shared/Bot/BotPresetDecks.gd")
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+const MatchTelemetryRecorderScript := preload("res://Shared/Bot/MatchTelemetryRecorder.gd")
 
 enum GamePhase { SETUP, MULLIGAN, PLAYER_TURN, OPPONENT_TURN, GAME_OVER }
 
@@ -43,6 +44,9 @@ var bot_preset_id: String = BotPresetDecksScript.PRESET_LP_CURSE_CONTROL
 var bot_difficulty: int = BotAIScript.Difficulty.TACTICAL
 var bot_deck_data: DeckData = null
 var player1_deck_data: DeckData = null
+var resolved_player1_deck_data: DeckData = null
+var resolved_player2_deck_data: DeckData = null
+var resolved_bot_preset_info: Dictionary = {}
 
 var is_headless_simulation: bool = false
 var emit_to_network_interface: bool = true
@@ -51,9 +55,22 @@ var match_session_token: int = 0
 var bot_turn_in_progress: bool = false
 var client_initial_hand_sent: bool = false
 
+var telemetry_recorder: MatchTelemetryRecorderScript = null
+var telemetry_enabled: bool = false
+var telemetry_auto_upload: bool = true
+var last_telemetry_json: String = ""
+var last_telemetry_match_id: String = ""
+
+static var card_template_cache: Dictionary = {}
+
 
 func _ready() -> void:
 	build_subsystems()
+
+
+func _exit_tree() -> void:
+	if is_recording_telemetry() and telemetry_recorder.events.size() > 0:
+		finalize_and_upload_telemetry(-1, "abandoned")
 
 
 func build_subsystems() -> void:
@@ -103,7 +120,9 @@ func configure_match(
 	emit_to_network_interface = not headless_mode
 
 	var preset_info := BotPresetDecksScript.get_preset_by_id(bot_preset_id)
-	bot_deck_data = p2_custom_deck if p2_custom_deck != null else BotPresetDecksScript.build_deck_data(str(preset_info.get("preset_id", bot_preset_id)))
+	resolved_bot_preset_info = preset_info.duplicate(true)
+	bot_preset_id = str(preset_info.get("preset_id", bot_preset_id))
+	bot_deck_data = p2_custom_deck if p2_custom_deck != null else BotPresetDecksScript.build_deck_data(bot_preset_id)
 	bot_ai = BotAIScript.new(bot_difficulty, str(preset_info.get("archetype", "control")))
 
 
@@ -114,6 +133,7 @@ func configure_effect_manager() -> void:
 	effect_manager.zone_manager.ap_changed_handler = Callable(self, "on_effect_ap_changed")
 	effect_manager.zone_manager.hand_card_cost_changed_handler = Callable(self, "on_hand_card_cost_changed")
 	effect_manager.split_damage_step_handler = Callable(self, "on_effect_split_damage_step")
+	effect_manager.force_attack_step_handler = Callable(self, "on_effect_force_attack_step")
 	effect_manager.live_draw_handler = Callable(self, "on_effect_live_draw")
 	effect_manager.live_add_to_hand_handler = Callable(self, "on_effect_live_add_to_hand")
 	effect_manager.live_add_to_deck_handler = Callable(self, "on_effect_live_add_to_deck")
@@ -124,9 +144,33 @@ func configure_effect_manager() -> void:
 
 
 func shutdown() -> void:
+	if is_recording_telemetry() and telemetry_recorder.events.size() > 0:
+		finalize_and_upload_telemetry(-1, "abandoned")
 	match_session_token += 1
 	bot_turn_in_progress = false
 	current_game_phase = GamePhase.GAME_OVER
+
+
+func is_recording_telemetry() -> bool:
+	return telemetry_recorder != null and telemetry_recorder.is_active and not telemetry_recorder.is_finalized
+
+
+func finalize_and_upload_telemetry(winner_id: int, reason: String) -> void:
+	if not is_recording_telemetry():
+		return
+	var recorded_match_id: String = telemetry_recorder.match_id
+	var serialized_json: String = telemetry_recorder.finalize_match(self, winner_id, reason)
+	if serialized_json.is_empty():
+		return
+	last_telemetry_match_id = recorded_match_id
+	last_telemetry_json = serialized_json
+	if not telemetry_auto_upload:
+		return
+	var connection_mgr: Node = get_node_or_null("/root/ConnectionManager")
+	if connection_mgr != null and connection_mgr.has_method("submit_bot_match_telemetry"):
+		connection_mgr.call("submit_bot_match_telemetry", recorded_match_id, serialized_json)
+	else:
+		MatchTelemetryRecorderScript.queue_telemetry_locally(recorded_match_id, serialized_json)
 
 
 func start_new_match() -> void:
@@ -141,6 +185,9 @@ func start_new_match() -> void:
 	game_over_reason = ""
 	emperor_skill_used = {1: false, 2: false}
 	emperor_skill_cast_count = {1: 0, 2: 0}
+	last_telemetry_json = ""
+	last_telemetry_match_id = ""
+	telemetry_recorder = null
 
 	clear_board_and_cards()
 	configure_effect_manager()
@@ -150,6 +197,30 @@ func start_new_match() -> void:
 
 	build_player_deck(1, player1_deck_data)
 	build_player_deck(2, bot_deck_data)
+
+	if telemetry_enabled or not is_headless_simulation:
+		var player_name_value: String = "Player"
+		var room_code_value: String = "offline"
+		var connection_mgr: Node = get_node_or_null("/root/ConnectionManager")
+		if connection_mgr != null:
+			player_name_value = str(connection_mgr.get("player_name"))
+			var bot_lobby_code: String = str(connection_mgr.get("server_bot_lobby_code"))
+			if not bot_lobby_code.is_empty():
+				room_code_value = bot_lobby_code
+			elif not str(connection_mgr.get("current_room_code")).is_empty():
+				room_code_value = str(connection_mgr.get("current_room_code"))
+		var preset_metadata: Dictionary = resolved_bot_preset_info
+		if preset_metadata.is_empty():
+			preset_metadata = BotPresetDecksScript.get_preset_by_id(bot_preset_id)
+		telemetry_recorder = MatchTelemetryRecorderScript.new()
+		telemetry_recorder.begin_match(
+			player_name_value,
+			room_code_value,
+			preset_metadata,
+			bot_difficulty,
+			resolved_player1_deck_data,
+			resolved_player2_deck_data
+		)
 
 	initiate_mulligan_for_player(1)
 	initiate_mulligan_for_player(2)
@@ -202,11 +273,17 @@ func get_current_player() -> Player:
 
 
 func load_card_template_clone(card_id: String) -> CardData:
+	if card_template_cache.has(card_id):
+		var cached_template := card_template_cache[card_id] as CardData
+		if cached_template != null:
+			return cached_template.clone_for_match()
 	var card_template := CardDatabase.get_card_resource(card_id) as CardData
 	if card_template != null:
+		card_template_cache[card_id] = card_template
 		return card_template.clone_for_match()
 	var catalog_template := CardCatalog.find_card_template(card_id)
 	if catalog_template != null:
+		card_template_cache[card_id] = catalog_template
 		return catalog_template.clone_for_match()
 	return null
 
@@ -216,6 +293,10 @@ func build_player_deck(player_id: int, chosen_deck_input: DeckData) -> void:
 	var chosen_deck: DeckData = chosen_deck_input
 	if chosen_deck == null or not bool(DeckValidator.validate_deck(chosen_deck).get("valid", false)):
 		chosen_deck = DeckValidator.create_starter_veda_deck() if player_id == 1 else BotPresetDecksScript.build_deck_data(bot_preset_id)
+	if player_id == 1:
+		resolved_player1_deck_data = chosen_deck
+	else:
+		resolved_player2_deck_data = chosen_deck
 
 	effect_manager.status_system.set_lp_queue(player_id, DeckData.sanitize_curse_queue(chosen_deck.curse_queue))
 
@@ -253,6 +334,9 @@ func initiate_mulligan_for_player(player_id: int) -> void:
 			var drawn: BaseCard = player_obj.deck_cards.pop_front()
 			mulligan_nodes.append(drawn)
 			player_obj.mulligan_cards.append(drawn)
+
+	if is_recording_telemetry():
+		telemetry_recorder.record_mulligan_offered(player_id, mulligan_nodes)
 
 	if player_id == 1 and emit_to_network_interface:
 		var card_data_array: Array = []
@@ -303,6 +387,9 @@ func execute_mulligan_resolution(player_id: int, returned_card_names: Array) -> 
 		player_obj.hand_cards.append(player_obj.emperor_card_node)
 		connect_card_signals(player_obj.emperor_card_node)
 
+	if is_recording_telemetry():
+		telemetry_recorder.record_mulligan_resolved(player_id, kept, returned, player_obj.hand_cards)
+
 	player_obj.setup_complete = true
 	check_start_game_conditions()
 
@@ -329,6 +416,9 @@ func check_start_game_conditions(forced_starting_player: int = 0) -> void:
 	var starting_player: int = forced_starting_player if (forced_starting_player == 1 or forced_starting_player == 2) else ((randi() % 2) + 1)
 	var second_player: int = 2 if starting_player == 1 else 1
 	grant_belief_crystal_to_player(second_player)
+
+	if is_recording_telemetry():
+		telemetry_recorder.record_match_started(self, starting_player)
 
 	if emit_to_network_interface:
 		NetworkInterface.emit_signal("game_started")
@@ -383,6 +473,12 @@ func start_turn(player_id: int) -> void:
 	check_for_game_over()
 	if current_game_phase == GamePhase.GAME_OVER:
 		return
+
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "turn_start", player_id, {
+			"ap": active_player.current_ap,
+			"max_ap": active_player.max_ap,
+		})
 
 	if not is_headless_simulation:
 		if is_first_turn_of_match:
@@ -517,6 +613,8 @@ func execute_end_turn(requesting_player_id: int) -> void:
 	effect_manager.on_turn_end(requesting_player_id)
 	cleanup_lethal_board_units()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "end_turn", requesting_player_id, {})
 	check_for_game_over()
 	if current_game_phase == GamePhase.GAME_OVER:
 		return
@@ -553,6 +651,11 @@ func perform_standard_draw(player_id: int) -> void:
 		player_obj.hand_cards.append(new_card)
 		connect_card_signals(new_card)
 		emit_card_drawn_to_client(new_card, player_id)
+		if is_recording_telemetry():
+			telemetry_recorder.record_event(self, "draw", player_id, {
+				"source": "turn_draw",
+				"card": new_card.get_database_key(),
+			})
 
 
 # ---------------------------------------------------------------------------
@@ -575,7 +678,7 @@ func handle_placement_validation_request(player_num: int, card_key: String, slot
 		else:
 			result_code = GameConstantsScript.PlacementReply.NOT_YOUR_TURN
 	if emit_to_network_interface and player_num == 1:
-		NetworkInterface.emit_signal("placement_validation_result", result_code)
+		NetworkInterface.call_deferred("emit_signal", "placement_validation_result", result_code)
 
 
 func handle_play_card_request(player_id: int, card_key: String, slot_name: StringName, is_face_down: bool, target_card_names: Array = []) -> bool:
@@ -614,9 +717,17 @@ func handle_play_card_request(player_id: int, card_key: String, slot_name: Strin
 			effect_manager.zone_manager.player_ap[player_id] = player_obj.current_ap
 			effect_manager.equip_artifact(equip_target, artifact_template, card_to_play.card_data.innate_statuses)
 		emit_spell_cast_to_client(player_id, card_to_play, [str(equip_target.name)] if is_instance_valid(equip_target) else [])
+		var equip_target_key: String = equip_target.get_database_key() if is_instance_valid(equip_target) else ""
 		card_to_play.queue_free()
 		broadcast_game_state()
 		broadcast_board_units_sync()
+		if is_recording_telemetry():
+			telemetry_recorder.record_event(self, "equip_artifact", player_id, {
+				"card": card_key,
+				"slot": str(slot_name),
+				"target_card": equip_target_key,
+				"ap_spent": effective_cost,
+			})
 		check_for_game_over()
 		return true
 
@@ -648,6 +759,7 @@ func handle_play_card_request(player_id: int, card_key: String, slot_name: Strin
 	effect_manager.register_unit(card_to_play)
 	emit_unit_placed_to_client(card_to_play)
 
+	var play_target_keys: Array[String] = []
 	if not is_face_down:
 		var resolved_targets: Array = []
 		for target_name in target_card_names:
@@ -659,6 +771,9 @@ func handle_play_card_request(player_id: int, card_key: String, slot_name: Strin
 			var enter_cands: Array = enter_info.get("candidates", [])
 			if str(enter_info.get("mode", "none")) != "none" and enter_cands.size() == 1:
 				resolved_targets.append(enter_cands[0])
+		for resolved_target_node in resolved_targets:
+			if is_instance_valid(resolved_target_node) and resolved_target_node is BaseCard:
+				play_target_keys.append((resolved_target_node as BaseCard).get_database_key())
 		var primary_target: BaseCard = resolved_targets[0] as BaseCard if not resolved_targets.is_empty() else null
 		effect_manager.resolve_card_entry_or_flip(card_to_play, true, GameConstantsScript.TriggerSource.PLAYER_CHOICE, primary_target, false, resolved_targets)
 		if is_instance_valid(card_to_play):
@@ -667,6 +782,14 @@ func handle_play_card_request(player_id: int, card_key: String, slot_name: Strin
 	cleanup_lethal_board_units()
 	broadcast_game_state()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "play_card", player_id, {
+			"card": card_key,
+			"slot": str(slot_name),
+			"face_down": is_face_down,
+			"ap_spent": effective_cost,
+			"targets": play_target_keys,
+		})
 	check_for_game_over()
 	return true
 
@@ -729,16 +852,28 @@ func handle_cast_spell_request(player_id: int, card_name: String, target_card_na
 	effect_manager.zone_manager.player_ap[player_id] = player_obj.current_ap
 	player_obj.hand_cards.erase(card_to_cast)
 
+	var cast_card_key: String = card_to_cast.get_database_key()
+	var spell_target_keys: Array[String] = []
+	for target_node_entry in target_nodes:
+		if is_instance_valid(target_node_entry) and target_node_entry is BaseCard:
+			spell_target_keys.append((target_node_entry as BaseCard).get_database_key())
+
+	emit_spell_cast_to_client(player_id, card_to_cast, target_card_names)
 	var primary_target: BaseCard = target_nodes[0] as BaseCard if not target_nodes.is_empty() else null
 	if card_to_cast.card_data != null:
 		effect_manager.trigger_spell_activation(card_to_cast.card_data, player_id, primary_target, target_nodes)
 
-	emit_spell_cast_to_client(player_id, card_to_cast, target_card_names)
 	card_to_cast.queue_free()
 
 	cleanup_lethal_board_units()
 	broadcast_game_state()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "cast_spell", player_id, {
+			"card": cast_card_key,
+			"ap_spent": spell_cost,
+			"targets": spell_target_keys,
+		})
 	check_for_game_over()
 	return true
 
@@ -796,10 +931,22 @@ func handle_emperor_skill_request(player_id: int, target_card_names: Array = [])
 	emperor_skill_cast_count[player_id] = int(emperor_skill_cast_count.get(player_id, 0)) + 1
 	emperor_unit.use_action(BaseCard.ActionType.ATTACK, GameConstantsScript.TriggerSource.PLAYER_CHOICE)
 
+	var emperor_key: String = emperor_unit.get_database_key()
+	var skill_target_keys: Array[String] = []
+	for skill_target_node in resolved_targets:
+		if is_instance_valid(skill_target_node) and skill_target_node is BaseCard:
+			skill_target_keys.append((skill_target_node as BaseCard).get_database_key())
+
 	effect_manager.resolve_emperor_skill(emperor_unit, player_id, resolved_targets)
 	cleanup_lethal_board_units()
 	broadcast_game_state()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "emperor_skill", player_id, {
+			"emperor": emperor_key,
+			"ap_spent": skill_cost,
+			"targets": skill_target_keys,
+		})
 	check_for_game_over()
 	return true
 
@@ -820,6 +967,13 @@ func handle_flip_request(player_id: int, card_name: String, target_card_names: A
 		if is_instance_valid(found) and is_instance_valid(found.card_is_in_slot):
 			resolved_targets.append(found)
 	var primary_target: BaseCard = resolved_targets[0] if not resolved_targets.is_empty() else null
+
+	var flipped_card_key: String = card_node.get_database_key()
+	var flipped_slot_name: String = str(card_node.card_is_in_slot.data.slot_name) if (is_instance_valid(card_node.card_is_in_slot) and card_node.card_is_in_slot.data != null) else ""
+	var flip_target_keys: Array[String] = []
+	for flip_target_node in resolved_targets:
+		if is_instance_valid(flip_target_node) and flip_target_node is BaseCard:
+			flip_target_keys.append((flip_target_node as BaseCard).get_database_key())
 
 	player_obj.current_ap = maxi(0, player_obj.current_ap - 1)
 	if card_node.card_flipped.is_connected(on_any_card_flipped):
@@ -842,6 +996,13 @@ func handle_flip_request(player_id: int, card_name: String, target_card_names: A
 	cleanup_lethal_board_units()
 	broadcast_game_state()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "flip", player_id, {
+			"card": flipped_card_key,
+			"slot": flipped_slot_name,
+			"ap_spent": 1,
+			"targets": flip_target_keys,
+		})
 	check_for_game_over()
 	return true
 
@@ -856,6 +1017,11 @@ func handle_move_request(player_id: int, card_name: String, slot_name: StringNam
 	if not action_validator.validate_move(get_player_by_id(player_id), card_node, target_slot):
 		return false
 
+	var moved_card_key: String = card_node.get_database_key()
+	var from_slot_name: String = str(card_node.card_is_in_slot.data.slot_name) if (is_instance_valid(card_node.card_is_in_slot) and card_node.card_is_in_slot.data != null) else ""
+	var is_swap_move: bool = false
+	var swapped_card_key: String = ""
+
 	if not target_slot.is_occupied:
 		card_manager.movement.move_card_to_slot(card_node, target_slot)
 		emit_unit_moved_to_client(card_node)
@@ -867,6 +1033,8 @@ func handle_move_request(player_id: int, card_name: String, slot_name: StringNam
 	elif target_slot.is_occupied and card_manager.placement.is_ally_card(card_node, target_slot.card_in_slot):
 		var ally_unit := target_slot.card_in_slot as BaseCard
 		if is_instance_valid(ally_unit) and ally_unit.can_perform_action(BaseCard.ActionType.MOVE):
+			is_swap_move = true
+			swapped_card_key = ally_unit.get_database_key()
 			card_manager.movement.swap_card_positions(card_node, ally_unit)
 			emit_unit_moved_to_client(card_node)
 			emit_unit_moved_to_client(ally_unit)
@@ -879,6 +1047,16 @@ func handle_move_request(player_id: int, card_name: String, slot_name: StringNam
 
 	cleanup_lethal_board_units()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		var move_details: Dictionary = {
+			"card": moved_card_key,
+			"from_slot": from_slot_name,
+			"to_slot": str(slot_name),
+			"is_swap": is_swap_move,
+		}
+		if is_swap_move:
+			move_details["swapped_card"] = swapped_card_key
+		telemetry_recorder.record_event(self, "swap" if is_swap_move else "move", player_id, move_details)
 	check_for_game_over()
 	return true
 
@@ -892,6 +1070,12 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 		return false
 	if not action_validator.validate_attack(get_player_by_id(player_id), attacker, defender):
 		return false
+
+	var attacker_key: String = attacker.get_database_key()
+	var defender_key: String = defender.get_database_key()
+	var attacker_slot_name: String = str(attacker.card_is_in_slot.data.slot_name) if (is_instance_valid(attacker.card_is_in_slot) and attacker.card_is_in_slot.data != null) else ""
+	var defender_slot_name: String = str(defender.card_is_in_slot.data.slot_name) if (is_instance_valid(defender.card_is_in_slot) and defender.card_is_in_slot.data != null) else ""
+	var defender_was_face_down: bool = defender.is_face_down
 
 	var reveal_data: Dictionary = {}
 	if defender.is_face_down:
@@ -931,8 +1115,8 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 	if emit_to_network_interface:
 		NetworkInterface.emit_signal(
 			"unit_attack_initiated",
-			attacker.name if is_instance_valid(attacker) else atk_name,
-			defender.name if is_instance_valid(defender) else def_name,
+			str(attacker.name) if is_instance_valid(attacker) else atk_name,
+			str(defender.name) if is_instance_valid(defender) else def_name,
 			attacker.current_health if is_instance_valid(attacker) else 0,
 			defender.current_health if is_instance_valid(defender) else 0,
 			atk_dead,
@@ -955,6 +1139,18 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 	if emperor_attacked:
 		broadcast_game_state()
 	broadcast_board_units_sync()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "attack", player_id, {
+			"attacker": attacker_key,
+			"attacker_slot": attacker_slot_name,
+			"defender": defender_key,
+			"defender_slot": defender_slot_name,
+			"defender_was_face_down": defender_was_face_down,
+			"attacker_hp_after": maxi(0, attacker.current_health) if is_instance_valid(attacker) else 0,
+			"defender_hp_after": maxi(0, defender.current_health) if is_instance_valid(defender) else 0,
+			"attacker_died": atk_dead,
+			"defender_died": def_dead,
+		})
 	check_for_game_over()
 	return true
 
@@ -966,7 +1162,8 @@ func execute_extra_draw(player_id: int) -> bool:
 	if player_obj == null or not action_validator.validate_extra_draw(player_obj):
 		return false
 
-	player_obj.current_ap = maxi(0, player_obj.current_ap - player_obj.extra_draw_cost)
+	var spent_extra_draw_cost: int = player_obj.extra_draw_cost
+	player_obj.current_ap = maxi(0, player_obj.current_ap - spent_extra_draw_cost)
 	player_obj.has_used_extra_draw = true
 	var new_card := pop_top_deck_card(player_id)
 	if is_instance_valid(new_card):
@@ -976,12 +1173,20 @@ func execute_extra_draw(player_id: int) -> bool:
 		player_obj.extra_draw_cost = mini(player_obj.extra_draw_cost + EXTRA_DRAW_COST_INCREMENT, EXTRA_DRAW_COST_MAX)
 
 	broadcast_game_state()
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "draw", player_id, {
+			"source": "extra_draw",
+			"card": new_card.get_database_key() if is_instance_valid(new_card) else "",
+			"ap_spent": spent_extra_draw_cost,
+		})
 	return true
 
 
 func handle_forfeit_request(forfeiting_player_id: int) -> void:
 	if current_game_phase == GamePhase.GAME_OVER:
 		return
+	if is_recording_telemetry():
+		telemetry_recorder.record_event(self, "forfeit", forfeiting_player_id, {})
 	var winner_id := 2 if forfeiting_player_id == 1 else 1
 	trigger_game_over(winner_id, "forfeit")
 
@@ -1055,21 +1260,44 @@ func on_hand_card_cost_changed(player_id: int, _card_data: Variant, cost_delta: 
 
 
 func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEvent) -> void:
-	if not is_instance_valid(target_unit) or damage_event == null:
+	if not emit_to_network_interface or not is_instance_valid(target_unit) or damage_event == null:
 		return
 	var shield_popped: bool = damage_event.prevented and damage_event.prevent_reason == "SACRED_SHIELD"
 	var actual_damage: int = damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact
 	if actual_damage <= 0 and not shield_popped:
 		return
-	if emit_to_network_interface:
-		NetworkInterface.emit_signal(
-			"effect_damage_step",
-			str(target_unit.name),
-			actual_damage,
-			maxi(0, target_unit.current_health),
-			damage_event.target_died,
-			shield_popped
-		)
+	NetworkInterface.emit_signal(
+		"effect_damage_step",
+		str(target_unit.name),
+		actual_damage,
+		maxi(0, target_unit.current_health),
+		damage_event.target_died,
+		shield_popped
+	)
+
+
+func on_effect_force_attack_step(
+	attacker: BaseCard,
+	defender: BaseCard,
+	atk_hp: int,
+	def_hp: int,
+	atk_dead: bool,
+	def_dead: bool
+) -> void:
+	if not emit_to_network_interface:
+		return
+	if not is_instance_valid(attacker) or not is_instance_valid(defender):
+		return
+	NetworkInterface.emit_signal(
+		"unit_attack_initiated",
+		str(attacker.name),
+		str(defender.name),
+		atk_hp,
+		def_hp,
+		atk_dead,
+		def_dead,
+		{}
+	)
 
 
 func on_effect_live_draw(player_id: int, draw_count: int, type_filter: int, id_filter: String, status_filter: int) -> void:
@@ -1098,6 +1326,11 @@ func on_effect_live_draw(player_id: int, draw_count: int, type_filter: int, id_f
 		target_player.hand_cards.append(drawn)
 		connect_card_signals(drawn)
 		emit_card_drawn_to_client(drawn, player_id)
+		if is_recording_telemetry():
+			telemetry_recorder.record_event(self, "draw", player_id, {
+				"source": "effect_draw",
+				"card": drawn.get_database_key(),
+			})
 
 
 func on_effect_live_add_to_hand(player_id: int, card_id_or_pool: String, add_count: int, cost_delta: int) -> void:
@@ -1120,6 +1353,11 @@ func on_effect_live_add_to_hand(player_id: int, card_id_or_pool: String, add_cou
 		target_player.hand_cards.append(spawned)
 		connect_card_signals(spawned)
 		emit_card_drawn_to_client(spawned, player_id)
+		if is_recording_telemetry():
+			telemetry_recorder.record_event(self, "add_to_hand", player_id, {
+				"card": spawned.get_database_key(),
+				"cost_delta": cost_delta,
+			})
 
 
 func on_effect_summon_unit(template_data: CardData, slot_node: Variant, owner_player_id: int) -> BaseCard:
@@ -1155,6 +1393,7 @@ func on_effect_live_add_to_deck(player_id: int, card_id_or_pool: String, add_cou
 		var inst_data := template.clone_for_match()
 		var unique_name := "P_%d_%s_%d_%d" % [player_id, inst_data.id.replace(" ", "_"), Time.get_ticks_usec(), randi() % 1000]
 		var spawned := LocalMatchEntitiesScript.create_headless_card(unique_name, inst_data, player_id)
+		card_manager.add_child(spawned)
 		var insert_idx := randi_range(0, target_player.deck_cards.size())
 		target_player.deck_cards.insert(insert_idx, spawned)
 		added_any = true
@@ -1191,7 +1430,8 @@ func on_effect_live_summon_from_deck(player_id: int, id_filter: String, type_fil
 	var dest_slot = empty_slots[randi() % empty_slots.size()]
 	deck_card.is_player_card = (player_id == 1)
 	deck_card.is_face_down = false
-	card_manager.add_child(deck_card)
+	if deck_card.get_parent() != card_manager:
+		card_manager.add_child(deck_card)
 	dest_slot.is_occupied = true
 	dest_slot.card_in_slot = deck_card
 	deck_card.card_is_in_slot = dest_slot
@@ -1228,6 +1468,7 @@ func trigger_game_over(winner_id: int, reason: String = "") -> void:
 	game_over_reason = reason
 	match_session_token += 1
 	bot_turn_in_progress = false
+	finalize_and_upload_telemetry(winner_id, reason)
 	if emit_to_network_interface:
 		NetworkInterface.emit_signal("game_over", winner_id)
 		NetworkInterface.emit_signal("game_over_with_reason", winner_id, reason)
@@ -1279,6 +1520,16 @@ func broadcast_game_state() -> void:
 
 func broadcast_board_units_sync() -> void:
 	if not is_instance_valid(card_manager):
+		return
+	# Fast silent simulation path: skip allocating network snapshot dictionaries & redundant map builds!
+	if not emit_to_network_interface:
+		for child in card_manager.get_children():
+			if not (child is BaseCard):
+				continue
+			var board_unit := child as BaseCard
+			if not is_instance_valid(board_unit.card_is_in_slot) or board_unit.current_health <= 0:
+				continue
+			board_unit.synced_status_ids = effect_manager.status_system.get_active_status_ids(board_unit)
 		return
 	var units_snapshot: Array = []
 	for child in card_manager.get_children():

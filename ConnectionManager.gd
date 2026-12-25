@@ -31,6 +31,8 @@ var suppress_next_disconnect_notice: bool = false
 
 # Offline local vs-Bot match configuration (keeps ENet multiplayer untouched when false)
 var is_local_bot_match: bool = false
+var is_server_bot_lobby: bool = false
+var server_bot_lobby_code: String = ""
 var local_bot_selected_preset_id: String = "random"
 var local_bot_resolved_preset_id: String = "lp_curse_control"
 var local_bot_difficulty: int = 1 # BotAI.Difficulty.TACTICAL
@@ -77,6 +79,7 @@ var active_deck_payload: Dictionary = {}
 
 const DECK_DATA_SCRIPT_PATH: String = "res://Shared/Deck/DeckData.gd"
 const DECK_VALIDATOR_SCRIPT_PATH: String = "res://Shared/Deck/DeckValidator.gd"
+const MatchTelemetryRecorderScript := preload("res://Shared/Bot/MatchTelemetryRecorder.gd")
 
 var game_multiplayer_api: MultiplayerAPI
 
@@ -336,6 +339,8 @@ func disconnect_from_game(intentional: bool = true):
 	
 	players.clear()
 	my_player_number = -1
+	is_server_bot_lobby = false
+	server_bot_lobby_code = ""
 	connection_status = ConnectionStatus.DISCONNECTED
 	emit_signal("server_closed") 
 	emit_signal("player_list_updated", players) 
@@ -344,8 +349,82 @@ func disconnect_from_game(intentional: bool = true):
 		suppress_next_disconnect_notice = false
 
 
-func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 1) -> void:
-	disconnect_from_game(true)
+func enter_server_bot_lobby(room_info: Dictionary) -> void:
+	is_server_bot_lobby = true
+	server_bot_lobby_code = str(room_info.get("room_code", "")).strip_edges().to_upper()
+	current_room_code = server_bot_lobby_code
+	current_room_name = str(room_info.get("room_name", "BOT Lobby"))
+	local_bot_selected_preset_id = "random"
+	local_bot_difficulty = 1
+
+
+func notify_master_bot_lobby_status(status_str: String) -> void:
+	if not is_server_bot_lobby or server_bot_lobby_code.is_empty():
+		return
+	if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		rpc_id(1, "server_update_bot_lobby_status", server_bot_lobby_code, status_str)
+
+
+func leave_server_bot_lobby() -> void:
+	var code_to_leave := server_bot_lobby_code
+	is_server_bot_lobby = false
+	server_bot_lobby_code = ""
+	if not code_to_leave.is_empty() and multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		rpc_id(1, "server_leave_bot_lobby", code_to_leave)
+
+
+func is_connected_to_master_server() -> bool:
+	if multiplayer.multiplayer_peer == null or multiplayer.is_server():
+		return false
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return false
+	return is_connecting_to_master or is_server_bot_lobby
+
+
+func submit_bot_match_telemetry(match_id: String, json_text: String) -> bool:
+	var clean_match_id: String = match_id.strip_edges()
+	if clean_match_id.is_empty() or json_text.is_empty():
+		return false
+	MatchTelemetryRecorderScript.queue_telemetry_locally(clean_match_id, json_text)
+	if not is_connected_to_master_server():
+		print("ConnectionManager: Queued bot match telemetry [%s] locally for next Master Server sync." % clean_match_id)
+		return false
+	return send_bot_telemetry_chunks_to_master(clean_match_id, json_text)
+
+
+func send_bot_telemetry_chunks_to_master(match_id: String, json_text: String) -> bool:
+	if not is_connected_to_master_server():
+		return false
+	var chunks: PackedStringArray = MatchTelemetryRecorderScript.split_json_into_chunks(json_text)
+	var total_chunks: int = chunks.size()
+	if total_chunks <= 0 or total_chunks > MatchTelemetryRecorderScript.MAX_CHUNKS:
+		push_warning("ConnectionManager: Skipping telemetry [%s] (chunk count=%d out of bounds)." % [match_id, total_chunks])
+		return false
+	for chunk_index in range(total_chunks):
+		rpc_id(1, "server_submit_bot_telemetry_chunk", match_id, chunk_index, total_chunks, chunks[chunk_index])
+	print("ConnectionManager: Uploaded bot match telemetry [%s] (%d chunks, %d chars)." % [match_id, total_chunks, json_text.length()])
+	return true
+
+
+func flush_queued_bot_telemetry() -> void:
+	if not is_connected_to_master_server():
+		return
+	var queued_entries: Array[Dictionary] = MatchTelemetryRecorderScript.load_queued_telemetry_entries()
+	if queued_entries.is_empty():
+		return
+	print("ConnectionManager: Flushing %d queued bot telemetry file(s) to Master Server." % queued_entries.size())
+	for entry in queued_entries:
+		var queued_id: String = str(entry.get("match_id", ""))
+		var queued_json: String = str(entry.get("json", ""))
+		if not queued_id.is_empty() and not queued_json.is_empty():
+			send_bot_telemetry_chunks_to_master(queued_id, queued_json)
+
+
+func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 1, keep_master_connection: bool = false) -> void:
+	if keep_master_connection:
+		clear_local_bot_match()
+	else:
+		disconnect_from_game(true)
 	var bot_presets_script = load("res://Shared/Bot/BotPresetDecks.gd")
 	var chosen_preset: Dictionary = bot_presets_script.get_preset_by_id(preset_id)
 
@@ -353,11 +432,12 @@ func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "rand
 	game_has_started = true
 	my_player_number = 1
 	local_bot_selected_preset_id = preset_id
-	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_curse_control"))
+	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_meta_control"))
 	local_bot_difficulty = difficulty
 	local_bot_display_name = str(chosen_preset.get("bot_name", "Bot"))
-	current_room_code = "BOT_%04d" % (randi() % 10000)
-	current_room_name = "Practice vs Bot"
+	if not keep_master_connection:
+		current_room_code = "BOT_%04d" % (randi() % 10000)
+		current_room_name = "BOT Lobby"
 	if not p1_deck_dict.is_empty():
 		active_deck_payload = p1_deck_dict.duplicate(true)
 		var chosen_emp := str(active_deck_payload.get("emperor_id", "")).strip_edges()
@@ -462,6 +542,7 @@ func _on_mp_api_connected_to_server():
 	connection_status = ConnectionStatus.CONNECTED_AS_CLIENT
 	if is_connecting_to_master:
 		rpc_id(1, "server_request_room_list")
+		flush_queued_bot_telemetry()
 		emit_signal("connection_succeeded", false)
 		return
 	# Client now needs to send its name, chosen Emperor, and active deck payload to the match room server.
@@ -510,6 +591,49 @@ func server_join_room_by_code(room_code: String, password: String) -> void:
 			"room_code": room_code,
 			"password": password,
 		})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_update_bot_lobby_status(room_code: String, status_str: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("bot_status", sender_id, {
+			"room_code": room_code,
+			"status": status_str,
+		})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_leave_bot_lobby(room_code: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("bot_leave", sender_id, {
+			"room_code": room_code,
+		})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_submit_bot_telemetry_chunk(match_id: String, chunk_index: int, total_chunks: int, chunk_text: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("bot_telemetry", sender_id, {
+			"match_id": match_id,
+			"chunk_index": chunk_index,
+			"total_chunks": total_chunks,
+			"chunk_text": chunk_text,
+		})
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_ack_bot_telemetry(match_id: String) -> void:
+	MatchTelemetryRecorderScript.remove_queued_telemetry_local(match_id)
+	print("ConnectionManager: Server confirmed bot match telemetry saved [%s]." % match_id)
 
 
 @rpc("authority", "call_remote", "reliable")

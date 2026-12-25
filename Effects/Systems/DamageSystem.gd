@@ -165,6 +165,8 @@ func resolve_damage(
 			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
 			damage_event.prevented = true
 			damage_event.prevent_reason = "SACRED_SHIELD"
+			if not is_combat and effect_manager != null and effect_manager.has_method("notify_split_damage_step"):
+				effect_manager.notify_split_damage_step(target, damage_event)
 			return damage_event
 
 	# 1b. Pre-Damage Script Interceptor (e.g., Shiva low-ATK immunity applies to unit combat attacks, not Spell/Battlecry pings)
@@ -207,6 +209,12 @@ func resolve_damage(
 		actual_target.emit_signal("health_changed", clamped_next, pre_hp, actual_target)
 		if actual_target.current_health <= 0:
 			damage_event.target_died = true
+
+	# 4b. Notify live Clients of non-combat effect/ping damage BEFORE post-damage triggers/reflections
+	# so ping VFX & floating numbers always play in exact causal order (Irad, Dasa, spells, thorns, reflect).
+	if not is_combat and (damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0):
+		if effect_manager != null and effect_manager.has_method("notify_split_damage_step"):
+			effect_manager.notify_split_damage_step(actual_target, damage_event)
 
 	# 5. Wake Slumber on hit & Post-Damage Triggers
 	if status_system != null and (damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0):

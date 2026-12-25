@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_twsk1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_twsk2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_twsk3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_twsk4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_twsk5"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_twsk6"]
+
+[sub_resource type="Resource" id="Resource_xahub"]
+script = ExtResource("3_twsk3")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "target"
+},
+"property": "id"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "add_to_deck"
+},
+"kind": "call"
+}]
+source_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    add_to_deck(target.id)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_fkj6l"]
+script = ExtResource("5_twsk5")
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_gab2e"]
+script = ExtResource("1_twsk1")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_fkj6l")
+actions = Array[ExtResource("2_twsk2")]([SubResource("Resource_xahub")])
+
+[resource]
+script = ExtResource("6_twsk6")
+id = "Tawiskala"
+display_name = "Tawiskala"
+character_name = "Wendy"
+rarity = 2
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(887, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Tawiskala.png"
+description = "Battlecry: Choose a {face_up} Face Up hero and add a copy of it to your deck."
+card_script = "
+on_enter(self):
+    target = select_one(HERO, FACE_UP)
+    add_to_deck(target.id)
+"
+effects = Array[ExtResource("1_twsk1")]([SubResource("Resource_gab2e")])

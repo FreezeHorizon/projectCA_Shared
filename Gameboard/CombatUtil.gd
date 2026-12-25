@@ -38,6 +38,15 @@ func queue_unit_placed(card_name: String, slot_name: StringName, card_data: Dict
 	_process_queue()
 
 
+func queue_unit_moved(card_name: String, slot_name: StringName) -> void:
+	combat_queue.append({
+		"type": "unit_moved",
+		"card_name": card_name,
+		"slot_name": slot_name,
+	})
+	_process_queue()
+
+
 func queue_board_sync(units_snapshot: Array) -> void:
 	combat_queue.append({
 		"type": "board_sync",
@@ -83,6 +92,12 @@ func _process_queue():
 					str(event["card_name"]),
 					event["slot_name"],
 					event["card_data"]
+				)
+		"unit_moved":
+			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_unit_moved_sequence"):
+				await client_event_handler.play_unit_moved_sequence(
+					str(event["card_name"]),
+					event["slot_name"]
 				)
 		"combat":
 			await _play_combat_sequence(event)
@@ -134,12 +149,21 @@ func _play_combat_sequence(data: Dictionary):
 	if attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ATTACKING)
 		
+	var is_self_attack: bool = (attacker == defender)
 	var defender_damage_taken: int = maxi(0, defender_hp_before - int(data.def_hp))
 	var attacker_damage_taken: int = maxi(0, attacker_hp_before - int(data.atk_hp))
 	var on_impact_callback := func() -> void:
 		if not is_instance_valid(attacker) or not is_instance_valid(defender):
 			return
 		# At Impact: update both units' HP and spawn floating damage numbers simultaneously
+		if is_self_attack:
+			var self_hp: int = mini(int(data.atk_hp), int(data.def_hp))
+			var self_dead: bool = bool(data.atk_dead) or bool(data.def_dead)
+			var self_dmg: int = maxi(attacker_damage_taken, defender_damage_taken)
+			attacker.update_health_display(self_hp, self_dead)
+			if self_dmg > 0:
+				spawn_floating_damage_text(attacker, self_dmg)
+			return
 		if data.reveal_data.is_empty():
 			defender.update_health_display(data.def_hp, data.def_dead)
 			if defender_damage_taken > 0:
@@ -148,7 +172,13 @@ func _play_combat_sequence(data: Dictionary):
 		if attacker_damage_taken > 0:
 			spawn_floating_damage_text(attacker, attacker_damage_taken)
 
-	await play_attack_lunge_animation(attacker, defender, on_impact_callback)
+	if is_self_attack:
+		CardVFXController.play_directional_hit_vfx(attacker, Vector2.UP)
+		run_defender_hit_reaction(attacker, Vector2.UP, attack_motion_config, GameConstants.DEFAULT_SCALING)
+		on_impact_callback.call()
+		await get_tree().create_timer(0.28).timeout
+	else:
+		await play_attack_lunge_animation(attacker, defender, on_impact_callback)
 
 	if is_instance_valid(attacker) and attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ON_BOARD_IDLE)
@@ -164,7 +194,9 @@ func _play_combat_sequence(data: Dictionary):
 	# --- PHASE 3: BRIEF BEAT FOR DAMAGE TEXT & 0 HP BEFORE DISSOLVE ---
 	if data.def_dead or data.atk_dead:
 		await get_tree().create_timer(0.52).timeout
-		if data.def_dead and data.atk_dead:
+		if is_self_attack:
+			await _kill_unit(attacker)
+		elif data.def_dead and data.atk_dead:
 			_kill_unit(defender)
 			await _kill_unit(attacker)
 		else:
