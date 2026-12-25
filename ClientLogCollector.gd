@@ -4,6 +4,7 @@ extends RefCounted
 ## Collects client runtime logs (Godot user://logs/godot.log tail + UI event ring buffer)
 ## for bug diagnosis, queues them locally when offline/in-PvP, and persists them on the Master Server.
 
+const SCHEMA_VERSION: int = 2
 const CHUNK_SIZE_CHARS: int = 8192
 const MAX_PAYLOAD_BYTES: int = 262144
 const MAX_CHUNKS: int = 36
@@ -12,16 +13,56 @@ const MAX_UI_EVENTS: int = 120
 const CLIENT_LOG_QUEUE_DIR: String = "user://client_log_queue"
 const MAX_QUEUED_FLUSH_PER_CONNECT: int = 8
 
-static var ui_event_ring: Array[String] = []
+static var ui_event_ring: Array[Dictionary] = []
 static var last_uploaded_error_signature: String = ""
 
 
-static func record_ui_event(category: String, message: String) -> void:
-	var timestamp: String = Time.get_time_string_from_system(true)
-	var line: String = "[%s] [%s] %s" % [timestamp, category.strip_edges(), message.strip_edges()]
-	ui_event_ring.append(line)
+static func normalize_category(raw_category: String) -> String:
+	var trimmed: String = raw_category.strip_edges()
+	if trimmed.begins_with("ProjectCA."):
+		return trimmed
+	match trimmed.to_lower():
+		"ui", "menu", "lobby", "browser":
+			return "ProjectCA.Client.UI"
+		"combat", "board", "placement":
+			return "ProjectCA.Client.Combat"
+		"network", "net", "rpc", "disconnect":
+			return "ProjectCA.Client.Network"
+		"match", "game_over":
+			return "ProjectCA.Client.Match"
+		"test":
+			return "ProjectCA.Client.Test"
+		_:
+			var safe_suffix: String = sanitize_token(trimmed, "General", 24)
+			return "ProjectCA.Client.%s" % safe_suffix.capitalize().replace(" ", "")
+
+
+static func record_structured_event(
+	category: String,
+	severity: String,
+	template: String,
+	attributes: Dictionary = {}
+) -> void:
+	var record: Dictionary = {
+		"ts_utc": Time.get_datetime_string_from_system(true, true),
+		"severity": severity.strip_edges().to_upper() if not severity.strip_edges().is_empty() else "INFO",
+		"category": normalize_category(category),
+		"template": template.strip_edges(),
+	}
+	if not attributes.is_empty():
+		record["attributes"] = attributes.duplicate(true)
+	ui_event_ring.append(record)
 	while ui_event_ring.size() > MAX_UI_EVENTS:
 		ui_event_ring.pop_front()
+
+
+static func record_ui_event(
+	category: String,
+	message: String,
+	attributes: Dictionary = {},
+	severity: String = "INFO"
+) -> void:
+	record_structured_event(category, severity, message, attributes)
 
 
 static func sanitize_token(raw_text: String, fallback: String = "unknown", max_len: int = 28) -> String:
@@ -113,6 +154,25 @@ static func mark_current_errors_sent(log_tail: String) -> void:
 		last_uploaded_error_signature = "%d:%s" % [error_lines.size(), error_lines[error_lines.size() - 1]]
 
 
+static func extract_structured_errors(log_text: String) -> Array[Dictionary]:
+	var structured: Array[Dictionary] = []
+	var error_lines: PackedStringArray = extract_error_lines(log_text)
+	for raw_line in error_lines:
+		var severity_label: String = "ERROR"
+		var error_category: String = "ProjectCA.Client.Runtime"
+		if raw_line.contains("SCRIPT ERROR:"):
+			error_category = "ProjectCA.Client.GDScript"
+		elif raw_line.contains("Cannot place card:"):
+			severity_label = "WARN"
+			error_category = "ProjectCA.Client.Placement"
+		structured.append({
+			"severity": severity_label,
+			"category": error_category,
+			"message": raw_line,
+		})
+	return structured
+
+
 static func build_diagnostic_bundle(
 	player_name_value: String,
 	reason_value: String,
@@ -124,7 +184,7 @@ static func build_diagnostic_bundle(
 	var unix_now: int = int(Time.get_unix_time_from_system())
 	var log_id: String = "clog_%d_%04d" % [unix_now, randi() % 10000]
 	var log_tail: String = read_godot_log_tail(MAX_LOG_TAIL_BYTES)
-	var error_lines: PackedStringArray = extract_error_lines(log_tail)
+	var structured_errors: Array[Dictionary] = extract_structured_errors(log_tail)
 	mark_current_errors_sent(log_tail)
 
 	var engine_ver: Dictionary = Engine.get_version_info()
@@ -135,19 +195,25 @@ static func build_diagnostic_bundle(
 	]
 
 	var payload: Dictionary = {
-		"schema_version": 1,
+		"schema_version": SCHEMA_VERSION,
+		"resource": {
+			"service.name": "ProjectCA.Client",
+			"os.type": OS.get_name(),
+			"engine.version": version_str,
+		},
 		"log_id": log_id,
 		"captured_at_utc": Time.get_datetime_string_from_system(true, true),
 		"player_name": player_name_value if not player_name_value.is_empty() else "Player",
 		"reason": reason_value if not reason_value.is_empty() else "manual_report",
 		"note": note_text.strip_edges(),
-		"scene_path": scene_path_value,
-		"room_code": room_code_value,
-		"is_bot_match": is_bot_match_flag,
-		"os_name": OS.get_name(),
-		"godot_version": version_str,
-		"error_count": error_lines.size(),
-		"ui_events": ui_event_ring.duplicate(),
+		"context": {
+			"scene_path": scene_path_value,
+			"room_code": room_code_value,
+			"is_bot_match": is_bot_match_flag,
+		},
+		"error_count": structured_errors.size(),
+		"errors": structured_errors,
+		"records": ui_event_ring.duplicate(true),
 		"godot_log_tail": log_tail,
 	}
 	return {"log_id": log_id, "json": JSON.stringify(payload)}
@@ -195,44 +261,13 @@ static func save_client_log_to_dir(base_dir_abs: String, log_id_value: String, j
 	var safe_id: String = sanitize_token(log_id_value, "clog", 36)
 	var safe_player: String = sanitize_token(str(parsed_dict.get("player_name", "player")), "player", 20)
 	var safe_reason: String = sanitize_token(str(parsed_dict.get("reason", "report")), "report", 24)
-	var filename: String = "%s_%s_%s_%s.log" % [time_token, safe_id, safe_player, safe_reason]
+	var filename: String = "%s_%s_%s_%s.json" % [time_token, safe_id, safe_player, safe_reason]
 	var full_path: String = target_dir.path_join(filename)
-
-	var report_lines: PackedStringArray = PackedStringArray()
-	report_lines.append("=== PROJECTCA CLIENT LOG REPORT ===")
-	report_lines.append("Log ID: %s" % str(parsed_dict.get("log_id", safe_id)))
-	report_lines.append("Captured UTC: %s" % captured_utc)
-	report_lines.append("Player: %s" % str(parsed_dict.get("player_name", "Player")))
-	report_lines.append("Reason: %s" % str(parsed_dict.get("reason", "manual_report")))
-	var note_str: String = str(parsed_dict.get("note", ""))
-	if not note_str.is_empty():
-		report_lines.append("Note: %s" % note_str)
-	report_lines.append("Scene: %s | Room: %s | BotMatch: %s" % [
-		str(parsed_dict.get("scene_path", "")),
-		str(parsed_dict.get("room_code", "")),
-		str(parsed_dict.get("is_bot_match", false)),
-	])
-	report_lines.append("OS: %s | Godot: %s | Error Lines: %d" % [
-		str(parsed_dict.get("os_name", "")),
-		str(parsed_dict.get("godot_version", "")),
-		int(parsed_dict.get("error_count", 0)),
-	])
-	report_lines.append("")
-	report_lines.append("=== UI & CLIENT EVENTS ===")
-	var ui_list: Variant = parsed_dict.get("ui_events", [])
-	if ui_list is Array and not (ui_list as Array).is_empty():
-		for ev_line in (ui_list as Array):
-			report_lines.append(str(ev_line))
-	else:
-		report_lines.append("(none recorded)")
-	report_lines.append("")
-	report_lines.append("=== GODOT LOG TAIL ===")
-	report_lines.append(str(parsed_dict.get("godot_log_tail", "")))
 
 	var output_file: FileAccess = FileAccess.open(full_path, FileAccess.WRITE)
 	if output_file == null:
 		return ""
-	output_file.store_string("\n".join(report_lines))
+	output_file.store_string(JSON.stringify(parsed_dict))
 	output_file.close()
 	return full_path
 

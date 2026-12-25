@@ -24,7 +24,7 @@ func initialize(manager: Node2D, board: Node2D) -> void:
 func is_headless_simulation() -> bool:
 	if ConnectionManager.is_dedicated_server:
 		return true
-	return is_instance_valid(card_manager) and bool(card_manager.get("is_headless_manager"))
+	return is_instance_valid(card_manager) and card_manager.get("is_headless_manager") == true
 
 func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 	if card.card_is_in_slot != null:

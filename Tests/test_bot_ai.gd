@@ -1022,6 +1022,8 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 	var saw_end_turn: bool = false
 	var saw_game_over: bool = false
 	var saw_non_empty_board: bool = false
+	var saw_keyframe_state: bool = false
+	var saw_delta_event: bool = false
 	var all_states_valid: bool = not events_list.is_empty()
 
 	for ev_variant in events_list:
@@ -1031,16 +1033,25 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 		var ev: Dictionary = ev_variant as Dictionary
 		var ev_type: String = str(ev.get("type", ""))
 		var ev_details: Dictionary = ev.get("details", {}) if ev.get("details", null) is Dictionary else {}
-		var ev_state: Dictionary = ev.get("state", {}) if ev.get("state", null) is Dictionary else {}
-		if not (ev_state.has("p1") and ev_state.has("p2") and ev_state.has("board")):
+		if str(ev.get("category", "")) != "ProjectCA.Match.Bot" or str(ev.get("severity", "")).is_empty():
 			all_states_valid = false
-		else:
-			var board_list: Array = ev_state.get("board", [])
-			if not board_list.is_empty():
-				saw_non_empty_board = true
-			var p1_state: Dictionary = ev_state.get("p1", {})
-			if not p1_state.has("hand"):
+		if ev.has("state"):
+			saw_keyframe_state = true
+			var ev_state: Dictionary = ev.get("state", {}) if ev.get("state", null) is Dictionary else {}
+			if not (ev_state.has("p1") and ev_state.has("p2") and ev_state.has("board")):
 				all_states_valid = false
+			else:
+				var board_list: Array = ev_state.get("board", [])
+				if not board_list.is_empty():
+					saw_non_empty_board = true
+				var p1_state: Dictionary = ev_state.get("p1", {})
+				if not p1_state.has("hand"):
+					all_states_valid = false
+		elif ev.has("state_delta"):
+			saw_delta_event = true
+			var delta_state: Dictionary = ev.get("state_delta", {}) if ev.get("state_delta", null) is Dictionary else {}
+			if delta_state.has("board") and not (delta_state.get("board", []) as Array).is_empty():
+				saw_non_empty_board = true
 		match ev_type:
 			"match_start":
 				saw_match_start = true
@@ -1065,7 +1076,8 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 
 	var bot_meta: Dictionary = payload.get("bot", {}) if payload.get("bot", null) is Dictionary else {}
 	var header_ok: bool = (
-		int(payload.get("schema_version", 0)) == 1
+		int(payload.get("schema_version", 0)) == 2
+		and str(payload.get("resource", {}).get("service.name", "")) == "ProjectCA.Match.Bot"
 		and not recorded_match_id.is_empty()
 		and str(bot_meta.get("preset_id", "")) == "veda_aggro_meta"
 		and (payload.get("player_deck", {}).get("card_ids", []) as Array).size() == 30
@@ -1128,6 +1140,8 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 		and header_ok
 		and mulligan_ok
 		and all_states_valid
+		and saw_keyframe_state
+		and saw_delta_event
 		and saw_match_start
 		and saw_turn_start
 		and saw_turn_draw
@@ -1306,11 +1320,21 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 		if file_handle != null:
 			var text_content: String = file_handle.get_as_text()
 			file_handle.close()
-			save_ok = (
-				text_content.contains("=== PROJECTCA CLIENT LOG REPORT ===")
-				and text_content.contains("TestPlayer")
-				and text_content.contains("PlacementChoice smoke event")
-			)
+			var parsed_log: Variant = JSON.parse_string(text_content)
+			if parsed_log is Dictionary:
+				var log_dict: Dictionary = parsed_log as Dictionary
+				var records_list: Array = log_dict.get("records", []) if log_dict.get("records", null) is Array else []
+				var found_record: bool = false
+				for rec_item in records_list:
+					if rec_item is Dictionary and str((rec_item as Dictionary).get("category", "")) == "ProjectCA.Client.Test" and str((rec_item as Dictionary).get("template", "")) == "PlacementChoice smoke event":
+						found_record = true
+						break
+				save_ok = (
+					int(log_dict.get("schema_version", 0)) == 2
+					and str(log_dict.get("resource", {}).get("service.name", "")) == "ProjectCA.Client"
+					and str(log_dict.get("player_name", "")) == "TestPlayer"
+					and found_record
+				)
 		DirAccess.remove_absolute(saved_path)
 		DirAccess.remove_absolute(saved_path.get_base_dir())
 
@@ -1394,13 +1418,23 @@ func test_pvp_match_telemetry_compact_format_and_save() -> void:
 	if DirAccess.dir_exists_absolute(temp_dir):
 		DirAccess.remove_absolute(temp_dir)
 
+	# Also verify CardMovementSystem.is_headless_simulation() never errors when card_manager lacks is_headless_manager
+	var move_sys_script: GDScript = load("res://Shared/CardManager/CardMovementSystem.gd") as GDScript
+	var move_sys: Node = move_sys_script.new()
+	var plain_manager: Node2D = Node2D.new()
+	move_sys.set("card_manager", plain_manager)
+	var headless_check_ok: bool = (bool(move_sys.call("is_headless_simulation")) == false)
+	plain_manager.free()
+	move_sys.free()
+
 	record_result(
 		"test_pvp_match_telemetry_compact_format_and_save",
-		saved_ok and is_compact_single_line and pruned_empty_artifact and filename_ok,
-		"saved=%s compact=%s pruned_art=%s file=%s" % [
+		saved_ok and is_compact_single_line and pruned_empty_artifact and filename_ok and headless_check_ok,
+		"saved=%s compact=%s pruned_art=%s move_sys_ok=%s file=%s" % [
 			str(saved_ok),
 			str(is_compact_single_line),
 			str(pruned_empty_artifact),
+			str(headless_check_ok),
 			saved_path.get_file(),
 		]
 	)

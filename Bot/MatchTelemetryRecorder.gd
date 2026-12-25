@@ -8,12 +8,13 @@ extends RefCounted
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 
-const SCHEMA_VERSION: int = 1
+const SCHEMA_VERSION: int = 2
 const CHUNK_SIZE_CHARS: int = 8192
 const MAX_PAYLOAD_BYTES: int = 2097152
 const MAX_CHUNKS: int = 256
 const TELEMETRY_QUEUE_DIR: String = "user://telemetry_queue"
 const MAX_QUEUED_FLUSH_PER_CONNECT: int = 10
+const KEYFRAME_EVENT_TYPES: Array[String] = ["match_start", "turn_start", "game_over", "abandoned"]
 
 var match_id: String = ""
 var match_mode: String = "bot"
@@ -26,6 +27,8 @@ var header_data: Dictionary = {}
 var mulligan_data: Dictionary = {}
 var events: Array[Dictionary] = []
 var result_data: Dictionary = {}
+var last_state_snapshot: Dictionary = {}
+var last_state_json_by_section: Dictionary = {}
 
 
 func begin_match(
@@ -44,6 +47,8 @@ func begin_match(
 	is_finalized = false
 	events.clear()
 	result_data.clear()
+	last_state_snapshot.clear()
+	last_state_json_by_section.clear()
 
 	mulligan_data = {
 		"p1": {"offered": [], "kept": [], "returned": [], "final_hand": []},
@@ -52,6 +57,10 @@ func begin_match(
 
 	header_data = {
 		"schema_version": SCHEMA_VERSION,
+		"resource": {
+			"service.name": "ProjectCA.Match.Bot",
+			"telemetry.format": "otel-structured-delta-v2",
+		},
 		"match_type": "bot",
 		"match_id": match_id,
 		"started_at_utc": started_at_utc,
@@ -85,6 +94,8 @@ func begin_pvp_match(
 	is_finalized = false
 	events.clear()
 	result_data.clear()
+	last_state_snapshot.clear()
+	last_state_json_by_section.clear()
 
 	mulligan_data = {
 		"p1": {"offered": [], "kept": [], "returned": [], "final_hand": []},
@@ -95,6 +106,10 @@ func begin_pvp_match(
 	var p2_label: String = player2_name_value.strip_edges()
 	header_data = {
 		"schema_version": SCHEMA_VERSION,
+		"resource": {
+			"service.name": "ProjectCA.Match.PvP",
+			"telemetry.format": "otel-structured-delta-v2",
+		},
 		"match_type": "pvp",
 		"match_id": match_id,
 		"started_at_utc": started_at_utc,
@@ -140,6 +155,38 @@ func record_match_started(match_host: Node, starting_player_id: int) -> void:
 	})
 
 
+func get_log_category() -> String:
+	return "ProjectCA.Match.PvP" if match_mode == "pvp" else "ProjectCA.Match.Bot"
+
+
+func build_state_payload_for_event(match_host: Node, event_type: String) -> Dictionary:
+	var full_state: Dictionary = capture_match_state(match_host)
+	var is_keyframe: bool = KEYFRAME_EVENT_TYPES.has(event_type) or last_state_snapshot.is_empty()
+	var p1_json: String = JSON.stringify(full_state.get("p1", {}))
+	var p2_json: String = JSON.stringify(full_state.get("p2", {}))
+	var board_json: String = JSON.stringify(full_state.get("board", []))
+
+	var result_payload: Dictionary = {}
+	if is_keyframe:
+		result_payload["state"] = full_state
+	else:
+		var delta: Dictionary = {}
+		if p1_json != str(last_state_json_by_section.get("p1", "")):
+			delta["p1"] = full_state.get("p1", {})
+		if p2_json != str(last_state_json_by_section.get("p2", "")):
+			delta["p2"] = full_state.get("p2", {})
+		if board_json != str(last_state_json_by_section.get("board", "")):
+			delta["board"] = full_state.get("board", [])
+		if not delta.is_empty():
+			result_payload["state_delta"] = delta
+
+	last_state_snapshot = full_state
+	last_state_json_by_section["p1"] = p1_json
+	last_state_json_by_section["p2"] = p2_json
+	last_state_json_by_section["board"] = board_json
+	return result_payload
+
+
 func record_event(match_host: Node, event_type: String, actor_player_id: int, details: Dictionary = {}) -> void:
 	if not is_active or is_finalized or match_host == null:
 		return
@@ -150,10 +197,14 @@ func record_event(match_host: Node, event_type: String, actor_player_id: int, de
 		"round": int(match_host.get("game_round")),
 		"active_player": int(match_host.get("current_player_id")),
 		"actor": actor_player_id,
+		"category": get_log_category(),
+		"severity": "WARN" if event_type == "abandoned" else "INFO",
 		"type": event_type,
 		"details": details.duplicate(true),
-		"state": capture_match_state(match_host),
 	}
+	var state_block: Dictionary = build_state_payload_for_event(match_host, event_type)
+	for state_key in state_block.keys():
+		event_entry[state_key] = state_block[state_key]
 	events.append(event_entry)
 
 
@@ -202,20 +253,26 @@ func finalize_match(match_host: Node, winner_player_id: int, reason: String) -> 
 		if player2_obj != null and is_instance_valid(player2_obj.emperor_card_node):
 			p2_emp_hp = maxi(0, player2_obj.emperor_card_node.current_health)
 
-		events.append({
+		var final_event_type: String = "game_over" if winner_player_id >= 0 else "abandoned"
+		var final_entry: Dictionary = {
 			"seq": events.size() + 1,
 			"t_sec": duration_seconds,
 			"round": total_rounds,
 			"active_player": int(match_host.get("current_player_id")),
 			"actor": winner_player_id,
-			"type": "game_over" if winner_player_id >= 0 else "abandoned",
+			"category": get_log_category(),
+			"severity": "WARN" if final_event_type == "abandoned" else "INFO",
+			"type": final_event_type,
 			"details": {
 				"winner_player_id": winner_player_id,
 				"winner_side": winner_side,
 				"reason": resolved_reason,
 			},
-			"state": capture_match_state(match_host),
-		})
+		}
+		var final_state_block: Dictionary = build_state_payload_for_event(match_host, final_event_type)
+		for state_key in final_state_block.keys():
+			final_entry[state_key] = final_state_block[state_key]
+		events.append(final_entry)
 
 	header_data["finished_at_utc"] = finished_at_utc
 	header_data["duration_seconds"] = duration_seconds
