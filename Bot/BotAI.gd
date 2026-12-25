@@ -117,9 +117,33 @@ const MULLIGAN_RETURN_CARDS: Array[String] = [
 	"Carvaka",
 ]
 
+## High-value Battlecry / Boss / fragile removal units that must NEVER be wasted face-down as generic blockers.
+const NO_SET_FACE_DOWN_CARDS: Array[String] = [
+	"Heros",
+	"Befana",
+	"Dimme",
+	"Vodnik",
+	"Daitya",
+	"Belial",
+	"Remmon",
+	"Erge",
+	"Aghora",
+	"Andhaka",
+	"Ereshkigal",
+	"Lucifer",
+	"Satan",
+	"Shiva",
+	"Beelzebub",
+	"Elel",
+	"Jarri",
+	"Puadotaci",
+]
+
 var difficulty: Difficulty = Difficulty.TACTICAL
 var deck_archetype: String = "control"
 var current_lethal_plan: Dictionary = {}
+var current_enemy_threat_info: Dictionary = {}
+var reserved_attack_move_slots: Dictionary = {}
 ## Remembers base AP cost of enemy units this Bot itself set face-down via Vodnik.
 var known_set_card_costs: Dictionary = {}
 ## Per-decision O(1) board snapshot cache (built once per choose_next_action, cleared before return).
@@ -230,7 +254,7 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 	if not known_set_card_costs.is_empty():
 		var stale_keys: Array[String] = []
 		for known_name in known_set_card_costs.keys():
-			var known_node: BaseCard = match_host.card_manager.find_card_by_name(str(known_name)) if match_host.card_manager != null else null
+			var known_node: BaseCard = find_card_node_safe(match_host, str(known_name))
 			if not is_instance_valid(known_node) or not is_instance_valid(known_node.card_is_in_slot) or not known_node.is_face_down:
 				stale_keys.append(str(known_name))
 		for stale_key in stale_keys:
@@ -238,8 +262,10 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 
 	var candidates: Array[Dictionary] = []
 
-	# 1. Compute combined board + movement + hand burn/buff lethal plan first so Belief Crystal checks know current lethal state.
+	# 1. Compute combined board + movement + hand burn/buff lethal plan AND incoming enemy lethal danger.
 	current_lethal_plan = compute_combined_lethal_plan(match_host, bot_player_id)
+	current_enemy_threat_info = compute_enemy_lethal_threat(match_host, bot_player_id)
+	reserved_attack_move_slots = compute_ready_attacker_move_lanes(match_host, bot_player_id)
 
 	# 1b. Strict value-gated Belief Crystal (+1 AP ramp) check
 	var crystal_action := evaluate_belief_crystal(match_host, bot_player)
@@ -293,13 +319,103 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 	# Remember enemy unit's cost when Tactical Bot sets it face-down with Vodnik (for Befana combo!)
 	if difficulty == Difficulty.TACTICAL and str(best_action.get("type", "")) == "play_card" and str(best_action.get("card_key", "")) == "Vodnik":
 		var vodnik_targets: Array = best_action.get("target_card_names", [])
-		if not vodnik_targets.is_empty() and match_host.card_manager != null:
-			var set_target: BaseCard = match_host.card_manager.find_card_by_name(str(vodnik_targets[0]))
+		if not vodnik_targets.is_empty():
+			var set_target: BaseCard = find_card_node_safe(match_host, str(vodnik_targets[0]))
 			if is_instance_valid(set_target) and set_target.get_owner_player_id() == enemy_player_id:
 				known_set_card_costs[str(set_target.name)] = set_target.base_cost
 
 	clear_decision_board_cache()
 	return best_action
+
+
+func find_card_node_safe(match_host: Node, card_node_name: String) -> BaseCard:
+	if match_host == null or match_host.card_manager == null or card_node_name.is_empty():
+		return null
+	var direct := match_host.card_manager.get_node_or_null(card_node_name) as BaseCard
+	if is_instance_valid(direct):
+		return direct
+	if match_host.card_manager.has_method("find_card_by_name"):
+		return match_host.card_manager.find_card_by_name(card_node_name) as BaseCard
+	if match_host.card_manager.has_method("_find_card_by_name"):
+		return match_host.card_manager._find_card_by_name(card_node_name) as BaseCard
+	return null
+
+
+## Estimates visible incoming board lethal threat to our Emperor on the opponent's next turn.
+func compute_enemy_lethal_threat(match_host: Node, bot_player_id: int) -> Dictionary:
+	var result: Dictionary = {
+		"is_in_danger": false,
+		"incoming_damage": 0,
+		"threatening_units": {},
+		"my_emperor_hp": 20,
+	}
+	var my_emperor := get_emperor_on_board(match_host, bot_player_id)
+	if not is_instance_valid(my_emperor) or not is_instance_valid(my_emperor.card_is_in_slot):
+		return result
+	var emp_hp: int = my_emperor.current_health
+	result["my_emperor_hp"] = emp_hp
+	if is_emperor_protected_from_lethal(match_host, bot_player_id):
+		return result
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	var my_units := get_board_units(match_host, bot_player_id)
+	var taunt_hp_buffer: int = 0
+	for ally in my_units:
+		if not ally.is_face_down and not ally.is_emperor_card and status_sys.has_status(ally, GameConstantsScript.StatusType.TAUNT):
+			taunt_hp_buffer += ally.current_health
+	var total_threat: int = 0
+	var threat_map: Dictionary = {}
+	for enemy in get_board_units(match_host, enemy_id):
+		if not is_instance_valid(enemy.card_is_in_slot):
+			continue
+		if enemy.is_face_down:
+			continue
+		if status_sys.has_status(enemy, GameConstantsScript.StatusType.PARALYZED) or status_sys.has_status(enemy, GameConstantsScript.StatusType.SLUMBER):
+			continue
+		var eff_atk: int = get_effective_attack_damage(match_host, enemy)
+		if eff_atk <= 0:
+			continue
+		var reach: int = enemy.current_attack_range + (0 if status_sys.has_status(enemy, GameConstantsScript.StatusType.GROUNDED) else enemy.current_move_range)
+		var dist: int = calculate_grid_distance(enemy.card_is_in_slot, my_emperor.card_is_in_slot)
+		if dist <= reach:
+			total_threat += eff_atk
+			threat_map[str(enemy.name)] = eff_atk
+	var effective_threat: int = maxi(0, total_threat - taunt_hp_buffer)
+	result["incoming_damage"] = effective_threat
+	result["threatening_units"] = threat_map
+	result["is_in_danger"] = (effective_threat >= emp_hp) or (emp_hp <= 8 and effective_threat >= emp_hp - 2)
+	return result
+
+
+## Maps empty board slot names that a ready allied unit wants to step onto in order to attack immediately.
+func compute_ready_attacker_move_lanes(match_host: Node, bot_player_id: int) -> Dictionary:
+	var lanes: Dictionary = {}
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var enemy_units := get_board_units(match_host, enemy_id)
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	for ally in get_board_units(match_host, bot_player_id):
+		if ally.is_face_down or ally.is_emperor_card:
+			continue
+		if not status_sys.can_unit_move(ally) or not status_sys.can_unit_attack(ally):
+			continue
+		var eff_atk: int = get_effective_attack_damage(match_host, ally)
+		if eff_atk < 2:
+			continue
+		var reachable_dict: Dictionary = match_host.card_manager.board_state.movement_map.get(ally.name, {})
+		if reachable_dict.is_empty():
+			continue
+		for slot_name in reachable_dict.keys():
+			var dest_slot: Node2D = match_host.game_board.get_slot_by_name(slot_name)
+			if not is_instance_valid(dest_slot) or dest_slot.is_occupied:
+				continue
+			for enemy in enemy_units:
+				if not is_instance_valid(enemy.card_is_in_slot) or not status_sys.is_attack_targetable(enemy, ally):
+					continue
+				if calculate_grid_distance(dest_slot, enemy.card_is_in_slot) <= ally.current_attack_range:
+					if enemy.is_emperor_card or eff_atk >= enemy.current_health:
+						lanes[slot_name] = maxf(float(lanes.get(slot_name, 0.0)), float(eff_atk) + (4.0 if enemy.is_emperor_card else 2.0))
+						break
+	return lanes
 
 
 func refresh_decision_board_cache(match_host: Node) -> void:
@@ -1406,6 +1522,12 @@ func score_attack_pair(
 			else:
 				score += float(effective_damage) * 1.7 + defender_value * 0.25
 
+	# Defensive danger override: if opponent threatens lethal on our Emperor next turn, prioritize clearing threatening attackers!
+	if bool(current_enemy_threat_info.get("is_in_danger", false)) and not defender.is_emperor_card:
+		var threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
+		if threat_units.has(str(defender.name)) and defender_dies:
+			score += 32.0 + float(int(threat_units[str(defender.name)])) * 3.5
+
 	# Pani self-destructs and AoEs all our non-Emperor face-up units for Pani's remaining HP!
 	if def_id == "Pani":
 		var my_heroes_count: int = 0
@@ -1888,7 +2010,12 @@ func score_spell_damage_target(match_host: Node, target: BaseCard, damage_amount
 			return float(damage_amount) * 4.8 + (10.0 if target.current_health <= 10 else 4.0)
 		return float(damage_amount) * 3.5 + (8.0 if target.current_health <= 8 else 0.0)
 	if damage_amount >= target.current_health:
-		return 13.0 + target_value * 1.45
+		var kill_score: float = 13.0 + target_value * 1.45
+		if bool(current_enemy_threat_info.get("is_in_danger", false)):
+			var threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
+			if threat_units.has(str(target.name)):
+				kill_score += 32.0 + float(int(threat_units[str(target.name)])) * 3.5
+		return kill_score
 	return float(damage_amount) * 2.1 + target_value * 0.25
 
 
@@ -2086,6 +2213,7 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 
 	var pending_emp_buffs: Array = current_lethal_plan.get("needs_emperor_buff_cards", []) if bool(current_lethal_plan.get("is_lethal", false)) else []
 	var has_otk_robe_synergy: bool = deck_archetype == "otk_combo" or has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya")
+	var best_artifact_per_ally: Dictionary = {} # ally.name -> best candidate Dictionary (prevents same-turn overwrite!)
 
 	for hand_card in bot_player.hand_cards:
 		if not is_instance_valid(hand_card) or hand_card.card_type_enum != GameConstantsScript.CardType.ARTIFACT:
@@ -2097,9 +2225,6 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 			continue
 		seen_keys[card_id] = true
 
-		var best_slot: Node2D = null
-		var best_score: float = -10.0
-
 		for ally in my_units:
 			if not is_instance_valid(ally.card_is_in_slot):
 				continue
@@ -2107,7 +2232,9 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 				continue
 			var existing: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(ally)
 			var existing_name: String = str(existing.get("artifact_name", ""))
-			var existing_power: float = float(int(existing.get("artifact_attack", 0))) * 2.2 + float(int(existing.get("artifact_health", 0))) * 1.4
+			var existing_turns: int = int(existing.get("artifact_turns", 0))
+			var existing_hp: int = int(existing.get("artifact_health", 0))
+			var existing_power: float = float(int(existing.get("artifact_attack", 0))) * 2.2 + float(existing_hp) * 1.4
 			if existing_name == "Vajra":
 				existing_power += 5.0
 			elif existing_name == "Kaumodaki":
@@ -2118,6 +2245,7 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 			var new_hp: int = hand_card.card_data.artifact_data.bonus_health if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else hand_card.base_health
 			var new_power: float = float(new_atk) * 2.4 + float(new_hp) * 1.6
 
+			var cand_score: float = -10.0
 			if card_id == "Insane Contract":
 				# Insane Contract expires at end of turn — only equip onto a hero that can attack NOW!
 				if ally.is_emperor_card or ally.is_face_down or not status_sys.can_unit_attack(ally):
@@ -2131,53 +2259,58 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 							hits_face_now = true
 				if not can_hit_now:
 					continue
-				var ic_score: float = 2420.0 if pending_emp_buffs.has("Insane Contract") else (38.0 + (12.0 if hits_face_now else 0.0))
-				if ic_score > best_score:
-					best_score = ic_score
-					best_slot = ally.card_is_in_slot
-				continue
+				cand_score = 2420.0 if pending_emp_buffs.has("Insane Contract") else (38.0 + (12.0 if hits_face_now else 0.0))
+			else:
+				if card_id == "Vajra":
+					new_power = 9.5 + (4.5 if existing_name == "" else 0.0)
+				elif card_id == "Mystical Bell":
+					new_power += (7.5 if is_aggro else 4.0)
+				elif card_id == "Kaumodaki":
+					new_power += 9.0
+				elif card_id == "Jade Sphere":
+					new_power += 7.5
 
-			if card_id == "Vajra":
-				new_power = 9.5 + (4.5 if existing_name == "" else 0.0)
-			elif card_id == "Mystical Bell":
-				new_power += (7.5 if is_aggro else 4.0)
-			elif card_id == "Kaumodaki":
-				new_power += 9.0
-			elif card_id == "Jade Sphere":
-				new_power += 7.5
+				# Only protect/prioritize Prickly Robe in OTK decks or when Alaksmi/Daitya synergy is present!
+				if existing_name == "Prickly Robe" and card_id != "Prickly Robe" and has_otk_robe_synergy:
+					continue
+				var robe_combo_live_now: bool = card_id == "Prickly Robe" and (has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya"))
+				if card_id == "Prickly Robe" and has_otk_robe_synergy:
+					new_power += 11.0
+					if existing_name != "Prickly Robe" and robe_combo_live_now:
+						new_power += 12.0
 
-			# Only protect/prioritize Prickly Robe in OTK decks or when Alaksmi/Daitya synergy is present!
-			if existing_name == "Prickly Robe" and card_id != "Prickly Robe" and has_otk_robe_synergy:
-				continue
-			if card_id == "Prickly Robe" and has_otk_robe_synergy:
-				new_power += 11.0
-				if existing_name != "Prickly Robe" and (has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya")):
-					new_power += 12.0
+				# Heavily penalize overwriting a fresh undamaged artifact (e.g. Jade Sphere equipped this turn) unless lethal or OTK combo is live now!
+				var overwrite_penalty: float = 0.0
+				if not existing_name.is_empty() and existing_name != "Katar" and existing_turns >= 2 and not pending_emp_buffs.has(card_id) and not robe_combo_live_now:
+					overwrite_penalty = 12.0
 
-			var gain: float = new_power - existing_power
-			if gain >= 2.0:
-				var score: float = 9.0 + gain
-				if pending_emp_buffs.has(card_id) and ally.is_emperor_card:
-					score = 2415.0
-				elif ally.is_emperor_card and card_id in ["Kaumodaki", "Mystical Bell", "Vajra", "Jade Sphere"]:
-					var emp_reach := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units)
-					if bool(emp_reach["can_reach"]):
-						score += 34.0
-				if score > best_score:
-					best_score = score
-					best_slot = ally.card_is_in_slot
+				var gain: float = new_power - existing_power - overwrite_penalty
+				if gain >= 2.0:
+					cand_score = 9.0 + gain
+					if pending_emp_buffs.has(card_id) and ally.is_emperor_card:
+						cand_score = 2415.0
+					elif ally.is_emperor_card and card_id in ["Kaumodaki", "Mystical Bell", "Vajra", "Jade Sphere"]:
+						var emp_reach := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units)
+						if bool(emp_reach["can_reach"]):
+							cand_score += 34.0
 
-		if is_instance_valid(best_slot):
-			candidates.append({
-				"type": "play_card",
-				"card_key": card_id,
-				"card_name": hand_card.name,
-				"slot_name": best_slot.data.slot_name,
-				"is_face_down": false,
-				"target_card_names": [],
-				"score": best_score,
-				"reason": "Equip %s" % hand_card.card_name,
-			})
+			if cand_score > 0.25:
+				var ally_key: String = str(ally.name)
+				var prev_best: Dictionary = best_artifact_per_ally.get(ally_key, {})
+				if prev_best.is_empty() or cand_score > float(prev_best.get("score", -9999.0)):
+					best_artifact_per_ally[ally_key] = {
+						"type": "play_card",
+						"card_key": card_id,
+						"card_name": hand_card.name,
+						"slot_name": ally.card_is_in_slot.data.slot_name,
+						"is_face_down": false,
+						"target_card_names": [],
+						"score": cand_score,
+						"reason": "Equip %s" % hand_card.card_name,
+					}
+
+	for ally_key in best_artifact_per_ally.keys():
+		candidates.append(best_artifact_per_ally[ally_key])
 
 
 # ---------------------------------------------------------------------------
@@ -2251,9 +2384,17 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var bot_deck_left: int = bot_player.deck_cards.size()
 			var is_charge_unit: bool = hand_card.card_data != null and hand_card.card_data.innate_statuses.has(GameConstantsScript.StatusType.CHARGE)
 			var is_taunt_unit: bool = hand_card.card_data != null and hand_card.card_data.innate_statuses.has(GameConstantsScript.StatusType.TAUNT)
+			var in_lethal_danger: bool = bool(current_enemy_threat_info.get("is_in_danger", false))
+			var danger_bonus: float = 0.0
+			if in_lethal_danger:
+				if is_taunt_unit:
+					danger_bonus += 26.0
+				if card_id in ["Sion", "Puck", "Dice", "Forbidden Fruit", "Alaksmi", "Puadotaci"]:
+					danger_bonus += 16.0
 			var bait_face_up_penalty: float = 0.0
 			if holding_blood_offering and not is_charge_unit and not is_taunt_unit and not (card_id in CURSE_BENEFIT_UNITS) and not (card_id in BLOOD_OFFERING_BAIT_EXEMPT_BATTLECRIES):
 				bait_face_up_penalty = -5.5 if effective_cost >= 3 else -3.5
+			var allow_set_face_down: bool = not (card_id in NO_SET_FACE_DOWN_CARDS) and not (hand_card.base_health <= 3 and effective_cost >= 4)
 			if not should_hold_face_up:
 				candidates.append({
 					"type": "play_card",
@@ -2262,11 +2403,11 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 					"slot_name": best_slot.data.slot_name,
 					"is_face_down": false,
 					"target_card_names": bc_targets,
-					"score": base_play_score + best_slot_score + bait_face_up_penalty,
+					"score": base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus,
 					"reason": "Play %s at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
 				})
-				# Control / Fatigue decks (or any deck baiting Blood Offering!) can Set units face-down as spell-proof blockers!
-				if (is_defensive_archetype and (bot_deck_left <= 10 or card_id in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch"])) or (holding_blood_offering and is_standard_unit and not is_charge_unit):
+				# Control / Fatigue decks (or any deck baiting Blood Offering!) can Set appropriate units face-down as spell-proof blockers!
+				if allow_set_face_down and ((is_defensive_archetype and (bot_deck_left <= 10 or card_id in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch"])) or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
 					var set_score: float = 9.5 + float(hand_card.base_health) * 0.9 + best_slot_score * 0.65
 					if bot_deck_left <= 10 and is_defensive_archetype:
 						set_score += 4.5
@@ -2282,8 +2423,8 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 						"score": set_score,
 						"reason": "Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
 					})
-			elif bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
-				# Preserve situational Battlecry (Sappo Feruso, Belial, Leviathan in LP mirror, Dice on empty board)
+			elif allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
+				# Preserve situational Battlecry (Sappo Feruso, Leviathan in LP mirror, Dice on empty board)
 				# by Setting face-down as a spell-proof blocker / Ambush threat!
 				var hold_set_score: float = 8.5 + float(hand_card.base_health) * 0.85 + best_slot_score * 0.6
 				if card_id == "Sappo Feruso":
@@ -2913,7 +3054,7 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 	if is_defender:
 		# Place Taunt walls adjacent to allied Emperor and confronting enemy attackers!
 		if dist_to_my_emp == 1:
-			score += 5.5
+			score += 5.5 + (10.0 if bool(current_enemy_threat_info.get("is_in_danger", false)) else 0.0)
 		if adjacent_enemy_count > 0:
 			score += 3.5
 		score += float(4 - mini(dist_to_enemy_emp, 4)) * 0.8
@@ -2950,6 +3091,9 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 		var reserved_slots: Array = (current_lethal_plan.get("move_attackers", {}) as Dictionary).values()
 		if reserved_slots.has(slot_node.data.slot_name):
 			score -= 200.0
+	# Avoid cluttering an attack lane that a ready ally can step into and swing this turn!
+	elif not is_charge and reserved_attack_move_slots.has(slot_node.data.slot_name):
+		score -= 14.0
 
 	return score
 
@@ -3047,11 +3191,16 @@ func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: A
 				best_dest = dest_slot
 
 		if is_instance_valid(best_dest):
+			# Sequence Move -> Attack ahead of cluttering the board with non-Charge plays when stepping into an immediate strike!
+			var move_seq_bonus: float = 0.0
+			if not unit.is_face_down and not unit.is_emperor_card and status_sys.can_unit_attack(unit) and get_effective_attack_damage(match_host, unit) >= 2:
+				if reserved_attack_move_slots.has(best_dest.data.slot_name):
+					move_seq_bonus = 10.0
 			candidates.append({
 				"type": "move",
 				"card_name": unit.name,
 				"slot_name": best_dest.data.slot_name,
-				"score": best_gain,
+				"score": best_gain + move_seq_bonus,
 				"reason": "Move %s to %s" % [unit.card_name, str(best_dest.data.slot_name)],
 			})
 
@@ -3081,12 +3230,16 @@ func evaluate_board_position_for_unit(
 					has_emp_buff_in_hand = true
 					break
 		var threat_adjacent: float = 0.0
+		var emp_in_danger: bool = bool(current_enemy_threat_info.get("is_in_danger", false))
 		for enemy in enemy_units:
 			if not is_instance_valid(enemy.card_is_in_slot):
 				continue
 			var dist := calculate_grid_distance(candidate_slot, enemy.card_is_in_slot)
+			var enemy_reach: int = enemy.current_attack_range + (0 if status_sys.has_status(enemy, GameConstantsScript.StatusType.GROUNDED) else enemy.current_move_range)
 			if dist <= enemy.current_attack_range:
-				threat_adjacent += float(maxi(1, enemy.current_attack)) * (0.9 if (has_jade_sphere and unit.current_health >= 10) else 2.2)
+				threat_adjacent += float(maxi(1, enemy.current_attack)) * (4.5 if emp_in_danger else (0.9 if (has_jade_sphere and unit.current_health >= 10) else 2.2))
+			elif emp_in_danger and dist <= enemy_reach:
+				threat_adjacent += float(maxi(1, enemy.current_attack)) * 2.5
 		score -= threat_adjacent
 		var is_armed_aggro_emp: bool = emp_eff_atk >= 2 or (is_aggro_archetype() and (emp_eff_atk >= 1 or has_jade_sphere or unit.equipped_artifact != null or has_emp_buff_in_hand))
 		if can_attack_after_move and is_armed_aggro_emp:

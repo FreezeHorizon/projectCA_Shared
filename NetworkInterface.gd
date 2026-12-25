@@ -113,6 +113,8 @@ func _on_server_card_added(card_node: BaseCard, owner_id: int):
 	# We need to notify ALL clients so they can update their UI (Hand visuals/Counts)
 	
 	for peer_id in ConnectionManager.players:
+		if int(peer_id) <= 0:
+			continue
 		var p_num = ConnectionManager.get_player_num_for_peer_id(peer_id)
 		
 		# If this peer is the OWNER of the card
@@ -354,8 +356,9 @@ func notify_client_mulligan_start(player_num: int, cards: Array):
 	# Convert Game Player Number (1, 2) to Network Peer ID (1, 348215, etc.)
 	var target_peer_id = ConnectionManager.get_peer_id_for_player(player_num)
 	
-	if target_peer_id == -1:
-		printerr("NetworkInterface: Could not find peer ID for Player ", player_num)
+	if target_peer_id <= 0:
+		if target_peer_id == -1:
+			printerr("NetworkInterface: Could not find peer ID for Player ", player_num)
 		return
 
 	var card_data_array = []
@@ -481,6 +484,8 @@ func server_validate_placement(card_key: String, slot_name: StringName):
 
 
 func send_validation_response(peer_id: int, result_code: int):
+	if peer_id <= 0:
+		return
 	client_receive_validation_response.rpc_id(peer_id, result_code)
 
 func broadcast_game_start():

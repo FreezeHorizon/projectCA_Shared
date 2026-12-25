@@ -63,6 +63,9 @@ func run_all_tests() -> void:
 	test_bot_public_display_names_hide_deck_names()
 	test_client_log_collector_chunking_and_server_save()
 	test_pvp_match_telemetry_compact_format_and_save()
+	test_bot_never_overwrites_fresh_artifact_same_turn()
+	test_bot_never_sets_heros_face_down()
+	test_bot_responds_to_incoming_enemy_lethal_danger()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -1462,5 +1465,97 @@ func test_pvp_match_telemetry_compact_format_and_save() -> void:
 			str(ws_url_ok),
 			saved_path.get_file(),
 		]
+	)
+	host.queue_free()
+
+
+func test_bot_never_overwrites_fresh_artifact_same_turn() -> void:
+	var host: Node = create_headless_host("lp_curse_control", "veda_stall4robe_otk")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 10
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A4")
+	place_test_unit_direct(host, "Alaksmi", 2, &"B4")
+
+	for cid in ["Jade Sphere", "Prickly Robe"]:
+		var res: CardData = host.call("load_card_template_clone", cid)
+		var c: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_" + cid.replace(" ", "_"), res, 2)
+		host.get("card_manager").add_child(c)
+		p2.hand_cards.append(c)
+
+	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
+	var picked_robe_first: bool = str(first_action.get("card_key", "")) == "Prickly Robe"
+	record_result(
+		"test_bot_never_overwrites_fresh_artifact_same_turn",
+		picked_robe_first,
+		"first_choice=%s (%s)" % [str(first_action.get("card_key", "")), str(first_action.get("reason", ""))]
+	)
+	host.queue_free()
+
+
+func test_bot_never_sets_heros_face_down() -> void:
+	var host: Node = create_headless_host("lp_curse_control", "veda_stall4robe_otk")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 10
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+	p2.deck_cards.clear() # <= 10 cards left in deck (previously triggered Set face-down on Heros!)
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D1")
+	place_test_unit_direct(host, "Lucifer", 1, &"C1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A4")
+	place_test_unit_direct(host, "Puadotaci", 2, &"A3") # Same 8-cost as Lucifer -> Heros tied!
+
+	var heros_res: CardData = host.call("load_card_template_clone", "Heros")
+	var heros_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Heros", heros_res, 2)
+	host.get("card_manager").add_child(heros_card)
+	p2.hand_cards.append(heros_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var wasted_set_heros: bool = str(action.get("type", "")) == "play_card" and str(action.get("card_key", "")) == "Heros" and bool(action.get("is_face_down", false))
+	record_result(
+		"test_bot_never_sets_heros_face_down",
+		not wasted_set_heros,
+		"action=%s card=%s face_down=%s" % [str(action.get("type", "")), str(action.get("card_key", "")), str(action.get("is_face_down", false))]
+	)
+	host.queue_free()
+
+
+func test_bot_responds_to_incoming_enemy_lethal_danger() -> void:
+	var host: Node = create_headless_host("veda_aggro_meta", "veda_aggro_meta")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 4
+	p2.max_ap = 7
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"D1")
+	var my_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"B2")
+	my_emp.current_health = 7
+	# Enemy has 4 ATK Nintu + 3 ATK Lamastu = 7 exact lethal next turn!
+	var nintu: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"B1")
+	nintu.current_health = 3
+	place_test_unit_direct(host, "Lamastu", 1, &"C2")
+	# Bot has a 4/3 unit at A1 adjacent to Nintu@B1, AND also a 4/3 unit in hand
+	var ally_attacker: BaseCard = place_test_unit_direct(host, "Erge", 2, &"A1")
+	ally_attacker.reset_action()
+
+	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var killed_threat: bool = str(action.get("type", "")) == "attack" and str(action.get("defender_name", "")) == str(nintu.name)
+	record_result(
+		"test_bot_responds_to_incoming_enemy_lethal_danger",
+		killed_threat,
+		"action=%s target=%s reason=%s" % [str(action.get("type", "")), str(action.get("defender_name", "")), str(action.get("reason", ""))]
 	)
 	host.queue_free()

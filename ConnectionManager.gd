@@ -18,14 +18,17 @@ signal room_list_received(rooms: Array)
 signal room_join_approved(room_info: Dictionary)
 signal room_action_failed(reason: String)
 signal unexpected_server_disconnect(reason: String)
+signal bot_room_config_received(is_bot_room: bool, difficulty: int)
 
 const PROFILE_CONFIG_PATH: String = "user://player_profile.cfg"
+const VIRTUAL_BOT_PEER_ID: int = -2
 
 var next_available_p_num = 1
 var players_loaded_count: int = 0
 var is_dedicated_server: bool = false
 var is_master_lobby_server: bool = false
 var is_room_worker_server: bool = false
+var is_bot_room_worker: bool = false
 var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
@@ -367,6 +370,7 @@ func disconnect_from_game(intentional: bool = true):
 	players.clear()
 	my_player_number = -1
 	is_server_bot_lobby = false
+	is_bot_room_worker = false
 	server_bot_lobby_code = ""
 	connection_status = ConnectionStatus.DISCONNECTED
 	emit_signal("server_closed") 
@@ -385,6 +389,38 @@ func enter_server_bot_lobby(room_info: Dictionary) -> void:
 	local_bot_difficulty = 1
 
 
+func configure_bot_room_worker(default_difficulty: int = 1) -> void:
+	is_bot_room_worker = true
+	is_server_bot_lobby = true
+	local_bot_difficulty = default_difficulty
+	next_available_p_num = 1
+	players[VIRTUAL_BOT_PEER_ID] = {
+		"name": "Mystery Bot",
+		"is_ready": true,
+		"player_num": 2,
+		"emperor_id": "Emperor of Lost Paradise",
+		"is_bot": true,
+		"deck_valid": true,
+	}
+
+
+func get_human_player_count() -> int:
+	var human_count: int = 0
+	for peer_id in players.keys():
+		if int(peer_id) > 0:
+			human_count += 1
+	return human_count
+
+
+func set_virtual_bot_match_identity(public_display_name: String, emperor_id: String) -> void:
+	if not players.has(VIRTUAL_BOT_PEER_ID):
+		return
+	players[VIRTUAL_BOT_PEER_ID]["name"] = public_display_name
+	players[VIRTUAL_BOT_PEER_ID]["emperor_id"] = emperor_id
+	if multiplayer.is_server() and multiplayer.multiplayer_peer != null:
+		rpc("client_receive_initial_lobby_state", players)
+
+
 func notify_master_bot_lobby_status(status_str: String) -> void:
 	if not is_server_bot_lobby or server_bot_lobby_code.is_empty():
 		return
@@ -396,7 +432,7 @@ func leave_server_bot_lobby() -> void:
 	var code_to_leave := server_bot_lobby_code
 	is_server_bot_lobby = false
 	server_bot_lobby_code = ""
-	if not code_to_leave.is_empty() and multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+	if is_connecting_to_master and not code_to_leave.is_empty() and multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		rpc_id(1, "server_leave_bot_lobby", code_to_leave)
 
 
@@ -566,6 +602,22 @@ func _on_mp_api_peer_connected(id: int):
 				master_room_request_handler.call("list", id, {})
 			return
 		if is_dedicated_server and id == 1: return
+		if is_bot_room_worker:
+			if get_human_player_count() >= 1:
+				print("ConnectionManager: Bot room already occupied by a human player; ignoring extra peer ", id)
+				return
+			players[id] = {
+				"name": "Player_" + str(id),
+				"is_ready": false,
+				"player_num": 1,
+				"emperor_id": "Emperor of Lost Paradise",
+			}
+			assign_player_number.rpc_id(id, 1)
+			client_receive_bot_room_config.rpc_id(id, true, local_bot_difficulty)
+			emit_signal("peer_connected_to_server", id, players[id].name)
+			rpc("client_receive_initial_lobby_state", players)
+			_check_and_emit_all_players_ready()
+			return
 		
 		# --- CHANGED BLOCK START ---
 		var p_num = next_available_p_num
@@ -745,6 +797,24 @@ func client_receive_room_list(rooms: Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func client_receive_room_join_approved(room_info: Dictionary) -> void:
 	emit_signal("room_join_approved", room_info)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_set_bot_difficulty(difficulty: int) -> void:
+	if not multiplayer.is_server() or not is_bot_room_worker:
+		return
+	local_bot_difficulty = clampi(difficulty, 0, 1)
+	print("Server: Bot difficulty set to ", local_bot_difficulty)
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id > 0:
+		client_receive_bot_room_config.rpc_id(sender_id, true, local_bot_difficulty)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_bot_room_config(is_bot_room: bool, difficulty: int) -> void:
+	is_server_bot_lobby = is_bot_room
+	local_bot_difficulty = clampi(difficulty, 0, 1)
+	emit_signal("bot_room_config_received", is_bot_room, local_bot_difficulty)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -960,6 +1030,8 @@ func notify_server_level_loaded():
 	if _loaded_peers.has(sender_id):
 		return
 	_loaded_peers[sender_id] = true
+	if is_bot_room_worker:
+		_loaded_peers[VIRTUAL_BOT_PEER_ID] = true
 	print("ConnectionManager: Peer ", sender_id, " finished loading game scene.")
 	
 	players_loaded_count = _loaded_peers.size()
