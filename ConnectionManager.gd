@@ -38,14 +38,16 @@ var local_bot_resolved_preset_id: String = "lp_curse_control"
 var local_bot_difficulty: int = 1 # BotAI.Difficulty.TACTICAL
 var local_bot_display_name: String = "Bot"
 
-# Master / Room browser state (routed via playit.gg public UDP tunnels — direct IPv4 avoids ISP DNS failures)
-const DEFAULT_MASTER_SERVER_IP: String = "147.185.221.220"
-const DEFAULT_MASTER_SERVER_PORT: int = 27835
+# Master / Room browser state (WebSocketMultiplayerPeer: ws:// locally, wss:// online for Windows + Browser cross-play)
+const DEFAULT_MASTER_SERVER_IP: String = "127.0.0.1"
+const DEFAULT_MASTER_SERVER_PORT: int = 7777
+const DEFAULT_MASTER_WS_URL: String = "" # Set to your Cloudflare Tunnel wss:// URL (e.g. "wss://master.yourdomain.com")
 const LOCAL_MASTER_SERVER_IP: String = "127.0.0.1"
 const LOCAL_MASTER_SERVER_PORT: int = 7777
 var use_local_server: bool = false
 var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
 var master_server_port: int = DEFAULT_MASTER_SERVER_PORT
+var master_server_ws_url: String = DEFAULT_MASTER_WS_URL
 var is_connecting_to_master: bool = false
 var current_room_code: String = ""
 var current_room_name: String = ""
@@ -206,9 +208,28 @@ func get_deck_payload_for_player(player_num: int) -> Dictionary:
 	return {}
 
 
+static func build_websocket_url(host_or_url: String, port: int = DEFAULT_PORT) -> String:
+	var trimmed := host_or_url.strip_edges()
+	if trimmed.begins_with("ws://") or trimmed.begins_with("wss://"):
+		return trimmed
+	if trimmed.is_empty():
+		trimmed = LOCAL_MASTER_SERVER_IP
+	var is_local_host: bool = (
+		trimmed == "127.0.0.1"
+		or trimmed == "localhost"
+		or trimmed.begins_with("192.168.")
+		or trimmed.begins_with("10.")
+	)
+	if is_local_host:
+		return "ws://%s:%d" % [trimmed, port]
+	if port == 443 or port <= 0:
+		return "wss://%s" % trimmed
+	return "wss://%s:%d" % [trimmed, port]
+
+
 # --- Hosting Master Lobby Browser Server ---
-func host_master_lobby_server(port: int = DEFAULT_PORT, max_lobby_clients: int = 64) -> bool:
-	print("ConnectionManager: Starting Master Lobby Server on port ", port)
+func host_master_lobby_server(port: int = DEFAULT_PORT, _max_lobby_clients: int = 64) -> bool:
+	print("ConnectionManager: Starting WebSocket Master Lobby Server on port ", port)
 	is_dedicated_server = true
 	is_master_lobby_server = true
 	is_room_worker_server = false
@@ -218,10 +239,10 @@ func host_master_lobby_server(port: int = DEFAULT_PORT, max_lobby_clients: int =
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 
-	var peer := ENetMultiplayerPeer.new()
-	var error := peer.create_server(current_port, max_lobby_clients)
+	var peer := WebSocketMultiplayerPeer.new()
+	var error := peer.create_server(current_port)
 	if error != OK:
-		printerr("ConnectionManager: Failed to start Master Lobby Server! Error: ", error)
+		printerr("ConnectionManager: Failed to start WebSocket Master Lobby Server! Error: ", error)
 		connection_status = ConnectionStatus.CONNECTION_FAILED
 		emit_signal("connection_failed", "Master server creation failed.")
 		return false
@@ -243,13 +264,17 @@ func join_master_server(ip_address: String = "", port: int = -1) -> bool:
 	current_room_code = ""
 	current_room_name = ""
 	suppress_next_disconnect_notice = true
-	var ok := join_game(master_server_ip, master_server_port)
+	var target_endpoint: String = master_server_ip
+	if not use_local_server and not master_server_ws_url.strip_edges().is_empty():
+		target_endpoint = master_server_ws_url.strip_edges()
+	var ok := join_game(target_endpoint, master_server_port)
 	suppress_next_disconnect_notice = false
 	return ok
 
 
 func join_room_server(room_info: Dictionary) -> bool:
-	var target_host := str(room_info.get("host", master_server_ip)).strip_edges()
+	var explicit_ws_url := str(room_info.get("ws_url", "")).strip_edges()
+	var target_host := explicit_ws_url if not explicit_ws_url.is_empty() else str(room_info.get("host", master_server_ip)).strip_edges()
 	if target_host.is_empty():
 		target_host = master_server_ip
 	var target_port := int(room_info.get("port", DEFAULT_PORT))
@@ -265,7 +290,7 @@ func join_room_server(room_info: Dictionary) -> bool:
 
 # --- Hosting ---
 func host_game(port: int = DEFAULT_PORT) -> bool:
-	print("ConnectionManager: Attempting to host game on port ", port)
+	print("ConnectionManager: Attempting to host WebSocket room on port ", port)
 	current_port = port
 	players.clear()
 	next_available_p_num = 1
@@ -276,10 +301,10 @@ func host_game(port: int = DEFAULT_PORT) -> bool:
 
 	players.clear()
 
-	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_server(current_port, max_players)
+	var peer := WebSocketMultiplayerPeer.new()
+	var error := peer.create_server(current_port)
 	if error != OK:
-		printerr("ConnectionManager: Failed to create server! Error code: ", error)
+		printerr("ConnectionManager: Failed to create WebSocket server! Error code: ", error)
 		connection_status = ConnectionStatus.CONNECTION_FAILED
 		emit_signal("connection_failed", "Server creation failed.")
 		return false
@@ -290,7 +315,7 @@ func host_game(port: int = DEFAULT_PORT) -> bool:
 	# The 'multiplayer' variable in this script will now also reflect this peer.
 	
 	connection_status = ConnectionStatus.HOSTING_SERVER
-	print("ConnectionManager: Server started. Local Peer ID: ", multiplayer.get_unique_id()) # Should be 1
+	print("ConnectionManager: WebSocket Server started. Local Peer ID: ", multiplayer.get_unique_id()) # Should be 1
 	
 	var host_id = multiplayer.get_unique_id() 
 	
@@ -304,7 +329,8 @@ func host_game(port: int = DEFAULT_PORT) -> bool:
 
 # --- Joining ---
 func join_game(ip_address: String, port: int = DEFAULT_PORT) -> bool:
-	print("ConnectionManager: Attempting to join game at ", ip_address, ":", port)
+	var ws_url := build_websocket_url(ip_address, port)
+	print("ConnectionManager: Attempting to join WebSocket server at ", ws_url)
 
 	if is_instance_valid(multiplayer.multiplayer_peer):
 		multiplayer.multiplayer_peer.close()
@@ -313,10 +339,10 @@ func join_game(ip_address: String, port: int = DEFAULT_PORT) -> bool:
 	players.clear()
 	connection_status = ConnectionStatus.CONNECTING
 
-	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_client(ip_address, port)
+	var peer := WebSocketMultiplayerPeer.new()
+	var error := peer.create_client(ws_url)
 	if error != OK:
-		printerr("ConnectionManager: Failed to create client! Error code: ", error)
+		printerr("ConnectionManager: Failed to create WebSocket client! Error code: ", error)
 		connection_status = ConnectionStatus.CONNECTION_FAILED
 		emit_signal("connection_failed", "Client creation failed.")
 		return false

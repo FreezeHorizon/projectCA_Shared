@@ -1443,14 +1443,23 @@ func test_pvp_match_telemetry_compact_format_and_save() -> void:
 	plain_manager.free()
 	move_sys.free()
 
+	# Verify WebSocket URL builder for local, LAN, and public TLS endpoints
+	var conn_script: GDScript = load("res://Shared/ConnectionManager.gd") as GDScript
+	var ws_url_ok: bool = (
+		str(conn_script.call("build_websocket_url", "127.0.0.1", 7777)) == "ws://127.0.0.1:7777"
+		and str(conn_script.call("build_websocket_url", "play.example.com", 443)) == "wss://play.example.com"
+		and str(conn_script.call("build_websocket_url", "wss://room1.example.com", 7778)) == "wss://room1.example.com"
+	)
+
 	record_result(
 		"test_pvp_match_telemetry_compact_format_and_save",
-		saved_ok and is_compact_single_line and pruned_empty_artifact and filename_ok and headless_check_ok,
-		"saved=%s compact=%s pruned_art=%s move_sys_ok=%s file=%s" % [
+		saved_ok and is_compact_single_line and pruned_empty_artifact and filename_ok and headless_check_ok and ws_url_ok,
+		"saved=%s compact=%s pruned_art=%s move_sys_ok=%s ws_ok=%s file=%s" % [
 			str(saved_ok),
 			str(is_compact_single_line),
 			str(pruned_empty_artifact),
 			str(headless_check_ok),
+			str(ws_url_ok),
 			saved_path.get_file(),
 		]
 	)
