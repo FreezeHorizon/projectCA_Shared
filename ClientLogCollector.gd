@@ -6,10 +6,12 @@ extends RefCounted
 
 const SCHEMA_VERSION: int = 2
 const CHUNK_SIZE_CHARS: int = 8192
-const MAX_PAYLOAD_BYTES: int = 262144
-const MAX_CHUNKS: int = 36
+const MAX_PAYLOAD_BYTES: int = 524288
+const MAX_CHUNKS: int = 72
 const MAX_LOG_TAIL_BYTES: int = 65536
 const MAX_UI_EVENTS: int = 120
+const MAX_SCREENSHOT_WIDTH: int = 960
+const SCREENSHOT_JPEG_QUALITY: float = 0.74
 const CLIENT_LOG_QUEUE_DIR: String = "user://client_log_queue"
 const MAX_QUEUED_FLUSH_PER_CONNECT: int = 8
 
@@ -173,13 +175,47 @@ static func extract_structured_errors(log_text: String) -> Array[Dictionary]:
 	return structured
 
 
+static func capture_viewport_screenshot_jpeg(
+	viewport_node: Viewport,
+	max_width: int = MAX_SCREENSHOT_WIDTH,
+	quality: float = SCREENSHOT_JPEG_QUALITY
+) -> Dictionary:
+	if viewport_node == null:
+		return {}
+	var vp_tex: ViewportTexture = viewport_node.get_texture()
+	if vp_tex == null:
+		return {}
+	var img: Image = vp_tex.get_image()
+	if img == null or img.is_empty():
+		return {}
+	var orig_w: int = img.get_width()
+	var orig_h: int = img.get_height()
+	if orig_w <= 0 or orig_h <= 0:
+		return {}
+	if orig_w > max_width:
+		var scale_ratio: float = float(max_width) / float(orig_w)
+		var target_h: int = maxi(1, int(round(float(orig_h) * scale_ratio)))
+		img.resize(max_width, target_h, Image.INTERPOLATE_BILINEAR)
+	var jpg_bytes: PackedByteArray = img.save_jpg_to_buffer(clampf(quality, 0.35, 0.92))
+	if jpg_bytes.is_empty():
+		return {}
+	return {
+		"image": img,
+		"width": img.get_width(),
+		"height": img.get_height(),
+		"byte_size": jpg_bytes.size(),
+		"jpg_b64": Marshalls.raw_to_base64(jpg_bytes),
+	}
+
+
 static func build_diagnostic_bundle(
 	player_name_value: String,
 	reason_value: String,
 	note_text: String = "",
 	scene_path_value: String = "",
 	room_code_value: String = "",
-	is_bot_match_flag: bool = false
+	is_bot_match_flag: bool = false,
+	screenshot_jpg_b64: String = ""
 ) -> Dictionary:
 	var unix_now: int = int(Time.get_unix_time_from_system())
 	var log_id: String = "clog_%d_%04d" % [unix_now, randi() % 10000]
@@ -216,6 +252,8 @@ static func build_diagnostic_bundle(
 		"records": ui_event_ring.duplicate(true),
 		"godot_log_tail": log_tail,
 	}
+	if not screenshot_jpg_b64.is_empty():
+		payload["screenshot_jpg_b64"] = screenshot_jpg_b64
 	return {"log_id": log_id, "json": JSON.stringify(payload)}
 
 
@@ -261,8 +299,23 @@ static func save_client_log_to_dir(base_dir_abs: String, log_id_value: String, j
 	var safe_id: String = sanitize_token(log_id_value, "clog", 36)
 	var safe_player: String = sanitize_token(str(parsed_dict.get("player_name", "player")), "player", 20)
 	var safe_reason: String = sanitize_token(str(parsed_dict.get("reason", "report")), "report", 24)
-	var filename: String = "%s_%s_%s_%s.json" % [time_token, safe_id, safe_player, safe_reason]
+	var base_stem: String = "%s_%s_%s_%s" % [time_token, safe_id, safe_player, safe_reason]
+	var filename: String = "%s.json" % base_stem
 	var full_path: String = target_dir.path_join(filename)
+
+	# Decode optional JPEG screenshot into a sibling .jpg file and keep the JSON compact
+	var screenshot_b64: String = str(parsed_dict.get("screenshot_jpg_b64", ""))
+	if not screenshot_b64.is_empty():
+		var decoded_bytes: PackedByteArray = Marshalls.base64_to_raw(screenshot_b64)
+		if not decoded_bytes.is_empty():
+			var screenshot_name: String = "%s.jpg" % base_stem
+			var screenshot_path: String = target_dir.path_join(screenshot_name)
+			var img_file: FileAccess = FileAccess.open(screenshot_path, FileAccess.WRITE)
+			if img_file != null:
+				img_file.store_buffer(decoded_bytes)
+				img_file.close()
+				parsed_dict["screenshot_file"] = screenshot_name
+		parsed_dict.erase("screenshot_jpg_b64")
 
 	var output_file: FileAccess = FileAccess.open(full_path, FileAccess.WRITE)
 	if output_file == null:

@@ -421,7 +421,7 @@ func flush_queued_bot_telemetry() -> void:
 			send_bot_telemetry_chunks_to_master(queued_id, queued_json)
 
 
-func submit_client_diagnostic_log(reason: String, note_text: String = "") -> bool:
+func submit_client_diagnostic_log(reason: String, note_text: String = "", screenshot_jpg_b64: String = "") -> bool:
 	var scene_path: String = ""
 	if get_tree() != null and get_tree().current_scene != null:
 		scene_path = str(get_tree().current_scene.scene_file_path)
@@ -432,7 +432,8 @@ func submit_client_diagnostic_log(reason: String, note_text: String = "") -> boo
 		note_text,
 		scene_path,
 		room_code_str,
-		is_local_bot_match
+		is_local_bot_match,
+		screenshot_jpg_b64
 	)
 	var log_id: String = str(bundle.get("log_id", ""))
 	var payload_json: String = str(bundle.get("json", ""))

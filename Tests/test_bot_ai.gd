@@ -1297,6 +1297,10 @@ func test_bot_public_display_names_hide_deck_names() -> void:
 func test_client_log_collector_chunking_and_server_save() -> void:
 	var collector_script: GDScript = load("res://Shared/ClientLogCollector.gd") as GDScript
 	collector_script.call("record_ui_event", "test", "PlacementChoice smoke event")
+	var test_img: Image = Image.create(32, 24, false, Image.FORMAT_RGB8)
+	test_img.fill(Color(0.25, 0.45, 0.75, 1.0))
+	var test_jpg_b64: String = Marshalls.raw_to_base64(test_img.save_jpg_to_buffer(0.75))
+
 	var bundle: Dictionary = collector_script.call(
 		"build_diagnostic_bundle",
 		"TestPlayer",
@@ -1304,7 +1308,8 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 		"Checking client log upload path",
 		"res://Scenes/Main.tscn",
 		"BOT01",
-		true
+		true,
+		test_jpg_b64
 	)
 	var log_id: String = str(bundle.get("log_id", ""))
 	var raw_json: String = str(bundle.get("json", ""))
@@ -1315,6 +1320,7 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 	var temp_dir: String = OS.get_temp_dir().path_join("projectca_clog_test_%d" % Time.get_ticks_usec())
 	var saved_path: String = str(collector_script.call("save_client_log_to_dir", temp_dir, log_id, reassembled))
 	var save_ok: bool = false
+	var screenshot_saved_ok: bool = false
 	if not saved_path.is_empty() and FileAccess.file_exists(saved_path):
 		var file_handle: FileAccess = FileAccess.open(saved_path, FileAccess.READ)
 		if file_handle != null:
@@ -1329,11 +1335,17 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 					if rec_item is Dictionary and str((rec_item as Dictionary).get("category", "")) == "ProjectCA.Client.Test" and str((rec_item as Dictionary).get("template", "")) == "PlacementChoice smoke event":
 						found_record = true
 						break
+				var shot_file_name: String = str(log_dict.get("screenshot_file", ""))
+				var shot_full_path: String = saved_path.get_base_dir().path_join(shot_file_name)
+				screenshot_saved_ok = not shot_file_name.is_empty() and FileAccess.file_exists(shot_full_path) and not log_dict.has("screenshot_jpg_b64")
+				if screenshot_saved_ok:
+					DirAccess.remove_absolute(shot_full_path)
 				save_ok = (
 					int(log_dict.get("schema_version", 0)) == 2
 					and str(log_dict.get("resource", {}).get("service.name", "")) == "ProjectCA.Client"
 					and str(log_dict.get("player_name", "")) == "TestPlayer"
 					and found_record
+					and screenshot_saved_ok
 				)
 		DirAccess.remove_absolute(saved_path)
 		DirAccess.remove_absolute(saved_path.get_base_dir())
@@ -1356,6 +1368,10 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 				server_saved_path = str(server_main_inst.call("handle_client_log_chunk", 77, chunk_payload, server_temp_dir))
 			server_ok = not server_saved_path.is_empty() and FileAccess.file_exists(server_saved_path)
 			if server_ok:
+				var server_shot_path: String = server_saved_path.trim_suffix(".json") + ".jpg"
+				server_ok = FileAccess.file_exists(server_shot_path)
+				if FileAccess.file_exists(server_shot_path):
+					DirAccess.remove_absolute(server_shot_path)
 				DirAccess.remove_absolute(server_saved_path)
 				DirAccess.remove_absolute(server_saved_path.get_base_dir())
 				DirAccess.remove_absolute(server_temp_dir)
