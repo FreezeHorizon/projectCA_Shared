@@ -2,6 +2,8 @@
 class_name BaseCard
 extends Node2D
 
+const GameConstantsRef := preload("res://Shared/CardManager/GameConstants.gd")
+
 # --- Signals ---
 signal card_flipped(card_instance: BaseCard, is_now_face_up: bool)
 signal health_changed(new_health: int, old_health: int, card_instance: BaseCard)
@@ -101,20 +103,20 @@ var _is_face_down: bool = false
 		if _is_face_down == value: return
 		var old_face_down_state = _is_face_down 
 		_is_face_down = value
-		print(name, " property is_face_down set to: ", _is_face_down, " by setter.")
+		if not GameConstantsRef.silent_simulation: print(name, " property is_face_down set to: ", _is_face_down, " by setter.")
 		
 		if is_inside_tree(): 
 			_update_visual_state()
 
 			if is_instance_valid(card_is_in_slot) and not old_face_down_state and _is_face_down:
-				print(name, ": Was face-up on board, now flipped face-down. Resetting stats.")
+				if not GameConstantsRef.silent_simulation: print(name, ": Was face-up on board, now flipped face-down. Resetting stats.")
 				reset_dynamic_stats_to_base()
 				has_attack_action_available = false 
 			elif old_face_down_state and not _is_face_down:
-				print(name, ": Flipped face-up.")
+				if not GameConstantsRef.silent_simulation: print(name, ": Flipped face-up.")
 				if not has_attack_action_available: 
 					has_attack_action_available = true 
-					print(name, ": Now face-up, attack action is potentially available.")
+					if not GameConstantsRef.silent_simulation: print(name, ": Now face-up, attack action is potentially available.")
 			
 			# It signals that this specific card instance has flipped, and what its new state is.
 			emit_signal("card_flipped", self, not _is_face_down)
@@ -210,11 +212,11 @@ func set_owner_is_player(is_player: bool) -> void:
 func use_action(action: ActionType, trigger_source: GameConstants.TriggerSource):
 	# Actions triggered by effects should not consume the card's own turn budget.
 	if trigger_source != GameConstants.TriggerSource.PLAYER_CHOICE:
-		print(name, ": Action '{action_name}' triggered by an effect, not consuming player action budget.".format({"action_name": ActionType.keys()[action]}))
+		if not GameConstantsRef.silent_simulation: print(name, ": Action '{action_name}' triggered by an effect, not consuming player action budget.".format({"action_name": ActionType.keys()[action]}))
 		return
 
 	# If we get here, it was a PLAYER_CHOICE. Consume the action budget.
-	print(name, ": Consuming action '{action_name}' due to PLAYER_CHOICE.".format({"action_name": ActionType.keys()[action]}))
+	if not GameConstantsRef.silent_simulation: print(name, ": Consuming action '{action_name}' due to PLAYER_CHOICE.".format({"action_name": ActionType.keys()[action]}))
 	performed_action_type = action
 	
 	match action:
@@ -252,12 +254,12 @@ func flip_card(face_up: bool, trigger_source: GameConstants.TriggerSource):
 	if is_face_down == new_is_face_down:
 		return
 
-	print(name, ": Flipping card. Triggered by: ", GameConstants.TriggerSource.keys()[trigger_source])
+	if not GameConstantsRef.silent_simulation: print(name, ": Flipping card. Triggered by: ", GameConstants.TriggerSource.keys()[trigger_source])
 	
 	# --- FRESH FLIP LOGIC (The "Attack Refresh" Rule) ---
 	if was_face_down and face_up:
 		if not has_flipped_up_this_turn:
-			print(name, ": Fresh Flip! Granting attack action for the turn.")
+			if not GameConstantsRef.silent_simulation: print(name, ": Fresh Flip! Granting attack action for the turn.")
 			has_flipped_up_this_turn = true
 			
 			# RULE: If a card is flipped up for the first time this turn, 
@@ -272,13 +274,14 @@ func flip_card(face_up: bool, trigger_source: GameConstants.TriggerSource):
 	
 	# --- Handle Effect Triggers ---
 	if was_face_down and face_up: # It was face-down and is being flipped UP
-		match trigger_source:
-			GameConstants.TriggerSource.PLAYER_CHOICE:
-				print(name, ": 'On-Faceup' (Battlecry) effects trigger.")
-			GameConstants.TriggerSource.COMBAT_REVEAL: 
-				print(name, ": Revealed in combat. (No Battlecry)")
-			_:
-				print(name, ": Flipped by Effect/Rule.")
+		if not GameConstantsRef.silent_simulation:
+			match trigger_source:
+				GameConstants.TriggerSource.PLAYER_CHOICE:
+					print(name, ": 'On-Faceup' (Battlecry) effects trigger.")
+				GameConstants.TriggerSource.COMBAT_REVEAL: 
+					print(name, ": Revealed in combat. (No Battlecry)")
+				_:
+					print(name, ": Flipped by Effect/Rule.")
 
 	# --- Handle Action Consumption ---
 	if trigger_source == GameConstants.TriggerSource.PLAYER_CHOICE:
@@ -297,7 +300,7 @@ func reset_action() -> void:
 	has_flip_action_available = true
 	has_flipped_up_this_turn = false
 	attacks_remaining = maxi(1, base_attacks_per_turn)
-	print(name, " actions reset. Move:", has_move_action_available, "Attack:", has_attack_action_available, "Flip:", has_flip_action_available)
+	if not GameConstantsRef.silent_simulation: print(name, " actions reset. Move:", has_move_action_available, "Attack:", has_attack_action_available, "Flip:", has_flip_action_available)
 
 	if card_is_in_slot and state_machine and is_instance_valid(state_machine):
 		if state_machine.get_current_state() != state_machine.State.ON_BOARD_IDLE:
@@ -339,7 +342,7 @@ func take_damage(amount: int) -> void: # No longer returns a boolean for this ap
 	var previous_health = current_health
 	current_health = max(0, current_health - amount)
 	
-	print(name, " (", db_key, ") took ", amount, " damage. Health: ", current_health, "/", base_health)
+	if not GameConstantsRef.silent_simulation: print(name, " (", db_key, ") took ", amount, " damage. Health: ", current_health, "/", base_health)
 	emit_signal("health_changed", current_health, previous_health, self)
 	
 	_update_health_visual() 
@@ -356,22 +359,22 @@ func heal(amount: int) -> void:
 	var previous_health = current_health
 	current_health = mini(hp_cap, current_health + amount)
 	
-	print(name, " (", db_key, ") healed ", amount, ". Health: ", current_health, "/", hp_cap)
+	if not GameConstantsRef.silent_simulation: print(name, " (", db_key, ") healed ", amount, ". Health: ", current_health, "/", hp_cap)
 	emit_signal("health_changed", current_health, previous_health, self)
 	_update_health_visual()
 
 func _die() -> void: # This is the base implementation, can be overridden
-	print(name, " (", db_key, ") is initiating its death sequence (_die called). Current health: ", current_health)
+	if not GameConstantsRef.silent_simulation: print(name, " (", db_key, ") is initiating its death sequence (_die called). Current health: ", current_health)
 	if is_instance_valid(board_shadow_rect):
 		board_shadow_rect.visible = false
 
 	if state_machine and is_instance_valid(state_machine):
 		state_machine.transition_to(state_machine.State.DEATH)
 
-	print(name, " (", db_key, ") has completed its death effects/animations and is emitting 'died' signal.")
+	if not GameConstantsRef.silent_simulation: print(name, " (", db_key, ") has completed its death effects/animations and is emitting 'died' signal.")
 	self.emit_signal("died") # Signal that standard death processing by managers can occur
 
-	print(name, " (", db_key, ") is now queueing itself for deletion.")
+	if not GameConstantsRef.silent_simulation: print(name, " (", db_key, ") is now queueing itself for deletion.")
 	queue_free() # Card removes itself from the scene tree
 
 

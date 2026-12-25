@@ -37,6 +37,8 @@ const ENGINE_THREAT_BONUSES: Dictionary = {
 	"Ashmodai": 4.0,
 	"Dumuzid": 4.5,
 	"Nisroch": 4.0,
+	"Etemmu": 4.5,
+	"Alaksmi": 4.5,
 }
 
 ## Units that actively benefit from receiving a Curse — avoid cursing enemy copies,
@@ -63,6 +65,7 @@ const BACKLINE_ENGINE_UNITS: Array[String] = [
 	"Astaroth",
 	"Mot",
 	"Nisroch",
+	"Etemmu",
 ]
 
 ## Units that serve best as frontline protectors near the allied Emperor.
@@ -922,6 +925,11 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 				return {"score": -10.0, "targets": []}
 			return {"score": float(mini(best_atk, my_emperor.max_health - my_emperor.current_health)) * 3.0, "targets": [best_target.name]}
 
+		"Vicious Wish":
+			if bot_player.hand_cards.size() >= 8:
+				return {"score": -10.0, "targets": []}
+			return {"score": 14.0, "targets": []}
+
 		_:
 			# Generic fallback for any other spell (e.g. Purge, Vicious Wish, Best Defense, Hallucination)
 			if mode == "none":
@@ -1040,6 +1048,13 @@ func has_injured_payoff_in_hand(bot_player: Player) -> bool:
 	return false
 
 
+func has_card_in_hand_by_id(bot_player: Player, target_card_id: String) -> bool:
+	for card in bot_player.hand_cards:
+		if is_instance_valid(card) and card.get_database_key() == target_card_id:
+			return true
+	return false
+
+
 # ---------------------------------------------------------------------------
 # CATEGORY 4: EMPEROR SKILL
 # ---------------------------------------------------------------------------
@@ -1081,9 +1096,9 @@ func collect_emperor_skill_candidates(match_host: Node, bot_player_id: int, cand
 		# Veda Emperor (Equip 1/0 Katar) — only use if no stronger artifact is equipped
 		# and Emperor has no good immediate attack right now.
 		var equipped_snapshot: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(my_emperor)
-		var existing_bonus_atk: int = int(equipped_snapshot.get("bonus_attack", 0))
-		var existing_bonus_hp: int = int(equipped_snapshot.get("bonus_health", 0))
-		if existing_bonus_atk >= 1 or existing_bonus_hp >= 1:
+		var existing_bonus_atk: int = int(equipped_snapshot.get("artifact_attack", 0))
+		var existing_bonus_hp: int = int(equipped_snapshot.get("artifact_health", 0))
+		if existing_bonus_atk >= 1 or existing_bonus_hp >= 1 or bool(equipped_snapshot.get("has_artifact", false)):
 			return
 		# If Emperor already has ATK > 0 and can attack something right now, let attack compete first
 		var has_good_attack_now: bool = false
@@ -1127,12 +1142,20 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 			if match_host.action_validator.validate_play_card(bot_player, hand_card, ally.card_is_in_slot) != GameConstantsScript.PlacementReply.SUCCESS:
 				continue
 			var existing: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(ally)
-			var existing_power: float = float(int(existing.get("bonus_attack", 0))) * 2.2 + float(int(existing.get("bonus_health", 0))) * 1.4
+			var existing_name: String = str(existing.get("artifact_name", ""))
+			var existing_power: float = float(int(existing.get("artifact_attack", 0))) * 2.2 + float(int(existing.get("artifact_health", 0))) * 1.4
 			var new_atk: int = hand_card.card_data.artifact_data.bonus_attack if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else hand_card.base_attack
 			var new_hp: int = hand_card.card_data.artifact_data.bonus_health if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else hand_card.base_health
 			var new_power: float = float(new_atk) * 2.4 + float(new_hp) * 1.6
 			if card_id in ["Kaumodaki", "Jade Sphere", "Prickly Robe", "Vajra"]:
 				new_power += 5.0
+			# Protect Prickly Robe on OTK/aggro decks when combo pieces are available
+			if existing_name == "Prickly Robe" and card_id != "Prickly Robe" and (deck_archetype == "otk_combo" or has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya")):
+				continue
+			if card_id == "Prickly Robe" and (deck_archetype == "otk_combo" or deck_archetype == "aggro_meta"):
+				new_power += 11.0
+				if existing_name != "Prickly Robe" and (has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya")):
+					new_power += 12.0
 			var gain: float = new_power - existing_power
 			if gain >= 2.0:
 				var score: float = 9.0 + gain
@@ -1419,6 +1442,190 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				return {"bonus": best_s * 0.7, "targets": [best_enemy.name], "hold_face_up": false}
 			return {"bonus": 2.0, "targets": [], "hold_face_up": false}
 
+		"Daitya":
+			# Stall4Robe OTK check: Prickly Robe on Emperor + Daitya targeting allied Alaksmi (+ Kubera = infinite ping loop!)
+			var has_prickly_robe: bool = false
+			if is_instance_valid(my_emperor):
+				var emp_artifact: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(my_emperor)
+				has_prickly_robe = str(emp_artifact.get("artifact_name", "")) == "Prickly Robe"
+			var has_kubera: bool = has_board_unit_by_id(match_host, bot_player_id, "Kubera")
+			var enemy_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+
+			if has_prickly_robe and is_instance_valid(enemy_emperor) and not enemy_emp_protected:
+				var best_alaksmi: BaseCard = null
+				for cand in valid_candidates:
+					var u := cand as BaseCard
+					if u.get_owner_player_id() == bot_player_id and not u.is_face_down and u.get_database_key() == "Alaksmi":
+						if best_alaksmi == null or u.current_health > best_alaksmi.current_health:
+							best_alaksmi = u
+				if best_alaksmi != null:
+					if has_kubera:
+						return {"bonus": 2500.0, "targets": [best_alaksmi.name], "hold_face_up": false}
+					if best_alaksmi.current_health >= 3:
+						var expected_hits: int = mini(hand_card.base_health, best_alaksmi.current_health)
+						var expected_burn: int = expected_hits * 2
+						var burn_bonus: float = 2200.0 if expected_burn >= enemy_emperor.current_health else (float(expected_burn) * 4.5 + 8.0)
+						return {"bonus": burn_bonus, "targets": [best_alaksmi.name], "hold_face_up": false}
+
+			# Otherwise use Daitya as strong removal against an enemy hero with <= 4 HP
+			var best_enemy: BaseCard = null
+			var best_s: float = -10.0
+			for cand in valid_candidates:
+				var e := cand as BaseCard
+				if e.get_owner_player_id() != enemy_id:
+					continue
+				if e.current_health <= hand_card.base_health:
+					var s := evaluate_unit_value(match_host, e) * 1.35 + 4.0
+					if s > best_s:
+						best_s = s
+						best_enemy = e
+			if best_enemy != null:
+				return {"bonus": best_s * 0.65, "targets": [best_enemy.name], "hold_face_up": false}
+			if deck_archetype == "otk_combo":
+				return {"bonus": -14.0, "targets": [], "hold_face_up": true}
+			return {"bonus": -3.0, "targets": [], "hold_face_up": false}
+
+		"Erge":
+			var best_target: BaseCard = null
+			var best_s: float = -10.0
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if u.get_owner_player_id() != enemy_id:
+					continue
+				var s := score_spell_damage_target(match_host, u, 2)
+				if s > best_s:
+					best_s = s
+					best_target = u
+			if best_target != null:
+				return {"bonus": best_s * 0.78, "targets": [best_target.name], "hold_face_up": false}
+			return {"bonus": -1.0, "targets": [], "hold_face_up": false}
+
+		"Vodnik":
+			var best_enemy: BaseCard = null
+			var best_s: float = -10.0
+			for cand in valid_candidates:
+				var e := cand as BaseCard
+				if e.get_owner_player_id() != enemy_id or e.is_emperor_card:
+					continue
+				var s := evaluate_unit_value(match_host, e) * 1.2
+				if status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD):
+					s += 6.0
+				if e.equipped_artifact != null:
+					s += 5.0
+				if e.current_attack > e.base_attack or e.current_health > e.base_health:
+					s += 4.5
+				if s > best_s:
+					best_s = s
+					best_enemy = e
+			if best_enemy != null:
+				return {"bonus": best_s * 0.7, "targets": [best_enemy.name], "hold_face_up": false}
+			return {"bonus": 1.0, "targets": [], "hold_face_up": false}
+
+		"Befana":
+			var best_set: BaseCard = null
+			var best_s: float = -10.0
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if u.get_owner_player_id() == enemy_id and u.is_face_down:
+					var s := 10.5
+					if s > best_s:
+						best_s = s
+						best_set = u
+			if best_set != null:
+				return {"bonus": best_s, "targets": [best_set.name], "hold_face_up": false}
+			return {"bonus": 0.5, "targets": [], "hold_face_up": false}
+
+		"Heros":
+			var highest_cost: int = -1
+			var all_heroes: Array[BaseCard] = []
+			for u in get_board_units(match_host, 0):
+				if u.is_face_down or u.card_type_enum != GameConstantsScript.CardType.HERO:
+					continue
+				all_heroes.append(u)
+				var u_cost: int = u.base_cost
+				if u_cost > highest_cost:
+					highest_cost = u_cost
+			if highest_cost < 0:
+				return {"bonus": -20.0, "targets": [], "hold_face_up": false}
+			var any_ally_tied: bool = false
+			var highest_enemy_val: float = 0.0
+			for u in all_heroes:
+				if u.base_cost == highest_cost:
+					if u.get_owner_player_id() == bot_player_id:
+						any_ally_tied = true
+					else:
+						highest_enemy_val = maxf(highest_enemy_val, evaluate_unit_value(match_host, u))
+			if any_ally_tied:
+				return {"bonus": -40.0, "targets": [], "hold_face_up": false}
+			return {"bonus": 22.0 + highest_enemy_val * 0.9, "targets": [], "hold_face_up": false}
+
+		"Sappo Feruso":
+			var best_enemy_val: float = 0.0
+			for e in enemy_units:
+				if not e.is_face_down and e.card_type_enum == GameConstantsScript.CardType.HERO:
+					best_enemy_val = maxf(best_enemy_val, evaluate_unit_value(match_host, e))
+			if best_enemy_val >= 7.0:
+				return {"bonus": best_enemy_val * 1.15 - 4.0, "targets": [], "hold_face_up": false}
+			return {"bonus": -12.0, "targets": [], "hold_face_up": false}
+
+		"Lamastu":
+			var best_ally: BaseCard = null
+			var best_s: float = -10.0
+			for cand in valid_candidates:
+				var ally := cand as BaseCard
+				if ally.get_owner_player_id() != bot_player_id:
+					continue
+				var missing_hp: int = ally.max_health - ally.current_health
+				if missing_hp <= 0:
+					continue
+				var s: float = float(mini(3, missing_hp)) * (3.6 if ally.is_emperor_card else 2.2)
+				if s > best_s:
+					best_s = s
+					best_ally = ally
+			if best_ally != null:
+				return {"bonus": best_s, "targets": [best_ally.name], "hold_face_up": false}
+			return {"bonus": -1.5, "targets": [], "hold_face_up": false}
+
+		"Nintu":
+			if is_instance_valid(my_emperor):
+				var missing_emp_hp: int = my_emperor.max_health - my_emperor.current_health
+				if missing_emp_hp >= 2:
+					return {"bonus": float(mini(4, missing_emp_hp)) * 3.2, "targets": [], "hold_face_up": false}
+			return {"bonus": 0.0, "targets": [], "hold_face_up": false}
+
+		"Ereshkigal":
+			if is_instance_valid(my_emperor):
+				var heal_gain: int = my_emperor.current_health
+				return {"bonus": 14.0 + float(mini(heal_gain, 16)) * 1.4, "targets": [], "hold_face_up": false}
+			return {"bonus": 4.0, "targets": [], "hold_face_up": false}
+
+		"Sinhika":
+			if is_instance_valid(my_emperor) and status_sys.can_unit_attack(my_emperor):
+				var bonus: float = 11.0
+				for e in enemy_units:
+					if match_host.action_validator.validate_attack(match_host.get_player_by_id(bot_player_id), my_emperor, e):
+						bonus += 6.0
+						if e.is_emperor_card and (my_emperor.current_attack + 3) >= e.current_health:
+							bonus = 1850.0
+						break
+				return {"bonus": bonus, "targets": [], "hold_face_up": false}
+			return {"bonus": 2.0, "targets": [], "hold_face_up": false}
+
+		"Bhuta", "Danava":
+			var emp_danger: float = 4.5
+			if is_instance_valid(my_emperor) and my_emperor.current_health <= 12:
+				emp_danger += 6.5
+			if enemy_units.size() >= 2:
+				emp_danger += 3.5
+			return {"bonus": emp_danger, "targets": [], "hold_face_up": false}
+
+		"Irad":
+			var face_up_enemies: int = 0
+			for e in enemy_units:
+				if not e.is_face_down:
+					face_up_enemies += 1
+			return {"bonus": 4.0 if face_up_enemies > 0 else 0.0, "targets": [], "hold_face_up": false}
+
 		_:
 			# Generic targeted Battlecry support for any remaining cards
 			if mode != "none" and not valid_candidates.is_empty():
@@ -1461,6 +1668,12 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 		min_dist_to_enemy = mini(min_dist_to_enemy, d)
 		if d == 1:
 			adjacent_enemy_count += 1
+
+	if card_id == "Kuvalayapida":
+		for enemy in enemy_units:
+			if not enemy.is_face_down and enemy.card_type_enum == GameConstantsScript.CardType.HERO and enemy.current_attack >= 3 and is_instance_valid(enemy.card_is_in_slot):
+				if calculate_grid_distance(slot_node, enemy.card_is_in_slot) == 1:
+					score += 9.0
 
 	if is_defender:
 		# Place Taunt walls adjacent to allied Emperor and confronting enemy attackers!

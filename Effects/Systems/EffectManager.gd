@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Event-driven FIFO effect resolver with recursion depth protection.
 
-const MAX_QUEUE_DEPTH := 32
+const MAX_QUEUE_DEPTH := 128
 const ZONE_MANAGER_SCRIPT := preload("res://Shared/Effects/Systems/ZoneManager.gd")
 
 var game_board: Variant = null
@@ -15,6 +15,7 @@ var zone_manager = ZONE_MANAGER_SCRIPT.new()
 var _registered_units: Array[BaseCard] = []
 var _effect_queue: Array = []
 var _is_resolving: bool = false
+var _emperor_fell: bool = false
 var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
@@ -1236,6 +1237,8 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, kil
 	if not is_instance_valid(dead_unit) or dead_unit.has_meta("lethal_handled"):
 		return
 	dead_unit.set_meta("lethal_handled", true)
+	if dead_unit.is_emperor_card:
+		_emperor_fell = true
 	var death_slot: Variant = dead_unit.card_is_in_slot
 	if is_instance_valid(death_slot) and death_slot.data != null:
 		dead_unit.last_known_grid_position = death_slot.data.grid_position
@@ -1453,7 +1456,16 @@ func drain_queue() -> void:
 	_is_resolving = true
 	_depth_counter = 0
 
+	flush_pending_triggers()
+
+	_is_resolving = false
+
+
+func flush_pending_triggers() -> void:
 	while not _effect_queue.is_empty():
+		if has_lethal_emperor():
+			_effect_queue.clear()
+			break
 		if _depth_counter >= MAX_QUEUE_DEPTH:
 			push_warning("EffectManager: Hit MAX_QUEUE_DEPTH (%d), aborting remaining queue." % MAX_QUEUE_DEPTH)
 			_effect_queue.clear()
@@ -1464,7 +1476,14 @@ func drain_queue() -> void:
 		var effect_context: EffectContext = item["effect_context"]
 		execute_single_effect(card_effect, effect_context)
 
-	_is_resolving = false
+
+func has_lethal_emperor() -> bool:
+	if _emperor_fell:
+		return true
+	for unit in _registered_units:
+		if is_instance_valid(unit) and unit.is_emperor_card and unit.current_health <= 0:
+			return true
+	return false
 
 
 func execute_single_effect(card_effect: CardEffect, effect_context: EffectContext) -> void:

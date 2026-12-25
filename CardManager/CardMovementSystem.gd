@@ -1,5 +1,7 @@
 extends Node
 
+const GameConstantsRef := preload("res://Shared/CardManager/GameConstants.gd")
+
 var card_manager: Node2D
 @onready var game_board_reference: Node = $"../../GameBoard"
 var emperor_position: Array[Node] = [null, null] # Explicitly typed array
@@ -48,13 +50,13 @@ func move_card_to_slot(card: Node2D, target_slot: Node2D) -> void:
 			var player_idx = 0 if card.is_player_card else 1
 			# On Server use battle_manager.current_player_id if needed, but local index logic is safer for shared code
 			card_manager.emperor_position[player_idx] = target_slot
-			print("Emperor moved to: ", target_slot.name) 
+			if not GameConstantsRef.silent_simulation: print("Emperor moved to: ", target_slot.name) 
 		if not is_headless_simulation():
 			card_manager.reset_all_slot_overlays()
 			# We use GameConstants.TriggerSource.PLAYER_CHOICE (0) as the source.
 		if card.has_method("use_action"):
 			card.use_action(card.ActionType.MOVE, 0)
-		print("Updating movement maps for card: ", card.name)
+		if not GameConstantsRef.silent_simulation: print("Updating movement maps for card: ", card.name)
 		card_manager.board_state.precompute_all_movement_maps()
 
 func swap_card_positions(card1: Node2D, card2: Node2D) -> void:
@@ -183,7 +185,7 @@ func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 
 	if is_snare:
 		slot.snare_in_slot = card
-		print("CMSys: Placed Snare '", card.name, "' in ", slot.name)
+		if not GameConstantsRef.silent_simulation: print("CMSys: Placed Snare '", card.name, "' in ", slot.name)
 	else:
 		slot.is_occupied = true
 		slot.card_in_slot = card
@@ -194,7 +196,7 @@ func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 		if data.get("type") == 0: 
 			var index = 0 if card.is_player_card else 1
 			card_manager.emperor_position[index] = slot
-			print("CMSys: Updated Emperor Position for index ", index, " to ", slot.name)
+			if not GameConstantsRef.silent_simulation: print("CMSys: Updated Emperor Position for index ", index, " to ", slot.name)
 
 	# 4. Play Animation
 	if card.has_node("AnimationPlayer"):
@@ -204,7 +206,7 @@ func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 		if anim.has_animation("CardAnimations/place_on_board"):
 			anim.play("CardAnimations/place_on_board")
 		else:
-			print("CMSys: 'place_on_board' animation missing on ", card.name)
+			if not GameConstantsRef.silent_simulation: print("CMSys: 'place_on_board' animation missing on ", card.name)
 
 	# 5. Visuals
 	card._update_visual_state() 

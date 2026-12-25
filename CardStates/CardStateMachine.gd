@@ -1,6 +1,8 @@
 extends Node
 signal state_changed(from_state, to_state)
 
+const GameConstantsRef := preload("res://Shared/CardManager/GameConstants.gd")
+
 # Enum for all possible card states
 enum State {
 	MULLIGAN,
@@ -115,7 +117,7 @@ func transition_to(new_state: State, context: Dictionary = {}) -> bool:
 	else:
 		# Fix 3: Clear the context if the transition failed
 		self.event_context = {}
-		print("CardStateMachine: INVALID transition attempted on '", card.name, "' from ", State.keys()[old_state], " to ", State.keys()[new_state])
+		if not GameConstantsRef.silent_simulation: print("CardStateMachine: INVALID transition attempted on '", card.name, "' from ", State.keys()[old_state], " to ", State.keys()[new_state])
 		return false
 
 # Check if the transition is valid
@@ -192,10 +194,10 @@ func _exit_state(state: State) -> void:
 			#print("HOVER OFF")
 			_reset_hover_state()
 		State.DRAGGING:
-			print("FINISH DRAG")
+			if not GameConstantsRef.silent_simulation: print("FINISH DRAG")
 			_finish_drag()
 		State.SELECTED:
-			print("EXIT SELECTION")
+			if not GameConstantsRef.silent_simulation: print("EXIT SELECTION")
 			_deselect_on_board()
 
 # Handle entering a new state
@@ -221,31 +223,31 @@ func _enter_state(state: State) -> void:
 			#print("Dragging")
 			_start_drag()
 		State.ON_BOARD_ENTER:
-			print("CardState: ",card.name, " On_board_enter")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " On_board_enter")
 			_place_on_board()
 		State.ON_BOARD_IDLE:
-			print("CardState: ",card.name, " On_board_idle")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " On_board_idle")
 			_idle_on_board()
 		State.SELECTED:
-			print("CardState: ",card.name, " Selected")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " Selected")
 			_select_on_board()
 		State.HOVERING:
 			#print("Hovering")
 			_start_hover()
 		State.MOVING:
-			print("CardState: ",card.name, " Moving")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " Moving")
 			_start_moving()
 		State.ATTACKING:
-			print("CardState: ",card.name," Attacking")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name," Attacking")
 			_start_attacking()
 		State.DAMAGED:
-			print("CardState: ",card.name, " Damaged")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " Damaged")
 			_take_damage()
 		State.RETALIATE:
-			print("CardState: ",card.name, " Retaliate")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " Retaliate")
 			_start_retaliate()
 		State.DEATH:
-			print("CardState: ",card.name, " Death")
+			if not GameConstantsRef.silent_simulation: print("CardState: ",card.name, " Death")
 			_start_death()
 
 # State-specific action methods

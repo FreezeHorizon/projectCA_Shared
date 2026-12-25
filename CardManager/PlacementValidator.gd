@@ -1,6 +1,8 @@
 class_name PlacementValidator
 extends Node
 
+const GameConstantsRef := preload("res://Shared/CardManager/GameConstants.gd")
+
 var card_manager: Node2D
 var game_board_reference: Node
 var battle_manager: Node
@@ -54,7 +56,7 @@ func is_valid_card_placement(slot: Node, card: BaseCard, current_player_id: int,
 		if neighbor_slot.is_occupied and neighbor_slot.card_in_slot != null:
 			var neighbor_card = neighbor_slot.card_in_slot
 			if not neighbor_card.is_face_down and is_ally_card(neighbor_card, card) and neighbor_card.card_type_enum == GameConstants.CardType.HERO:
-				print("Checking neighbor ", neighbor_card.name, " FaceDown: ", neighbor_card.is_face_down)
+				if not GameConstantsRef.silent_simulation: print("Checking neighbor ", neighbor_card.name, " FaceDown: ", neighbor_card.is_face_down)
 				return true
 	return false
 
@@ -167,8 +169,9 @@ func get_reachable_tiles(start_slot: Node2D, move_range: int) -> Array:
 
 # Find player cards near a given slot that might have their movement affected
 func get_nearby_player_cards(slot: Node2D, card:Node2D = null) -> Array:
-	print("Debugging nearby cards search")
-	print("Starting slot: ", slot.name)
+	if not GameConstantsRef.silent_simulation:
+		print("Debugging nearby cards search")
+		print("Starting slot: ", slot.name)
 	var nearby_cards = []
 	
 	# Increased search range for more comprehensive detection
@@ -206,8 +209,9 @@ func get_nearby_player_cards(slot: Node2D, card:Node2D = null) -> Array:
 			queue.push_back({"slot": adjacent_slot, "distance": current_distance + 1})
 			visited[adjacent_slot] = true
 	
-	print("Found nearby cards: ", nearby_cards.size())
-	for nearby_card in nearby_cards:
-		print("Nearby card: ", nearby_card.name)
+	if not GameConstantsRef.silent_simulation:
+		print("Found nearby cards: ", nearby_cards.size())
+		for nearby_card in nearby_cards:
+			print("Nearby card: ", nearby_card.name)
 	
 	return nearby_cards

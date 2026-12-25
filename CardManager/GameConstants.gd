@@ -6,6 +6,9 @@ const COLLISION_MASK_CARD:int = 1
 const COLLISION_MASK_CARD_SLOT:int = 2
 const COLLISION_MASK_DECK:int = 4 # Added from InputManager
 
+# Set true only during headless Bot-vs-Bot simulations / tuning to skip noisy per-check prints.
+static var silent_simulation: bool = false
+
 # Card Type Enum (Sole Source)
 enum CardType { 
 	EMPEROR = 0, 
