@@ -792,6 +792,7 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 		if is_instance_valid(dead_unit):
 			await _kill_unit(dead_unit)
 
+	var pending_slot_moves: Array[Dictionary] = []
 	for pending in deferred_unit_updates:
 		var surviving_unit: BaseCard = pending["unit"]
 		if not is_instance_valid(surviving_unit):
@@ -804,16 +805,33 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			if surviving_unit.card_is_in_slot.data != null and surviving_unit.card_is_in_slot.data.slot_name != desired_slot_name:
 				var dest_slot: Node2D = card_manager.game_board_reference.get_slot_by_name(desired_slot_name)
 				if is_instance_valid(dest_slot):
-					surviving_unit.card_is_in_slot.is_occupied = false
-					surviving_unit.card_is_in_slot.card_in_slot = null
-					dest_slot.is_occupied = true
-					dest_slot.card_in_slot = surviving_unit
-					surviving_unit.card_is_in_slot = dest_slot
-					var slide_tween := surviving_unit.create_tween()
-					slide_tween.tween_property(surviving_unit, "global_position", dest_slot.global_position, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+					pending_slot_moves.append({
+						"unit": surviving_unit,
+						"old_slot": surviving_unit.card_is_in_slot,
+						"dest_slot": dest_slot,
+					})
 		var taken_damage: int = maxi(0, previous_hp - surviving_unit.current_health)
 		if taken_damage > 0:
 			spawn_floating_damage_text(surviving_unit, taken_damage)
+
+	# Two-phase slot reconciliation: clear old slots only if they still point to the moving unit,
+	# so a newly summoned token occupying Satan's previous slot (e.g. Demon) is never wiped out.
+	for move_entry in pending_slot_moves:
+		var moving_unit: BaseCard = move_entry["unit"]
+		var old_slot: Node2D = move_entry["old_slot"]
+		if is_instance_valid(old_slot) and old_slot.card_in_slot == moving_unit:
+			old_slot.is_occupied = false
+			old_slot.card_in_slot = null
+	for move_entry in pending_slot_moves:
+		var moving_unit: BaseCard = move_entry["unit"]
+		var dest_slot: Node2D = move_entry["dest_slot"]
+		if not is_instance_valid(moving_unit) or not is_instance_valid(dest_slot):
+			continue
+		dest_slot.is_occupied = true
+		dest_slot.card_in_slot = moving_unit
+		moving_unit.card_is_in_slot = dest_slot
+		var slide_tween := moving_unit.create_tween()
+		slide_tween.tween_property(moving_unit, "global_position", dest_slot.global_position, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	if card_manager.board_state != null:
 		card_manager.board_state.precompute_all_movement_maps()

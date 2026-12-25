@@ -611,12 +611,15 @@ func test_jarri_and_elel_effects() -> void:
 	var elel: BaseCard = place_test_unit_direct(host, "Elel", 2, &"C3") # inner ring 7/7
 	var doomed: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"A1") # outer ring 2/2
 	var bystander: BaseCard = place_test_unit_direct(host, "Samael", 1, &"C2") # inner ring 5/7
+	var set_hero: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"B1")
+	set_hero.is_face_down = true
 
 	var bystander_hp_before: int = bystander.current_health
 	var jarri_hp_before: int = jarri.current_health
 	var elel_hp_before: int = elel.current_health
+	var set_hero_hp_before: int = set_hero.current_health
 
-	# Kill doomed unit -> Jarri should deal 1 damage to all other heroes (bystander & elel), NOT itself or Emperors
+	# Kill doomed unit -> Jarri should deal 1 damage to all other FACE-UP heroes (bystander & elel), NOT itself, Set heroes, or Emperors
 	host.get("effect_manager").damage_system.apply_effect_damage(jarri, doomed, 5)
 	host.call("cleanup_lethal_board_units")
 
@@ -626,6 +629,7 @@ func test_jarri_and_elel_effects() -> void:
 		and jarri.base_health == 4
 		and bystander.current_health == bystander_hp_before - 1
 		and elel.current_health == elel_hp_before - 1
+		and set_hero.current_health == set_hero_hp_before
 		and jarri.current_health == jarri_hp_before
 	)
 

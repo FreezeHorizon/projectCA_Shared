@@ -841,8 +841,16 @@ func teleport_unit_random(
 	if not is_instance_valid(unit) or game_board == null or not ("board_slots" in game_board):
 		return false
 	var incoming_status: GameConstants.StatusType = effect_context.status_applied if effect_context != null else GameConstants.StatusType.NONE
+	var transferred_duration: int = GameConstants.EffectDuration.UNTIL_NEXT_TURN
+	var transferred_magnitude: int = 1
+	var transferred_owner: int = effect_context.owner_player_id if effect_context != null else unit.get_owner_player_id()
 	# Satan is effectively immune to incoming debuffs (status is removed from Satan even if board is full)
 	if transfer_status and incoming_status != GameConstants.StatusType.NONE and status_system != null:
+		var incoming_entry: Dictionary = status_system.get_status_entry(unit, incoming_status)
+		if not incoming_entry.is_empty():
+			transferred_duration = int(incoming_entry.get("duration", transferred_duration))
+			transferred_magnitude = int(incoming_entry.get("magnitude", transferred_magnitude))
+			transferred_owner = int(incoming_entry.get("owner", transferred_owner))
 		status_system.remove_status(unit, incoming_status, null)
 
 	var empty_slots: Array = []
@@ -879,7 +887,8 @@ func teleport_unit_random(
 		var owner_pid: int = unit.get_owner_player_id()
 		var spawned_token: BaseCard = summon_unit_on_slot(token_data, old_slot, owner_pid)
 		if is_instance_valid(spawned_token) and transfer_status and incoming_status != GameConstants.StatusType.NONE and status_system != null:
-			status_system.apply_status(spawned_token, incoming_status, GameConstants.EffectDuration.PERMANENT, 1, null)
+			status_system.apply_status(spawned_token, incoming_status, transferred_duration, transferred_magnitude, null)
+			status_system.set_status_owner(spawned_token, incoming_status, transferred_owner)
 	return true
 
 

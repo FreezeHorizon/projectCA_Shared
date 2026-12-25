@@ -542,15 +542,24 @@ func test_lp_satan_dumuzid_and_insane_contract() -> void:
 	effect_manager.register_unit(satan_unit)
 	var old_satan_slot: Variant = satan_unit.card_is_in_slot
 	var satan_ctx := effect_manager.build_context(satan_unit, GameConstants.EffectTrigger.ON_STATUS_APPLIED)
-	effect_manager.status_system.apply_status(satan_unit, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.PERMANENT, 1, satan_ctx)
+	satan_ctx.owner_player_id = 2
+	effect_manager.status_system.apply_status(satan_unit, GameConstants.StatusType.BLINDNESS, GameConstants.EffectDuration.UNTIL_NEXT_TURN, 1, satan_ctx)
+	var demon_entry: Dictionary = effect_manager.status_system.get_status_entry(spawned_units[0], GameConstants.StatusType.BLINDNESS) if not spawned_units.is_empty() else {}
 	assert_true(
 		satan_unit.card_is_in_slot != old_satan_slot
 		and not effect_manager.status_system.has_status(satan_unit, GameConstants.StatusType.BLINDNESS)
 		and spawned_units.size() == 1
 		and spawned_units[0].db_key == "Demon"
 		and spawned_units[0].card_is_in_slot == old_satan_slot
-		and effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.BLINDNESS),
-		"Satan should teleport, stay debuff-free, and spawn a 6/6 Demon on old tile inheriting BLINDNESS"
+		and effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.BLINDNESS)
+		and int(demon_entry.get("duration", -999)) == GameConstants.EffectDuration.UNTIL_NEXT_TURN
+		and int(demon_entry.get("owner", -1)) == 2,
+		"Satan should teleport, stay debuff-free, and spawn a 6/6 Demon on old tile inheriting BLINDNESS with original UNTIL_NEXT_TURN duration and owner"
+	)
+	effect_manager.status_system.tick_turn_start(2)
+	assert_true(
+		not effect_manager.status_system.has_status(spawned_units[0], GameConstants.StatusType.BLINDNESS),
+		"Satan's Demon inherited UNTIL_NEXT_TURN curse should expire on the caster's next turn start"
 	)
 
 	# 3. Satan on full board: stays in place, no Demon summoned, still debuff-free

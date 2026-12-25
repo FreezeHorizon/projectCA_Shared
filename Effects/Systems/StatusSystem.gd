@@ -224,6 +224,17 @@ func get_status_magnitude(unit: BaseCard, status: GameConstants.StatusType, defa
 	return int(_unit_statuses[unit][status].get("magnitude", default_value))
 
 
+func get_status_entry(unit: BaseCard, status: GameConstants.StatusType) -> Dictionary:
+	if _unit_statuses.has(unit) and _unit_statuses[unit].has(status):
+		return (_unit_statuses[unit][status] as Dictionary).duplicate()
+	return {}
+
+
+func set_status_owner(unit: BaseCard, status: GameConstants.StatusType, owner_player_id: int) -> void:
+	if _unit_statuses.has(unit) and _unit_statuses[unit].has(status):
+		_unit_statuses[unit][status]["owner"] = owner_player_id
+
+
 func convert_debuffs(unit: BaseCard, effect_context: EffectContext = null) -> int:
 	if not is_instance_valid(unit):
 		return 0

@@ -18,6 +18,9 @@ statements = [{
 "kind": "ident",
 "name": "HERO"
 }, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
 "args": [{
 "kind": "ident",
 "name": "self"
@@ -40,7 +43,7 @@ statements = [{
 "kind": "call"
 }]
 source_script = "on_death(ANY, UNIT, exclude(self)):
-    damage(all(ANY, HERO, exclude(self)), 1)
+    damage(all(ANY, HERO, FACE_UP, exclude(self)), 1)
 "
 watch_filters = Array[String](["ANY", "UNIT", "exclude(self)"])
 
@@ -65,8 +68,8 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1738, 224, 241, 109)
 small_atlas_margin = Rect2i(18, 0, 23, 0)
 full_art_path = "res://Assets/CardFullArt/Jarri.png"
-description = "Whenever a unit dies, deal 1 damage to all other heroes."
+description = "Whenever a unit dies, deal 1 damage to all other {face_up} Face Up heroes."
 card_script = "on_death(ANY, UNIT, exclude(self)):
-    damage(all(ANY, HERO, exclude(self)), 1)
+    damage(all(ANY, HERO, FACE_UP, exclude(self)), 1)
 "
 effects = Array[ExtResource("1_jarr1")]([SubResource("Resource_n3dr0")])
