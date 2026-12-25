@@ -66,6 +66,9 @@ func run_all_tests() -> void:
 	test_bot_never_overwrites_fresh_artifact_same_turn()
 	test_bot_never_sets_heros_face_down()
 	test_bot_responds_to_incoming_enemy_lethal_danger()
+	test_bot_moves_emperor_before_using_emperor_skill()
+	test_bot_moves_then_attacks_high_value_target()
+	test_bot_holds_set_card_and_avoids_board_flooding()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -1557,5 +1560,107 @@ func test_bot_responds_to_incoming_enemy_lethal_danger() -> void:
 		"test_bot_responds_to_incoming_enemy_lethal_danger",
 		killed_threat,
 		"action=%s target=%s reason=%s" % [str(action.get("type", "")), str(action.get("defender_name", "")), str(action.get("reason", ""))]
+	)
+	host.queue_free()
+
+
+func test_bot_moves_emperor_before_using_emperor_skill() -> void:
+	var host: Node = create_headless_host("veda_aggro_meta", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 2
+	p2.max_ap = 4
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"D1")
+	var enemy_threat: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"B3")
+	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B4")
+	my_emp.reset_action()
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var step1: Dictionary = ai.call("choose_next_action", host, 2)
+	var moved_emp_first: bool = str(step1.get("type", "")) == "move" and str(step1.get("card_name", "")) == str(my_emp.name)
+	if moved_emp_first:
+		host.call("handle_move_request", 2, str(step1["card_name"]), StringName(str(step1["slot_name"])))
+	var step2: Dictionary = ai.call("choose_next_action", host, 2)
+	var cast_skill_after: bool = str(step2.get("type", "")) == "emperor_skill"
+	record_result(
+		"test_bot_moves_emperor_before_using_emperor_skill",
+		moved_emp_first and cast_skill_after,
+		"step1=%s(%s) step2=%s (threat=%s)" % [str(step1.get("type", "")), str(step1.get("slot_name", "")), str(step2.get("type", "")), str(enemy_threat.name)]
+	)
+	host.queue_free()
+
+
+func test_bot_moves_then_attacks_high_value_target() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_control_evo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 3
+	p2.max_ap = 5
+	p2.hand_cards.clear()
+
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A4")
+	var striker: BaseCard = place_test_unit_direct(host, "Nintu", 2, &"B1")
+	striker.reset_action()
+	# Also hold a generic 3-cost unit in hand to verify Bot executes Move -> Attack FIRST!
+	var hand_res: CardData = host.call("load_card_template_clone", "Chert")
+	var hand_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Chert_Hand", hand_res, 2)
+	host.get("card_manager").add_child(hand_card)
+	p2.hand_cards.append(hand_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "control")
+	var step1: Dictionary = ai.call("choose_next_action", host, 2)
+	var moved_striker: bool = str(step1.get("type", "")) == "move" and str(step1.get("card_name", "")) == str(striker.name)
+	if moved_striker:
+		host.call("handle_move_request", 2, str(step1["card_name"]), StringName(str(step1["slot_name"])))
+	var step2: Dictionary = ai.call("choose_next_action", host, 2)
+	var attacked_emp: bool = str(step2.get("type", "")) == "attack" and str(step2.get("defender_name", "")) == str(enemy_emp.name)
+	record_result(
+		"test_bot_moves_then_attacks_high_value_target",
+		moved_striker and attacked_emp,
+		"step1=%s->%s step2=%s->%s" % [str(step1.get("type", "")), str(step1.get("slot_name", "")), str(step2.get("type", "")), str(step2.get("defender_name", ""))]
+	)
+	host.queue_free()
+
+
+func test_bot_holds_set_card_and_avoids_board_flooding() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 6
+	p2.max_ap = 8
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"A4")
+	# Control bot already owns 3 face-up heroes vs 0 enemy heroes — should NOT flood a 4th generic hero!
+	for pair in [["Chert", &"A3"], ["Diti", &"B4"], ["Sion", &"B3"]]:
+		var u: BaseCard = place_test_unit_direct(host, str(pair[0]), 2, pair[1])
+		u.has_move_action_available = false
+		u.has_attack_action_available = false
+	# Plus a face-down Set unit far from any enemy target -> should stay Set face-down!
+	var set_unit: BaseCard = place_test_unit_direct(host, "Chert", 2, &"A2")
+	set_unit.is_face_down = true
+	set_unit.has_move_action_available = false
+	set_unit.has_attack_action_available = false
+	set_unit.has_flip_action_available = true
+
+	var extra_res: CardData = host.call("load_card_template_clone", "Dasa")
+	var extra_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Dasa_Hand", extra_res, 2)
+	host.get("card_manager").add_child(extra_card)
+	p2.hand_cards.append(extra_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var avoided_flood_and_premature_flip: bool = str(action.get("type", "")) != "flip" and not (str(action.get("type", "")) == "play_card" and not bool(action.get("is_face_down", false)))
+	record_result(
+		"test_bot_holds_set_card_and_avoids_board_flooding",
+		avoided_flood_and_premature_flip,
+		"action=%s card=%s reason=%s" % [str(action.get("type", "")), str(action.get("card_key", "")), str(action.get("reason", ""))]
 	)
 	host.queue_free()

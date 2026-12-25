@@ -1413,11 +1413,14 @@ func collect_attack_candidates(match_host: Node, bot_player_id: int, candidates:
 				enemy_emp_protected
 			)
 			if score > 0.25:
+				var final_attack_score: float = score
+				if not attacker.is_emperor_card and score >= 10.0 and score < 500.0:
+					final_attack_score += 19.0 # Complete high-value board attacks (including after Move -> Attack) before generic unit drops
 				candidates.append({
 					"type": "attack",
 					"attacker_name": attacker.name,
 					"defender_name": defender.name,
-					"score": score,
+					"score": final_attack_score,
 					"reason": "Attack %s with %s" % [defender.card_name, attacker.card_name],
 				})
 
@@ -2394,25 +2397,80 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var bait_face_up_penalty: float = 0.0
 			if holding_blood_offering and not is_charge_unit and not is_taunt_unit and not (card_id in CURSE_BENEFIT_UNITS) and not (card_id in BLOOD_OFFERING_BAIT_EXEMPT_BATTLECRIES):
 				bait_face_up_penalty = -5.5 if effective_cost >= 3 else -3.5
+
+			# Anti-flood / board-value discipline: non-Aggro decks don't mindlessly dump hand onto an already-won board!
+			var board_flood_penalty: float = 0.0
+			var my_faceup_heroes: int = 0
+			var enemy_faceup_heroes: int = 0
+			var enemy_id_for_board: int = 2 if bot_player_id == 1 else 1
+			for u in get_board_units(match_host, bot_player_id):
+				if not u.is_emperor_card and not u.is_face_down:
+					my_faceup_heroes += 1
+			for u in get_board_units(match_host, enemy_id_for_board):
+				if not u.is_emperor_card and not u.is_face_down:
+					enemy_faceup_heroes += 1
+			if not is_aggro_archetype() and not in_lethal_danger and not bool(current_lethal_plan.get("is_lethal", false)):
+				var is_value_or_removal_play: bool = bc_bonus >= 8.0 or (card_id in ["Jarri", "Leviathan", "Elel", "Ereshkigal", "Nintu", "Erge", "Heros", "Befana", "Vodnik", "Sappo Feruso"])
+				if not is_charge_unit and not is_value_or_removal_play:
+					if my_faceup_heroes >= 3 and enemy_faceup_heroes <= 1:
+						board_flood_penalty = -26.0
+					elif my_faceup_heroes >= 2 and my_faceup_heroes >= enemy_faceup_heroes + 2:
+						board_flood_penalty = -15.0
+
 			var allow_set_face_down: bool = not (card_id in NO_SET_FACE_DOWN_CARDS) and not (hand_card.base_health <= 3 and effective_cost >= 4)
+			var enemy_emp_for_set := get_emperor_on_board(match_host, enemy_id_for_board)
+			var enemy_is_lp: bool = is_instance_valid(enemy_emp_for_set) and enemy_emp_for_set.get_database_key() == "Emperor of Lost Paradise"
+			var is_good_ambush_set: bool = (
+				(is_defensive_archetype or deck_archetype == "midrange")
+				and is_standard_unit
+				and not is_charge_unit
+				and (
+					card_id in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]
+					or (enemy_is_lp and hand_card.base_health >= 3 and bc_bonus < 4.0 and my_faceup_heroes == 0 and enemy_faceup_heroes == 0)
+				)
+			)
 			if not should_hold_face_up:
-				candidates.append({
-					"type": "play_card",
-					"card_key": card_id,
-					"card_name": hand_card.name,
-					"slot_name": best_slot.data.slot_name,
-					"is_face_down": false,
-					"target_card_names": bc_targets,
-					"score": base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus,
-					"reason": "Play %s at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
-				})
-				# Control / Fatigue decks (or any deck baiting Blood Offering!) can Set appropriate units face-down as spell-proof blockers!
-				if allow_set_face_down and ((is_defensive_archetype and (bot_deck_left <= 10 or card_id in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch"])) or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
-					var set_score: float = 9.5 + float(hand_card.base_health) * 0.9 + best_slot_score * 0.65
+				var face_up_total_score: float = base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus + board_flood_penalty
+				if face_up_total_score > 0.25:
+					candidates.append({
+						"type": "play_card",
+						"card_key": card_id,
+						"card_name": hand_card.name,
+						"slot_name": best_slot.data.slot_name,
+						"is_face_down": false,
+						"target_card_names": bc_targets,
+						"score": face_up_total_score,
+						"reason": "Play %s at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
+					})
+				# Control / Midrange / LP decks can Set spell-proof units face-down to dodge Curses/removal and flip later!
+				if allow_set_face_down and ((is_defensive_archetype and bot_deck_left <= 10) or is_good_ambush_set or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
+					var set_score: float = 10.0 + float(hand_card.base_health) * 0.95 + best_slot_score * 0.65 + (board_flood_penalty * 0.5)
 					if bot_deck_left <= 10 and is_defensive_archetype:
 						set_score += 4.5
+					if enemy_is_lp and my_faceup_heroes == 0 and enemy_faceup_heroes == 0 and bc_bonus < 3.0:
+						set_score += 5.0 # Avoid exposing first hero to LP Curse/removal on an empty board
 					if holding_blood_offering:
 						set_score += 5.5
+					if set_score > 0.25:
+						candidates.append({
+							"type": "play_card",
+							"card_key": card_id,
+							"card_name": hand_card.name,
+							"slot_name": best_slot.data.slot_name,
+							"is_face_down": true,
+							"target_card_names": [],
+							"score": set_score,
+							"reason": "Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
+						})
+			elif allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
+				# Preserve situational Battlecry (Sappo Feruso, Leviathan in LP mirror, Dice on empty board)
+				# by Setting face-down as a spell-proof blocker / Ambush threat!
+				var hold_set_score: float = 9.0 + float(hand_card.base_health) * 0.85 + best_slot_score * 0.6 + (board_flood_penalty * 0.5)
+				if card_id == "Sappo Feruso":
+					hold_set_score += 4.5 # 3/3 face-down blocker that flips into team-swap removal later!
+				if holding_blood_offering:
+					hold_set_score += 5.5
+				if hold_set_score > 0.25:
 					candidates.append({
 						"type": "play_card",
 						"card_key": card_id,
@@ -2420,27 +2478,9 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 						"slot_name": best_slot.data.slot_name,
 						"is_face_down": true,
 						"target_card_names": [],
-						"score": set_score,
-						"reason": "Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
+						"score": hold_set_score,
+						"reason": "Set %s face-down at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
 					})
-			elif allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
-				# Preserve situational Battlecry (Sappo Feruso, Leviathan in LP mirror, Dice on empty board)
-				# by Setting face-down as a spell-proof blocker / Ambush threat!
-				var hold_set_score: float = 8.5 + float(hand_card.base_health) * 0.85 + best_slot_score * 0.6
-				if card_id == "Sappo Feruso":
-					hold_set_score += 3.5 # 3/3 face-down blocker that flips into team-swap removal later!
-				if holding_blood_offering:
-					hold_set_score += 5.5
-				candidates.append({
-					"type": "play_card",
-					"card_key": card_id,
-					"card_name": hand_card.name,
-					"slot_name": best_slot.data.slot_name,
-					"is_face_down": true,
-					"target_card_names": [],
-					"score": hold_set_score,
-					"reason": "Set %s face-down at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
-				})
 
 
 func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, hand_card: BaseCard) -> Dictionary:
@@ -3099,11 +3139,56 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 
 
 # ---------------------------------------------------------------------------
-# CATEGORY 7: FLIP OWN SET CARDS
+# CATEGORY 7: FLIP OWN SET CARDS (PATIENT AMBUSH & FLIP -> MOVE -> ATTACK)
 # ---------------------------------------------------------------------------
+
+func estimate_best_post_flip_attack_score(match_host: Node, bot_player_id: int, unit: BaseCard) -> float:
+	if not is_instance_valid(unit) or not is_instance_valid(unit.card_is_in_slot):
+		return 0.0
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var enemy_units := get_board_units(match_host, enemy_id)
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	var atk_val: int = maxi(unit.current_attack, unit.base_attack)
+	if atk_val <= 0:
+		return 0.0
+	var move_reach: int = unit.current_move_range if status_sys.can_unit_move(unit) else 0
+	var max_reach: int = unit.current_attack_range + move_reach
+	var enemy_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+	var best_score: float = 0.0
+	for enemy in enemy_units:
+		if not is_instance_valid(enemy.card_is_in_slot):
+			continue
+		if not status_sys.is_attack_targetable(enemy, unit):
+			continue
+		if not can_damage_shiva(unit, enemy):
+			continue
+		var dist: int = calculate_grid_distance(unit.card_is_in_slot, enemy.card_is_in_slot)
+		if dist > max_reach:
+			continue
+		var s: float = 0.0
+		if enemy.is_emperor_card:
+			if not enemy_emp_protected:
+				if atk_val >= enemy.current_health:
+					s = 1200.0
+				else:
+					s = float(atk_val) * (4.2 if is_aggro_archetype() else 2.8) + 4.0
+		else:
+			var def_val: float = evaluate_unit_value(match_host, enemy)
+			var dies: bool = (not enemy.is_face_down) and atk_val >= enemy.current_health and not status_sys.has_status(enemy, GameConstantsScript.StatusType.SACRED_SHIELD)
+			var retal: int = enemy.current_attack if not enemy.is_face_down else 2
+			if dies:
+				s = 12.0 + def_val * 1.15 - (float(retal) * 0.9 if retal < unit.current_health else evaluate_unit_value(match_host, unit) * 0.8)
+			elif retal < unit.current_health:
+				s = float(atk_val) * 1.5 - float(retal) * 0.9
+		best_score = maxf(best_score, s)
+	return best_score
+
 
 func collect_flip_candidates(match_host: Node, bot_player_id: int, candidates: Array[Dictionary]) -> void:
 	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var enemy_emp := get_emperor_on_board(match_host, enemy_id)
+	var enemy_is_lp: bool = is_instance_valid(enemy_emp) and enemy_emp.get_database_key() == "Emperor of Lost Paradise"
 	for unit in get_board_units(match_host, bot_player_id):
 		if not unit.is_face_down:
 			continue
@@ -3112,9 +3197,16 @@ func collect_flip_candidates(match_host: Node, bot_player_id: int, candidates: A
 		var bc_eval := evaluate_unit_battlecry_and_targets(match_host, bot_player_id, unit)
 		if bool(bc_eval.get("hold_face_up", false)):
 			continue
-		if deck_archetype in ["meta_control", "fatigue"] and bot_player.deck_cards.size() <= 8 and float(bc_eval.get("bonus", 0.0)) < 4.0 and unit.base_attack <= 3:
+		var bc_bonus: float = float(bc_eval.get("bonus", 0.0))
+		var post_flip_atk: float = estimate_best_post_flip_attack_score(match_host, bot_player_id, unit)
+		if deck_archetype in ["meta_control", "fatigue"] and bot_player.deck_cards.size() <= 8 and bc_bonus < 4.0 and post_flip_atk < 12.0:
 			continue
-		var flip_score: float = 7.5 + float(bc_eval.get("bonus", 0.0)) + float(unit.base_attack) * 1.2
+		# Patient Set discipline: keep Set cards face-down (spell/curse-proof) unless flipping unlocks a strong Battlecry or immediate (Move->)Attack!
+		if not is_aggro_archetype() and bc_bonus < 4.0 and post_flip_atk < (10.0 if enemy_is_lp else 8.0):
+			continue
+		var flip_score: float = 9.5 + bc_bonus + post_flip_atk * 0.65 + float(unit.base_attack) * 0.9
+		if post_flip_atk >= 1000.0:
+			flip_score = 2120.0
 		candidates.append({
 			"type": "flip",
 			"card_name": unit.name,
@@ -3125,8 +3217,44 @@ func collect_flip_candidates(match_host: Node, bot_player_id: int, candidates: A
 
 
 # ---------------------------------------------------------------------------
-# CATEGORY 8: TACTICAL MOVEMENT & SWAPS
+# CATEGORY 8: TACTICAL MOVEMENT & SWAPS (MOVE -> ATTACK, MOVE -> EMPEROR SKILL, MOVE -> FLIP -> ATTACK)
 # ---------------------------------------------------------------------------
+
+func compute_best_attack_score_from_slot(
+	match_host: Node,
+	unit: BaseCard,
+	candidate_slot: Node2D,
+	enemy_units: Array[BaseCard]
+) -> float:
+	if not is_instance_valid(unit) or not is_instance_valid(candidate_slot) or unit.is_face_down:
+		return 0.0
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	if not status_sys.can_unit_attack(unit) or get_effective_attack_damage(match_host, unit) <= 0:
+		return 0.0
+	var enemy_id: int = 2 if unit.get_owner_player_id() == 1 else 1
+	var enemy_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+	var enemy_has_taunt_adjacent: bool = false
+	for enemy in enemy_units:
+		if not is_instance_valid(enemy.card_is_in_slot) or enemy.is_face_down:
+			continue
+		if status_sys.has_status(enemy, GameConstantsScript.StatusType.TAUNT) and calculate_grid_distance(candidate_slot, enemy.card_is_in_slot) <= unit.current_attack_range:
+			enemy_has_taunt_adjacent = true
+			break
+	var best_atk: float = 0.0
+	for enemy in enemy_units:
+		if not is_instance_valid(enemy.card_is_in_slot):
+			continue
+		if calculate_grid_distance(candidate_slot, enemy.card_is_in_slot) > unit.current_attack_range:
+			continue
+		if not status_sys.is_attack_targetable(enemy, unit):
+			continue
+		if enemy_has_taunt_adjacent and not status_sys.has_status(enemy, GameConstantsScript.StatusType.TAUNT):
+			continue
+		var pair_score: float = score_attack_pair(match_host, unit, enemy, [unit], false, enemy_emp_protected)
+		if pair_score > best_atk:
+			best_atk = pair_score
+	return best_atk
+
 
 func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: Array[Dictionary]) -> void:
 	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
@@ -3139,6 +3267,12 @@ func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: A
 
 	var lethal_moves: Dictionary = current_lethal_plan.get("move_attackers", {}) if bool(current_lethal_plan.get("is_lethal", false)) else {}
 	var pending_emp_buffs: Array = current_lethal_plan.get("needs_emperor_buff_cards", []) if bool(current_lethal_plan.get("is_lethal", false)) else []
+
+	# Check if Emperor Skill is already queued as a candidate so Emperor can Move FIRST, then cast Emperor Skill!
+	var pending_emp_skill_score: float = -1.0
+	for cand in candidates:
+		if str(cand.get("type", "")) == "emperor_skill":
+			pending_emp_skill_score = maxf(pending_emp_skill_score, float(cand.get("score", -1.0)))
 
 	for unit in my_units:
 		if not status_sys.can_unit_move(unit) or not is_instance_valid(unit.card_is_in_slot):
@@ -3165,9 +3299,11 @@ func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: A
 
 		var current_slot: Node2D = unit.card_is_in_slot
 		var current_pos_score := evaluate_board_position_for_unit(match_host, unit, current_slot, enemy_units, my_emperor, enemy_emperor)
+		var current_atk_score: float = compute_best_attack_score_from_slot(match_host, unit, current_slot, enemy_units)
 
 		var best_dest: Node2D = null
 		var best_gain: float = 1.6 # Minimum gain threshold so units never shuffle pointlessly!
+		var best_dest_atk_score: float = 0.0
 
 		for slot_name in reachable_dict.keys():
 			var dest_slot: Node2D = match_host.game_board.get_slot_by_name(slot_name)
@@ -3189,18 +3325,26 @@ func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: A
 			if gain > best_gain:
 				best_gain = gain
 				best_dest = dest_slot
+				best_dest_atk_score = compute_best_attack_score_from_slot(match_host, unit, dest_slot, enemy_units)
 
 		if is_instance_valid(best_dest):
-			# Sequence Move -> Attack ahead of cluttering the board with non-Charge plays when stepping into an immediate strike!
-			var move_seq_bonus: float = 0.0
-			if not unit.is_face_down and not unit.is_emperor_card and status_sys.can_unit_attack(unit) and get_effective_attack_damage(match_host, unit) >= 2:
+			var move_final_score: float = best_gain
+			# 1. Move -> Attack mastery: prioritize stepping into a strong immediate attack AHEAD of generic non-removal unit plays!
+			if not unit.is_face_down and best_dest_atk_score >= 10.0 and best_dest_atk_score > current_atk_score + 3.0:
+				move_final_score = maxf(move_final_score, best_dest_atk_score + 18.0)
+			elif not unit.is_face_down and best_dest_atk_score >= 6.0 and best_dest_atk_score > current_atk_score + 3.0:
+				move_final_score = maxf(move_final_score, best_dest_atk_score + 6.0)
+			elif not unit.is_face_down and not unit.is_emperor_card and status_sys.can_unit_attack(unit) and get_effective_attack_damage(match_host, unit) >= 2:
 				if reserved_attack_move_slots.has(best_dest.data.slot_name):
-					move_seq_bonus = 10.0
+					move_final_score += 10.0
+			# 2. Move Emperor -> Use Emperor Skill mastery: move Emperor FIRST before Emperor Skill consumes remaining actions!
+			if unit.is_emperor_card and pending_emp_skill_score > 0.25 and best_gain >= 2.2:
+				move_final_score = maxf(move_final_score, pending_emp_skill_score + 2.0)
 			candidates.append({
 				"type": "move",
 				"card_name": unit.name,
 				"slot_name": best_dest.data.slot_name,
-				"score": best_gain + move_seq_bonus,
+				"score": move_final_score,
 				"reason": "Move %s to %s" % [unit.card_name, str(best_dest.data.slot_name)],
 			})
 
@@ -3266,34 +3410,29 @@ func evaluate_board_position_for_unit(
 					score -= float(maxi(2, enemy.current_attack)) * 2.0
 		return score
 
-	# 3. Ready attackers strongly value stepping into attack range of a good target!
+	# 3. Ready attackers strongly value stepping into attack range of a high-value target (true score_attack_pair evaluation!)
 	if can_attack_after_move:
-		var unit_eff_atk: int = get_effective_attack_damage(match_host, unit)
-		var best_target_bonus: float = 0.0
-		for enemy in enemy_units:
-			if not is_instance_valid(enemy.card_is_in_slot):
-				continue
-			if not status_sys.is_attack_targetable(enemy, unit):
-				continue
-			if not can_damage_shiva(unit, enemy):
-				continue
-			var dist := calculate_grid_distance(candidate_slot, enemy.card_is_in_slot)
-			if dist <= unit.current_attack_range:
-				var target_val: float = evaluate_unit_value(match_host, enemy)
-				var bonus: float = 0.0
-				if enemy.is_emperor_card and not is_emperor_protected_from_lethal(match_host, enemy.get_owner_player_id()):
-					if unit_eff_atk >= enemy.current_health:
-						bonus = 900.0
-					elif is_aggro_archetype():
-						bonus = 28.0 + float(unit_eff_atk) * 3.8
-					else:
-						bonus = 14.0 + float(unit_eff_atk) * 2.5
-				elif unit_eff_atk >= enemy.current_health:
-					bonus = 12.0 + target_val * 0.9
-				else:
-					bonus = 5.5 + float(unit_eff_atk) * 1.4
-				best_target_bonus = maxf(best_target_bonus, bonus)
-		score += best_target_bonus
+		var true_attack_score: float = compute_best_attack_score_from_slot(match_host, unit, candidate_slot, enemy_units)
+		if true_attack_score > 0.25:
+			score += minf(true_attack_score, 900.0)
+	elif unit.is_face_down and unit.has_flip_action_available:
+		# Move Set -> Flip (1 AP) -> Attack awareness!
+		var owner_p: Player = match_host.get_player_by_id(unit.get_owner_player_id())
+		if owner_p != null and owner_p.current_ap >= 1 and unit.base_attack >= 2:
+			var enemy_emp_protected: bool = is_emperor_protected_from_lethal(match_host, 2 if unit.get_owner_player_id() == 1 else 1)
+			var best_set_strike: float = 0.0
+			for enemy in enemy_units:
+				if not is_instance_valid(enemy.card_is_in_slot):
+					continue
+				if calculate_grid_distance(candidate_slot, enemy.card_is_in_slot) > unit.current_attack_range:
+					continue
+				if not status_sys.is_attack_targetable(enemy, unit):
+					continue
+				if enemy.is_emperor_card and not enemy_emp_protected:
+					best_set_strike = maxf(best_set_strike, 900.0 if unit.base_attack >= enemy.current_health else float(unit.base_attack) * 3.0 + 5.0)
+				elif not enemy.is_face_down and unit.base_attack >= enemy.current_health:
+					best_set_strike = maxf(best_set_strike, 10.0 + evaluate_unit_value(match_host, enemy) * 0.7)
+			score += best_set_strike
 
 	# 4. Taunt defenders prefer standing adjacent to our Emperor
 	if status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) and is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot):

@@ -393,6 +393,7 @@ func configure_bot_room_worker(default_difficulty: int = 1) -> void:
 	is_bot_room_worker = true
 	is_server_bot_lobby = true
 	local_bot_difficulty = default_difficulty
+	local_bot_selected_preset_id = "random"
 	next_available_p_num = 1
 	players[VIRTUAL_BOT_PEER_ID] = {
 		"name": "Mystery Bot",
@@ -808,6 +809,17 @@ func server_set_bot_difficulty(difficulty: int) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id > 0:
 		client_receive_bot_room_config.rpc_id(sender_id, true, local_bot_difficulty)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_set_bot_preset(preset_id: String) -> void:
+	if not multiplayer.is_server() or not is_bot_room_worker:
+		return
+	var clean_preset: String = preset_id.strip_edges()
+	if clean_preset.is_empty():
+		clean_preset = "random"
+	local_bot_selected_preset_id = clean_preset
+	print("Server: Bot preset set to ", local_bot_selected_preset_id)
 
 
 @rpc("authority", "call_remote", "reliable")
