@@ -422,7 +422,7 @@ innate:
     keywords = [TAUNT]
 
 on_enter(self):
-    add_to_hand("RANDOM_TAUNT_HERO", count=1)
+    add_to_hand("RANDOM_VEDA_TAUNT_HERO", count=1)
 """,
 		"Jarrah": """
 on_death(self):

@@ -80,6 +80,7 @@ var active_deck_payload: Dictionary = {}
 const DECK_DATA_SCRIPT_PATH: String = "res://Shared/Deck/DeckData.gd"
 const DECK_VALIDATOR_SCRIPT_PATH: String = "res://Shared/Deck/DeckValidator.gd"
 const MatchTelemetryRecorderScript := preload("res://Shared/Bot/MatchTelemetryRecorder.gd")
+const ClientLogCollectorScript := preload("res://Shared/ClientLogCollector.gd")
 
 var game_multiplayer_api: MultiplayerAPI
 
@@ -420,6 +421,58 @@ func flush_queued_bot_telemetry() -> void:
 			send_bot_telemetry_chunks_to_master(queued_id, queued_json)
 
 
+func submit_client_diagnostic_log(reason: String, note_text: String = "") -> bool:
+	var scene_path: String = ""
+	if get_tree() != null and get_tree().current_scene != null:
+		scene_path = str(get_tree().current_scene.scene_file_path)
+	var room_code_str: String = server_bot_lobby_code if not server_bot_lobby_code.is_empty() else current_room_code
+	var bundle: Dictionary = ClientLogCollectorScript.build_diagnostic_bundle(
+		player_name,
+		reason,
+		note_text,
+		scene_path,
+		room_code_str,
+		is_local_bot_match
+	)
+	var log_id: String = str(bundle.get("log_id", ""))
+	var payload_json: String = str(bundle.get("json", ""))
+	if log_id.is_empty() or payload_json.is_empty():
+		return false
+	ClientLogCollectorScript.queue_client_log_locally(log_id, payload_json)
+	if not is_connected_to_master_server():
+		print("ConnectionManager: Queued client log [%s] locally for next Master Server sync." % log_id)
+		return false
+	return send_client_log_chunks_to_master(log_id, payload_json)
+
+
+func send_client_log_chunks_to_master(log_id: String, json_text: String) -> bool:
+	if not is_connected_to_master_server():
+		return false
+	var chunks: PackedStringArray = ClientLogCollectorScript.split_into_chunks(json_text)
+	var total_chunks: int = chunks.size()
+	if total_chunks <= 0 or total_chunks > ClientLogCollectorScript.MAX_CHUNKS:
+		push_warning("ConnectionManager: Skipping client log [%s] (chunk count=%d out of bounds)." % [log_id, total_chunks])
+		return false
+	for chunk_index in range(total_chunks):
+		rpc_id(1, "server_submit_client_log_chunk", log_id, chunk_index, total_chunks, chunks[chunk_index])
+	print("ConnectionManager: Uploaded client diagnostic log [%s] (%d chunks)." % [log_id, total_chunks])
+	return true
+
+
+func flush_queued_client_logs() -> void:
+	if not is_connected_to_master_server():
+		return
+	var queued_entries: Array[Dictionary] = ClientLogCollectorScript.load_queued_client_log_entries()
+	if queued_entries.is_empty():
+		return
+	print("ConnectionManager: Flushing %d queued client log(s) to Master Server." % queued_entries.size())
+	for entry in queued_entries:
+		var queued_id: String = str(entry.get("log_id", ""))
+		var queued_json: String = str(entry.get("json", ""))
+		if not queued_id.is_empty() and not queued_json.is_empty():
+			send_client_log_chunks_to_master(queued_id, queued_json)
+
+
 func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 1, keep_master_connection: bool = false) -> void:
 	if keep_master_connection:
 		clear_local_bot_match()
@@ -434,7 +487,7 @@ func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "rand
 	local_bot_selected_preset_id = preset_id
 	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_meta_control"))
 	local_bot_difficulty = difficulty
-	local_bot_display_name = str(chosen_preset.get("bot_name", "Bot"))
+	local_bot_display_name = str(bot_presets_script.call("get_public_bot_display_name", chosen_preset))
 	if not keep_master_connection:
 		current_room_code = "BOT_%04d" % (randi() % 10000)
 		current_room_name = "BOT Lobby"
@@ -543,6 +596,7 @@ func _on_mp_api_connected_to_server():
 	if is_connecting_to_master:
 		rpc_id(1, "server_request_room_list")
 		flush_queued_bot_telemetry()
+		flush_queued_client_logs()
 		emit_signal("connection_succeeded", false)
 		return
 	# Client now needs to send its name, chosen Emperor, and active deck payload to the match room server.
@@ -634,6 +688,26 @@ func server_submit_bot_telemetry_chunk(match_id: String, chunk_index: int, total
 func client_ack_bot_telemetry(match_id: String) -> void:
 	MatchTelemetryRecorderScript.remove_queued_telemetry_local(match_id)
 	print("ConnectionManager: Server confirmed bot match telemetry saved [%s]." % match_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_submit_client_log_chunk(log_id: String, chunk_index: int, total_chunks: int, chunk_text: String) -> void:
+	if not multiplayer.is_server() or not is_master_lobby_server:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if master_room_request_handler.is_valid():
+		master_room_request_handler.call("client_log", sender_id, {
+			"log_id": log_id,
+			"chunk_index": chunk_index,
+			"total_chunks": total_chunks,
+			"chunk_text": chunk_text,
+		})
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_ack_client_log(log_id: String) -> void:
+	ClientLogCollectorScript.remove_queued_client_log_local(log_id)
+	print("ConnectionManager: Server confirmed client log saved [%s]." % log_id)
 
 
 @rpc("authority", "call_remote", "reliable")

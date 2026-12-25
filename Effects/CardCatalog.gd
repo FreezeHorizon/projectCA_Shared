@@ -7,6 +7,7 @@ const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd"
 const CARD_RESOURCES_DIR := "res://Shared/CardResources/"
 const RANDOM_POOL_KEYS: Array[String] = [
 	"RANDOM_TAUNT_HERO",
+	"RANDOM_VEDA_TAUNT_HERO",
 	"RANDOM_ARTIFACT",
 	"RANDOM_VEDA_ARTIFACT",
 	"LP_SPELL",
@@ -44,6 +45,9 @@ static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 		match clean_key:
 			"RANDOM_TAUNT_HERO":
 				if card_item.card_type == GameConstants.CardType.HERO and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT):
+					pool_cards.append(card_item)
+			"RANDOM_VEDA_TAUNT_HERO":
+				if card_item.card_type == GameConstants.CardType.HERO and card_item.faction == GameConstants.Faction.VEDA and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT):
 					pool_cards.append(card_item)
 			"RANDOM_ARTIFACT":
 				if card_item.card_type == GameConstants.CardType.ARTIFACT:

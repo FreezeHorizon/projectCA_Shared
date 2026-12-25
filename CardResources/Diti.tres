@@ -12,7 +12,7 @@ statements = [{
 "expr": {
 "args": [{
 "kind": "literal",
-"value": "RANDOM_TAUNT_HERO"
+"value": "RANDOM_VEDA_TAUNT_HERO"
 }],
 "kind": "call",
 "kwargs": {
@@ -30,7 +30,7 @@ innate:
     keywords = [TAUNT]
 
 on_enter(self):
-    add_to_hand(\"RANDOM_TAUNT_HERO\", count=1)
+    add_to_hand(\"RANDOM_VEDA_TAUNT_HERO\", count=1)
 "
 watch_filters = Array[String](["self"])
 
@@ -55,13 +55,13 @@ small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1889, 266, 109)
 small_atlas_margin = Rect2i(14, 0, 16, 0)
 full_art_path = "res://Assets/CardFullArt/Diti.png"
-description = "{taunt} Taunt. Battlecry: Add a random hero with {taunt} Taunt to your hand."
+description = "{taunt} Taunt. Battlecry: Add a random Veda's Deities hero with {taunt} Taunt to your hand."
 card_script = "
 innate:
     keywords = [TAUNT]
 
 on_enter(self):
-    add_to_hand(\"RANDOM_TAUNT_HERO\", count=1)
+    add_to_hand(\"RANDOM_VEDA_TAUNT_HERO\", count=1)
 "
 innate_statuses = Array[int]([5])
 effects = Array[ExtResource("1_scrso")]([SubResource("Resource_dxdet")])

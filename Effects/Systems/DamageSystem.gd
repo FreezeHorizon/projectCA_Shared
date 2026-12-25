@@ -161,7 +161,7 @@ func resolve_damage(
 			return damage_event
 	if status_system != null:
 		var ignores_shield := is_instance_valid(source) and status_system.has_status(source, GameConstants.StatusType.IGNORE_SACRED_SHIELD)
-		if not ignores_shield and status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
+		if not ignores_shield and not target.is_face_down and status_system.has_status(target, GameConstants.StatusType.SACRED_SHIELD):
 			status_system.remove_status(target, GameConstants.StatusType.SACRED_SHIELD, effect_context)
 			damage_event.prevented = true
 			damage_event.prevent_reason = "SACRED_SHIELD"

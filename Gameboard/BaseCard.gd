@@ -426,16 +426,23 @@ func sync_state_from_data(data: Dictionary):
 	# 3. APPLY CURRENT STATE (Temporary Buffs / Damage)
 	if data.has("owner_player_id"):
 		var server_owner_id: int = int(data["owner_player_id"])
-		if OS.has_feature("server"):
-			self.is_player_card = (server_owner_id == 1)
-		else:
+		var desired_is_player: bool = (server_owner_id == 1)
+		if not OS.has_feature("server"):
 			var conn_mgr := get_node_or_null("/root/ConnectionManager")
 			if conn_mgr != null and "my_player_number" in conn_mgr and int(conn_mgr.my_player_number) > 0:
-				self.is_player_card = (server_owner_id == int(conn_mgr.my_player_number))
+				desired_is_player = (server_owner_id == int(conn_mgr.my_player_number))
+		if self.is_player_card != desired_is_player:
+			set_owner_is_player(desired_is_player)
 	var face_down_changed: bool = false
+	var flipped_to_face_down: bool = false
 	if data.has("is_face_down") and self.is_face_down != bool(data.is_face_down):
+		flipped_to_face_down = (not self.is_face_down) and bool(data.is_face_down)
 		self.is_face_down = bool(data.is_face_down)
 		face_down_changed = true
+	if flipped_to_face_down:
+		reset_dynamic_stats_to_base()
+		synced_status_ids.clear()
+		synced_artifact_info.clear()
 	if data.has("current_attack"): self.current_attack = data.current_attack
 	if data.has("current_health"):
 		self.current_health = data.current_health

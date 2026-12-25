@@ -52,12 +52,16 @@ func register_unit(unit: BaseCard) -> void:
 		refresh_continuous_auras()
 
 
-func apply_innate_statuses(unit: BaseCard) -> void:
+func apply_innate_statuses(unit: BaseCard, is_combat_reveal: bool = false) -> void:
 	if not is_instance_valid(unit) or unit.card_data == null or unit.is_face_down:
 		return
 	for status_type in unit.card_data.innate_statuses:
-		if status_type != GameConstants.StatusType.NONE:
-			status_system.apply_status(unit, status_type, GameConstants.EffectDuration.PERMANENT)
+		if status_type == GameConstants.StatusType.NONE:
+			continue
+		# Attacking a face-down unit (COMBAT_REVEAL) must never grant it a fresh Sacred Shield or Charge.
+		if is_combat_reveal and (status_type == GameConstants.StatusType.SACRED_SHIELD or status_type == GameConstants.StatusType.CHARGE):
+			continue
+		status_system.apply_status(unit, status_type, GameConstants.EffectDuration.PERMANENT)
 	refresh_continuous_auras()
 
 
@@ -418,7 +422,9 @@ func resolve_card_entry_or_flip(
 		return
 
 	var is_active_flip := (trigger_source == GameConstants.TriggerSource.PLAYER_CHOICE)
-	apply_innate_statuses(unit)
+	if not is_active_flip:
+		extra_context["is_combat_reveal"] = true
+	apply_innate_statuses(unit, not is_active_flip)
 	if is_active_flip:
 		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_ACTIVE_FLIP, selected_target, extra_context)
 		trigger_card_effects(unit, GameConstants.EffectTrigger.ON_FLIP_UP, selected_target, extra_context)
@@ -498,7 +504,7 @@ func trigger_card_effects(
 		refresh_continuous_auras()
 		return
 	if (trigger == GameConstants.EffectTrigger.ON_ENTER or trigger == GameConstants.EffectTrigger.ON_FLIP_UP) and not source_card.is_face_down:
-		apply_innate_statuses(source_card)
+		apply_innate_statuses(source_card, bool(extra_context.get("is_combat_reveal", false)))
 	var effect_context := build_context(source_card, trigger, selected_target, extra_context)
 	if extra_context.has("selected_targets") and extra_context["selected_targets"] is Array:
 		effect_context.selected_targets = extra_context["selected_targets"]
@@ -1261,13 +1267,14 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, kil
 		and status_system.has_status(killer_unit, GameConstants.StatusType.NO_DEATHRATTLE_KILL)
 		and not status_system.has_status(killer_unit, GameConstants.StatusType.SILENCED)
 	)
-	# BasicRule: Deathrattle executes whether the unit dies face-up OR face-down (unless suppressed by e.g. Kalma).
-	var has_deathrattle := (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+	# BasicRule: Deathrattle executes whether the unit dies face-up OR face-down (unless suppressed by e.g. Kalma or an Emperor has already fallen).
+	var match_already_decided := _emperor_fell or has_lethal_emperor()
+	var has_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
 	if has_deathrattle:
 		var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
 		if death_animation_defer_handler.is_valid():
 			var execute_deathrattle := func() -> void:
-				if not is_instance_valid(dead_unit) or dead_unit.card_data == null:
+				if _emperor_fell or has_lethal_emperor() or not is_instance_valid(dead_unit) or dead_unit.card_data == null:
 					return
 				var previous_slot: Variant = dead_unit.card_is_in_slot
 				dead_unit.card_is_in_slot = death_slot
@@ -1279,8 +1286,9 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, kil
 			enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 			drain_queue()
 	# Notify bystander watchers (e.g., Citipati watching allied set cards destroyed) while face-down state is intact.
-	enqueue_bystander_effects(GameConstants.EffectTrigger.ON_DEATH, dead_unit, {"trigger_unit": dead_unit})
-	drain_queue()
+	if not _emperor_fell and not has_lethal_emperor():
+		enqueue_bystander_effects(GameConstants.EffectTrigger.ON_DEATH, dead_unit, {"trigger_unit": dead_unit})
+		drain_queue()
 	if is_instance_valid(dead_unit.card_is_in_slot):
 		dead_unit.card_is_in_slot.is_occupied = false
 		dead_unit.card_is_in_slot.card_in_slot = null

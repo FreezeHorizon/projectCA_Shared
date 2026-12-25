@@ -11,15 +11,21 @@ var client_event_handler: Node # If needed for callbacks
 
 var combat_queue: Array = []
 var processing_paused: bool = false
+var game_over_queued: bool = false
+var game_over_started: bool = false
 
 # --- PUBLIC API (Called by ClientEventHandler) ---
 
 func queue_combat_sequence(data: Dictionary):
+	if game_over_queued or game_over_started:
+		return
 	data["type"] = "combat"
 	combat_queue.append(data)
 	_process_queue()
 
 func queue_flip(card_name: String, is_face_down: bool):
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "flip",
 		"card": card_name,
@@ -29,6 +35,8 @@ func queue_flip(card_name: String, is_face_down: bool):
 
 
 func queue_unit_placed(card_name: String, slot_name: StringName, card_data: Dictionary) -> void:
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "unit_placed",
 		"card_name": card_name,
@@ -39,6 +47,8 @@ func queue_unit_placed(card_name: String, slot_name: StringName, card_data: Dict
 
 
 func queue_unit_moved(card_name: String, slot_name: StringName) -> void:
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "unit_moved",
 		"card_name": card_name,
@@ -48,6 +58,8 @@ func queue_unit_moved(card_name: String, slot_name: StringName) -> void:
 
 
 func queue_board_sync(units_snapshot: Array) -> void:
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "board_sync",
 		"units_snapshot": units_snapshot
@@ -56,6 +68,8 @@ func queue_board_sync(units_snapshot: Array) -> void:
 
 
 func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "effect_damage_step",
 		"target_name": target_name,
@@ -68,12 +82,29 @@ func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: i
 
 
 func queue_spell_cast(caster_id: int, card_name: String, card_data: Dictionary, target_card_names: Array) -> void:
+	if game_over_queued or game_over_started:
+		return
 	combat_queue.append({
 		"type": "spell_cast",
 		"caster_id": caster_id,
 		"card_name": card_name,
 		"card_data": card_data,
 		"target_card_names": target_card_names,
+	})
+	_process_queue()
+
+
+func queue_game_over(winner_id: int, reason: String = "") -> void:
+	if game_over_queued or game_over_started:
+		return
+	game_over_queued = true
+	if reason == "forfeit" or reason == "opponent_disconnected":
+		# Forfeit / disconnect ends immediately without waiting for pending combat animations.
+		combat_queue.clear()
+	combat_queue.append({
+		"type": "game_over",
+		"winner_id": winner_id,
+		"reason": reason,
 	})
 	_process_queue()
 
@@ -121,6 +152,16 @@ func _process_queue():
 					event["card_data"],
 					event["target_card_names"]
 				)
+		"game_over":
+			game_over_started = true
+			combat_queue.clear()
+			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_game_over_sequence"):
+				await client_event_handler.play_game_over_sequence(
+					int(event["winner_id"]),
+					str(event["reason"])
+				)
+			processing_paused = false
+			return
 	
 	processing_paused = false
 	_process_queue() # Next!

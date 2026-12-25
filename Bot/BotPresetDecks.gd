@@ -418,6 +418,13 @@ static func get_all_presets() -> Array[Dictionary]:
 	]
 
 
+static func get_public_bot_display_name(preset_info: Dictionary) -> String:
+	var emperor_id: String = str(preset_info.get("emperor_id", ""))
+	if emperor_id == "VedaEmperor1":
+		return "Veda"
+	return "Lost Paradise"
+
+
 static func get_preset_by_id(preset_id: String) -> Dictionary:
 	var all_presets := get_all_presets()
 	if preset_id.is_empty() or preset_id == PRESET_RANDOM_ID:

@@ -58,6 +58,10 @@ func run_all_tests() -> void:
 	test_stall4robe_prickly_robe_otk_combo()
 	test_bot_heros_does_not_destroy_own_highest_cost_unit()
 	test_bot_match_telemetry_capture_chunking_and_save()
+	test_vodnik_reset_lucifer_no_combat_reveal_sacred_shield_and_resets_hp()
+	test_diti_generates_only_veda_taunt_heroes()
+	test_bot_public_display_names_hide_deck_names()
+	test_client_log_collector_chunking_and_server_save()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -1150,3 +1154,193 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 		]
 	)
 	host.queue_free()
+
+
+func test_vodnik_reset_lucifer_no_combat_reveal_sacred_shield_and_resets_hp() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_iron_fortress")
+	host.call("build_subsystems")
+	host.set("current_game_phase", 2)
+	host.set("current_player_id", 1)
+	host.get("effect_manager").active_turn_player_id = 1
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D2")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A2")
+
+	# Buff Lucifer to 8/8 with Sacred Shield active while face-up
+	var lucifer_unit: BaseCard = place_test_unit_direct(host, "Lucifer", 2, &"B2")
+	lucifer_unit.current_attack += 3
+	lucifer_unit.max_health += 3
+	lucifer_unit.current_health += 3
+	var lucifer_pre_reset_ok: bool = (
+		lucifer_unit.current_attack == 8
+		and lucifer_unit.current_health == 8
+		and lucifer_unit.max_health == 8
+		and host.get("effect_manager").status_system.has_status(lucifer_unit, game_constants_script.StatusType.SACRED_SHIELD)
+	)
+
+	# Flip Lucifer face-down via Vodnik-style set_face_down -> must clear buffs and Sacred Shield
+	host.get("effect_manager").set_face_down(lucifer_unit)
+	var face_down_reset_ok: bool = (
+		lucifer_unit.is_face_down
+		and lucifer_unit.current_attack == lucifer_unit.base_attack
+		and lucifer_unit.current_health == lucifer_unit.base_health
+		and lucifer_unit.max_health == lucifer_unit.base_health
+		and not host.get("effect_manager").status_system.has_status(lucifer_unit, game_constants_script.StatusType.SACRED_SHIELD)
+	)
+
+	# Attack face-down Lucifer with an adjacent 3-ATK attacker (COMBAT_REVEAL)
+	var attacker_unit: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"C2")
+	var expected_attacker_atk: int = attacker_unit.current_attack
+	host.call("handle_attack_request", 1, attacker_unit.name, lucifer_unit.name)
+
+	var expected_lucifer_hp: int = lucifer_unit.base_health - expected_attacker_atk
+	var post_combat_ok: bool = (
+		not lucifer_unit.is_face_down
+		and not host.get("effect_manager").status_system.has_status(lucifer_unit, game_constants_script.StatusType.SACRED_SHIELD)
+		and lucifer_unit.max_health == lucifer_unit.base_health
+		and lucifer_unit.current_health == expected_lucifer_hp
+		and lucifer_unit.current_attack == lucifer_unit.base_attack
+	)
+
+	record_result(
+		"test_vodnik_reset_lucifer_no_combat_reveal_sacred_shield_and_resets_hp",
+		lucifer_pre_reset_ok and face_down_reset_ok and post_combat_ok,
+		"pre=%s reset=%s post=%s (hp=%d/%d atk=%d shield=%s)" % [
+			str(lucifer_pre_reset_ok),
+			str(face_down_reset_ok),
+			str(post_combat_ok),
+			lucifer_unit.current_health,
+			lucifer_unit.max_health,
+			lucifer_unit.current_attack,
+			str(host.get("effect_manager").status_system.has_status(lucifer_unit, game_constants_script.StatusType.SACRED_SHIELD)),
+		]
+	)
+	host.queue_free()
+
+
+func test_diti_generates_only_veda_taunt_heroes() -> void:
+	var catalog_script: GDScript = load("res://Shared/Effects/CardCatalog.gd") as GDScript
+	catalog_script.call("invalidate_cache")
+	var pool_cards: Array[CardData] = catalog_script.call("get_cards_for_pool", "RANDOM_VEDA_TAUNT_HERO")
+	var all_veda_taunt: bool = not pool_cards.is_empty()
+	var pool_names: Array[String] = []
+	var invalid_cards: Array[String] = []
+	for card_res in pool_cards:
+		if card_res == null:
+			all_veda_taunt = false
+			invalid_cards.append("null")
+			continue
+		pool_names.append(card_res.id)
+		var has_taunt: bool = card_res.innate_statuses.has(game_constants_script.StatusType.TAUNT)
+		var is_veda_hero: bool = (
+			card_res.card_type == game_constants_script.CardType.HERO
+			and card_res.faction == game_constants_script.Faction.VEDA
+		)
+		if not (has_taunt and is_veda_hero):
+			all_veda_taunt = false
+			invalid_cards.append("%s(fac=%d,type=%d,taunt=%s)" % [card_res.id, card_res.faction, card_res.card_type, str(has_taunt)])
+
+	var diti_res: CardData = catalog_script.call("find_card_template", "Diti")
+	var diti_desc_ok: bool = diti_res != null and diti_res.description.contains("Veda's Deities")
+	var diti_pool_ok: bool = false
+	if diti_res != null:
+		for effect_item in diti_res.effects:
+			if effect_item == null:
+				continue
+			for action_item in effect_item.actions:
+				if action_item != null and str(action_item.get("source_script")).contains("RANDOM_VEDA_TAUNT_HERO"):
+					diti_pool_ok = true
+
+	record_result(
+		"test_diti_generates_only_veda_taunt_heroes",
+		all_veda_taunt and diti_desc_ok and diti_pool_ok,
+		"pool=%s desc_ok=%s pool_ok=%s invalid=%s" % [
+			str(pool_names),
+			str(diti_desc_ok),
+			str(diti_pool_ok),
+			str(invalid_cards),
+		]
+	)
+
+
+func test_bot_public_display_names_hide_deck_names() -> void:
+	var all_presets: Array[Dictionary] = bot_presets_script.call("get_all_presets")
+	var all_valid: bool = not all_presets.is_empty()
+	var bad_names: Array[String] = []
+	for preset_dict in all_presets:
+		var public_name: String = str(bot_presets_script.call("get_public_bot_display_name", preset_dict))
+		if public_name != "Veda" and public_name != "Lost Paradise":
+			all_valid = false
+			bad_names.append("%s->%s" % [str(preset_dict.get("preset_id", "")), public_name])
+	record_result(
+		"test_bot_public_display_names_hide_deck_names",
+		all_valid,
+		"checked=%d bad=%s" % [all_presets.size(), str(bad_names)]
+	)
+
+
+func test_client_log_collector_chunking_and_server_save() -> void:
+	var collector_script: GDScript = load("res://Shared/ClientLogCollector.gd") as GDScript
+	collector_script.call("record_ui_event", "test", "PlacementChoice smoke event")
+	var bundle: Dictionary = collector_script.call(
+		"build_diagnostic_bundle",
+		"TestPlayer",
+		"unit_test_report",
+		"Checking client log upload path",
+		"res://Scenes/Main.tscn",
+		"BOT01",
+		true
+	)
+	var log_id: String = str(bundle.get("log_id", ""))
+	var raw_json: String = str(bundle.get("json", ""))
+	var chunks: PackedStringArray = collector_script.call("split_into_chunks", raw_json)
+	var reassembled: String = "".join(chunks)
+	var chunk_ok: bool = not log_id.is_empty() and chunks.size() >= 1 and reassembled == raw_json
+
+	var temp_dir: String = OS.get_temp_dir().path_join("projectca_clog_test_%d" % Time.get_ticks_usec())
+	var saved_path: String = str(collector_script.call("save_client_log_to_dir", temp_dir, log_id, reassembled))
+	var save_ok: bool = false
+	if not saved_path.is_empty() and FileAccess.file_exists(saved_path):
+		var file_handle: FileAccess = FileAccess.open(saved_path, FileAccess.READ)
+		if file_handle != null:
+			var text_content: String = file_handle.get_as_text()
+			file_handle.close()
+			save_ok = (
+				text_content.contains("=== PROJECTCA CLIENT LOG REPORT ===")
+				and text_content.contains("TestPlayer")
+				and text_content.contains("PlacementChoice smoke event")
+			)
+		DirAccess.remove_absolute(saved_path)
+		DirAccess.remove_absolute(saved_path.get_base_dir())
+
+	var server_ok: bool = true
+	if FileAccess.file_exists("res://ServerMain.gd"):
+		server_ok = false
+		var server_main_script: GDScript = load("res://ServerMain.gd") as GDScript
+		if server_main_script != null:
+			var server_main_inst: Node = server_main_script.new()
+			var server_temp_dir: String = temp_dir.path_join("server_clogs")
+			var server_saved_path: String = ""
+			for reverse_idx in range(chunks.size() - 1, -1, -1):
+				var chunk_payload: Dictionary = {
+					"log_id": log_id,
+					"chunk_index": reverse_idx,
+					"total_chunks": chunks.size(),
+					"chunk_text": chunks[reverse_idx],
+				}
+				server_saved_path = str(server_main_inst.call("handle_client_log_chunk", 77, chunk_payload, server_temp_dir))
+			server_ok = not server_saved_path.is_empty() and FileAccess.file_exists(server_saved_path)
+			if server_ok:
+				DirAccess.remove_absolute(server_saved_path)
+				DirAccess.remove_absolute(server_saved_path.get_base_dir())
+				DirAccess.remove_absolute(server_temp_dir)
+			server_main_inst.free()
+
+	if DirAccess.dir_exists_absolute(temp_dir):
+		DirAccess.remove_absolute(temp_dir)
+
+	record_result(
+		"test_client_log_collector_chunking_and_server_save",
+		chunk_ok and save_ok and server_ok,
+		"chunks=%d save_ok=%s server_ok=%s" % [chunks.size(), str(save_ok), str(server_ok)]
+	)

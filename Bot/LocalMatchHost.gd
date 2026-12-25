@@ -1090,6 +1090,8 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 				"name": defender.name,
 				"current_attack": defender.current_attack,
 				"base_health": defender.base_health,
+				"max_health": defender.max_health,
+				"current_hp": defender.current_health,
 				"atlasPath": defender.atlas_path_info,
 				"atlasRegion": defender.atlas_region_info,
 			}
