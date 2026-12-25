@@ -1506,8 +1506,8 @@ func score_attack_pair(
 				score += float(effective_damage) * 0.6 - 8.0
 			else:
 				if is_aggro:
-					score += float(effective_damage) * 5.8 + 8.0
-					if defender.current_health <= 10:
+					score += float(effective_damage) * 6.5 + 10.0
+					if defender.current_health <= 14:
 						score += 14.0
 				else:
 					score += float(effective_damage) * 3.8
@@ -1755,12 +1755,29 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 			var best_target: BaseCard = null
 			var best_score: float = -10.0
 			var ff_lethal: bool = bool(current_lethal_plan.get("is_lethal", false)) and (current_lethal_plan.get("burn_cards", []) as Array).has("Forbidden Fruit")
+			var ff_in_danger: bool = bool(current_enemy_threat_info.get("is_in_danger", false))
+			var ff_threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
+			var ff_is_aggro: bool = is_aggro_archetype()
+			var ff_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
 			for cand in valid_candidates:
 				var unit := cand as BaseCard
 				var s: float = -10.0
 				if unit.get_owner_player_id() == enemy_id:
 					if ff_lethal and unit.is_emperor_card:
 						s = 2000.0
+					elif ff_is_aggro and unit.is_emperor_card and not ff_emp_protected and not status_sys.has_status(unit, GameConstantsScript.StatusType.SACRED_SHIELD):
+						if unit.current_health <= 4:
+							s = 2100.0
+						else:
+							# Aggro decks strongly prefer 4 direct face damage to race a 2-3 turn lethal clock.
+							s = 42.0 + (10.0 if unit.current_health <= 14 else 0.0)
+					elif ff_is_aggro and not unit.is_emperor_card:
+						var target_id: String = unit.get_database_key()
+						var stops_lethal: bool = ff_in_danger and ff_threat_units.has(str(unit.name)) and 4 >= unit.current_health
+						var must_remove: bool = stops_lethal or status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(target_id)
+						s = score_spell_damage_target(match_host, unit, 4)
+						if not must_remove and not ff_emp_protected:
+							s -= 14.0
 					else:
 						s = score_spell_damage_target(match_host, unit, 4)
 				else:
@@ -2010,14 +2027,16 @@ func score_spell_damage_target(match_host: Node, target: BaseCard, damage_amount
 		if damage_amount >= target.current_health:
 			return 2100.0
 		if is_aggro_archetype():
-			return float(damage_amount) * 4.8 + (10.0 if target.current_health <= 10 else 4.0)
+			return float(damage_amount) * 6.5 + (14.0 if target.current_health <= 14 else 6.0)
 		return float(damage_amount) * 3.5 + (8.0 if target.current_health <= 8 else 0.0)
 	if damage_amount >= target.current_health:
-		var kill_score: float = 13.0 + target_value * 1.45
-		if bool(current_enemy_threat_info.get("is_in_danger", false)):
+		var target_id: String = target.get_database_key()
+		var in_danger_kill: bool = bool(current_enemy_threat_info.get("is_in_danger", false)) and (current_enemy_threat_info.get("threatening_units", {}) as Dictionary).has(str(target.name))
+		var is_priority_kill: bool = in_danger_kill or status_sys.has_status(target, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(target_id)
+		var kill_score: float = (10.0 + target_value * 1.05) if (is_aggro_archetype() and not is_priority_kill) else (13.0 + target_value * 1.45)
+		if in_danger_kill:
 			var threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
-			if threat_units.has(str(target.name)):
-				kill_score += 32.0 + float(int(threat_units[str(target.name)])) * 3.5
+			kill_score += 32.0 + float(int(threat_units[str(target.name)])) * 3.5
 		return kill_score
 	return float(damage_amount) * 2.1 + target_value * 0.25
 
@@ -2328,6 +2347,38 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 	var has_shared_unit_slots: bool = false
 	var holding_blood_offering: bool = should_bait_for_blood_offering(match_host, bot_player_id)
 
+	# Detect board-wide one-shot buff unit (Camazotz) so other affordable heroes spawn first
+	# and receive its +1 ATK on_enter buff before any allies attack.
+	var pending_board_buff_cost: int = -1
+	var pending_board_buff_card: BaseCard = null
+	var has_hero_before_board_buff: bool = false
+	if not bool(current_lethal_plan.get("is_lethal", false)):
+		for hand_check in bot_player.hand_cards:
+			if is_instance_valid(hand_check) and hand_check.get_database_key() == "Camazotz":
+				var cam_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_check.card_data, hand_check.current_cost)
+				if bot_player.current_ap >= cam_cost:
+					pending_board_buff_cost = cam_cost
+					pending_board_buff_card = hand_check
+					break
+		if pending_board_buff_cost >= 0 and is_instance_valid(pending_board_buff_card):
+			var free_slot_count: int = 0
+			for s_node in all_slots:
+				if not s_node.is_occupied and match_host.action_validator.validate_play_card(bot_player, pending_board_buff_card, s_node) == GameConstantsScript.PlacementReply.SUCCESS:
+					free_slot_count += 1
+					if free_slot_count >= 2:
+						break
+			if free_slot_count >= 2:
+				for hand_check in bot_player.hand_cards:
+					if not is_instance_valid(hand_check) or hand_check.card_type_enum != GameConstantsScript.CardType.HERO:
+						continue
+					var other_id: String = hand_check.get_database_key()
+					if other_id == "Camazotz" or other_id == "Belief Crystal" or other_id == "BeliefCrystal":
+						continue
+					var other_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_check.card_data, hand_check.current_cost)
+					if bot_player.current_ap >= pending_board_buff_cost + other_cost:
+						has_hero_before_board_buff = true
+						break
+
 	for hand_card in bot_player.hand_cards:
 		if not is_instance_valid(hand_card):
 			continue
@@ -2430,7 +2481,13 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 				)
 			)
 			if not should_hold_face_up:
-				var face_up_total_score: float = base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus + board_flood_penalty
+				var buff_order_adjust: float = 0.0
+				if has_hero_before_board_buff:
+					if card_id == "Camazotz":
+						buff_order_adjust = -32.0
+					elif is_standard_unit and bot_player.current_ap >= pending_board_buff_cost + effective_cost:
+						buff_order_adjust = 38.0
+				var face_up_total_score: float = base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus + board_flood_penalty + buff_order_adjust
 				if face_up_total_score > 0.25:
 					candidates.append({
 						"type": "play_card",
