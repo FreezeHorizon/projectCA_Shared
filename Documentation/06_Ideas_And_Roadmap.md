@@ -249,7 +249,9 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
 - **Transport & Server Persistence:**
   - `LocalMatchHost` automatically records live Player-vs-Bot matches (`not is_headless_simulation`; zero overhead during silent Bot-vs-Bot tuning) and flushes on normal game over, forfeit, mid-match exit (`shutdown`), or app close (`_exit_tree`).
   - `ConnectionManager.submit_bot_match_telemetry()` writes a durable local queue copy (`user://telemetry_queue/<match_id>.json`), splits JSON into 8 KB chunks (`CHUNK_SIZE_CHARS = 8192`), and uploads via reliable RPC (`server_submit_bot_telemetry_chunk`) over the active Master Server ENet connection.
-  - `ServerMain.gd` reassembles chunks with size/rate/timeout guards (`MAX_PAYLOAD_BYTES = 1 MB`, `MAX_CHUNKS = 128`, 60s stale timeout), writes deterministic pretty-printed JSON files to `bot_match_logs/YYYY-MM-DD/<HHMMSS>_<match_id>_<player>_vs_<bot>.json` inside the Server directory (git-ignored), and replies with `client_ack_bot_telemetry` so the client deletes its local queue copy. Any offline or interrupted uploads flush automatically on the next Room Browser connection (`flush_queued_bot_telemetry()`).
+  - `ServerMain.gd` reassembles chunks with size/rate/timeout guards (`MAX_PAYLOAD_BYTES = 2 MB`, `MAX_CHUNKS = 256`, 60s stale timeout), writes compact single-line JSON files (omitting unequipped `artifact` and empty `curse_queue` noise for ~65% smaller files) to `bot_match_logs/YYYY-MM-DD/<HHMMSS>_<match_id>_<player>_vs_<bot>.json` inside the Server directory (git-ignored), and replies with `client_ack_bot_telemetry` so the client deletes its local queue copy. Any offline or interrupted uploads flush automatically on the next Room Browser connection (`flush_queued_bot_telemetry()`).
+- **Server-Side PvP Match Telemetry (`pvp_match_logs/`):**
+  - `Server/BattleManager.gd` & `Server/TurnManager.gd` also instantiate `MatchTelemetryRecorder` (`begin_pvp_match`) for every live PvP room match, recording full turn/action/state timelines directly to `pvp_match_logs/YYYY-MM-DD/<HHMMSS>_pvp_<id>_<p1>_vs_<p2>.json` (git-ignored) on match completion or room abandonment.
 
 ---
 

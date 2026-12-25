@@ -10,12 +10,13 @@ const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd"
 
 const SCHEMA_VERSION: int = 1
 const CHUNK_SIZE_CHARS: int = 8192
-const MAX_PAYLOAD_BYTES: int = 1048576
-const MAX_CHUNKS: int = 128
+const MAX_PAYLOAD_BYTES: int = 2097152
+const MAX_CHUNKS: int = 256
 const TELEMETRY_QUEUE_DIR: String = "user://telemetry_queue"
 const MAX_QUEUED_FLUSH_PER_CONNECT: int = 10
 
 var match_id: String = ""
+var match_mode: String = "bot"
 var started_at_utc: String = ""
 var started_unix_time: float = 0.0
 var is_active: bool = false
@@ -37,6 +38,7 @@ func begin_match(
 ) -> void:
 	started_unix_time = Time.get_unix_time_from_system()
 	started_at_utc = Time.get_datetime_string_from_system(true, true)
+	match_mode = "bot"
 	match_id = "bot_%d_%04d" % [int(started_unix_time), randi() % 10000]
 	is_active = true
 	is_finalized = false
@@ -50,6 +52,7 @@ func begin_match(
 
 	header_data = {
 		"schema_version": SCHEMA_VERSION,
+		"match_type": "bot",
 		"match_id": match_id,
 		"started_at_utc": started_at_utc,
 		"room_code": room_code_value if not room_code_value.is_empty() else "offline",
@@ -63,6 +66,43 @@ func begin_match(
 		},
 		"player_deck": serialize_deck_summary(player_deck),
 		"bot_deck": serialize_deck_summary(bot_deck),
+		"starting_player_id": 0,
+	}
+
+
+func begin_pvp_match(
+	room_code_value: String,
+	player1_name_value: String,
+	player2_name_value: String,
+	player1_deck: DeckData,
+	player2_deck: DeckData
+) -> void:
+	started_unix_time = Time.get_unix_time_from_system()
+	started_at_utc = Time.get_datetime_string_from_system(true, true)
+	match_mode = "pvp"
+	match_id = "pvp_%d_%04d" % [int(started_unix_time), randi() % 10000]
+	is_active = true
+	is_finalized = false
+	events.clear()
+	result_data.clear()
+
+	mulligan_data = {
+		"p1": {"offered": [], "kept": [], "returned": [], "final_hand": []},
+		"p2": {"offered": [], "kept": [], "returned": [], "final_hand": []},
+	}
+
+	var p1_label: String = player1_name_value.strip_edges()
+	var p2_label: String = player2_name_value.strip_edges()
+	header_data = {
+		"schema_version": SCHEMA_VERSION,
+		"match_type": "pvp",
+		"match_id": match_id,
+		"started_at_utc": started_at_utc,
+		"room_code": room_code_value if not room_code_value.is_empty() else "pvp",
+		"player1_name": p1_label if not p1_label.is_empty() else "Player1",
+		"player2_name": p2_label if not p2_label.is_empty() else "Player2",
+		"p1_deck": serialize_deck_summary(player1_deck),
+		"p2_deck": serialize_deck_summary(player2_deck),
 		"starting_player_id": 0,
 	}
 
@@ -135,12 +175,20 @@ func finalize_match(match_host: Node, winner_player_id: int, reason: String) -> 
 			resolved_reason = "abandoned"
 
 	var winner_side: String = "abandoned"
-	if winner_player_id == 1:
-		winner_side = "player"
-	elif winner_player_id == 2:
-		winner_side = "bot"
-	elif winner_player_id == 0:
-		winner_side = "draw"
+	if match_mode == "pvp":
+		if winner_player_id == 1:
+			winner_side = "p1"
+		elif winner_player_id == 2:
+			winner_side = "p2"
+		elif winner_player_id == 0:
+			winner_side = "draw"
+	else:
+		if winner_player_id == 1:
+			winner_side = "player"
+		elif winner_player_id == 2:
+			winner_side = "bot"
+		elif winner_player_id == 0:
+			winner_side = "draw"
 
 	var p1_emp_hp: int = 0
 	var p2_emp_hp: int = 0
@@ -233,7 +281,7 @@ func capture_player_state(match_host: Node, player_obj: Player, player_id: int) 
 			"index": int(raw_queue.get("index", 0)),
 		}
 
-	return {
+	var player_state: Dictionary = {
 		"ap": player_obj.current_ap,
 		"max_ap": player_obj.max_ap,
 		"deck_count": player_obj.deck_cards.size(),
@@ -243,13 +291,19 @@ func capture_player_state(match_host: Node, player_obj: Player, player_id: int) 
 		"emperor_on_board": player_obj.emperor_on_board,
 		"emperor_skill_used": bool(emp_skill_map.get(player_id, false)),
 		"hand": hand_snapshot,
-		"curse_queue": queue_summary,
 	}
+	if not queue_summary.is_empty() and not (queue_summary.get("order", []) as Array).is_empty():
+		player_state["curse_queue"] = queue_summary
+	return player_state
 
 
 func capture_board_state(match_host: Node) -> Array[Dictionary]:
 	var board_units: Array[Dictionary] = []
 	var game_board_node: Node = match_host.get("game_board")
+	if not is_instance_valid(game_board_node):
+		var card_mgr_node: Node = match_host.get("card_manager")
+		if is_instance_valid(card_mgr_node):
+			game_board_node = card_mgr_node.get("game_board_reference")
 	var effect_mgr: EffectManager = match_host.get("effect_manager") as EffectManager
 	if not is_instance_valid(game_board_node):
 		return board_units
@@ -307,7 +361,7 @@ func serialize_board_unit(unit_card: BaseCard, slot_name_str: String, effect_mgr
 			unit_entry["statuses"] = status_names
 
 		var artifact_snapshot: Dictionary = effect_mgr.get_artifact_sync_snapshot(unit_card)
-		if not artifact_snapshot.is_empty():
+		if bool(artifact_snapshot.get("has_artifact", false)):
 			unit_entry["artifact"] = artifact_snapshot
 
 	return unit_entry
@@ -397,6 +451,10 @@ static func build_saved_filename(match_id_value: String, parsed_payload: Diction
 		time_token = Time.get_time_string_from_system(true).replace(":", "")
 
 	var safe_match_id: String = sanitize_filename_token(match_id_value, "match", 36)
+	if str(parsed_payload.get("match_type", "bot")) == "pvp":
+		var safe_p1: String = sanitize_filename_token(str(parsed_payload.get("player1_name", "p1")), "p1", 20)
+		var safe_p2: String = sanitize_filename_token(str(parsed_payload.get("player2_name", "p2")), "p2", 20)
+		return "%s_%s_%s_vs_%s.json" % [time_token, safe_match_id, safe_p1, safe_p2]
 	var safe_player: String = sanitize_filename_token(str(parsed_payload.get("player_name", "player")), "player", 20)
 	var bot_dict: Dictionary = parsed_payload.get("bot", {}) if parsed_payload.get("bot", null) is Dictionary else {}
 	var safe_bot: String = sanitize_filename_token(str(bot_dict.get("preset_id", "bot")), "bot", 24)
@@ -434,7 +492,7 @@ static func save_telemetry_json_to_dir(base_dir_abs: String, match_id_value: Str
 	if output_file == null:
 		printerr("MatchTelemetryRecorder: Failed to open '%s' for writing (err=%d)" % [full_path, FileAccess.get_open_error()])
 		return ""
-	output_file.store_string(JSON.stringify(parsed_dict, "  "))
+	output_file.store_string(JSON.stringify(parsed_dict))
 	output_file.close()
 	return full_path
 

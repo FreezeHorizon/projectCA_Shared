@@ -62,6 +62,7 @@ func run_all_tests() -> void:
 	test_diti_generates_only_veda_taunt_heroes()
 	test_bot_public_display_names_hide_deck_names()
 	test_client_log_collector_chunking_and_server_save()
+	test_pvp_match_telemetry_compact_format_and_save()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -1344,3 +1345,63 @@ func test_client_log_collector_chunking_and_server_save() -> void:
 		chunk_ok and save_ok and server_ok,
 		"chunks=%d save_ok=%s server_ok=%s" % [chunks.size(), str(save_ok), str(server_ok)]
 	)
+
+
+func test_pvp_match_telemetry_compact_format_and_save() -> void:
+	var telemetry_script: GDScript = load("res://Shared/Bot/MatchTelemetryRecorder.gd") as GDScript
+	var host: Node = create_headless_host("lp_meta_control", "veda_aggro_meta")
+	host.call("build_subsystems")
+	host.set("current_game_phase", 2)
+	host.set("current_player_id", 1)
+	host.set("game_round", 3)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"C3")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A1")
+
+	var recorder: RefCounted = telemetry_script.new()
+	var deck1: DeckData = bot_presets_script.call("build_deck_data", "lp_meta_control")
+	var deck2: DeckData = bot_presets_script.call("build_deck_data", "veda_aggro_meta")
+	recorder.call("begin_pvp_match", "ROOM1", "Jacky", "FriendA", deck1, deck2)
+	recorder.call("record_match_started", host, 1)
+	recorder.call("record_event", host, "play_card", 1, {"card": "Emperor of Lost Paradise", "slot": "C3"})
+	var raw_json: String = str(recorder.call("finalize_match", host, 1, "deck_out"))
+
+	var temp_dir: String = OS.get_temp_dir().path_join("projectca_pvp_tel_%d" % Time.get_ticks_usec())
+	var saved_path: String = str(telemetry_script.call("save_telemetry_json_to_dir", temp_dir, str(recorder.get("match_id")), raw_json))
+	var saved_ok: bool = false
+	var is_compact_single_line: bool = false
+	var pruned_empty_artifact: bool = false
+	var filename_ok: bool = saved_path.get_file().contains("_pvp_") and saved_path.get_file().contains("Jacky_vs_FriendA")
+
+	if not saved_path.is_empty() and FileAccess.file_exists(saved_path):
+		var fh: FileAccess = FileAccess.open(saved_path, FileAccess.READ)
+		if fh != null:
+			var disk_text: String = fh.get_as_text()
+			fh.close()
+			is_compact_single_line = not disk_text.contains("\n")
+			pruned_empty_artifact = not disk_text.contains("\"has_artifact\":false")
+			var parsed: Variant = JSON.parse_string(disk_text)
+			if parsed is Dictionary:
+				var d: Dictionary = parsed as Dictionary
+				saved_ok = (
+					str(d.get("match_type", "")) == "pvp"
+					and str(d.get("player1_name", "")) == "Jacky"
+					and str(d.get("player2_name", "")) == "FriendA"
+					and str(d.get("result", {}).get("winner_side", "")) == "p1"
+					and str(d.get("result", {}).get("reason", "")) == "deck_out"
+				)
+		DirAccess.remove_absolute(saved_path)
+		DirAccess.remove_absolute(saved_path.get_base_dir())
+	if DirAccess.dir_exists_absolute(temp_dir):
+		DirAccess.remove_absolute(temp_dir)
+
+	record_result(
+		"test_pvp_match_telemetry_compact_format_and_save",
+		saved_ok and is_compact_single_line and pruned_empty_artifact and filename_ok,
+		"saved=%s compact=%s pruned_art=%s file=%s" % [
+			str(saved_ok),
+			str(is_compact_single_line),
+			str(pruned_empty_artifact),
+			saved_path.get_file(),
+		]
+	)
+	host.queue_free()
