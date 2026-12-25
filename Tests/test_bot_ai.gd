@@ -39,6 +39,7 @@ func run_all_tests() -> void:
 	test_mulligan_keeps_early_curve_and_returns_bricks()
 	test_emperor_placed_first_on_turn_one()
 	test_bot_detects_and_executes_emperor_lethal()
+	test_bot_executes_combined_board_plus_burn_lethal()
 	test_bot_avoids_suiciding_low_atk_into_shiva()
 	test_bot_pops_sacred_shield_with_smallest_attacker_first()
 	test_bot_smart_satan_curse_awareness()
@@ -159,6 +160,50 @@ func test_bot_detects_and_executes_emperor_lethal() -> void:
 		host.call("execute_bot_action", 2, chosen)
 	var ok: bool = is_lethal_attack and int(host.get("current_game_phase")) == 4 and int(host.get("winner_player_id")) == 2
 	record_result("test_bot_detects_and_executes_emperor_lethal", ok, "chosen=%s, winner=%d" % [str(chosen.get("reason", "")), int(host.get("winner_player_id"))])
+	host.queue_free()
+
+
+func test_bot_executes_combined_board_plus_burn_lethal() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_aggro_meta")
+	host.call("build_subsystems")
+	host.set("current_game_phase", 3) # OPPONENT_TURN
+	host.set("current_player_id", 2)
+	host.get("effect_manager").active_turn_player_id = 2
+	host.get("player2").current_ap = 5
+
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"C2")
+	enemy_emp.current_health = 7
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"A2")
+	# 4 ATK attacker adjacent to Enemy Emperor (not lethal on its own: 4 < 7)
+	var striker: BaseCard = place_test_unit_direct(host, "Diti", 2, &"C3")
+	striker.current_attack = 4
+	striker.base_attack = 4
+	striker.reset_action()
+	# Tempting adjacent 3/2 enemy hero to verify Bot goes face instead of trading!
+	var bait_enemy: BaseCard = place_test_unit_direct(host, "Moloch", 1, &"B3")
+	bait_enemy.current_health = 2
+	# Dimme (3 damage battlecry to Enemy Emperor) in hand -> 4 + 3 = 7 combined lethal!
+	var dimme_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Dimme_Hand", host.call("load_card_template_clone", "Dimme"), 2)
+	host.get("card_manager").add_child(dimme_card)
+	host.get("player2").hand_cards.append(dimme_card)
+
+	var actions: Array = []
+	for _step in range(5):
+		if int(host.get("current_game_phase")) == 4:
+			break
+		var chosen: Dictionary = host.get("bot_ai").call("choose_next_action", host, 2)
+		if str(chosen.get("type", "")) == "end_turn":
+			break
+		actions.append(str(chosen.get("type", "")) + ":" + str(chosen.get("reason", "")))
+		host.call("execute_bot_action", 2, chosen)
+
+	var enemy_emp_hp: int = enemy_emp.current_health if is_instance_valid(enemy_emp) else 0
+	var ok: bool = int(host.get("current_game_phase")) == 4 and int(host.get("winner_player_id")) == 2 and enemy_emp_hp <= 0
+	record_result(
+		"test_bot_executes_combined_board_plus_burn_lethal",
+		ok,
+		"enemy_emp_hp=%d, winner=%d, actions=%s" % [enemy_emp_hp, int(host.get("winner_player_id")), str(actions)]
+	)
 	host.queue_free()
 
 
