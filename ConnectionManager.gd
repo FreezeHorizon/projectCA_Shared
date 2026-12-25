@@ -41,7 +41,7 @@ var local_bot_display_name: String = "Bot"
 # Master / Room browser state (WebSocketMultiplayerPeer: ws:// locally, wss:// online for Windows + Browser cross-play)
 const DEFAULT_MASTER_SERVER_IP: String = "127.0.0.1"
 const DEFAULT_MASTER_SERVER_PORT: int = 7777
-const DEFAULT_MASTER_WS_URL: String = "" # Set to your Cloudflare Tunnel wss:// URL (e.g. "wss://master.yourdomain.com")
+const DEFAULT_MASTER_WS_URL: String = "wss://city-possession-magazines-extent.trycloudflare.com" # Active Cloudflare Tunnel Master wss:// URL
 const LOCAL_MASTER_SERVER_IP: String = "127.0.0.1"
 const LOCAL_MASTER_SERVER_PORT: int = 7777
 var use_local_server: bool = false
