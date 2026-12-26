@@ -105,6 +105,9 @@ func run_all_tests() -> void:
 	test_bot_never_sets_dice_face_down()
 	test_veda_holds_alaksmi_when_ahead_with_robe_combo()
 	test_four_difficulty_tiers_and_starter_deck_rules()
+	test_blood_offering_skips_two_low_threat_units_when_healthy()
+	test_satan_sets_face_down_against_open_removal_without_payoff()
+	test_crowded_board_scales_beam_search_budget()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -857,8 +860,8 @@ func test_bot_baits_blood_offering_vs_single_enemy_and_sweeps_multi() -> void:
 	var held_bo_single: bool = str(bait_action.get("card_key", "")) != "Blood Offering"
 	var set_face_down_to_bait: bool = str(bait_action.get("type", "")) == "play_card" and str(bait_action.get("card_key", "")) == "Diti" and bool(bait_action.get("is_face_down", false))
 
-	# Add a 2nd uncursed enemy hero (strong Turn-7 threat Nintu) -> Bot should immediately fire Blood Offering (not waste Patricia skill or play Diti first!)
-	var enemy_two: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"C2")
+	# Add a 2nd high-threat uncursed enemy hero (Turn-7 engine threat Indrajit) -> Bot should immediately fire Blood Offering!
+	var enemy_two: BaseCard = place_test_unit_direct(host, "Indrajit", 1, &"C2")
 	var sweep_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var fired_sweep: bool = str(sweep_action.get("type", "")) == "cast_spell" and str(sweep_action.get("card_key", "")) == "Blood Offering" and int(sweep_action.get("meta_enemy_kills", 0)) == 2
 	var ok: bool = held_bo_single and set_face_down_to_bait and fired_sweep
@@ -3180,3 +3183,147 @@ func test_four_difficulty_tiers_and_starter_deck_rules() -> void:
 		all_ok,
 		"6 bundled decks + 4 tiered pools + Easy/Normal/Intermediate/Expert validated" if all_ok else "; ".join(details)
 	)
+
+
+func test_blood_offering_skips_two_low_threat_units_when_healthy() -> void:
+	var host: Node = create_headless_host("veda_starter", "lp_anti_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 8)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 8
+	p2.max_ap = 8
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"B1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C4")
+	place_test_unit_direct(host, "Ganesa", 1, &"A2")
+	place_test_unit_direct(host, "Tunda", 1, &"C2")
+
+	var bo_res: CardData = host.call("load_card_template_clone", "Blood Offering")
+	var bo_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_BO", bo_res, 2)
+	host.get("card_manager").add_child(bo_card)
+	p2.hand_cards.append(bo_card)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var low_threat_action: Dictionary = ai.call("choose_next_action", host, 2)
+	var skips_low_threat: bool = str(low_threat_action.get("card_key", "")) != "Blood Offering"
+
+	# Now test against 2 high-threat units (Elel + Indrajit): Blood Offering SHOULD fire!
+	var host_high: Node = create_headless_host("veda_control_jarri_elel", "lp_anti_meta_control")
+	host_high.set("current_game_phase", 3)
+	host_high.set("current_player_id", 2)
+	host_high.set("game_round", 9)
+	var p2_high: Player = host_high.call("get_player_by_id", 2)
+	p2_high.current_ap = 9
+	p2_high.max_ap = 9
+	p2_high.hand_cards.clear()
+	place_test_unit_direct(host_high, "VedaEmperor1", 1, &"B1")
+	place_test_unit_direct(host_high, "Emperor of Lost Paradise", 2, &"C4")
+	place_test_unit_direct(host_high, "Elel", 1, &"B2")
+	place_test_unit_direct(host_high, "Indrajit", 1, &"C2")
+	var bo_res_h: CardData = host_high.call("load_card_template_clone", "Blood Offering")
+	var bo_card_h: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_BO_H", bo_res_h, 2)
+	host_high.get("card_manager").add_child(bo_card_h)
+	p2_high.hand_cards.append(bo_card_h)
+
+	var ai_high: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var high_threat_action: Dictionary = ai_high.call("choose_next_action", host_high, 2)
+	var casts_on_high_threat: bool = str(high_threat_action.get("type", "")) == "cast_spell" and str(high_threat_action.get("card_key", "")) == "Blood Offering"
+
+	record_result(
+		"test_blood_offering_skips_two_low_threat_units_when_healthy",
+		skips_low_threat and casts_on_high_threat,
+		"low_act=%s high_act=%s" % [str(low_threat_action.get("card_key", low_threat_action.get("type", ""))), str(high_threat_action.get("card_key", high_threat_action.get("type", "")))]
+	)
+	host.queue_free()
+	host_high.queue_free()
+
+
+func test_satan_sets_face_down_against_open_removal_without_payoff() -> void:
+	# Case 1: 8 AP (exact Satan cost, NO leftover AP to self-curse) vs LP opponent with open removal mana + hand -> Set Satan face-down!
+	var host: Node = create_headless_host("lp_anti_meta_control", "lp_anti_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 7
+	p1.current_ap = 7
+	p1.hand_cards.clear()
+	for h_idx in range(3):
+		var filler_res: CardData = host.call("load_card_template_clone", "Chert")
+		var filler_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Hand_%d" % h_idx, filler_res, 1)
+		host.get("card_manager").add_child(filler_card)
+		p1.hand_cards.append(filler_card)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 8
+	p2.current_ap = 8
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C4")
+	var satan_res: CardData = host.call("load_card_template_clone", "Satan")
+	var satan_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Satan", satan_res, 2)
+	host.get("card_manager").add_child(satan_card)
+	p2.hand_cards.append(satan_card)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var action_8ap: Dictionary = ai.call("choose_next_action", host, 2)
+	var set_when_naked: bool = (
+		str(action_8ap.get("type", "")) == "play_card"
+		and str(action_8ap.get("card_key", "")) == "Satan"
+		and bool(action_8ap.get("is_face_down", false)) == true
+	)
+
+	# Case 2: 10 AP (can play Satan + LP Emperor Skill self-curse for immediate 6/6 Demon!) -> Play face-up!
+	p2.max_ap = 10
+	p2.current_ap = 10
+	host.emperor_skill_used[2] = false
+	var ai_10ap: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var action_10ap: Dictionary = ai_10ap.call("choose_next_action", host, 2)
+	var face_up_with_payoff: bool = (
+		str(action_10ap.get("type", "")) == "play_card"
+		and str(action_10ap.get("card_key", "")) == "Satan"
+		and bool(action_10ap.get("is_face_down", false)) == false
+	)
+
+	record_result(
+		"test_satan_sets_face_down_against_open_removal_without_payoff",
+		set_when_naked and face_up_with_payoff,
+		"8ap=%s(face_down=%s) 10ap=%s(face_down=%s)" % [
+			str(action_8ap.get("card_key", action_8ap.get("type", ""))),
+			str(action_8ap.get("is_face_down", false)),
+			str(action_10ap.get("card_key", action_10ap.get("type", ""))),
+			str(action_10ap.get("is_face_down", false)),
+		]
+	)
+	host.queue_free()
+
+
+func test_crowded_board_scales_beam_search_budget() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_anti_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 10)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 10
+	p2.current_ap = 10
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"A1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"D4")
+	var p1_slots: Array[StringName] = [&"B1", &"C1", &"A2", &"B2", &"C2"]
+	var p2_slots: Array[StringName] = [&"D3", &"C3", &"B3", &"C4", &"B4"]
+	for slot_name in p1_slots:
+		place_test_unit_direct(host, "Ganesa", 1, slot_name)
+	for slot_name in p2_slots:
+		place_test_unit_direct(host, "Chert", 2, slot_name)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var crowded_decision: Dictionary = ai.call("choose_next_action", host, 2)
+	var valid_decision: bool = (crowded_decision is Dictionary) and not str(crowded_decision.get("type", "")).is_empty()
+	record_result(
+		"test_crowded_board_scales_beam_search_budget",
+		valid_decision,
+		"units=12 decision=%s elapsed=%dms" % [str(crowded_decision.get("type", "")), int(ai.get("last_plan_elapsed_msec"))]
+	)
+	host.queue_free()

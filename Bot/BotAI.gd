@@ -136,7 +136,8 @@ const MULLIGAN_RETURN_CARDS: Array[String] = [
 	"Carvaka",
 ]
 
-## High-value Battlecry / Boss / fragile removal units that must NEVER be wasted face-down as generic blockers.
+## High-value Battlecry / fragile removal units that must NEVER be wasted face-down as generic blockers.
+## Note: Non-Battlecry bosses (Satan, Lucifer, Shiva) ARE allowed to be Set face-down against open removal!
 const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Heros",
 	"Befana",
@@ -148,9 +149,6 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Aghora",
 	"Andhaka",
 	"Ereshkigal",
-	"Lucifer",
-	"Satan",
-	"Shiva",
 	"Beelzebub",
 	"Elel",
 	"Jarri",
@@ -159,6 +157,13 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Tawiskala",
 	"Ljubi",
 	"Lamastu",
+]
+
+## High-cost non-Battlecry bosses that can be Set face-down to dodge targeted removal (Mutating Poison / Grim Reaper / Heros / Wrath of God).
+const NON_BATTLECRY_BOSS_CARDS: Array[String] = [
+	"Satan",
+	"Lucifer",
+	"Shiva",
 ]
 
 const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
@@ -2807,25 +2812,37 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 			var enemy_uncursed_count: int = 0
 			var ally_uncursed_count: int = 0
 			var enemy_uncursed_atk: int = 0
-			for u in enemy_units:
-				if not u.is_face_down and u.card_type_enum == GameConstantsScript.CardType.HERO and not status_sys.has_negative_status(u):
+			var has_high_threat_enemy_unit: bool = false
+			for unit_item in enemy_units:
+				if not unit_item.is_face_down and unit_item.card_type_enum == GameConstantsScript.CardType.HERO and not status_sys.has_negative_status(unit_item):
 					enemy_uncursed_count += 1
-					enemy_loss += evaluate_unit_value(match_host, u)
-					enemy_uncursed_atk += maxi(0, u.current_attack)
-			for u in my_units:
-				if not u.is_face_down and u.card_type_enum == GameConstantsScript.CardType.HERO and not status_sys.has_negative_status(u):
+					var unit_val: float = evaluate_unit_value(match_host, unit_item)
+					enemy_loss += unit_val
+					enemy_uncursed_atk += maxi(0, unit_item.current_attack)
+					var unit_key: String = unit_item.get_database_key()
+					if float(ENGINE_THREAT_BONUSES.get(unit_key, 0.0)) >= 5.5 or unit_item.current_attack >= 5 or unit_item.base_cost >= 6 or unit_val >= 13.5:
+						has_high_threat_enemy_unit = true
+			for unit_item in my_units:
+				if not unit_item.is_face_down and unit_item.card_type_enum == GameConstantsScript.CardType.HERO and not status_sys.has_negative_status(unit_item):
 					ally_uncursed_count += 1
-					ally_loss += evaluate_unit_value(match_host, u)
+					ally_loss += evaluate_unit_value(match_host, unit_item)
 			if enemy_uncursed_count <= 0:
 				return {"score": -20.0, "targets": []}
-			var in_immediate_danger: bool = (is_instance_valid(my_emperor) and (my_emperor.current_health <= 9 or enemy_uncursed_atk >= my_emperor.current_health)) or enemy_loss >= 15.5
+			var my_emperor_hp: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
+			var in_immediate_danger: bool = (my_emperor_hp <= 9 or enemy_uncursed_atk >= my_emperor_hp) or enemy_loss >= 15.5
 			if enemy_uncursed_count == 1 and not in_immediate_danger:
 				return {"score": -6.0, "targets": []}
+			# Don't waste 7 AP Blood Offering on 2 low-threat units when healthy — hold it for a real board/threat sweep!
+			if enemy_uncursed_count == 2 and my_emperor_hp >= 13 and not has_high_threat_enemy_unit and enemy_uncursed_atk <= 6 and enemy_loss < 20.0:
+				return {"score": -5.0, "targets": []}
 			if (enemy_uncursed_count - ally_uncursed_count) <= 0 and not in_immediate_danger and (enemy_loss - ally_loss) < 6.0:
 				return {"score": -6.0, "targets": []}
 			var sweep_score: float = (enemy_loss - ally_loss) * 1.25 - float(ally_uncursed_count) * 4.5 - 3.0
 			if enemy_uncursed_count == 2:
-				sweep_score += 10.0 + (8.0 if ally_uncursed_count == 0 else 0.0)
+				if has_high_threat_enemy_unit or my_emperor_hp <= 11 or enemy_uncursed_atk >= 8 or enemy_loss >= 22.0:
+					sweep_score += 10.0 + (8.0 if ally_uncursed_count == 0 else 0.0)
+				else:
+					sweep_score += 2.0 + (3.0 if ally_uncursed_count == 0 else 0.0)
 			elif enemy_uncursed_count >= 3:
 				sweep_score += 22.0 + (10.0 if ally_uncursed_count == 0 else 0.0)
 			return {
@@ -3400,6 +3417,27 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var enemy_has_befana_risk: bool = seen_enemy_card_keys.has("Befana") or (enemy_is_lp and enemy_p_for_set != null and enemy_p_for_set.current_ap >= 4 and enemy_p_for_set.hand_cards.size() >= 3)
 			if card_id == "Alaksmi" and has_robe_combo_package(match_host, bot_player_id) and enemy_has_befana_risk:
 				allow_set_face_down = false
+			var is_non_battlecry_boss: bool = card_id in NON_BATTLECRY_BOSS_CARDS
+			var enemy_next_turn_ap: int = mini(10, (enemy_p_for_set.max_ap + 1) if enemy_p_for_set != null else 0)
+			var enemy_hand_size_for_set: int = enemy_p_for_set.hand_cards.size() if enemy_p_for_set != null else 0
+			var enemy_has_open_boss_removal: bool = enemy_hand_size_for_set >= 2 and (enemy_next_turn_ap >= 4 if enemy_is_lp else enemy_next_turn_ap >= 5)
+			var has_same_turn_boss_payoff: bool = false
+			if card_id == "Satan":
+				var leftover_ap_after_boss: int = bot_player.current_ap - effective_cost
+				var my_emp_boss := get_emperor_on_board(match_host, bot_player_id)
+				if leftover_ap_after_boss >= 2 and is_instance_valid(my_emp_boss) and my_emp_boss.get_database_key() == "Emperor of Lost Paradise" and not bool(match_host.emperor_skill_used.get(bot_player_id, false)) and match_host.effect_manager.status_system.can_use_emperor_skill(my_emp_boss):
+					has_same_turn_boss_payoff = true
+				elif leftover_ap_after_boss >= 1:
+					for other_hand_card in bot_player.hand_cards:
+						if other_hand_card == hand_card or not is_instance_valid(other_hand_card):
+							continue
+						if other_hand_card.get_database_key() in ["Evil Murmur", "Pipedream Reverb", "Soul Freeze", "Cursed Mirror"] and other_hand_card.get_effective_ap_cost() <= leftover_ap_after_boss:
+							has_same_turn_boss_payoff = true
+							break
+			var should_protect_naked_boss: bool = is_non_battlecry_boss and enemy_has_open_boss_removal and not has_same_turn_boss_payoff and not in_lethal_danger
+			var naked_boss_risk_penalty: float = 0.0
+			if should_protect_naked_boss:
+				naked_boss_risk_penalty = -11.5 if card_id == "Satan" else -8.0
 			var enemy_next_lp_curse: int = get_enemy_visible_lp_curse(match_host, bot_player_id)
 			var lp_halt_curse_next: bool = enemy_next_lp_curse in [
 				int(GameConstantsScript.StatusType.PARALYZED),
@@ -3411,7 +3449,8 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 				and not is_charge_unit
 				and not is_otk_step_now
 				and (
-					((is_defensive_archetype or deck_archetype == "midrange") and (
+					should_protect_naked_boss
+					or ((is_defensive_archetype or deck_archetype == "midrange") and (
 						card_id in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]
 						or (card_id == "Vodnik" and should_hold_face_up)
 						or (card_id == "Diti" and in_lethal_danger and match_host.game_round >= 7)
@@ -3427,7 +3466,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 						buff_order_adjust = -32.0
 					elif is_standard_unit and bot_player.current_ap >= pending_board_buff_cost + effective_cost:
 						buff_order_adjust = 38.0
-				var face_up_total_score: float = base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus + board_flood_penalty + buff_order_adjust + proactive_bonus
+				var face_up_total_score: float = base_play_score + best_slot_score + bait_face_up_penalty + danger_bonus + board_flood_penalty + buff_order_adjust + proactive_bonus + naked_boss_risk_penalty
 				if is_otk_step_now:
 					if card_id == "Alaksmi":
 						face_up_total_score = 2580.0
@@ -3454,6 +3493,8 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 				# Control / Midrange / LP decks can Set spell-proof units face-down to dodge Curses/removal and flip later!
 				if difficulty >= Difficulty.NORMAL and allow_set_face_down and ((is_defensive_archetype and bot_deck_left <= 10) or is_good_ambush_set or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
 					var set_score: float = 10.0 + float(hand_card.base_health) * 0.95 + best_slot_score * 0.65 + (board_flood_penalty * 0.5)
+					if should_protect_naked_boss:
+						set_score += 13.5 if card_id == "Satan" else 9.5
 					if bot_deck_left <= 10 and is_defensive_archetype and my_faceup_heroes <= enemy_faceup_heroes:
 						set_score += 4.5
 					if enemy_is_lp and my_faceup_heroes == 0 and enemy_faceup_heroes == 0 and bc_bonus < 3.0:
@@ -3469,7 +3510,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 							"is_face_down": true,
 							"target_card_names": [],
 							"score": set_score,
-							"reason": "Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
+							"reason": "Set %s face-down to dodge removal at %s" % [hand_card.card_name, str(best_slot.data.slot_name)] if should_protect_naked_boss else ("Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)]),
 						})
 			elif difficulty >= Difficulty.NORMAL and allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
 				# Preserve situational Battlecry (Sappo Feruso, Leviathan in LP mirror, Dice on empty board)

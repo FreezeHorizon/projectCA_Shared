@@ -13,9 +13,14 @@ var active_matchup_profile: Dictionary = {}
 
 const BEAM_WIDTH: int = 5
 const MAX_BRANCHES_PER_STATE: int = 8
+const CROWDED_MAX_BRANCHES_PER_STATE: int = 10
 const MAX_SEARCH_DEPTH: int = 5
 const MAX_TERMINAL_STATES_FOR_OPPONENT_REPLY: int = 6
 const TIME_BUDGET_MSEC: int = 35
+const CROWDED_BOARD_UNIT_THRESHOLD: int = 10
+const CROWDED_TIME_BUDGET_MSEC: int = 65
+const VERY_CROWDED_BOARD_UNIT_THRESHOLD: int = 13
+const VERY_CROWDED_TIME_BUDGET_MSEC: int = 85
 const MAX_OPPONENT_REPLY_ACTIONS: int = 6
 
 const ENGINE_THREAT_BONUSES: Dictionary = {
@@ -60,9 +65,13 @@ const DEFENDER_KEYS: Array[String] = [
 
 const NO_SET_KEYS: Array[String] = [
 	"Heros", "Befana", "Dimme", "Daitya", "Belial", "Remmon",
-	"Erge", "Aghora", "Andhaka", "Ereshkigal", "Lucifer", "Satan", "Shiva",
+	"Erge", "Aghora", "Andhaka", "Ereshkigal",
 	"Beelzebub", "Elel", "Jarri", "Puadotaci",
 	"Dice", "Tawiskala", "Ljubi", "Lamastu"
+]
+
+const NON_BATTLECRY_BOSS_KEYS: Array[String] = [
+	"Satan", "Lucifer", "Shiva"
 ]
 
 const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
@@ -169,19 +178,32 @@ func plan_turn(
 	var root_tkey: String = "ROOT|" + root_state.compute_transposition_key()
 	terminal_map[root_tkey] = root_node
 
+	var alive_unit_count: int = 0
+	for sim_unit in root_state.units:
+		if sim_unit.alive and sim_unit.current_health > 0:
+			alive_unit_count += 1
+	var effective_time_budget_msec: int = TIME_BUDGET_MSEC
+	var effective_branch_cap: int = MAX_BRANCHES_PER_STATE
+	if alive_unit_count >= VERY_CROWDED_BOARD_UNIT_THRESHOLD:
+		effective_time_budget_msec = VERY_CROWDED_TIME_BUDGET_MSEC
+		effective_branch_cap = CROWDED_MAX_BRANCHES_PER_STATE
+	elif alive_unit_count >= CROWDED_BOARD_UNIT_THRESHOLD:
+		effective_time_budget_msec = CROWDED_TIME_BUDGET_MSEC
+		effective_branch_cap = CROWDED_MAX_BRANCHES_PER_STATE
+
 	var best_lethal_node: Dictionary = {}
 	var timed_out: bool = false
 
 	for depth in range(MAX_SEARCH_DEPTH):
 		if not best_lethal_node.is_empty():
 			break
-		if Time.get_ticks_msec() - start_msec >= TIME_BUDGET_MSEC:
+		if Time.get_ticks_msec() - start_msec >= effective_time_budget_msec:
 			timed_out = true
 			break
 
 		var next_beam_map: Dictionary = {}
 		for beam_node in current_beam:
-			if Time.get_ticks_msec() - start_msec >= TIME_BUDGET_MSEC:
+			if Time.get_ticks_msec() - start_msec >= effective_time_budget_msec:
 				timed_out = true
 				break
 			var sim_state: BotSimStateScript = beam_node["state"]
@@ -193,7 +215,8 @@ func plan_turn(
 				policy,
 				is_root,
 				root_candidates,
-				legal_validator_callable
+				legal_validator_callable,
+				effective_branch_cap
 			)
 			for action_dict in actions_to_try:
 				var next_state: BotSimStateScript = sim_state.clone_state()
@@ -317,7 +340,7 @@ func plan_turn(
 				post_eval = -50000.0 - float(enemy_hp_left) * 50.0 + float(pre_eval) * 0.1
 			else:
 				post_eval = -50000.0 - float(enemy_hp_left) * 5.0
-		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy, pre_state.faceup_heroes_played_this_turn)
+		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy, pre_state.faceup_heroes_played_this_turn, terminal_node["actions"])
 		# Penalize ending the turn with unspent temporary 1-turn ATK buffs (Heart Devourer / Sinhika / Insane Contract)!
 		var wasted_temp_buff_penalty: float = 0.0
 		for pre_u in pre_state.units:
@@ -409,7 +432,8 @@ func generate_pruned_sim_actions(
 	policy: Dictionary,
 	is_root: bool,
 	root_candidates: Array[Dictionary],
-	legal_validator_callable: Callable
+	legal_validator_callable: Callable,
+	branch_cap: int = MAX_BRANCHES_PER_STATE
 ) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	var seen_signatures: Dictionary = {}
@@ -448,7 +472,7 @@ func generate_pruned_sim_actions(
 			if not seen_signatures.has(sig):
 				seen_signatures[sig] = true
 				pool.append(clean_cand)
-				if pool.size() >= MAX_BRANCHES_PER_STATE:
+				if pool.size() >= branch_cap:
 					break
 
 	# Supplement with pure-data sim generator (discovers sacrificial Taunt clears, alternate slots,
@@ -464,7 +488,7 @@ func generate_pruned_sim_actions(
 		seen_signatures[sig] = true
 		pool.append(extra)
 
-	if pool.size() > MAX_BRANCHES_PER_STATE:
+	if pool.size() > branch_cap:
 		# Always keep highest pre-score plus diversity across action types
 		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return float(a.get("pre_score", a.get("score", 0.0))) > float(b.get("pre_score", b.get("score", 0.0)))
@@ -480,14 +504,14 @@ func generate_pruned_sim_actions(
 				pruned.append(act)
 				picked_sigs[make_action_signature(act)] = true
 				type_counts[atype] = count_so_far + 1
-				if pruned.size() >= MAX_BRANCHES_PER_STATE:
+				if pruned.size() >= branch_cap:
 					break
-		if pruned.size() < MAX_BRANCHES_PER_STATE:
+		if pruned.size() < branch_cap:
 			for act in pool:
 				var sig: String = make_action_signature(act)
 				if not picked_sigs.has(sig):
 					pruned.append(act)
-					if pruned.size() >= MAX_BRANCHES_PER_STATE:
+					if pruned.size() >= branch_cap:
 						break
 		return pruned
 
@@ -938,7 +962,31 @@ func generate_sim_spell_actions(
 	if key in ["Blood Offering", "Heart Devourer", "Gospel", "Vicious Wish", "Smelting Oven", "Asceticism", "Iron Body", "Scorch", "Evil Fury", "Soul Freeze", "Evil Murmur", "Cursed Mirror", "Shadow Contract", "Pipedream Reverb"]:
 		var pre_val: float = 12.0
 		if key == "Blood Offering":
-			pre_val = 20.0
+			var enemy_uncursed_count: int = 0
+			var enemy_uncursed_atk: int = 0
+			var enemy_uncursed_val: float = 0.0
+			var has_high_threat_enemy: bool = false
+			for enemy_idx in enemy_indices:
+				var enemy_unit: BotSimStateScript.SimUnit = sim_state.units[enemy_idx]
+				if not enemy_unit.is_face_down and not enemy_unit.is_emperor and enemy_unit.card_type == int(GameConstantsScript.CardType.HERO) and not enemy_unit.has_any_debuff():
+					enemy_uncursed_count += 1
+					enemy_uncursed_atk += maxi(0, enemy_unit.current_attack)
+					var u_val: float = estimate_sim_unit_value(enemy_unit, true)
+					enemy_uncursed_val += u_val
+					if float(ENGINE_THREAT_BONUSES.get(enemy_unit.card_key, 0.0)) >= 5.5 or enemy_unit.current_attack >= 5 or enemy_unit.base_cost >= 6 or u_val >= 13.5:
+						has_high_threat_enemy = true
+			var my_hp_bo: int = sim_state.units[my_emp_idx].current_health if my_emp_idx >= 0 else 20
+			var in_danger_bo: bool = (my_hp_bo <= 9 or enemy_uncursed_atk >= my_hp_bo or enemy_uncursed_val >= 15.5)
+			if enemy_uncursed_count <= 0:
+				pre_val = -20.0
+			elif enemy_uncursed_count == 1 and not in_danger_bo:
+				pre_val = -6.0
+			elif enemy_uncursed_count == 2 and my_hp_bo >= 13 and not has_high_threat_enemy and enemy_uncursed_atk <= 6 and enemy_uncursed_val < 20.0:
+				pre_val = -5.0
+			elif enemy_uncursed_count >= 3 or has_high_threat_enemy or my_hp_bo <= 11:
+				pre_val = 20.0
+			else:
+				pre_val = 9.0
 		elif key == "Heart Devourer":
 			pre_val = -10.0
 			if my_emp_idx >= 0 and sim_state.can_sim_unit_attack_flag(sim_state.units[my_emp_idx]):
@@ -1218,7 +1266,28 @@ func generate_sim_unit_actions(
 			else:
 				bc_bonus = 10.0
 
+	var is_non_battlecry_boss: bool = key in NON_BATTLECRY_BOSS_KEYS
+	var enemy_player_for_boss: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+	var enemy_is_lp_boss: bool = str(enemy_player_for_boss["emperor_id"]) == "Emperor of Lost Paradise"
+	var enemy_next_ap_boss: int = mini(10, int(enemy_player_for_boss["max_ap"]) + 1)
+	var enemy_open_removal_boss: bool = int(enemy_player_for_boss["hand_count"]) >= 2 and (enemy_next_ap_boss >= 4 if enemy_is_lp_boss else enemy_next_ap_boss >= 5)
+	var has_same_turn_boss_payoff: bool = false
+	if key == "Satan":
+		var my_p_boss: Dictionary = sim_state.get_player_dict(acting_player_id)
+		var leftover_ap_boss: int = int(my_p_boss["current_ap"]) - hand_card.effective_cost
+		var my_emp_boss_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+		if leftover_ap_boss >= 2 and my_emp_boss_idx >= 0 and sim_state.units[my_emp_boss_idx].card_key == "Emperor of Lost Paradise" and not bool(my_p_boss["emperor_skill_used"]) and sim_state.can_sim_unit_attack_flag(sim_state.units[my_emp_boss_idx]):
+			has_same_turn_boss_payoff = true
+		elif leftover_ap_boss >= 1:
+			for other_hc in sim_state.hand_cards:
+				if not other_hc.used and other_hc.node_name != hand_card.node_name and other_hc.card_key in ["Evil Murmur", "Pipedream Reverb", "Soul Freeze", "Cursed Mirror"] and other_hc.effective_cost <= leftover_ap_boss:
+					has_same_turn_boss_payoff = true
+					break
+	var my_emp_hp_boss: int = sim_state.get_emperor_hp(acting_player_id)
+	var protect_naked_boss: bool = is_non_battlecry_boss and enemy_open_removal_boss and not has_same_turn_boss_payoff and my_emp_hp_boss > 9
 	var pre_s: float = 8.0 + float(hand_card.base_attack) * 1.4 + float(hand_card.base_health) + float(hand_card.effective_cost) * 1.2 + bc_bonus
+	if protect_naked_boss:
+		pre_s -= 11.5 if key == "Satan" else 8.0
 	results.append({
 		"type": "play_card",
 		"card_key": key,
@@ -1231,7 +1300,7 @@ func generate_sim_unit_actions(
 		"reason": "Play %s at %s" % [key, str(best_slot_name)],
 	})
 
-	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
+	if (not is_aggro_archetype(archetype) or protect_naked_boss) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
 		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
 		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
 		var enemy_p_set: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
@@ -1248,7 +1317,20 @@ func generate_sim_unit_actions(
 				if d_en <= 2 and d_en < best_cage_dist:
 					best_cage_dist = d_en
 					cage_slot_idx = s_cand
-		if key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"] or diti_emergency_set:
+		if protect_naked_boss:
+			var boss_set_score: float = 16.0 + float(hand_card.base_health) * 1.15 + (4.0 if key == "Satan" else 1.5)
+			results.append({
+				"type": "play_card",
+				"card_key": key,
+				"card_name": hand_card.node_name,
+				"slot_name": best_slot_name,
+				"is_face_down": true,
+				"target_card_names": [],
+				"pre_score": boss_set_score,
+				"score": boss_set_score,
+				"reason": "Set %s face-down to dodge removal at %s" % [key, str(best_slot_name)],
+			})
+		elif key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"] or diti_emergency_set:
 			results.append({
 				"type": "play_card",
 				"card_key": key,
@@ -1543,7 +1625,8 @@ func compute_hidden_hand_risk_penalty(
 	enemy_player_id: int,
 	archetype: String,
 	_policy: Dictionary,
-	faceup_heroes_played: int = 0
+	faceup_heroes_played: int = 0,
+	plan_actions: Array = []
 ) -> float:
 	var risk: float = 0.0
 	var enemy_p: Dictionary = reply_state.get_player_dict(enemy_player_id)
@@ -1555,13 +1638,29 @@ func compute_hidden_hand_risk_penalty(
 	var my_emp_idx: int = reply_state.get_emperor_unit_index(bot_player_id)
 	var enemy_emp_idx_risk: int = reply_state.get_emperor_unit_index(enemy_player_id)
 
+	var played_faceup_boss_names: Dictionary = {}
+	var triggered_satan_curse_this_turn: bool = false
+	for plan_action in plan_actions:
+		var act_type: String = str(plan_action.get("type", ""))
+		if act_type == "play_card" and not bool(plan_action.get("is_face_down", false)):
+			var played_key: String = str(plan_action.get("card_key", ""))
+			if played_key in NON_BATTLECRY_BOSS_KEYS:
+				played_faceup_boss_names[str(plan_action.get("card_name", ""))] = played_key
+		elif act_type in ["emperor_skill", "cast_spell"]:
+			var target_list: Array = plan_action.get("target_card_names", [])
+			for target_name in target_list:
+				if str(played_faceup_boss_names.get(str(target_name), "")) == "Satan":
+					triggered_satan_curse_this_turn = true
+
 	var my_uncursed_fu: int = 0
+	var my_uncursed_fu_value: float = 0.0
 	var my_fu_heroes: int = 0
 	var my_low_cost_fu: int = 0
 	var enemy_uncursed_fu: int = 0
 	var enemy_fu_heroes: int = 0
 	var enemy_has_robe: bool = false
 	var enemy_has_alaksmi_or_kubera: bool = false
+	var exposed_naked_boss_count: int = 0
 	for unit in reply_state.units:
 		if not unit.alive or unit.is_face_down:
 			continue
@@ -1571,6 +1670,12 @@ func compute_hidden_hand_risk_penalty(
 				my_low_cost_fu += 1
 			if not unit.has_any_debuff():
 				my_uncursed_fu += 1
+				my_uncursed_fu_value += estimate_sim_unit_value(unit, false)
+			if played_faceup_boss_names.has(unit.node_name) and not unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) and not unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
+				if unit.card_key == "Satan" and triggered_satan_curse_this_turn:
+					pass # Got immediate 6/6 Demon payoff this turn!
+				else:
+					exposed_naked_boss_count += 1
 		elif unit.owner_id == enemy_player_id:
 			if not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO):
 				enemy_fu_heroes += 1
@@ -1581,14 +1686,20 @@ func compute_hidden_hand_risk_penalty(
 			if unit.card_key in ["Alaksmi", "Kubera"]:
 				enemy_has_alaksmi_or_kubera = true
 
-	# 1. LP Blood Offering overextension risk:
+	# 1. LP Blood Offering overextension risk (scaled by exposed unit value, not just flat unit count):
 	# - Non-Aggro respects 2+ uncursed face-up heroes vs <= 1 enemy uncursed
 	# - Aggro keeps attacking aggressively and only respects 3+ uncursed face-up heroes
 	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
 		var bo_min_units: int = 3 if is_aggro_archetype(archetype) else 2
 		if my_uncursed_fu >= bo_min_units and enemy_uncursed_fu <= 1:
-			var bo_risk: float = float(my_uncursed_fu - (bo_min_units - 1)) * (7.5 if not is_aggro_archetype(archetype) else 4.0)
+			var value_scale: float = clampf(my_uncursed_fu_value / 20.0, 0.45, 1.35)
+			var bo_risk: float = float(my_uncursed_fu - (bo_min_units - 1)) * (7.5 if not is_aggro_archetype(archetype) else 4.0) * value_scale
 			risk += bo_risk * float(active_matchup_profile.get("blood_offering_caution_mult", 1.0))
+
+	# 1a. Exposed freshly-dropped non-Battlecry boss (Satan / Lucifer / Shiva) into open enemy hard removal
+	var enemy_has_hard_removal_mana: bool = enemy_hand >= 2 and (enemy_ap >= 4 if enemy_emp_id == "Emperor of Lost Paradise" else enemy_ap >= 5)
+	if exposed_naked_boss_count > 0 and enemy_has_hard_removal_mana:
+		risk += float(exposed_naked_boss_count) * (10.5 if enemy_emp_id == "Emperor of Lost Paradise" else 7.5)
 
 	# 1b. Jarri low-cost (<= 4 AP) face-up cluster risk (non-Aggro only — Aggro must pressure!)
 	if (not is_aggro_archetype(archetype)) and my_low_cost_fu >= 3 and enemy_uncursed_fu <= 1 and enemy_ap >= 4 and enemy_hand >= 2:
@@ -1637,6 +1748,9 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 	if not unit.alive or unit.current_health <= 0:
 		return 0.0
 	if unit.is_face_down:
+		if (not is_enemy_perspective) and (unit.card_key in NON_BATTLECRY_BOSS_KEYS):
+			# Own face-down boss (Satan / Lucifer / Shiva) retains strong hidden threat + spell-immunity value!
+			return float(unit.base_attack) * 1.35 + float(unit.base_health) * 1.0 + float(ENGINE_THREAT_BONUSES.get(unit.card_key, 0.0)) * 0.72
 		return 5.8
 	# Strip temporary 1-turn attack bonuses so unspent Heart Devourer / Sinhika / Insane Contract NEVER inflate static board value!
 	var permanent_atk: int = maxi(0, unit.current_attack - unit.temp_attack_bonus)
