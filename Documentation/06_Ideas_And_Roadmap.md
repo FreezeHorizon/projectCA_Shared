@@ -333,7 +333,7 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
       - Buffered pre-combat `ON_ATTACKED` (`Kala`, `Pani`) and combat-time `REFLECT_DAMAGE` (`Danava`) split-damage steps into `reveal_data["pre_combat_hits"]`, `reveal_data["aborted_mid_swing"]`, and `reveal_data["reflect_hits"]` in both `BattleManager.gd` and `LocalMatchHost.gd` (zero new RPCs) so attackers killed before contact are no longer freed by a premature `effect_damage_step` before `unit_attack_initiated`.
       - Added `CardVFXController.play_repel_shockwave_vfx()` and `CombatUtil.run_repelled_attack_lunge()` (supports both lethal mid-swing blast-back abort and non-lethal stagger-then-breakthrough), plus two preview demos in `Scenes/VFX/MasterVFXStudio.gd` (`[Combo] Mid-Swing Repel Kill (Kala)` and `[Combo] Mid-Swing Repel -> Breakthrough`).
       - Fixed `DeckEditor` expanded-deck hold-left-click preview z-order by raising `HoverTooltipPanel` `z_index` from `40` to `55` (above `ExpandedDrawerOverlay` at `50`, below `FullCardModalOverlay` at `60`).
-    - **Mobile Web (itch.io) Export Flags & Touch-UX Polish (`v0.1.0-dev.25` -> next patch):**
+    - **Mobile Web (itch.io) Export Flags & Touch-UX Polish (`v0.1.0-dev.25` -> `v0.1.0-dev.26`):**
       - Already compatible: `gl_compatibility` renderer, `canvas_items` stretch, single-threaded Web export (no SharedArrayBuffer required), drag-to-move/attack, and `0.35s` hold-to-inspect.
       - Enabled `textures/vram_compression/import_etc2_astc=true` in `project.godot` plus `vram_texture_compression/for_mobile=true` and `html/experimental_virtual_keyboard=true` in `export_presets.cfg`.
       - Added touch-friendly tap/hold tooltips and mobile ergonomics across match HUD & Deck Editor:
