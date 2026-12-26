@@ -3241,6 +3241,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 					((is_defensive_archetype or deck_archetype == "midrange") and (
 						card_id in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]
 						or (card_id == "Vodnik" and should_hold_face_up)
+						or (card_id == "Diti" and in_lethal_danger and match_host.game_round >= 7)
 						or (enemy_is_lp and hand_card.base_health >= 3 and bc_bonus < 4.0 and my_faceup_heroes <= 1)
 					))
 					or (enemy_is_lp and lp_halt_curse_next and hand_card.base_health >= 3 and bc_bonus < 4.0 and my_faceup_heroes == 0)

@@ -1073,7 +1073,9 @@ func generate_sim_unit_actions(
 	})
 
 	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO):
-		if key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]:
+		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
+		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
+		if key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"] or diti_emergency_set:
 			results.append({
 				"type": "play_card",
 				"card_key": key,
