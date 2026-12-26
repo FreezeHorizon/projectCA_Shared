@@ -630,7 +630,7 @@ func test_jarri_and_elel_effects() -> void:
 	var elel: BaseCard = place_test_unit_direct(host, "Elel", 2, &"C3") # inner ring 7/7
 	var doomed: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"A1") # outer ring 2/2
 	var bystander: BaseCard = place_test_unit_direct(host, "Samael", 1, &"C2") # inner ring 5/7
-	var set_hero: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"B1")
+	var set_hero: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"B3") # inner ring so D4 Emperor is the only outer-ring enemy for Elel
 	set_hero.is_face_down = true
 
 	var bystander_hp_before: int = bystander.current_health
