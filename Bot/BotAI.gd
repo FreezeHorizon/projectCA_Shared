@@ -14,6 +14,7 @@ const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd"
 const BotPolicyProfilesScript := preload("res://Shared/Bot/BotPolicyProfiles.gd")
 const BotSimStateScript := preload("res://Shared/Bot/BotSimState.gd")
 const BotTurnPlannerScript := preload("res://Shared/Bot/BotTurnPlanner.gd")
+const BotMatchupAdvisorScript := preload("res://Shared/Bot/BotMatchupAdvisor.gd")
 
 ## Cards whose passive effects make them top-priority threats on the board.
 const ENGINE_THREAT_BONUSES: Dictionary = {
@@ -172,6 +173,10 @@ var difficulty: Difficulty = Difficulty.TACTICAL
 var deck_archetype: String = "control"
 var policy: Dictionary = {}
 var enable_turn_beam_search: bool = true
+var enable_matchup_advisor: bool = true
+var seen_enemy_card_keys: Dictionary = {}
+var current_matchup_profile: Dictionary = {}
+var active_decision_bot_id: int = -1
 var turn_planner: BotTurnPlannerScript = null
 var cached_turn_plan: Array[Dictionary] = []
 var cached_plan_fingerprints: Array[String] = []
@@ -207,6 +212,47 @@ func get_policy_weight(param_name: String, fallback: float = 0.0) -> float:
 	if policy.has(param_name):
 		return float(policy[param_name])
 	return fallback
+
+
+func observe_public_enemy_cards(match_host: Node, enemy_player_id: int) -> void:
+	for unit in get_board_units(match_host, enemy_player_id):
+		if not is_instance_valid(unit) or unit.is_face_down:
+			continue
+		var db_key: String = unit.get_database_key()
+		if not db_key.is_empty():
+			seen_enemy_card_keys[db_key] = true
+		if unit.equipped_artifact != null:
+			var artifact_name: String = str(unit.equipped_artifact.artifact_name)
+			if not artifact_name.is_empty():
+				seen_enemy_card_keys[artifact_name] = true
+
+
+func refresh_matchup_profile(match_host: Node, bot_player_id: int) -> void:
+	active_decision_bot_id = bot_player_id
+	var enemy_player_id: int = 2 if bot_player_id == 1 else 1
+	observe_public_enemy_cards(match_host, enemy_player_id)
+	if not enable_matchup_advisor:
+		current_matchup_profile = BotMatchupAdvisorScript.get_neutral_profile(deck_archetype)
+		return
+	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
+	var enemy_player: Player = match_host.get_player_by_id(enemy_player_id)
+	var my_emp: BaseCard = get_emperor_on_board(match_host, bot_player_id)
+	var enemy_emp: BaseCard = get_emperor_on_board(match_host, enemy_player_id)
+	var enemy_emp_id: String = enemy_emp.get_database_key() if is_instance_valid(enemy_emp) else ""
+	var my_emp_hp: int = my_emp.current_health if is_instance_valid(my_emp) else 20
+	var enemy_emp_hp: int = enemy_emp.current_health if is_instance_valid(enemy_emp) else 20
+	var my_deck_count: int = bot_player.deck_cards.size() if bot_player != null else 15
+	var enemy_deck_count: int = enemy_player.deck_cards.size() if enemy_player != null else 15
+	current_matchup_profile = BotMatchupAdvisorScript.compute_matchup_profile(
+		deck_archetype,
+		enemy_emp_id,
+		seen_enemy_card_keys,
+		int(match_host.game_round),
+		my_emp_hp,
+		enemy_emp_hp,
+		my_deck_count,
+		enemy_deck_count
+	)
 
 
 func is_aggro_archetype() -> bool:
@@ -297,6 +343,7 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		match_host.card_manager.board_state.precompute_all_movement_maps()
 
 	refresh_decision_board_cache(match_host)
+	refresh_matchup_profile(match_host, bot_player_id)
 
 	var use_beam_search: bool = (difficulty == Difficulty.TACTICAL and enable_turn_beam_search and turn_planner != null)
 
@@ -401,7 +448,8 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 			known_set_card_costs,
 			candidates,
 			validator_cb,
-			heuristic_bonuses
+			heuristic_bonuses,
+			current_matchup_profile
 		)
 		last_plan_elapsed_msec = int(plan_result.get("elapsed_msec", 0))
 		var planned_actions: Array = plan_result.get("actions", [])
@@ -961,6 +1009,9 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 	var card_id: String = unit.get_database_key()
 	if ENGINE_THREAT_BONUSES.has(card_id):
 		value += float(ENGINE_THREAT_BONUSES[card_id])
+	if bool(current_matchup_profile.get("robe_otk_caution", false)) and card_id in ["Alaksmi", "Kubera"]:
+		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
+			value += 6.0
 	if status_sys.has_status(unit, GameConstantsScript.StatusType.SACRED_SHIELD):
 		value += 3.5
 	if status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT):
@@ -3889,8 +3940,9 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				fatigue_urgency = 14.0
 			elif deck_left <= 8:
 				fatigue_urgency = 6.5
-			# Late-deck control-mirror discipline: hold Tawiskala until deck is low (<= 10) unless copying a game-winning boss!
-			var hold_for_fatigue: bool = (not is_aggro_archetype()) and deck_left > 10 and (enemy_deck_left <= deck_left + 4)
+			# Late-deck control-mirror discipline: hold Tawiskala until deck is low unless copying a game-winning boss!
+			var tawiskala_hold_thr: int = int(current_matchup_profile.get("tawiskala_hold_deck_threshold", 10))
+			var hold_for_fatigue: bool = (not is_aggro_archetype()) and deck_left > tawiskala_hold_thr and (enemy_deck_left <= deck_left + 4)
 			var best_copy: BaseCard = null
 			var best_copy_score: float = -999.0
 			for cand in valid_candidates:
@@ -4728,7 +4780,7 @@ func collect_extra_draw_candidate(match_host: Node, bot_player_id: int, candidat
 	var enemy_player: Player = match_host.get_player_by_id(enemy_id)
 	if not match_host.action_validator.validate_extra_draw(bot_player):
 		return
-	var deck_floor: int = 6 if deck_archetype in ["fortress", "otk_combo", "meta_control"] else 3
+	var deck_floor: int = int(current_matchup_profile.get("extra_draw_deck_floor", 6 if deck_archetype in ["fortress", "otk_combo", "meta_control"] else 3))
 	if bot_player.deck_cards.size() <= deck_floor:
 		return # Don't accelerate deck-out!
 	if enemy_player != null and deck_archetype in ["fortress", "otk_combo"] and bot_player.deck_cards.size() <= enemy_player.deck_cards.size() + 2 and bot_player.deck_cards.size() <= 10:

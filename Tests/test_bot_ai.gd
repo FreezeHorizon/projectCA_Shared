@@ -96,6 +96,9 @@ func run_all_tests() -> void:
 	test_bot_escapes_emperor_cage_to_preserve_deploy_slots()
 	test_invis_karuhaimu_advances_to_deny_enemy_emperor_deploy_space()
 	test_sacrificial_heal_only_hits_enemy_for_lethal()
+	test_matchup_advisor_switches_control_to_defender_vs_aggro_and_outvalue_vs_control()
+	test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece()
+	test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -2743,5 +2746,113 @@ func test_sacrificial_heal_only_hits_enemy_for_lethal() -> void:
 			str(lethal_act.get("card_key", "")), str(lethal_act.get("target_card_names", [])),
 			str(non_lethal_act.get("card_key", "")), str(non_lethal_act.get("target_card_names", [])),
 		]
+	)
+	host.queue_free()
+
+
+func test_matchup_advisor_switches_control_to_defender_vs_aggro_and_outvalue_vs_control() -> void:
+	var advisor_script: GDScript = load("res://Shared/Bot/BotMatchupAdvisor.gd") as GDScript
+	var aggro_seen := {"Beng": true, "Aesma": true, "Karuhaimu": true}
+	var vs_aggro: Dictionary = advisor_script.call(
+		"compute_matchup_profile",
+		"meta_control",
+		"Emperor of Lost Paradise",
+		aggro_seen,
+		4,
+		16,
+		19,
+		22,
+		22
+	)
+	var control_seen := {"Tawiskala": true, "Blood Offering": true}
+	var vs_control: Dictionary = advisor_script.call(
+		"compute_matchup_profile",
+		"meta_control",
+		"Emperor of Lost Paradise",
+		control_seen,
+		10,
+		18,
+		18,
+		15,
+		15
+	)
+	var ok: bool = (
+		str(vs_aggro.get("role_name", "")) == "DEFENDER"
+		and float(vs_aggro.get("emperor_hp_mult", 1.0)) > 1.2
+		and int(vs_aggro.get("extra_draw_deck_floor", 99)) <= 4
+		and str(vs_control.get("role_name", "")) == "OUTVALUE"
+		and float(vs_control.get("card_advantage_mult", 1.0)) > 1.2
+		and int(vs_control.get("extra_draw_deck_floor", 0)) >= 10
+		and int(vs_control.get("tawiskala_hold_deck_threshold", 0)) >= 12
+	)
+	record_result(
+		"test_matchup_advisor_switches_control_to_defender_vs_aggro_and_outvalue_vs_control",
+		ok,
+		"vs_aggro=%s(hp=%.2f,floor=%d) vs_control=%s(ca=%.2f,floor=%d,tw=%d)" % [
+			str(vs_aggro.get("role_name", "")), float(vs_aggro.get("emperor_hp_mult", 1.0)), int(vs_aggro.get("extra_draw_deck_floor", -1)),
+			str(vs_control.get("role_name", "")), float(vs_control.get("card_advantage_mult", 1.0)), int(vs_control.get("extra_draw_deck_floor", -1)), int(vs_control.get("tawiskala_hold_deck_threshold", -1)),
+		]
+	)
+
+
+func test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece() -> void:
+	var host: Node = create_headless_host("veda_stall4robe_otk", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 1, &"B2")
+	var robe_res: CardData = host.call("load_card_template_clone", "Prickly Robe")
+	host.get("effect_manager").equip_artifact(enemy_emp, robe_res.artifact_data, robe_res.innate_statuses)
+	var alaksmi: BaseCard = place_test_unit_direct(host, "Alaksmi", 1, &"B3")
+	var my_alaksmi: BaseCard = place_test_unit_direct(host, "Alaksmi", 2, &"C3")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C2")
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	ai.call("refresh_decision_board_cache", host)
+	ai.call("refresh_matchup_profile", host, 2)
+	var profile: Dictionary = ai.get("current_matchup_profile")
+	var enemy_val: float = float(ai.call("evaluate_unit_value", host, alaksmi))
+	var ally_val: float = float(ai.call("evaluate_unit_value", host, my_alaksmi))
+	ai.call("clear_decision_board_cache")
+
+	var ok: bool = (
+		bool(profile.get("robe_otk_caution", false))
+		and str(profile.get("role_name", "")) == "AGGRESSOR"
+		and enemy_val >= ally_val + 5.5
+	)
+	record_result(
+		"test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece",
+		ok,
+		"role=%s robe=%s enemy_val=%.1f ally_val=%.1f" % [str(profile.get("role_name", "")), str(profile.get("robe_otk_caution", false)), enemy_val, ally_val]
+	)
+	host.queue_free()
+
+
+func test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards() -> void:
+	var host: Node = create_headless_host("veda_stall4robe_otk", "lp_meta_control")
+	var p1: Player = host.call("get_player_by_id", 1)
+	var hand_res: CardData = host.call("load_card_template_clone", "Prickly Robe")
+	var hand_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Hidden_Robe", hand_res, 1)
+	host.get("card_manager").add_child(hand_card)
+	p1.hand_cards.append(hand_card)
+
+	var hidden_set: BaseCard = place_test_unit_direct(host, "Alaksmi", 1, &"B3")
+	hidden_set.is_face_down = true
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"B2")
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	ai.call("refresh_decision_board_cache", host)
+	ai.call("observe_public_enemy_cards", host, 1)
+	var seen: Dictionary = ai.get("seen_enemy_card_keys")
+	ai.call("clear_decision_board_cache")
+
+	var ok: bool = (
+		seen.has("VedaEmperor1")
+		and not seen.has("Prickly Robe")
+		and not seen.has("Alaksmi")
+	)
+	record_result(
+		"test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards",
+		ok,
+		"seen=%s" % str(seen.keys())
 	)
 	host.queue_free()

@@ -7,6 +7,9 @@ extends RefCounted
 
 const BotSimStateScript := preload("res://Shared/Bot/BotSimState.gd")
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+const BotMatchupAdvisorScript := preload("res://Shared/Bot/BotMatchupAdvisor.gd")
+
+var active_matchup_profile: Dictionary = {}
 
 const BEAM_WIDTH: int = 5
 const MAX_BRANCHES_PER_STATE: int = 8
@@ -98,9 +101,11 @@ func plan_turn(
 	known_set_costs: Dictionary,
 	root_candidates: Array[Dictionary],
 	legal_validator_callable: Callable,
-	heuristic_bonuses_by_key: Dictionary = {}
+	heuristic_bonuses_by_key: Dictionary = {},
+	matchup_profile: Dictionary = {}
 ) -> Dictionary:
 	var start_msec: int = Time.get_ticks_msec()
+	active_matchup_profile = matchup_profile if not matchup_profile.is_empty() else BotMatchupAdvisorScript.get_neutral_profile(archetype)
 	var root_state: BotSimStateScript = BotSimStateScript.capture_from_match_host(
 		match_host,
 		bot_player_id,
@@ -286,6 +291,7 @@ func plan_turn(
 			pre_weight = 0.62
 		elif archetype == "tempo":
 			pre_weight = 0.48
+		pre_weight = clampf(pre_weight + float(active_matchup_profile.get("reply_pre_weight_shift", 0.0)), 0.22, 0.72)
 		var post_weight: float = 1.0 - pre_weight
 		var final_score: float = pre_weight * pre_eval + post_weight * post_eval - hidden_risk - wasted_temp_buff_penalty - float((terminal_node["actions"] as Array).size()) * 0.06
 		evaluated_plans.append({
@@ -761,7 +767,8 @@ func generate_sim_actions_raw(
 					})
 
 	# 6. Extra Draw
-	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= int(p_dict["extra_draw_cost"]) and int(p_dict["deck_count"]) > (6 if not is_aggro else 3):
+	var extra_draw_floor: int = int(active_matchup_profile.get("extra_draw_deck_floor", 6 if not is_aggro else 3))
+	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= int(p_dict["extra_draw_cost"]) and int(p_dict["deck_count"]) > extra_draw_floor:
 		if int(p_dict["hand_count"]) <= 3:
 			results.append({
 				"type": "extra_draw",
@@ -1108,7 +1115,7 @@ func generate_sim_unit_actions(
 			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
 			if ally.current_health <= ally.max_health - 2:
 				target_names = [ally.node_name]
-				bc_bonus = 8.0
+				bc_bonus = 8.0 * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
 				break
 		if target_names.is_empty():
 			bc_bonus = -6.0
@@ -1117,7 +1124,7 @@ func generate_sim_unit_actions(
 		if my_emp_n_idx >= 0:
 			var missing_n: int = sim_state.units[my_emp_n_idx].max_health - sim_state.units[my_emp_n_idx].current_health
 			if missing_n >= 3:
-				bc_bonus = float(mini(4, missing_n)) * 2.8
+				bc_bonus = float(mini(4, missing_n)) * 2.8 * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
 			elif missing_n <= 1:
 				bc_bonus = -5.5
 	elif key == "Sinhika":
@@ -1141,6 +1148,7 @@ func generate_sim_unit_actions(
 	elif key == "Tawiskala":
 		var my_deck_tw: int = int(sim_state.get_player_dict(acting_player_id)["deck_count"])
 		var en_deck_tw: int = int(sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))["deck_count"])
+		var tawiskala_hold_thr: int = int(active_matchup_profile.get("tawiskala_hold_deck_threshold", 10))
 		var best_copy: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
 		if best_copy < 0:
 			best_copy = pick_top_enemy_hero_idx(sim_state, ally_indices)
@@ -1151,7 +1159,7 @@ func generate_sim_unit_actions(
 				bc_bonus = 24.0
 			elif my_deck_tw <= 8:
 				bc_bonus = 14.0
-			elif (not is_aggro_archetype(archetype)) and my_deck_tw > 10 and en_deck_tw <= my_deck_tw + 4 and not (copy_key in ["Ereshkigal", "Puadotaci", "Elel", "Satan", "Shiva", "Lucifer"]):
+			elif (not is_aggro_archetype(archetype)) and my_deck_tw > tawiskala_hold_thr and en_deck_tw <= my_deck_tw + 4 and not (copy_key in ["Ereshkigal", "Puadotaci", "Elel", "Satan", "Shiva", "Lucifer"]):
 				bc_bonus = -9.5 # Hold Tawiskala in control mirrors to reset fatigue late!
 			else:
 				bc_bonus = 10.0
@@ -1502,11 +1510,13 @@ func compute_hidden_hand_risk_penalty(
 	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
 		if my_uncursed_fu >= 3 and enemy_uncursed_fu <= 1:
 			var bo_risk: float = float(my_uncursed_fu - 2) * (10.5 if not is_aggro_archetype(archetype) else 5.5)
-			risk += bo_risk
+			risk += bo_risk * float(active_matchup_profile.get("blood_offering_caution_mult", 1.0))
 
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
 		risk += 24.0
+	if bool(active_matchup_profile.get("robe_otk_caution", false)) and my_emp_idx >= 0 and reply_state.units[my_emp_idx].current_health <= 14:
+		risk += 6.0
 
 	# 3. Low Emperor HP Charge/burn buffer penalty
 	if my_emp_idx >= 0:
@@ -1545,6 +1555,8 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 	if ENGINE_THREAT_BONUSES.has(unit.card_key):
 		var eng_bonus: float = float(ENGINE_THREAT_BONUSES[unit.card_key])
 		val += eng_bonus * (1.15 if is_enemy_perspective else 1.0)
+	if is_enemy_perspective and bool(active_matchup_profile.get("robe_otk_caution", false)) and unit.card_key in ["Alaksmi", "Kubera"]:
+		val += 6.5
 	if unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
 		val += 3.5
 	if unit.has_status_bit(BotSimStateScript.STATUS_TAUNT):
@@ -1595,13 +1607,15 @@ func evaluate_state_static(
 
 	# 1. Emperor HP & non-linear danger curve
 	var face_w: float = get_policy_val(policy, "emperor_face_weight", 6.5 if is_aggro else 3.8)
-	var my_hp_score: float = float(my_hp) * (1.4 if is_aggro else 3.1)
+	var hp_mult: float = float(active_matchup_profile.get("emperor_hp_mult", 1.0))
+	var face_mult: float = float(active_matchup_profile.get("enemy_face_mult", 1.0))
+	var my_hp_score: float = float(my_hp) * (1.4 if is_aggro else 3.1) * hp_mult
 	if my_hp <= 10:
 		my_hp_score -= float(11 - my_hp) * 2.2
 	if my_hp <= 6:
 		my_hp_score -= float(7 - my_hp) * 5.0
 
-	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2)
+	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult
 	var score: float = my_hp_score - enemy_hp_cost
 	if enemy_hp <= 10:
 		score += float(11 - enemy_hp) * (2.8 if is_aggro else 1.8)
@@ -1676,7 +1690,7 @@ func evaluate_state_static(
 			score += estimate_sim_unit_value(unit, false)
 			if unit.is_face_down and not is_aggro:
 				# Patient Set discipline: value spell/curse-proof hidden units in non-aggro archetypes!
-				score += 2.6
+				score += maxf(0.5, 2.6 + float(active_matchup_profile.get("set_patience_bonus", 0.0)))
 			elif not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
 				my_fu_heroes += 1
 				if not unit.has_any_debuff():
@@ -1784,12 +1798,14 @@ func evaluate_state_static(
 		if my_uncursed_fu_heroes >= 2:
 			score -= float(my_uncursed_fu_heroes - 1) * 4.0
 
-	var hand_val: float = 1.8 if is_aggro else 2.6
+	var card_adv_mult: float = float(active_matchup_profile.get("card_advantage_mult", 1.0))
+	var deck_floor_eval: int = int(active_matchup_profile.get("extra_draw_deck_floor", 6))
+	var hand_val: float = (1.8 if is_aggro else 2.6) * card_adv_mult
 	score += float(unspent_cards) * hand_val
 	var my_deck: int = int(my_p["deck_count"])
 	var enemy_deck: int = int(enemy_p["deck_count"])
-	if my_deck > 6:
-		score += float(int(my_p["virtual_cards_drawn"])) * 4.8
+	if my_deck > deck_floor_eval:
+		score += float(int(my_p["virtual_cards_drawn"])) * 4.8 * card_adv_mult
 	elif archetype in ["fortress", "meta_control", "otk_combo"]:
 		score += float(my_deck - enemy_deck) * 1.4
 		score -= float(int(my_p["virtual_cards_drawn"])) * 2.0
