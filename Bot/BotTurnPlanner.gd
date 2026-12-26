@@ -726,13 +726,12 @@ func generate_sim_spell_actions(
 	sim_state: BotSimStateScript,
 	acting_player_id: int,
 	hand_card: BotSimStateScript.SimHandCard,
-	ally_indices: Array[int],
+	_ally_indices: Array[int],
 	enemy_indices: Array[int],
 	is_aggro: bool,
 	results: Array[Dictionary]
 ) -> void:
 	var key: String = hand_card.card_key
-	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
 	var my_emp_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 
 	if key == "Belief Crystal" or key == "BeliefCrystal":

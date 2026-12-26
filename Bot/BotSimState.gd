@@ -515,9 +515,11 @@ func get_slot_index_by_name(slot_name: StringName) -> int:
 func compute_grid_distance(slot_a: int, slot_b: int) -> int:
 	if slot_a < 0 or slot_b < 0 or grid_rows <= 0:
 		return 99
-	var col_a: int = int(slot_a / grid_rows)
+	@warning_ignore("integer_division")
+	var col_a: int = slot_a / grid_rows
 	var row_a: int = slot_a % grid_rows
-	var col_b: int = int(slot_b / grid_rows)
+	@warning_ignore("integer_division")
+	var col_b: int = slot_b / grid_rows
 	var row_b: int = slot_b % grid_rows
 	return absi(col_a - col_b) + absi(row_a - row_b)
 
@@ -526,7 +528,8 @@ func get_orthogonal_neighbors(slot_index: int) -> PackedInt32Array:
 	var neighbors := PackedInt32Array()
 	if slot_index < 0 or grid_rows <= 0:
 		return neighbors
-	var col: int = int(slot_index / grid_rows)
+	@warning_ignore("integer_division")
+	var col: int = slot_index / grid_rows
 	var row: int = slot_index % grid_rows
 	if col > 0:
 		neighbors.append((col - 1) * grid_rows + row)
@@ -542,7 +545,8 @@ func get_orthogonal_neighbors(slot_index: int) -> PackedInt32Array:
 func is_inner_ring_slot(slot_index: int) -> bool:
 	if slot_index < 0 or grid_cols <= 2 or grid_rows <= 2:
 		return false
-	var col: int = int(slot_index / grid_rows)
+	@warning_ignore("integer_division")
+	var col: int = slot_index / grid_rows
 	var row: int = slot_index % grid_rows
 	return col > 0 and col < grid_cols - 1 and row > 0 and row < grid_rows - 1
 
