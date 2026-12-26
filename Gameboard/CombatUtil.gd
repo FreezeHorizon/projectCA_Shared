@@ -176,14 +176,16 @@ func _play_combat_sequence(data: Dictionary):
 	var defender_hp_before: int = defender.current_health
 	var attacker_hp_before: int = attacker.current_health
 
+	var has_face_down_reveal: bool = data.reveal_data.has("db_key")
+	var cleave_hits: Array = data.reveal_data.get("cleave_hits", [])
+
 	# --- PRE-STEP: DATA PREPARATION (Silent) ---
 	# If this is a reveal, load the visual data for the defender now.
 	# We also set the final health value. No visual updates happen yet.
-	if not data.reveal_data.is_empty():
+	if has_face_down_reveal:
 		var r_data = data.reveal_data
-		if r_data.has("db_key"):
-			defender.sync_state_from_data(r_data)
-			defender_hp_before = int(r_data.get("current_hp", defender_hp_before))
+		defender.sync_state_from_data(r_data)
+		defender_hp_before = int(r_data.get("current_hp", defender_hp_before))
 	defender.current_health = data.def_hp
 
 	# --- PHASE 1: THE ATTACK ---
@@ -205,7 +207,7 @@ func _play_combat_sequence(data: Dictionary):
 			if self_dmg > 0:
 				spawn_floating_damage_text(attacker, self_dmg)
 			return
-		if data.reveal_data.is_empty():
+		if not has_face_down_reveal:
 			defender.update_health_display(data.def_hp, data.def_dead)
 			if defender_damage_taken > 0:
 				spawn_floating_damage_text(defender, defender_damage_taken)
@@ -224,8 +226,37 @@ func _play_combat_sequence(data: Dictionary):
 	if is_instance_valid(attacker) and attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ON_BOARD_IDLE)
 
+	# --- PHASE 1B: SIMULTANEOUS CLEAVE / SPLASH AOE (e.g. Kaumodaki, Otso) ---
+	var cleave_dead_units: Array[BaseCard] = []
+	if not cleave_hits.is_empty():
+		await get_tree().create_timer(0.08).timeout
+		var impact_origin: Vector2 = defender.global_position if is_instance_valid(defender) else (attacker.global_position if is_instance_valid(attacker) else Vector2.ZERO)
+		for hit_entry in cleave_hits:
+			if not (hit_entry is Dictionary):
+				continue
+			var cleave_target := _find_card(str(hit_entry.get("target_name", ""))) as BaseCard
+			if not is_instance_valid(cleave_target):
+				continue
+			var c_shield: bool = bool(hit_entry.get("shield_popped", false))
+			var c_dmg: int = int(hit_entry.get("damage", 0))
+			var c_hp: int = int(hit_entry.get("new_hp", cleave_target.current_health))
+			var c_dead: bool = bool(hit_entry.get("is_dead", false))
+			if c_shield:
+				spawn_floating_damage_text(cleave_target, 0, "BLOCKED")
+			else:
+				cleave_target.update_health_display(c_hp, c_dead)
+				if c_dmg > 0:
+					var hit_dir: Vector2 = (cleave_target.global_position - impact_origin).normalized()
+					if hit_dir.length_squared() < 0.01:
+						hit_dir = Vector2.UP
+					CardVFXController.play_ping_damage_vfx(cleave_target)
+					run_defender_hit_reaction(cleave_target, hit_dir, attack_motion_config, GameConstants.DEFAULT_SCALING)
+					spawn_floating_damage_text(cleave_target, c_dmg)
+				if c_dead and not cleave_dead_units.has(cleave_target):
+					cleave_dead_units.append(cleave_target)
+
 	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY ---
-	if not data.reveal_data.is_empty():
+	if has_face_down_reveal:
 		defender._update_health_visual()
 		await _play_flip_animation(defender.name, false)
 		if defender_damage_taken > 0:
@@ -233,16 +264,25 @@ func _play_combat_sequence(data: Dictionary):
 		await get_tree().create_timer(0.5).timeout
 
 	# --- PHASE 3: BRIEF BEAT FOR DAMAGE TEXT & 0 HP BEFORE DISSOLVE ---
-	if data.def_dead or data.atk_dead:
+	if data.def_dead or data.atk_dead or not cleave_dead_units.is_empty():
 		await get_tree().create_timer(0.52).timeout
-		if is_self_attack:
-			await _kill_unit(attacker)
-		elif data.def_dead and data.atk_dead:
-			_kill_unit(defender)
-			await _kill_unit(attacker)
+		var all_dead_to_dissolve: Array[BaseCard] = []
+		if is_self_attack and (data.def_dead or data.atk_dead) and is_instance_valid(attacker):
+			all_dead_to_dissolve.append(attacker)
 		else:
-			if data.def_dead: await _kill_unit(defender)
-			if data.atk_dead: await _kill_unit(attacker)
+			if data.def_dead and is_instance_valid(defender):
+				all_dead_to_dissolve.append(defender)
+			if data.atk_dead and is_instance_valid(attacker) and not all_dead_to_dissolve.has(attacker):
+				all_dead_to_dissolve.append(attacker)
+		for cleave_victim in cleave_dead_units:
+			if is_instance_valid(cleave_victim) and not all_dead_to_dissolve.has(cleave_victim):
+				all_dead_to_dissolve.append(cleave_victim)
+		if all_dead_to_dissolve.size() == 1:
+			await _kill_unit(all_dead_to_dissolve[0])
+		elif all_dead_to_dissolve.size() > 1:
+			for idx_d in range(all_dead_to_dissolve.size() - 1):
+				_kill_unit(all_dead_to_dissolve[idx_d])
+			await _kill_unit(all_dead_to_dissolve[all_dead_to_dissolve.size() - 1])
 	
 	# Final Refresh
 	card_manager.board_state.precompute_all_movement_maps()

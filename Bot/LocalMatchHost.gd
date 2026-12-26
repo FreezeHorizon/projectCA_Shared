@@ -1105,7 +1105,15 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 		if combat_occurred:
 			effect_manager.damage_system.apply_combat_damage(attacker, defender, attacker.current_attack, attack_context)
 		if is_instance_valid(attacker):
+			buffered_attack_cleave_steps.clear()
+			active_attack_primary_defender_name = str(defender.name) if is_instance_valid(defender) else ""
+			buffering_attack_cleave_steps = true
 			effect_manager.trigger_card_effects(attacker, GameConstantsScript.EffectTrigger.ON_ATTACK, defender)
+			buffering_attack_cleave_steps = false
+			active_attack_primary_defender_name = ""
+			if not buffered_attack_cleave_steps.is_empty():
+				reveal_data["cleave_hits"] = buffered_attack_cleave_steps.duplicate(true)
+				buffered_attack_cleave_steps.clear()
 		if combat_occurred and should_retaliate and is_instance_valid(defender) and is_instance_valid(attacker) and attacker.current_health > 0:
 			var defender_context := effect_manager.build_context(defender, GameConstantsScript.EffectTrigger.ON_RETALIATE, attacker, {"attacker": attacker, "is_retaliation": true})
 			var retaliation_event := effect_manager.damage_system.apply_combat_damage(defender, attacker, defender_retaliate_attack, defender_context, true)
@@ -1261,6 +1269,11 @@ func on_hand_card_cost_changed(player_id: int, _card_data: Variant, cost_delta: 
 		broadcast_game_state()
 
 
+var buffering_attack_cleave_steps: bool = false
+var buffered_attack_cleave_steps: Array[Dictionary] = []
+var active_attack_primary_defender_name: String = ""
+
+
 func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEvent) -> void:
 	if not emit_to_network_interface or not is_instance_valid(target_unit) or damage_event == null:
 		return
@@ -1268,9 +1281,20 @@ func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEven
 	var actual_damage: int = damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact
 	if actual_damage <= 0 and not shield_popped:
 		return
+	var target_name_str: String = str(target_unit.name)
+	if buffering_attack_cleave_steps:
+		if target_name_str != active_attack_primary_defender_name:
+			buffered_attack_cleave_steps.append({
+				"target_name": target_name_str,
+				"damage": actual_damage,
+				"new_hp": maxi(0, target_unit.current_health),
+				"is_dead": damage_event.target_died or target_unit.current_health <= 0,
+				"shield_popped": shield_popped,
+			})
+		return
 	NetworkInterface.emit_signal(
 		"effect_damage_step",
-		str(target_unit.name),
+		target_name_str,
 		actual_damage,
 		maxi(0, target_unit.current_health),
 		damage_event.target_died,
