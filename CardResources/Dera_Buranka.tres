@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_db4"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_db5"]
 
-[sub_resource type="Resource" id="Resource_db_act"]
+[sub_resource type="Resource" id="Resource_1eixn"]
 script = ExtResource("3_db3")
 statements = [{
 "expr": {
@@ -22,11 +22,11 @@ source_script = "continuous(self):
 "
 watch_filters = Array[String](["self"])
 
-[sub_resource type="Resource" id="Resource_db_eff"]
+[sub_resource type="Resource" id="Resource_o7e7n"]
 script = ExtResource("1_db1")
 effect_name = "continuous"
 trigger = 13
-actions = Array[ExtResource("2_db2")]([SubResource("Resource_db_act")])
+actions = Array[ExtResource("2_db2")]([SubResource("Resource_1eixn")])
 
 [resource]
 script = ExtResource("5_db5")
@@ -38,12 +38,12 @@ ap_cost = 5
 attack = 5
 health = 4
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
-atlas_region = Rect2i(0, 0, 207, 252)
+atlas_region = Rect2i(420, 1526, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
-small_atlas_region = Rect2i(0, 0, 282, 109)
+small_atlas_region = Rect2i(286, 1112, 268, 109)
 full_art_path = "res://Assets/CardFullArt/Dera_Buranka.png"
 description = "Both players cannot cast Spells."
 card_script = "continuous(self):
     spell_lock()
 "
-effects = Array[ExtResource("1_db1")]([SubResource("Resource_db_eff")])
+effects = Array[ExtResource("1_db1")]([SubResource("Resource_o7e7n")])

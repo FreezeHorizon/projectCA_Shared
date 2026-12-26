@@ -1061,6 +1061,19 @@ func is_spell_casting_locked() -> bool:
 	return false
 
 
+func is_face_down_hero_placement_locked() -> bool:
+	for unit in _registered_units:
+		if not is_instance_valid(unit) or unit.current_health <= 0 or unit.is_face_down:
+			continue
+		if status_system != null and status_system.has_status(unit, GameConstants.StatusType.SILENCED):
+			continue
+		if unit.db_key == "Agas":
+			return true
+		if unit.card_data != null and unit.card_data.card_script.contains("set_hero_lock("):
+			return true
+	return false
+
+
 func is_bystander_watch(watch_filters: Array[String]) -> bool:
 	if watch_filters.is_empty():
 		return false

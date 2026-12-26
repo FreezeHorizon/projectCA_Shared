@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ag1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ag2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ag3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ag4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ag5"]
+
+[sub_resource type="Resource" id="Resource_ag_act"]
+script = ExtResource("3_ag3")
+statements = [{
+"expr": {
+"args": [],
+"kind": "call",
+"kwargs": {},
+"name": "set_hero_lock"
+},
+"kind": "call"
+}]
+source_script = "continuous(self):
+    set_hero_lock()
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ag_eff"]
+script = ExtResource("1_ag1")
+effect_name = "continuous"
+trigger = 13
+actions = Array[ExtResource("2_ag2")]([SubResource("Resource_ag_act")])
+
+[resource]
+script = ExtResource("5_ag5")
+id = "Agas"
+display_name = "Agas"
+character_name = "Guinevere"
+rarity = 2
+ap_cost = 6
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
+atlas_region = Rect2i(0, 0, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+small_atlas_region = Rect2i(0, 0, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Agas.png"
+description = "Both players cannot place Hero cards face down."
+card_script = "continuous(self):
+    set_hero_lock()
+"
+effects = Array[ExtResource("1_ag1")]([SubResource("Resource_ag_eff")])

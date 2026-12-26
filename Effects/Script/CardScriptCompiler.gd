@@ -116,6 +116,7 @@ const KNOWN_FUNCTIONS := {
 	"move_random_step": 1,
 	"cost_aura": 2,
 	"spell_lock": 0,
+	"set_hero_lock": 0,
 	"reduce_random_hand_cost": 1,
 	"custom": 1,
 }

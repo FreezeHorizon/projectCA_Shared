@@ -721,7 +721,7 @@ func is_planned_action_legal(match_host: Node, bot_player_id: int, action: Dicti
 			var slot_node: Node2D = match_host.game_board.get_slot_by_name(StringName(str(action.get("slot_name", ""))))
 			if not is_instance_valid(hand_node) or not is_instance_valid(slot_node):
 				return false
-			return match_host.action_validator.validate_play_card(bot_player, hand_node, slot_node) == GameConstantsScript.PlacementReply.SUCCESS
+			return match_host.action_validator.validate_play_card(bot_player, hand_node, slot_node, bool(action.get("face_down", false))) == GameConstantsScript.PlacementReply.SUCCESS
 		"cast_spell":
 			var spell_key: String = str(action.get("card_key", ""))
 			var spell_name: String = str(action.get("card_name", ""))

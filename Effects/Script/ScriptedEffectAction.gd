@@ -539,7 +539,7 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"negate_damage":
 			effect_context.damage_negated = true
 			return null
-		"spell_lock":
+		"spell_lock", "set_hero_lock":
 			return null
 		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "reduce_random_hand_cost", "gain_ap", "discard", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)

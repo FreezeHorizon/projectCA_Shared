@@ -783,7 +783,7 @@ func handle_play_card_request(player_id: int, card_key: String, slot_name: Strin
 	var target_slot := game_board.get_slot_by_name(slot_name)
 	if not is_instance_valid(target_slot):
 		return false
-	if action_validator.validate_play_card(player_obj, card_to_play, target_slot) != GameConstantsScript.PlacementReply.SUCCESS:
+	if action_validator.validate_play_card(player_obj, card_to_play, target_slot, is_face_down) != GameConstantsScript.PlacementReply.SUCCESS:
 		return false
 
 	var effective_cost: int = effect_manager.get_effective_card_cost(player_id, card_to_play.card_data, card_to_play.current_cost)

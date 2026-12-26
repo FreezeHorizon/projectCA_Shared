@@ -6,11 +6,17 @@ const GameConstantsRef := preload("res://Shared/CardManager/GameConstants.gd")
 @onready var board_state_manager = $"../CardManager/BoardStateManager"
 @onready var battle_manager = get_node_or_null("../BattleManager") if get_node_or_null("../BattleManager") != null else get_node_or_null("/root/Server/BattleManager")
 
-func validate_play_card(player: Player, card: BaseCard, target_slot: Node) -> int:
+func validate_play_card(player: Player, card: BaseCard, target_slot: Node, is_face_down: bool = false) -> int:
 	# Spells cannot be placed on board slots.
 	if card.card_type_enum == GameConstants.CardType.SPELL:
 		if not GameConstantsRef.silent_simulation: print("Validation Failed: Spells cannot be placed on board slots.")
 		return GameConstants.PlacementReply.INVALID_POSITION
+
+	if is_face_down and card.card_type_enum == GameConstants.CardType.HERO:
+		if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null and battle_manager.effect_manager.has_method("is_face_down_hero_placement_locked"):
+			if battle_manager.effect_manager.is_face_down_hero_placement_locked():
+				if not GameConstantsRef.silent_simulation: print("Validation Failed: Face-down Hero placement is locked by a unit on board.")
+				return GameConstants.PlacementReply.INVALID_POSITION
 
 	# 1. Check if target_slot exists
 	if not target_slot: 
