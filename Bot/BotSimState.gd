@@ -71,6 +71,7 @@ class SimUnit extends RefCounted:
 	var artifact_health: int = 0
 	var artifact_turns: int = 0
 	var known_set_cost: int = -1
+	var summoned_this_turn: bool = false
 	var alive: bool = true
 
 	func clone_unit() -> SimUnit:
@@ -104,6 +105,7 @@ class SimUnit extends RefCounted:
 		copy.artifact_health = artifact_health
 		copy.artifact_turns = artifact_turns
 		copy.known_set_cost = known_set_cost
+		copy.summoned_this_turn = summoned_this_turn
 		copy.alive = alive
 		return copy
 
@@ -183,6 +185,8 @@ var game_round: int = 1
 var synthetic_unit_counter: int = 0
 var effect_chain_depth: int = 0
 var bonus_value_accum: float = 0.0
+var faceup_heroes_played_this_turn: int = 0
+var cursed_by_skill_this_turn: Array[String] = []
 
 var units: Array[SimUnit] = []
 var hand_cards: Array[SimHandCard] = []
@@ -481,6 +485,8 @@ func clone_state() -> RefCounted:
 	copy.synthetic_unit_counter = synthetic_unit_counter
 	copy.effect_chain_depth = 0
 	copy.bonus_value_accum = bonus_value_accum
+	copy.faceup_heroes_played_this_turn = faceup_heroes_played_this_turn
+	copy.cursed_by_skill_this_turn = cursed_by_skill_this_turn.duplicate()
 
 	copy.units.resize(units.size())
 	for idx in range(units.size()):
@@ -1167,6 +1173,8 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 						var next_curse: int = peek_curse_queue(acting_player_id)
 						apply_status_to_unit(target_idx, next_curse, false)
 						advance_curse_queue(acting_player_id, 1)
+						if units[target_idx].owner_id != acting_player_id:
+							cursed_by_skill_this_turn.append(units[target_idx].node_name)
 			else:
 				equip_artifact_on_unit(emp_idx, "Katar", 1, 0, 0)
 			return true
@@ -1223,6 +1231,9 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			spawned.can_flip = false
 			spawned.attacks_remaining = 0
 			spawned.status_mask = 0 if is_face_down_play else card.innate_status_mask
+			spawned.summoned_this_turn = true
+			if not is_face_down_play and card.card_type == int(GameConstantsScript.CardType.HERO):
+				faceup_heroes_played_this_turn += 1
 			var spawned_idx: int = units.size()
 			units.append(spawned)
 			slot_occupant[dest_slot] = spawned_idx
@@ -1657,21 +1668,33 @@ func apply_unit_enter_or_flip_effect(
 
 
 func advance_to_opponent_turn(ending_player_id: int) -> void:
-	# 1. Deterministic end-of-turn triggers (Elel)
+	# 1. Deterministic end-of-turn triggers (Elel: damage 4 outer enemy, heal 4 inner ally)
 	for idx in range(units.size()):
 		var unit: SimUnit = units[idx]
 		if unit.alive and unit.current_health > 0 and unit.owner_id == ending_player_id and not unit.is_face_down and unit.card_key == "Elel":
+			var best_inner_ally_idx: int = -1
 			for ally_idx in range(units.size()):
 				var ally: SimUnit = units[ally_idx]
 				if ally.alive and ally.owner_id == ending_player_id and is_inner_ring_slot(ally.slot_index):
-					ally.current_health += 4
-					ally.max_health = maxi(ally.max_health, ally.current_health)
-					break
+					if ally.current_health < ally.max_health:
+						best_inner_ally_idx = ally_idx
+						break
+					if best_inner_ally_idx < 0:
+						best_inner_ally_idx = ally_idx
+			if best_inner_ally_idx >= 0:
+				heal_unit(best_inner_ally_idx, 4)
 			for enemy_idx in range(units.size()):
 				var enemy: SimUnit = units[enemy_idx]
 				if enemy.alive and enemy.owner_id != ending_player_id and not is_inner_ring_slot(enemy.slot_index):
 					apply_damage_to_unit(enemy_idx, 4, idx, false, false)
 					break
+
+	# Reset per-turn tracking counters on turn end
+	faceup_heroes_played_this_turn = 0
+	cursed_by_skill_this_turn.clear()
+	for unit_reset in units:
+		if unit_reset.alive:
+			unit_reset.summoned_this_turn = false
 
 	# 2. Clear temporary end-of-turn buffs/statuses belonging to ending player
 	for unit in units:

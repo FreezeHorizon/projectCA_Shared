@@ -211,11 +211,11 @@ static func compute_matchup_profile(
 			profile["reply_pre_weight_shift"] = -0.06
 		MatchupRole.OUTVALUE:
 			profile["emperor_hp_mult"] = 0.82
-			profile["enemy_face_mult"] = 0.84
-			profile["card_advantage_mult"] = 1.35
+			profile["enemy_face_mult"] = 0.96
+			profile["card_advantage_mult"] = 1.40
 			profile["extra_draw_deck_floor"] = 10
 			profile["tawiskala_hold_deck_threshold"] = 12
-			profile["set_patience_bonus"] = 1.5
+			profile["set_patience_bonus"] = 0.8
 			profile["heal_urgency_mult"] = 0.75 if my_emperor_hp >= 13 else 1.05
 			profile["reply_pre_weight_shift"] = -0.04
 		_:

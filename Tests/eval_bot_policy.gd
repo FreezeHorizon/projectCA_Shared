@@ -12,6 +12,8 @@ const MAX_TURNS_PER_MATCH: int = 50
 const MAX_ACTIONS_PER_TURN: int = 24
 
 const LOCKED_DECK_SPECS: Array[Dictionary] = [
+	{"preset_id": "lp_anti_meta_control", "archetype": "meta_control"},
+	{"preset_id": "veda_robe_control", "archetype": "fortress"},
 	{"preset_id": "lp_meta_control", "archetype": "meta_control"},
 	{"preset_id": "lp_frog_anti_set", "archetype": "meta_control"},
 	{"preset_id": "veda_control_jarri_elel", "archetype": "fortress"},

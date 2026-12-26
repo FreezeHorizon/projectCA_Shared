@@ -140,6 +140,20 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Elel",
 	"Jarri",
 	"Puadotaci",
+	"Dice",
+	"Tawiskala",
+	"Ljubi",
+	"Lamastu",
+]
+
+const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
+	"Dimme",
+	"Erge",
+	"Ereshkigal",
+	"Heros",
+	"Kuvalayapida",
+	"Befana",
+	"Daitya",
 ]
 
 ## Enemy heroes whose On-Faceup / Battlecry is valuable enough that resetting them with Vodnik
@@ -191,6 +205,9 @@ var last_decision_candidates: Array[Dictionary] = []
 var pending_follow_up_action: Dictionary = {}
 ## Remembers base AP cost of enemy units this Bot itself set face-down via Vodnik.
 var known_set_card_costs: Dictionary = {}
+## Tracks allied unit instance names summoned during the current turn so Vodnik never self-flips them.
+var summoned_unit_names_this_turn: Dictionary = {}
+var last_turn_round_key: String = ""
 ## Per-decision O(1) board snapshot cache (built once per choose_next_action, cleared before return).
 var decision_cache_active: bool = false
 var cached_all_units: Array[BaseCard] = []
@@ -257,6 +274,27 @@ func refresh_matchup_profile(match_host: Node, bot_player_id: int) -> void:
 
 func is_aggro_archetype() -> bool:
 	return deck_archetype in ["aggro_meta", "tempo", "aggro_synergy"]
+
+
+func has_robe_combo_package(match_host: Node, bot_player_id: int) -> bool:
+	if deck_archetype == "otk_combo":
+		return true
+	var my_emp := get_emperor_on_board(match_host, bot_player_id)
+	if not is_instance_valid(my_emp) or my_emp.get_database_key() == "Emperor of Lost Paradise":
+		return false
+	if get_unit_artifact_name(match_host, my_emp) == "Prickly Robe":
+		return true
+	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
+	if bot_player == null:
+		return false
+	var has_robe: bool = has_card_in_hand_by_id(bot_player, "Prickly Robe")
+	var has_alaksmi: bool = has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Alaksmi")
+	var has_daitya_or_kubera: bool = (
+		has_board_unit_by_id(match_host, bot_player_id, "Kubera")
+		or has_card_in_hand_by_id(bot_player, "Daitya")
+		or has_card_in_hand_by_id(bot_player, "Kubera")
+	)
+	return (has_robe and (has_alaksmi or has_daitya_or_kubera)) or (has_alaksmi and has_daitya_or_kubera)
 
 
 func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
@@ -344,6 +382,11 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 
 	refresh_decision_board_cache(match_host)
 	refresh_matchup_profile(match_host, bot_player_id)
+
+	var current_turn_key: String = "%d:%d" % [int(match_host.game_round), bot_player_id]
+	if current_turn_key != last_turn_round_key:
+		last_turn_round_key = current_turn_key
+		summoned_unit_names_this_turn.clear()
 
 	var use_beam_search: bool = (difficulty == Difficulty.TACTICAL and enable_turn_beam_search and turn_planner != null)
 
@@ -552,6 +595,10 @@ func build_heuristic_bonuses_map(candidates: Array[Dictionary]) -> Dictionary:
 
 
 func record_post_selection_side_effects(match_host: Node, enemy_player_id: int, chosen_action: Dictionary) -> void:
+	if str(chosen_action.get("type", "")) == "play_card":
+		var played_node_name: String = str(chosen_action.get("card_name", ""))
+		if not played_node_name.is_empty():
+			summoned_unit_names_this_turn[played_node_name] = true
 	if difficulty == Difficulty.TACTICAL and str(chosen_action.get("type", "")) == "play_card" and str(chosen_action.get("card_key", "")) == "Vodnik":
 		var vodnik_targets: Array = chosen_action.get("target_card_names", [])
 		if not vodnik_targets.is_empty():
@@ -1301,6 +1348,7 @@ func compute_stall4robe_otk_plan(
 	var finite_burn: int = mini(4, alaksmi_hp) * 2 - enemy_shield_absorb
 	var need_kubera: bool = (not kubera_on_board) and (finite_burn < enemy_emperor.current_health)
 
+	var has_robe_pkg: bool = has_robe_combo_package(match_host, bot_player_id)
 	if need_kubera:
 		if kubera_hand_cost >= 0 and (ap_needed + kubera_hand_cost) <= bot_player.current_ap and (slots_needed + 1) <= empty_slot_count:
 			ap_needed += kubera_hand_cost
@@ -1308,8 +1356,8 @@ func compute_stall4robe_otk_plan(
 			can_use_kubera = true
 			steps.append("Kubera")
 		else:
-			# Check 8-damage same-turn burst or 2-turn protected 4-piece assembly (otk_combo only)
-			if deck_archetype == "otk_combo":
+			# Check 8-damage same-turn burst or 2-turn protected 4-piece assembly for ANY Veda deck with the Robe combo package
+			if has_robe_pkg:
 				if has_robe_on_emp and ap_needed <= bot_player.current_ap and slots_needed <= empty_slot_count and my_emperor.current_health >= 10:
 					if enemy_emperor.current_health <= 14 or daitya_count >= 2 or (bot_player.max_ap >= 9 and kubera_hand_cost < 0):
 						steps.append("Daitya")
@@ -1340,7 +1388,7 @@ func compute_stall4robe_otk_plan(
 			return {}
 
 	if ap_needed > bot_player.current_ap or slots_needed > empty_slot_count:
-		if deck_archetype == "otk_combo" and ap_needed <= bot_player.max_ap + 1 and slots_needed <= empty_slot_count:
+		if has_robe_pkg and ap_needed <= bot_player.max_ap + 1 and slots_needed <= empty_slot_count:
 			return {
 				"is_lethal": false,
 				"needs_emperor_buff_cards": [],
@@ -2861,6 +2909,9 @@ func pick_best_curse_target(match_host: Node, bot_player_id: int, valid_candidat
 
 		var score: float = base_bonus
 		if unit.is_emperor_card:
+			# Never waste 2 AP + Curse Queue on a 0-ATK LP Emperor with no artifact
+			if unit.current_attack <= 0 and unit.equipped_artifact == null:
+				continue
 			# Score cursing an enemy Emperor by actual disruption rather than raw 20 HP stat weight
 			if curse_status == GameConstantsScript.StatusType.PARALYZED or curse_status == GameConstantsScript.StatusType.SLUMBER:
 				score += 11.0 + float(unit.current_attack) * 2.2
@@ -3281,7 +3332,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 					if not adj_s.is_occupied:
 						open_enemy_emp_adj += 1
 			if not is_aggro_archetype() and not in_lethal_danger and not bool(current_lethal_plan.get("is_lethal", false)):
-				var is_value_or_removal_play: bool = bc_bonus >= 8.0 or (card_id in ["Jarri", "Leviathan", "Elel", "Ereshkigal", "Nintu", "Erge", "Heros", "Befana", "Vodnik", "Sappo Feruso", "Puadotaci", "Alardi", "Sion", "Nisroch", "Kuvalayapida", "Ljubi", "Tawiskala", "Pani"])
+				var is_value_or_removal_play: bool = bc_bonus >= 8.0 or (card_id in ["Jarri", "Elel", "Ereshkigal", "Heros", "Befana", "Vodnik", "Kuvalayapida", "Daitya"])
 				if not is_charge_unit and not is_value_or_removal_play:
 					if my_faceup_heroes >= flood_thr and enemy_faceup_heroes <= 1 and match_host.game_round < 16 and not enemy_emp_high_hp:
 						board_flood_penalty = -26.0 * flood_scale
@@ -3297,9 +3348,13 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var otk_burst_unit: Array = current_lethal_plan.get("otk_burst_steps", [])
 			var is_otk_step_now: bool = otk_steps_unit.has(card_id)
 			var is_otk_burst_now: bool = otk_burst_unit.has(card_id)
-			var allow_set_face_down: bool = (not is_otk_step_now) and (not is_otk_burst_now) and (not (card_id in NO_SET_FACE_DOWN_CARDS)) and not (hand_card.base_health <= 3 and effective_cost >= 4)
+			var allow_set_face_down: bool = (not is_otk_step_now) and (not is_otk_burst_now) and (not (card_id in NO_SET_FACE_DOWN_CARDS)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
 			var enemy_emp_for_set := get_emperor_on_board(match_host, enemy_id_for_board)
 			var enemy_is_lp: bool = is_instance_valid(enemy_emp_for_set) and enemy_emp_for_set.get_database_key() == "Emperor of Lost Paradise"
+			var enemy_p_for_set: Player = match_host.get_player_by_id(enemy_id_for_board)
+			var enemy_has_befana_risk: bool = seen_enemy_card_keys.has("Befana") or (enemy_is_lp and enemy_p_for_set != null and enemy_p_for_set.current_ap >= 4 and enemy_p_for_set.hand_cards.size() >= 3)
+			if card_id == "Alaksmi" and has_robe_combo_package(match_host, bot_player_id) and enemy_has_befana_risk:
+				allow_set_face_down = false
 			var enemy_next_lp_curse: int = get_enemy_visible_lp_curse(match_host, bot_player_id)
 			var lp_halt_curse_next: bool = enemy_next_lp_curse in [
 				int(GameConstantsScript.StatusType.PARALYZED),
@@ -3656,19 +3711,20 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			var otk_steps_a: Array = current_lethal_plan.get("otk_steps", []) if bool(current_lethal_plan.get("is_lethal", false)) else []
 			if otk_steps_a.has("Alaksmi"):
 				return {"bonus": 2580.0, "targets": [], "hold_face_up": false}
-			if deck_archetype == "otk_combo":
+			if has_robe_combo_package(match_host, bot_player_id):
 				var bot_p_a: Player = match_host.get_player_by_id(bot_player_id)
 				var in_dgr_a: bool = bool(current_enemy_threat_info.get("is_in_danger", false))
-				var has_robe_any: bool = (is_instance_valid(my_emperor) and get_unit_artifact_name(match_host, my_emperor) == "Prickly Robe") or (bot_p_a != null and has_card_in_hand_by_id(bot_p_a, "Prickly Robe"))
+				var has_robe_equipped_a: bool = is_instance_valid(my_emperor) and get_unit_artifact_name(match_host, my_emperor) == "Prickly Robe"
+				var has_robe_any: bool = has_robe_equipped_a or (bot_p_a != null and has_card_in_hand_by_id(bot_p_a, "Prickly Robe"))
 				var has_daitya_any: bool = bot_p_a != null and has_card_in_hand_by_id(bot_p_a, "Daitya")
 				var my_hero_count_a: int = 0
 				for u in my_units:
 					if not u.is_emperor_card and not u.is_face_down:
 						my_hero_count_a += 1
-				if has_robe_any and has_daitya_any and not in_dgr_a and my_hero_count_a > 0:
+				if has_robe_any and not (has_robe_equipped_a and has_daitya_any) and not in_dgr_a and my_hero_count_a >= 1:
 					return {"bonus": -get_policy_weight("otk_piece_hold_priority", 14.0), "targets": [], "hold_face_up": true}
 				if in_dgr_a or my_hero_count_a == 0:
-					return {"bonus": 16.0, "targets": [], "hold_face_up": false}
+					return {"bonus": 16.0 if deck_archetype == "otk_combo" else 8.0, "targets": [], "hold_face_up": false}
 			return {"bonus": 4.0, "targets": [], "hold_face_up": false}
 
 		"Ljubi":
@@ -3683,7 +3739,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						if au.get_owner_player_id() == bot_player_id and not au.is_face_down and au.card_type_enum == GameConstantsScript.CardType.HERO:
 							adj_val += 8.5 if status_sys.can_unit_attack(au) else 5.5
 				best_adj_val = maxf(best_adj_val, adj_val)
-			return {"bonus": best_adj_val - (3.0 if best_adj_val <= 0.0 else 0.0), "targets": [], "hold_face_up": false}
+			return {"bonus": best_adj_val - (8.0 if best_adj_val <= 0.0 else 0.0), "targets": [], "hold_face_up": false}
 
 		"Kuvalayapida":
 			var best_kuv_val: float = -4.0
@@ -3773,7 +3829,11 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					var missing_hp: int = maxi(0, e.base_health - e.current_health)
 					var is_hard_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.PARALYZED) or status_sys.has_status(e, GameConstantsScript.StatusType.SLUMBER)
 					var is_soft_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.BLINDNESS) or status_sys.has_status(e, GameConstantsScript.StatusType.GROUNDED)
-					var is_reusable_bc: bool = (e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS) and not status_sys.can_unit_attack(e)
+					var was_summoned_this_turn: bool = summoned_unit_names_this_turn.has(str(e.name))
+					if was_summoned_this_turn and not is_hard_cursed and not is_soft_cursed and missing_hp < 2:
+						continue
+					var nintu_heal_ready: bool = e_key == "Nintu" and is_instance_valid(my_emperor) and (my_emperor.max_health - my_emperor.current_health) >= 3
+					var is_reusable_bc: bool = (not was_summoned_this_turn) and ((e_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
 					if not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
 						continue
 					var ally_s: float = 0.0
@@ -3785,7 +3845,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						ally_s += float(missing_hp) * 2.4
 					if is_reusable_bc:
 						ally_s += 7.5
-					if e_key in ["Dimme", "Erge", "Ereshkigal", "Nintu", "Kuvalayapida", "Heros", "Befana", "Daitya"]:
+					if e_key in REUSABLE_VODNIK_ALLY_KEYS or nintu_heal_ready:
 						ally_s += 3.0
 					if e.current_attack > e.base_attack:
 						ally_s -= float(e.current_attack - e.base_attack) * 2.5
@@ -3910,7 +3970,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			if best_ally != null:
 				return {"bonus": best_s, "targets": [best_ally.name], "hold_face_up": false}
 			# Avoid wasting Lamastu's heal battlecry at full/near-full HP when better plays exist!
-			return {"bonus": -7.0, "targets": [], "hold_face_up": false}
+			return {"bonus": -9.5 if not bool(current_enemy_threat_info.get("is_in_danger", false)) else -3.5, "targets": [], "hold_face_up": false}
 
 		"Nintu":
 			if is_instance_valid(my_emperor):
@@ -3919,8 +3979,8 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					return {"bonus": float(mini(4, missing_emp_hp)) * 3.2, "targets": [], "hold_face_up": false}
 				if missing_emp_hp == 2:
 					return {"bonus": 2.5, "targets": [], "hold_face_up": false}
-			# Avoid burning Nintu's 4-HP Emperor heal at full/near-full HP when proactive plays exist!
-			return {"bonus": -6.0, "targets": [], "hold_face_up": false}
+			# Avoid burning Nintu's 4-HP Emperor heal at full/near-full HP when already on board or proactive plays exist!
+			return {"bonus": -6.0 if my_units.size() <= 1 else -8.5, "targets": [], "hold_face_up": false}
 
 		"Ereshkigal":
 			if is_instance_valid(my_emperor):
@@ -4739,10 +4799,10 @@ func refine_candidates_with_tactical_lookahead(match_host: Node, bot_player_id: 
 			if best_attack_score > 10.0 and score > 8.0 and score < best_attack_score:
 				score += 6.5
 
-		# C. Avoid leaving huge AP unspent when a productive non-flood unit/spell is available
+		# C. Avoid leaving AP unspent only for Aggro, early-game full hand, or low enemy Emperor HP
 		if bot_player != null and bot_player.current_ap >= 2 and c_type in ["play_card", "cast_spell"] and not bool(cand.get("is_face_down", false)):
 			var is_emp_low: bool = is_instance_valid(enemy_emperor) and enemy_emperor.current_health <= 14
-			if is_emp_low or bot_player.current_ap >= 4:
+			if is_aggro_archetype() or is_emp_low or (match_host.game_round <= 6 and bot_player.hand_cards.size() >= 4):
 				score += unspent_ap_w * 0.45
 
 		# C2. Anti-aggro survival stabilizers when pressured early!

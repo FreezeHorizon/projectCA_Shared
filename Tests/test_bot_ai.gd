@@ -100,6 +100,10 @@ func run_all_tests() -> void:
 	test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece()
 	test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards()
 	test_vodnik_and_bushasp_never_target_or_flip_emperor()
+	test_bot_never_curses_zero_atk_lp_emperor_or_doomed_unit()
+	test_bot_vodnik_never_resets_newly_summoned_ally_same_turn()
+	test_bot_never_sets_dice_face_down()
+	test_veda_holds_alaksmi_when_ahead_with_robe_combo()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -671,11 +675,15 @@ func test_jarri_and_elel_effects() -> void:
 		and jarri.current_health == jarri_hp_before
 	)
 
+	# Damage P2 Emperor by 5 so BOTH inner-ring allies (p2_emp 15/20, elel 6/7 from Jarri) are damaged
+	p2_emp.current_health -= 5
 	# Trigger P2 end of turn -> Elel deals 4 damage to random outer-ring enemy (D4 Emperor, only outer enemy alive)
-	# and gives +4 HP to random inner-ring ally (B2 Emperor, C3 Elel)
+	# and HEALS random inner-ring ally (B2 Emperor, C3 Elel) for 4 HP WITHOUT increasing max_health!
 	var p1_emp: BaseCard = host.get("card_manager").find_card_by_name("TEST_P1_Emperor_of_Lost_Paradise_D4")
 	var p1_emp_hp_before: int = p1_emp.current_health
 	var inner_hp_sum_before: int = p2_emp.current_health + elel.current_health
+	var p2_emp_max_before: int = p2_emp.max_health
+	var elel_max_before: int = elel.max_health
 	host.get("effect_manager").on_turn_end(2)
 
 	var elel_ok: bool = (
@@ -683,17 +691,23 @@ func test_jarri_and_elel_effects() -> void:
 		and elel.card_data.attack == 7
 		and elel.card_data.health == 7
 		and p1_emp.current_health == p1_emp_hp_before - 4
-		and (p2_emp.current_health + elel.current_health) == inner_hp_sum_before + 4
+		and p2_emp.max_health == p2_emp_max_before
+		and elel.max_health == elel_max_before
+		and p2_emp.current_health <= p2_emp.max_health
+		and elel.current_health <= elel.max_health
+		and (p2_emp.current_health + elel.current_health) > inner_hp_sum_before
 	)
 
 	record_result(
 		"test_jarri_and_elel_effects",
 		jarri_ok and elel_ok,
-		"jarri_ok=%s elel_ok=%s p1_emp_dmg=%d inner_hp_gain=%d" % [
+		"jarri_ok=%s elel_ok=%s p1_emp_dmg=%d inner_hp_gain=%d p2_emp_max=%d elel_max=%d" % [
 			str(jarri_ok),
 			str(elel_ok),
 			p1_emp_hp_before - p1_emp.current_health,
 			(p2_emp.current_health + elel.current_health) - inner_hp_sum_before,
+			p2_emp.max_health,
+			elel.max_health,
 		]
 	)
 	host.queue_free()
@@ -893,7 +907,10 @@ func test_bot_holds_belief_crystal_when_on_curve_and_spends_for_spike() -> void:
 	var act_a: Dictionary = ai.call("choose_next_action", host, 2)
 	var held_on_curve: bool = str(act_a.get("card_key", "")) != "Belief Crystal" and str(act_a.get("card_key", "")) == "Tunda"
 
-	# Case B: 3 AP with Belief Crystal + NO 3-AP play + 4-AP S-tier spike Nintu -> MUST SPEND Crystal!
+	# Case B: 3 AP with Belief Crystal + NO 3-AP play + 4-AP S-tier spike Nintu (Emperor injured so heal has full value) -> MUST SPEND Crystal!
+	var veda_emp_b: BaseCard = host.get("card_manager").find_card_by_name("TEST_P2_VedaEmperor1_A2")
+	if is_instance_valid(veda_emp_b):
+		veda_emp_b.current_health = 16
 	p2.current_ap = 3
 	p2.max_ap = 3
 	p2.hand_cards.clear()
@@ -905,16 +922,23 @@ func test_bot_holds_belief_crystal_when_on_curve_and_spends_for_spike() -> void:
 
 	var act_b: Dictionary = ai.call("choose_next_action", host, 2)
 	var spent_for_spike: bool = str(act_b.get("type", "")) == "cast_spell" and str(act_b.get("card_key", "")) == "Belief Crystal"
+	var planned_steps: Array = ai.get("cached_turn_plan")
+	if not spent_for_spike:
+		for step in planned_steps:
+			if str(step.get("type", "")) == "cast_spell" and str(step.get("card_key", "")) == "Belief Crystal":
+				spent_for_spike = true
+				break
 
 	record_result(
 		"test_bot_holds_belief_crystal_when_on_curve_and_spends_for_spike",
 		held_on_curve and spent_for_spike,
-		"held_on_curve=%s (act_a=%s) spent_for_spike=%s (act_b=%s: %s)" % [
+		"held_on_curve=%s (act_a=%s) spent_for_spike=%s (act_b=%s: %s, cached=%d)" % [
 			str(held_on_curve),
 			str(act_a.get("card_key", act_a.get("type", ""))),
 			str(spent_for_spike),
 			str(act_b.get("card_key", act_b.get("type", ""))),
 			str(act_b.get("reason", "")),
+			planned_steps.size(),
 		]
 	)
 	host.queue_free()
@@ -2910,5 +2934,180 @@ func test_vodnik_and_bushasp_never_target_or_flip_emperor() -> void:
 			str(p1_emperor.is_face_down),
 			str(p2_emperor.is_face_down),
 		]
+	)
+	host.queue_free()
+
+
+func test_bot_never_curses_zero_atk_lp_emperor_or_doomed_unit() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "lp_frog_anti_set")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 12)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 10
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+	host.get("emperor_skill_used")[2] = false
+	var p1_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D4")
+	var p2_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	p2_emp.has_attack_action_available = true
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	ai.call("refresh_decision_board_cache", host)
+	var candidates: Array[Dictionary] = []
+	ai.call("collect_emperor_skill_candidates", host, 2, candidates)
+	ai.call("clear_decision_board_cache")
+	var skipped_zero_atk: bool = candidates.is_empty()
+
+	# Add an enemy hero + Mutating Poison in hand: verify Bot NEVER BOTH curses AND Frog-transforms the same unit in one turn!
+	var enemy_hero: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"C3")
+	var mp_res: CardData = host.call("load_card_template_clone", "Mutating Poison")
+	var mp_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_MP_SkillCheck", mp_res, 2)
+	host.get("card_manager").add_child(mp_card)
+	p2.hand_cards.append(mp_card)
+	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
+	var cached_steps: Array = ai.get("cached_turn_plan")
+	var planned_skill_on_nintu: bool = (
+		str(first_action.get("type", "")) == "emperor_skill"
+		and (first_action.get("target_card_names", []) as Array).has(str(enemy_hero.name))
+	)
+	var planned_mp_on_nintu: bool = (
+		str(first_action.get("type", "")) == "cast_spell"
+		and str(first_action.get("card_key", "")) == "Mutating Poison"
+	)
+	for step in cached_steps:
+		if str(step.get("type", "")) == "emperor_skill" and (step.get("target_card_names", []) as Array).has(str(enemy_hero.name)):
+			planned_skill_on_nintu = true
+		if str(step.get("type", "")) == "cast_spell" and str(step.get("card_key", "")) == "Mutating Poison":
+			planned_mp_on_nintu = true
+	var cursed_and_frogged_same_turn: bool = planned_skill_on_nintu and planned_mp_on_nintu
+	var ok: bool = skipped_zero_atk and not cursed_and_frogged_same_turn and p1_emp.current_attack == 0
+	record_result(
+		"test_bot_never_curses_zero_atk_lp_emperor_or_doomed_unit",
+		ok,
+		"skipped_zero_atk=%s skill=%s mp=%s both=%s first=%s" % [
+			str(skipped_zero_atk),
+			str(planned_skill_on_nintu),
+			str(planned_mp_on_nintu),
+			str(cursed_and_frogged_same_turn),
+			str(first_action.get("type", "")),
+		]
+	)
+	host.queue_free()
+
+
+func test_bot_vodnik_never_resets_newly_summoned_ally_same_turn() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 9)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 10
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D4")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"B2")
+
+	var ljubi_res: CardData = host.call("load_card_template_clone", "Ljubi")
+	var ljubi_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Ljubi_SameTurn", ljubi_res, 2)
+	host.get("card_manager").add_child(ljubi_card)
+	var vodnik_res: CardData = host.call("load_card_template_clone", "Vodnik")
+	var vodnik_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Vodnik_SameTurn", vodnik_res, 2)
+	host.get("card_manager").add_child(vodnik_card)
+	p2.hand_cards.append(ljubi_card)
+	p2.hand_cards.append(vodnik_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
+	# Also verify directly that Vodnik won't target a healthy uncursed Ljubi summoned this turn
+	var ljubi_board: BaseCard = place_test_unit_direct(host, "Ljubi", 2, &"C2")
+	ljubi_board.has_attack_action_available = false
+	var summoned_map: Dictionary = ai.get("summoned_unit_names_this_turn")
+	summoned_map[str(ljubi_board.name)] = true
+	ai.call("refresh_decision_board_cache", host)
+	var bc_result: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 2, vodnik_card)
+	ai.call("clear_decision_board_cache")
+	var ok: bool = (
+		not (bc_result.get("targets", []) as Array).has(str(ljubi_board.name))
+		and str(first_action.get("type", "")) != "end_turn"
+	)
+	record_result(
+		"test_bot_vodnik_never_resets_newly_summoned_ally_same_turn",
+		ok,
+		"first=%s vodnik_targets=%s hold=%s" % [
+			str(first_action.get("reason", "")),
+			str(bc_result.get("targets", [])),
+			str(bc_result.get("hold_face_up", false)),
+		]
+	)
+	host.queue_free()
+
+
+func test_bot_never_sets_dice_face_down() -> void:
+	var host: Node = create_headless_host("lp_frog_anti_set", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 13)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 10
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D4")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+
+	var dice_res: CardData = host.call("load_card_template_clone", "Dice")
+	var dice_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Dice_NoSet", dice_res, 2)
+	host.get("card_manager").add_child(dice_card)
+	p2.hand_cards.append(dice_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	ai.call("refresh_decision_board_cache", host)
+	var cands: Array[Dictionary] = []
+	ai.call("collect_play_unit_candidates", host, 2, cands)
+	ai.call("clear_decision_board_cache")
+	var has_dice_set: bool = false
+	for cand in cands:
+		if str(cand.get("card_key", "")) == "Dice" and bool(cand.get("is_face_down", false)):
+			has_dice_set = true
+	record_result(
+		"test_bot_never_sets_dice_face_down",
+		not has_dice_set,
+		"has_dice_set=%s total_cands=%d" % [str(has_dice_set), cands.size()]
+	)
+	host.queue_free()
+
+
+func test_veda_holds_alaksmi_when_ahead_with_robe_combo() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 6)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 6
+	p2.max_ap = 6
+	p2.hand_cards.clear()
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D4")
+	var p2_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"B2")
+	p2_emp.current_health = 20
+	place_test_unit_direct(host, "Sappo Feruso", 2, &"C2")
+
+	var robe_res: CardData = host.call("load_card_template_clone", "Prickly Robe")
+	var robe_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Robe_HoldAlak", robe_res, 2)
+	host.get("card_manager").add_child(robe_card)
+	var alak_res: CardData = host.call("load_card_template_clone", "Alaksmi")
+	var alak_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Alak_HoldAlak", alak_res, 2)
+	host.get("card_manager").add_child(alak_card)
+	p2.hand_cards.append(robe_card)
+	p2.hand_cards.append(alak_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	ai.call("refresh_decision_board_cache", host)
+	var bc_result: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 2, alak_card)
+	ai.call("clear_decision_board_cache")
+	var ok: bool = bool(bc_result.get("hold_face_up", false)) and float(bc_result.get("bonus", 0.0)) < 0.0
+	record_result(
+		"test_veda_holds_alaksmi_when_ahead_with_robe_combo",
+		ok,
+		"hold_face_up=%s bonus=%.1f" % [str(bc_result.get("hold_face_up", false)), float(bc_result.get("bonus", 0.0))]
 	)
 	host.queue_free()

@@ -63,19 +63,13 @@ statements = [{
 "args": [{
 "kind": "ident",
 "name": "inner_ally"
-}],
-"kind": "call",
-"kwargs": {
-"atk": {
-"kind": "literal",
-"value": 0
-},
-"hp": {
+}, {
 "kind": "literal",
 "value": 4
-}
-},
-"name": "buff"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "heal"
 },
 "kind": "call"
 }]
@@ -83,7 +77,7 @@ source_script = "on_turn_end(ally_turn):
     outer_enemy = random_one(ENEMY, UNIT, OUTER_RING)
     damage(outer_enemy, 4)
     inner_ally = random_one(ALLY, UNIT, INNER_RING)
-    buff(inner_ally, atk=0, hp=4)
+    heal(inner_ally, 4)
 "
 watch_filters = Array[String](["ally_turn"])
 
@@ -108,11 +102,11 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1422, 335, 279, 109)
 small_atlas_margin = Rect2i(1, 0, 2, 0)
 full_art_path = "res://Assets/CardFullArt/Elel.png"
-description = "At the end of your turn, deal 4 damage to a random enemy unit on the outer ring, and give +4 HP to a random allied unit on the inner ring."
+description = "At the end of your turn, deal 4 damage to a random enemy unit on the outer ring, and heal a random allied unit on the inner ring for 4 HP."
 card_script = "on_turn_end(ally_turn):
     outer_enemy = random_one(ENEMY, UNIT, OUTER_RING)
     damage(outer_enemy, 4)
     inner_ally = random_one(ALLY, UNIT, INNER_RING)
-    buff(inner_ally, atk=0, hp=4)
+    heal(inner_ally, 4)
 "
 effects = Array[ExtResource("1_elel1")]([SubResource("Resource_ne6xf")])

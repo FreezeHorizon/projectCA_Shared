@@ -61,7 +61,12 @@ const DEFENDER_KEYS: Array[String] = [
 const NO_SET_KEYS: Array[String] = [
 	"Heros", "Befana", "Dimme", "Daitya", "Belial", "Remmon",
 	"Erge", "Aghora", "Andhaka", "Ereshkigal", "Lucifer", "Satan", "Shiva",
-	"Beelzebub", "Elel", "Jarri", "Puadotaci"
+	"Beelzebub", "Elel", "Jarri", "Puadotaci",
+	"Dice", "Tawiskala", "Ljubi", "Lamastu"
+]
+
+const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
+	"Dimme", "Erge", "Ereshkigal", "Heros", "Kuvalayapida", "Befana", "Daitya"
 ]
 
 const VODNIK_DANGEROUS_BATTLECRY_KEYS: Array[String] = [
@@ -85,6 +90,41 @@ const SINGLE_TARGET_KILL_SPELLS: Array[String] = [
 
 func is_aggro_archetype(archetype: String) -> bool:
 	return archetype in ["aggro_meta", "tempo", "aggro_synergy"]
+
+
+func has_robe_combo_package(sim_state: BotSimStateScript, bot_player_id: int, archetype: String) -> bool:
+	if archetype == "otk_combo":
+		return true
+	var my_emp_idx: int = sim_state.get_emperor_unit_index(bot_player_id)
+	if my_emp_idx >= 0 and sim_state.units[my_emp_idx].artifact_name == "Prickly Robe":
+		return true
+	var has_robe_hand: bool = false
+	var has_alaksmi_or_daitya: bool = false
+	for hand_card in sim_state.hand_cards:
+		if hand_card.used:
+			continue
+		if hand_card.card_key == "Prickly Robe":
+			has_robe_hand = true
+		elif hand_card.card_key in ["Alaksmi", "Daitya", "Kubera"]:
+			has_alaksmi_or_daitya = true
+	if has_robe_hand and has_alaksmi_or_daitya:
+		return true
+	var has_alaksmi_board_or_hand: bool = false
+	var has_daitya_or_kubera: bool = false
+	for hand_card in sim_state.hand_cards:
+		if hand_card.used:
+			continue
+		if hand_card.card_key == "Alaksmi":
+			has_alaksmi_board_or_hand = true
+		elif hand_card.card_key in ["Daitya", "Kubera"]:
+			has_daitya_or_kubera = true
+	for unit in sim_state.units:
+		if unit.alive and unit.owner_id == bot_player_id:
+			if unit.card_key == "Alaksmi":
+				has_alaksmi_board_or_hand = true
+			elif unit.card_key == "Kubera":
+				has_daitya_or_kubera = true
+	return has_alaksmi_board_or_hand and has_daitya_or_kubera and my_emp_idx >= 0 and sim_state.units[my_emp_idx].card_key != "Emperor of Lost Paradise"
 
 
 func get_policy_val(policy: Dictionary, param_name: String, fallback: float) -> float:
@@ -277,7 +317,7 @@ func plan_turn(
 				post_eval = -50000.0 - float(enemy_hp_left) * 50.0 + float(pre_eval) * 0.1
 			else:
 				post_eval = -50000.0 - float(enemy_hp_left) * 5.0
-		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy)
+		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy, pre_state.faceup_heroes_played_this_turn)
 		# Penalize ending the turn with unspent temporary 1-turn ATK buffs (Heart Devourer / Sinhika / Insane Contract)!
 		var wasted_temp_buff_penalty: float = 0.0
 		for pre_u in pre_state.units:
@@ -734,7 +774,9 @@ func generate_sim_actions_raw(
 							continue
 						var cs: float = 0.0
 						if enemy.is_emperor:
-							cs = float(maxi(0, enemy.current_attack)) * 2.5 if enemy.current_attack > 0 else 0.5
+							if enemy.current_attack <= 0 and enemy.artifact_name.is_empty():
+								continue
+							cs = float(maxi(0, enemy.current_attack)) * 2.5
 						else:
 							cs = estimate_sim_unit_value(enemy, false)
 						if enemy.has_status_bit(next_curse_id):
@@ -1119,6 +1161,18 @@ func generate_sim_unit_actions(
 				break
 		if target_names.is_empty():
 			bc_bonus = -6.0
+	elif key == "Alaksmi":
+		var my_emp_hp_al: int = sim_state.get_emperor_hp(acting_player_id)
+		var robe_pkg_al: bool = has_robe_combo_package(sim_state, acting_player_id, archetype)
+		var my_emp_idx_al: int = sim_state.get_emperor_unit_index(acting_player_id)
+		var robe_equipped_al: bool = my_emp_idx_al >= 0 and sim_state.units[my_emp_idx_al].artifact_name == "Prickly Robe"
+		var has_daitya_al: bool = false
+		for hc_da in sim_state.hand_cards:
+			if not hc_da.used and hc_da.card_key == "Daitya":
+				has_daitya_al = true
+				break
+		if robe_pkg_al and not (robe_equipped_al and has_daitya_al) and my_emp_hp_al >= 14 and ally_indices.size() >= 2:
+			bc_bonus = -9.0
 	elif key == "Nintu":
 		var my_emp_n_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 		if my_emp_n_idx >= 0:
@@ -1126,7 +1180,7 @@ func generate_sim_unit_actions(
 			if missing_n >= 3:
 				bc_bonus = float(mini(4, missing_n)) * 2.8 * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
 			elif missing_n <= 1:
-				bc_bonus = -5.5
+				bc_bonus = -5.5 if ally_indices.size() <= 1 else -9.0
 	elif key == "Sinhika":
 		var my_emp_s_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 		var sinhika_can_swing: bool = false
@@ -1177,9 +1231,13 @@ func generate_sim_unit_actions(
 		"reason": "Play %s at %s" % [key, str(best_slot_name)],
 	})
 
-	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO):
+	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
 		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
 		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
+		var enemy_p_set: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+		var enemy_is_lp_high_ap: bool = str(enemy_p_set["emperor_id"]) == "Emperor of Lost Paradise" and int(enemy_p_set["current_ap"]) >= 4 and int(enemy_p_set["hand_count"]) >= 3
+		if key == "Alaksmi" and has_robe_combo_package(sim_state, acting_player_id, archetype) and enemy_is_lp_high_ap:
+			return # Risk of Befana/snipe on Alaksmi — prefer holding safely in hand over Set!
 		var enemy_dep_for_cage: int = sim_state.get_valid_deploy_slots(sim_state.get_enemy_id(acting_player_id)).size()
 		var has_board_lead: bool = ally_indices.size() >= enemy_indices.size() + 1
 		var cage_slot_idx: int = -1
@@ -1275,7 +1333,11 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var ally_missing_hp: int = maxi(0, ally.base_health - ally.current_health)
 		var is_hard_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or ally.has_status_bit(BotSimStateScript.STATUS_SLUMBER)
 		var is_soft_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_BLIND) or ally.has_status_bit(BotSimStateScript.STATUS_GROUNDED)
-		var is_reusable_bc: bool = (ally.card_key in VODNIK_DANGEROUS_BATTLECRY_KEYS) and not ally.can_attack
+		if ally.summoned_this_turn and not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2:
+			continue
+		var my_emp_v_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+		var nintu_heal_ready: bool = ally.card_key == "Nintu" and my_emp_v_idx >= 0 and (sim_state.units[my_emp_v_idx].max_health - sim_state.units[my_emp_v_idx].current_health) >= 3
+		var is_reusable_bc: bool = (not ally.summoned_this_turn) and ((ally.card_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not ally.can_attack
 		if not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
 			continue
 		var ally_val: float = 0.0
@@ -1287,7 +1349,7 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			ally_val += float(ally_missing_hp) * 2.4
 		if is_reusable_bc:
 			ally_val += 7.5
-		if ally.card_key in ["Dimme", "Erge", "Ereshkigal", "Nintu", "Kuvalayapida", "Heros", "Befana", "Daitya"]:
+		if ally.card_key in REUSABLE_VODNIK_ALLY_KEYS or nintu_heal_ready:
 			ally_val += 3.0
 		if ally.current_attack > ally.base_attack:
 			ally_val -= float(ally.current_attack - ally.base_attack) * 2.5
@@ -1480,37 +1542,64 @@ func compute_hidden_hand_risk_penalty(
 	bot_player_id: int,
 	enemy_player_id: int,
 	archetype: String,
-	_policy: Dictionary
+	_policy: Dictionary,
+	faceup_heroes_played: int = 0
 ) -> float:
 	var risk: float = 0.0
 	var enemy_p: Dictionary = reply_state.get_player_dict(enemy_player_id)
 	var enemy_ap: int = int(enemy_p["current_ap"])
 	var enemy_hand: int = int(enemy_p["hand_count"])
 	var enemy_emp_id: String = str(enemy_p["emperor_id"])
+	var my_p_risk: Dictionary = reply_state.get_player_dict(bot_player_id)
+	var my_hand_left: int = int(my_p_risk["hand_count"])
 	var my_emp_idx: int = reply_state.get_emperor_unit_index(bot_player_id)
+	var enemy_emp_idx_risk: int = reply_state.get_emperor_unit_index(enemy_player_id)
 
 	var my_uncursed_fu: int = 0
+	var my_fu_heroes: int = 0
+	var my_low_cost_fu: int = 0
 	var enemy_uncursed_fu: int = 0
+	var enemy_fu_heroes: int = 0
 	var enemy_has_robe: bool = false
 	var enemy_has_alaksmi_or_kubera: bool = false
 	for unit in reply_state.units:
 		if not unit.alive or unit.is_face_down:
 			continue
-		if unit.owner_id == bot_player_id and not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
-			my_uncursed_fu += 1
+		if unit.owner_id == bot_player_id and not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO):
+			my_fu_heroes += 1
+			if unit.base_cost <= 4:
+				my_low_cost_fu += 1
+			if not unit.has_any_debuff():
+				my_uncursed_fu += 1
 		elif unit.owner_id == enemy_player_id:
-			if not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
-				enemy_uncursed_fu += 1
+			if not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				enemy_fu_heroes += 1
+				if not unit.has_any_debuff():
+					enemy_uncursed_fu += 1
 			if unit.is_emperor and unit.artifact_name == "Prickly Robe":
 				enemy_has_robe = true
 			if unit.card_key in ["Alaksmi", "Kubera"]:
 				enemy_has_alaksmi_or_kubera = true
 
-	# 1. LP Blood Offering overextension risk when enemy hits 7+ AP with cards in hand
+	# 1. LP Blood Offering overextension risk:
+	# - Non-Aggro respects 2+ uncursed face-up heroes vs <= 1 enemy uncursed
+	# - Aggro keeps attacking aggressively and only respects 3+ uncursed face-up heroes
 	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
-		if my_uncursed_fu >= 3 and enemy_uncursed_fu <= 1:
-			var bo_risk: float = float(my_uncursed_fu - 2) * (10.5 if not is_aggro_archetype(archetype) else 5.5)
+		var bo_min_units: int = 3 if is_aggro_archetype(archetype) else 2
+		if my_uncursed_fu >= bo_min_units and enemy_uncursed_fu <= 1:
+			var bo_risk: float = float(my_uncursed_fu - (bo_min_units - 1)) * (7.5 if not is_aggro_archetype(archetype) else 4.0)
 			risk += bo_risk * float(active_matchup_profile.get("blood_offering_caution_mult", 1.0))
+
+	# 1b. Jarri low-cost (<= 4 AP) face-up cluster risk (non-Aggro only — Aggro must pressure!)
+	if (not is_aggro_archetype(archetype)) and my_low_cost_fu >= 3 and enemy_uncursed_fu <= 1 and enemy_ap >= 4 and enemy_hand >= 2:
+		risk += float(my_low_cost_fu - 2) * 6.5
+
+	# 1c. Midgame neutral-board multi-unit overcommit risk for non-Aggro archetypes
+	var my_hp_risk: int = reply_state.units[my_emp_idx].current_health if my_emp_idx >= 0 else 0
+	var enemy_hp_risk: int = reply_state.units[enemy_emp_idx_risk].current_health if enemy_emp_idx_risk >= 0 else 20
+	if (not is_aggro_archetype(archetype)) and faceup_heroes_played >= 2:
+		if my_hp_risk >= 11 and enemy_hp_risk >= 10 and enemy_ap >= 5 and enemy_hand >= 2 and my_fu_heroes >= enemy_fu_heroes + 1:
+			risk += float(faceup_heroes_played - 1) * (8.5 if my_hand_left <= 2 else 5.5)
 
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
@@ -1776,6 +1865,7 @@ func evaluate_state_static(
 	var unspent_cards: int = 0
 	var crystal_held: bool = false
 	var holding_bo_eval: bool = false
+	var robe_combo_pkg_ev: bool = has_robe_combo_package(sim_state, bot_player_id, archetype)
 	var otk_pieces: Dictionary = {}
 	for hand_card in sim_state.hand_cards:
 		if not hand_card.used:
@@ -1784,7 +1874,7 @@ func evaluate_state_static(
 				crystal_held = true
 			if hand_card.card_key == "Blood Offering":
 				holding_bo_eval = true
-			if archetype == "otk_combo" and hand_card.card_key in ["Prickly Robe", "Alaksmi", "Kubera", "Daitya"]:
+			if robe_combo_pkg_ev and hand_card.card_key in ["Prickly Robe", "Alaksmi", "Kubera", "Daitya"]:
 				otk_pieces[hand_card.card_key] = true
 
 	# Reward baiting with Blood Offering instead of cursing the enemy's uncursed heroes!
@@ -1802,6 +1892,13 @@ func evaluate_state_static(
 	var deck_floor_eval: int = int(active_matchup_profile.get("extra_draw_deck_floor", 6))
 	var hand_val: float = (1.8 if is_aggro else 2.6) * card_adv_mult
 	score += float(unspent_cards) * hand_val
+	# Gentle non-linear hand reserve bonus so Control/Fortress/OTK avoid emptying hand to 0
+	# when they ALREADY have board presence in mid/late-game (never blocks 1-card plays on an empty board).
+	if not is_aggro and enemy_hp > 8 and sim_state.game_round >= 6 and my_fu_heroes >= 1:
+		if unspent_cards >= 1:
+			score += 2.2 * card_adv_mult
+		if unspent_cards >= 2:
+			score += 1.8 * card_adv_mult
 	var my_deck: int = int(my_p["deck_count"])
 	var enemy_deck: int = int(enemy_p["deck_count"])
 	if my_deck > deck_floor_eval:
@@ -1813,7 +1910,7 @@ func evaluate_state_static(
 	if crystal_held:
 		score += 2.8
 
-	if archetype == "otk_combo":
+	if robe_combo_pkg_ev:
 		var my_emp_unit: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
 		if my_emp_unit.artifact_name == "Prickly Robe":
 			otk_pieces["Prickly Robe"] = true
@@ -1821,12 +1918,19 @@ func evaluate_state_static(
 			if unit.alive and unit.owner_id == bot_player_id and unit.card_key in ["Alaksmi", "Kubera"]:
 				otk_pieces[unit.card_key] = true
 		if otk_pieces.size() >= 3:
-			score += 9.5
+			score += 11.0
 		elif otk_pieces.size() == 2:
-			score += 4.0
+			score += 5.5
 
-	# 4. Small AP efficiency tie-breaker + accumulated heuristic fallback bonuses
-	score -= float(int(my_p["current_ap"])) * (0.25 if is_aggro else 0.08)
+	# Penalize wasting LP Emperor Skill (2 AP + Curse Queue) on a unit killed or transformed into Frog the same turn!
+	for cursed_name in sim_state.cursed_by_skill_this_turn:
+		var cursed_alive_idx: int = sim_state.find_living_unit_index_by_name(cursed_name)
+		if cursed_alive_idx < 0 or sim_state.units[cursed_alive_idx].card_key == "Frog":
+			score -= 18.0
+
+	# Leaking AP in mid/late-game is completely fine for non-Aggro archetypes; never waste actions just to spend AP!
+	var ap_leak_penalty: float = 0.25 if is_aggro else (0.03 if sim_state.game_round < 6 else 0.0)
+	score -= float(int(my_p["current_ap"])) * ap_leak_penalty
 	score += sim_state.bonus_value_accum
 
 	return score
