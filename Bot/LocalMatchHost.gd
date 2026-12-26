@@ -514,18 +514,44 @@ func start_turn(player_id: int) -> void:
 		run_bot_turn_async(bot_player_id, token_at_start)
 
 
+func get_bot_post_action_delay(chosen_action: Dictionary) -> float:
+	var action_type: String = str(chosen_action.get("type", ""))
+	var card_key: String = str(chosen_action.get("card_key", ""))
+	match action_type:
+		"cast_spell":
+			return 1.65
+		"attack":
+			return 1.45
+		"play_card":
+			if bool(chosen_action.get("is_face_down", false)):
+				return 0.90
+			if card_key in ["Kuvalayapida", "Daitya", "Heros", "Vodnik", "Befana", "Ereshkigal", "Shiva", "Sappo Feruso", "Dice", "Carvaka", "Erge", "Dimme", "Nintu", "Lamastu", "Ljubi", "Tawiskala", "Elel", "Satan", "Puadotaci", "Alaksmi"]:
+				return 1.65
+			return 1.30
+		"flip":
+			return 1.35
+		"emperor_skill":
+			return 1.30
+		"move":
+			return 0.85
+		"extra_draw":
+			return 0.90
+	return bot_action_delay_seconds
+
+
 func run_bot_turn_async(target_bot_id: int, session_token: int) -> void:
 	if bot_turn_in_progress or bot_ai == null:
 		return
 	bot_turn_in_progress = true
 	var action_count: int = 0
+	var next_delay_sec: float = 0.95
 
 	while action_count < MAX_BOT_ACTIONS_PER_TURN:
 		if session_token != match_session_token or current_game_phase == GamePhase.GAME_OVER or current_player_id != target_bot_id:
 			bot_turn_in_progress = false
 			return
 		if is_inside_tree():
-			await get_tree().create_timer(bot_action_delay_seconds).timeout
+			await get_tree().create_timer(next_delay_sec).timeout
 		if session_token != match_session_token or current_game_phase == GamePhase.GAME_OVER or current_player_id != target_bot_id:
 			bot_turn_in_progress = false
 			return
@@ -539,11 +565,13 @@ func run_bot_turn_async(target_bot_id: int, session_token: int) -> void:
 		action_count += 1
 		if not executed:
 			break
+		next_delay_sec = get_bot_post_action_delay(chosen_action)
 
 	bot_turn_in_progress = false
 	if session_token == match_session_token and current_game_phase != GamePhase.GAME_OVER and current_player_id == target_bot_id:
 		if is_inside_tree():
-			await get_tree().create_timer(0.45).timeout
+			var end_wait: float = maxf(0.65, next_delay_sec * 0.6) if action_count > 0 else 0.65
+			await get_tree().create_timer(end_wait).timeout
 		if session_token == match_session_token and current_game_phase != GamePhase.GAME_OVER and current_player_id == target_bot_id:
 			execute_end_turn(target_bot_id)
 
