@@ -1099,25 +1099,47 @@ func handle_attack_request(player_id: int, atk_name: String, def_name: String) -
 	if is_instance_valid(defender) and defender.current_health > 0 and is_instance_valid(attacker) and attacker.current_health > 0:
 		var should_retaliate := effect_manager.status_system.can_unit_retaliate(attacker, defender)
 		var defender_retaliate_attack := defender.current_attack
+		buffered_pre_combat_steps.clear()
+		buffered_combat_reflect_steps.clear()
+		buffered_attack_cleave_steps.clear()
+		active_attack_attacker_name = str(attacker.name)
+		active_attack_primary_defender_name = str(defender.name)
+
+		attack_damage_buffer_mode = "pre_combat"
 		effect_manager.notify_unit_attacked(defender, attacker)
+		attack_damage_buffer_mode = ""
+
 		var combat_occurred := is_instance_valid(attacker) and attacker.current_health > 0 and is_instance_valid(defender) and defender.current_health > 0
+		if not buffered_pre_combat_steps.is_empty():
+			reveal_data["pre_combat_hits"] = buffered_pre_combat_steps.duplicate(true)
+			reveal_data["aborted_mid_swing"] = not combat_occurred
+
 		var attack_context := effect_manager.build_context(attacker, GameConstantsScript.EffectTrigger.ON_ATTACK)
 		if combat_occurred:
+			attack_damage_buffer_mode = "combat_reflect"
 			effect_manager.damage_system.apply_combat_damage(attacker, defender, attacker.current_attack, attack_context)
-		if is_instance_valid(attacker):
-			buffered_attack_cleave_steps.clear()
-			active_attack_primary_defender_name = str(defender.name) if is_instance_valid(defender) else ""
-			buffering_attack_cleave_steps = true
+			attack_damage_buffer_mode = ""
+		if combat_occurred and is_instance_valid(attacker):
+			attack_damage_buffer_mode = "cleave"
 			effect_manager.trigger_card_effects(attacker, GameConstantsScript.EffectTrigger.ON_ATTACK, defender)
-			buffering_attack_cleave_steps = false
-			active_attack_primary_defender_name = ""
-			if not buffered_attack_cleave_steps.is_empty():
-				reveal_data["cleave_hits"] = buffered_attack_cleave_steps.duplicate(true)
-				buffered_attack_cleave_steps.clear()
+			attack_damage_buffer_mode = ""
 		if combat_occurred and should_retaliate and is_instance_valid(defender) and is_instance_valid(attacker) and attacker.current_health > 0:
 			var defender_context := effect_manager.build_context(defender, GameConstantsScript.EffectTrigger.ON_RETALIATE, attacker, {"attacker": attacker, "is_retaliation": true})
+			attack_damage_buffer_mode = "combat_reflect"
 			var retaliation_event := effect_manager.damage_system.apply_combat_damage(defender, attacker, defender_retaliate_attack, defender_context, true)
+			attack_damage_buffer_mode = ""
 			effect_manager.notify_unit_retaliated(defender, attacker, retaliation_event.hp_damage_dealt)
+
+		attack_damage_buffer_mode = ""
+		active_attack_attacker_name = ""
+		active_attack_primary_defender_name = ""
+		if not buffered_attack_cleave_steps.is_empty():
+			reveal_data["cleave_hits"] = buffered_attack_cleave_steps.duplicate(true)
+		if not buffered_combat_reflect_steps.is_empty():
+			reveal_data["reflect_hits"] = buffered_combat_reflect_steps.duplicate(true)
+		buffered_pre_combat_steps.clear()
+		buffered_combat_reflect_steps.clear()
+		buffered_attack_cleave_steps.clear()
 
 	var atk_dead := (not is_instance_valid(attacker)) or (attacker.current_health <= 0)
 	var def_dead := (not is_instance_valid(defender)) or (defender.current_health <= 0)
@@ -1269,8 +1291,11 @@ func on_hand_card_cost_changed(player_id: int, _card_data: Variant, cost_delta: 
 		broadcast_game_state()
 
 
-var buffering_attack_cleave_steps: bool = false
+var attack_damage_buffer_mode: String = ""
+var buffered_pre_combat_steps: Array[Dictionary] = []
+var buffered_combat_reflect_steps: Array[Dictionary] = []
 var buffered_attack_cleave_steps: Array[Dictionary] = []
+var active_attack_attacker_name: String = ""
 var active_attack_primary_defender_name: String = ""
 
 
@@ -1282,15 +1307,25 @@ func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEven
 	if actual_damage <= 0 and not shield_popped:
 		return
 	var target_name_str: String = str(target_unit.name)
-	if buffering_attack_cleave_steps:
+	var step_payload: Dictionary = {
+		"target_name": target_name_str,
+		"damage": actual_damage,
+		"new_hp": maxi(0, target_unit.current_health),
+		"is_dead": damage_event.target_died or target_unit.current_health <= 0,
+		"shield_popped": shield_popped,
+	}
+	if attack_damage_buffer_mode == "pre_combat":
+		buffered_pre_combat_steps.append(step_payload)
+		return
+	if attack_damage_buffer_mode == "combat_reflect":
+		if target_name_str == active_attack_attacker_name:
+			buffered_combat_reflect_steps.append(step_payload)
+		elif target_name_str != active_attack_primary_defender_name:
+			buffered_attack_cleave_steps.append(step_payload)
+		return
+	if attack_damage_buffer_mode == "cleave":
 		if target_name_str != active_attack_primary_defender_name:
-			buffered_attack_cleave_steps.append({
-				"target_name": target_name_str,
-				"damage": actual_damage,
-				"new_hp": maxi(0, target_unit.current_health),
-				"is_dead": damage_event.target_died or target_unit.current_health <= 0,
-				"shield_popped": shield_popped,
-			})
+			buffered_attack_cleave_steps.append(step_payload)
 		return
 	NetworkInterface.emit_signal(
 		"effect_damage_step",

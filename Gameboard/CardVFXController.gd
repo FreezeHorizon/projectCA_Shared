@@ -1600,3 +1600,48 @@ static func play_death_vfx(card: BaseCard, style_idx: int = -1, hit_origin: Vect
 					mat.set_shader_parameter("progress", v)
 			, 0.0, 1.0, 0.56)
 			await tw.finished
+
+
+## Crisp golden-crimson ward shockwave burst on a defender that repels an attack mid-swing
+## (e.g. Kala, Pani pre-combat on_attacked, or Danava REFLECT_DAMAGE).
+static func play_repel_shockwave_vfx(defender: BaseCard, repel_direction: Vector2) -> void:
+	if not is_visual_runtime() or not is_instance_valid(defender):
+		return
+	play_sfx_preset(defender, "hit_slam")
+	var shader := load_shader_safe(SHADER_AOE_WAVE)
+	if shader != null:
+		var shockwave_rect := ColorRect.new()
+		shockwave_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shockwave_rect.size = Vector2(300.0, 300.0)
+		shockwave_rect.position = -shockwave_rect.size * 0.5
+		shockwave_rect.z_index = 27
+		var shockwave_material := ShaderMaterial.new()
+		shockwave_material.shader = shader
+		shockwave_material.set_shader_parameter("inner_color", Color(1.0, 0.94, 0.72, 1.0))
+		shockwave_material.set_shader_parameter("wave_color", Color(1.0, 0.34, 0.22, 1.0))
+		shockwave_material.set_shader_parameter("progress", 0.0)
+		shockwave_rect.material = shockwave_material
+		defender.add_child(shockwave_rect)
+		var wave_tween := shockwave_rect.create_tween()
+		wave_tween.tween_method(func(progress_value: float) -> void:
+			if is_instance_valid(shockwave_rect):
+				shockwave_material.set_shader_parameter("progress", progress_value)
+		, 0.0, 1.0, 0.38)
+		wave_tween.tween_callback(shockwave_rect.queue_free)
+
+	play_spritesheet_burst_on_node(
+		defender,
+		TEX_BURST_IMPACT,
+		2,
+		2,
+		true,
+		Color(1.0, 0.78, 0.38, 1.0),
+		Vector2(260.0, 260.0),
+		0.26,
+		repel_direction.angle()
+	)
+
+	if not defender.has_meta("dying"):
+		defender.modulate = Color(1.9, 1.75, 1.3, 1.0)
+		var pulse_tween := defender.create_tween()
+		pulse_tween.tween_property(defender, "modulate", Color.WHITE, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

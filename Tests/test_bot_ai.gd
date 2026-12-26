@@ -90,6 +90,7 @@ func run_all_tests() -> void:
 	test_holds_lamastu_at_full_hp_over_proactive_play()
 	test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down()
 	test_bot_never_suicides_into_kala_precombat_reflect()
+	test_kala_pre_combat_repel_buffers_without_premature_death()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -2461,5 +2462,87 @@ func test_bot_never_suicides_into_kala_precombat_reflect() -> void:
 		"test_bot_never_suicides_into_kala_precombat_reflect",
 		not suicided_into_kala,
 		"act=%s target=%s" % [str(act.get("type", "")), str(act.get("defender_name", ""))]
+	)
+	host.queue_free()
+
+
+func test_kala_pre_combat_repel_buffers_without_premature_death() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_control_evo")
+	host.set("emit_to_network_interface", true)
+	host.set("current_game_phase", 2) # PLAYER_TURN
+	host.set("current_player_id", 1)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 0
+	p1.max_ap = 9
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B2")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C3")
+	var attacker: BaseCard = place_test_unit_direct(host, "Nintu", 1, &"D3")
+	attacker.current_attack = 3
+	attacker.current_health = 3
+	attacker.has_attack_action_available = true
+	attacker.has_move_action_available = false
+	var kala: BaseCard = place_test_unit_direct(host, "Kala", 2, &"D2")
+	kala.current_health = 7
+
+	var state: Dictionary = {
+		"premature_step_count": 0,
+		"attack_emitted": false,
+		"atk_dead": false,
+		"def_dead": true,
+		"def_hp": -1,
+		"reveal_data": {},
+	}
+	var step_listener := func(_target: String, _damage: int, _hp: int, _dead: bool, _shield: bool) -> void:
+		if not bool(state["attack_emitted"]):
+			state["premature_step_count"] = int(state["premature_step_count"]) + 1
+	var attack_listener := func(_atk: String, _def: String, _atk_hp: int, def_hp_val: int, atk_dead_val: bool, def_dead_val: bool, reveal_val: Dictionary) -> void:
+		state["attack_emitted"] = true
+		state["atk_dead"] = atk_dead_val
+		state["def_dead"] = def_dead_val
+		state["def_hp"] = def_hp_val
+		state["reveal_data"] = reveal_val.duplicate(true)
+
+	var network_interface: Node = root.get_node_or_null("NetworkInterface")
+	if network_interface == null:
+		record_result("test_kala_pre_combat_repel_buffers_without_premature_death", false, "NetworkInterface autoload missing")
+		host.queue_free()
+		return
+	network_interface.connect("effect_damage_step", step_listener)
+	network_interface.connect("unit_attack_initiated", attack_listener)
+
+	host.call("handle_attack_request", 1, str(attacker.name), str(kala.name))
+
+	if network_interface.is_connected("effect_damage_step", step_listener):
+		network_interface.disconnect("effect_damage_step", step_listener)
+	if network_interface.is_connected("unit_attack_initiated", attack_listener):
+		network_interface.disconnect("unit_attack_initiated", attack_listener)
+
+	var reveal_dict: Dictionary = state["reveal_data"]
+	var pre_hits: Array = reveal_dict.get("pre_combat_hits", [])
+	var first_hit: Dictionary = pre_hits[0] if not pre_hits.is_empty() and pre_hits[0] is Dictionary else {}
+	var ok: bool = (
+		int(state["premature_step_count"]) == 0
+		and bool(state["attack_emitted"])
+		and bool(state["atk_dead"])
+		and not bool(state["def_dead"])
+		and int(state["def_hp"]) == 7
+		and bool(reveal_dict.get("aborted_mid_swing", false))
+		and pre_hits.size() == 1
+		and str(first_hit.get("target_name", "")) == str(attacker.name)
+		and int(first_hit.get("damage", 0)) == 3
+		and bool(first_hit.get("is_dead", false))
+	)
+	record_result(
+		"test_kala_pre_combat_repel_buffers_without_premature_death",
+		ok,
+		"premature=%d emitted=%s atk_dead=%s def_hp=%d aborted=%s pre_hits=%s" % [
+			int(state["premature_step_count"]),
+			str(state["attack_emitted"]),
+			str(state["atk_dead"]),
+			int(state["def_hp"]),
+			str(reveal_dict.get("aborted_mid_swing", false)),
+			str(pre_hits),
+		]
 	)
 	host.queue_free()

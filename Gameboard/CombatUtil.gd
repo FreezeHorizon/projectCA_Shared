@@ -177,7 +177,10 @@ func _play_combat_sequence(data: Dictionary):
 	var attacker_hp_before: int = attacker.current_health
 
 	var has_face_down_reveal: bool = data.reveal_data.has("db_key")
+	var pre_combat_hits: Array = data.reveal_data.get("pre_combat_hits", [])
+	var reflect_hits: Array = data.reveal_data.get("reflect_hits", [])
 	var cleave_hits: Array = data.reveal_data.get("cleave_hits", [])
+	var aborted_mid_swing: bool = bool(data.reveal_data.get("aborted_mid_swing", false))
 
 	# --- PRE-STEP: DATA PREPARATION (Silent) ---
 	# If this is a reveal, load the visual data for the defender now.
@@ -191,10 +194,22 @@ func _play_combat_sequence(data: Dictionary):
 	# --- PHASE 1: THE ATTACK ---
 	if attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ATTACKING)
-		
+
 	var is_self_attack: bool = (attacker == defender)
 	var defender_damage_taken: int = maxi(0, defender_hp_before - int(data.def_hp))
 	var attacker_damage_taken: int = maxi(0, attacker_hp_before - int(data.atk_hp))
+	var extra_dead_units: Array[BaseCard] = []
+
+	var pre_combat_attacker_damage: int = 0
+	for hit_entry in pre_combat_hits:
+		if hit_entry is Dictionary and str(hit_entry.get("target_name", "")) == str(attacker.name):
+			pre_combat_attacker_damage += int(hit_entry.get("damage", 0))
+
+	var reflect_attacker_damage: int = 0
+	for hit_entry in reflect_hits:
+		if hit_entry is Dictionary and str(hit_entry.get("target_name", "")) == str(attacker.name):
+			reflect_attacker_damage += int(hit_entry.get("damage", 0))
+
 	var on_impact_callback := func() -> void:
 		if not is_instance_valid(attacker) or not is_instance_valid(defender):
 			return
@@ -214,12 +229,88 @@ func _play_combat_sequence(data: Dictionary):
 		attacker.update_health_display(data.atk_hp, data.atk_dead)
 		if attacker_damage_taken > 0:
 			spawn_floating_damage_text(attacker, attacker_damage_taken)
+		if not reflect_hits.is_empty():
+			var reflect_direction: Vector2 = attacker.global_position - defender.global_position
+			if reflect_direction.length_squared() < 0.01:
+				reflect_direction = Vector2.LEFT
+			CardVFXController.play_repel_shockwave_vfx(defender, reflect_direction.normalized())
+			CardVFXController.play_ping_damage_vfx(attacker)
 
 	if is_self_attack:
 		CardVFXController.play_directional_hit_vfx(attacker, Vector2.UP)
 		run_defender_hit_reaction(attacker, Vector2.UP, attack_motion_config, GameConstants.DEFAULT_SCALING)
 		on_impact_callback.call()
 		await get_tree().create_timer(0.28).timeout
+	elif not pre_combat_hits.is_empty():
+		var on_repel_impact_callback := func() -> void:
+			if not is_instance_valid(attacker) or not is_instance_valid(defender):
+				return
+			var repel_origin: Vector2 = defender.global_position
+			for hit_entry in pre_combat_hits:
+				if not (hit_entry is Dictionary):
+					continue
+				var target_name_value: String = str(hit_entry.get("target_name", ""))
+				var hit_shield_popped: bool = bool(hit_entry.get("shield_popped", false))
+				var hit_damage: int = int(hit_entry.get("damage", 0))
+				var hit_new_hp: int = int(hit_entry.get("new_hp", 0))
+				var hit_is_dead: bool = bool(hit_entry.get("is_dead", false))
+				if target_name_value == str(attacker.name):
+					if hit_shield_popped:
+						spawn_floating_damage_text(attacker, 0, "BLOCKED")
+					else:
+						attacker.update_health_display(hit_new_hp, hit_is_dead)
+						if hit_damage > 0:
+							spawn_floating_damage_text(attacker, hit_damage)
+				else:
+					var side_target := _find_card(target_name_value) as BaseCard
+					if not is_instance_valid(side_target):
+						continue
+					if hit_shield_popped:
+						spawn_floating_damage_text(side_target, 0, "BLOCKED")
+					else:
+						side_target.update_health_display(hit_new_hp, hit_is_dead)
+						if hit_damage > 0:
+							var side_hit_dir: Vector2 = (side_target.global_position - repel_origin).normalized()
+							if side_hit_dir.length_squared() < 0.01:
+								side_hit_dir = Vector2.UP
+							CardVFXController.play_ping_damage_vfx(side_target)
+							run_defender_hit_reaction(side_target, side_hit_dir, attack_motion_config, GameConstants.DEFAULT_SCALING)
+							spawn_floating_damage_text(side_target, hit_damage)
+						if hit_is_dead and side_target != defender and not extra_dead_units.has(side_target):
+							extra_dead_units.append(side_target)
+			if aborted_mid_swing and bool(data.def_dead) and is_instance_valid(defender):
+				defender.update_health_display(0, true)
+
+		var on_breakthrough_impact_callback := func() -> void:
+			if not is_instance_valid(attacker) or not is_instance_valid(defender):
+				return
+			if not has_face_down_reveal:
+				defender.update_health_display(data.def_hp, data.def_dead)
+				if defender_damage_taken > 0:
+					spawn_floating_damage_text(defender, defender_damage_taken)
+			var remaining_attacker_damage: int = maxi(0, attacker_damage_taken - pre_combat_attacker_damage - reflect_attacker_damage)
+			attacker.update_health_display(data.atk_hp, data.atk_dead)
+			if remaining_attacker_damage > 0:
+				spawn_floating_damage_text(attacker, remaining_attacker_damage)
+			if not reflect_hits.is_empty():
+				var reflect_direction: Vector2 = attacker.global_position - defender.global_position
+				if reflect_direction.length_squared() < 0.01:
+					reflect_direction = Vector2.LEFT
+				CardVFXController.play_repel_shockwave_vfx(defender, reflect_direction.normalized())
+				CardVFXController.play_ping_damage_vfx(attacker)
+				if reflect_attacker_damage > 0:
+					spawn_floating_damage_text(attacker, reflect_attacker_damage)
+
+		await run_repelled_attack_lunge(
+			self,
+			attacker,
+			defender,
+			aborted_mid_swing,
+			on_repel_impact_callback,
+			on_breakthrough_impact_callback,
+			attack_motion_config,
+			GameConstants.DEFAULT_SCALING
+		)
 	else:
 		await play_attack_lunge_animation(attacker, defender, on_impact_callback)
 
@@ -227,7 +318,6 @@ func _play_combat_sequence(data: Dictionary):
 		attacker.state_machine.transition_to(attacker.state_machine.State.ON_BOARD_IDLE)
 
 	# --- PHASE 1B: SIMULTANEOUS CLEAVE / SPLASH AOE (e.g. Kaumodaki, Otso) ---
-	var cleave_dead_units: Array[BaseCard] = []
 	if not cleave_hits.is_empty():
 		await get_tree().create_timer(0.08).timeout
 		var impact_origin: Vector2 = defender.global_position if is_instance_valid(defender) else (attacker.global_position if is_instance_valid(attacker) else Vector2.ZERO)
@@ -252,8 +342,8 @@ func _play_combat_sequence(data: Dictionary):
 					CardVFXController.play_ping_damage_vfx(cleave_target)
 					run_defender_hit_reaction(cleave_target, hit_dir, attack_motion_config, GameConstants.DEFAULT_SCALING)
 					spawn_floating_damage_text(cleave_target, c_dmg)
-				if c_dead and not cleave_dead_units.has(cleave_target):
-					cleave_dead_units.append(cleave_target)
+				if c_dead and not extra_dead_units.has(cleave_target):
+					extra_dead_units.append(cleave_target)
 
 	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY ---
 	if has_face_down_reveal:
@@ -264,7 +354,7 @@ func _play_combat_sequence(data: Dictionary):
 		await get_tree().create_timer(0.5).timeout
 
 	# --- PHASE 3: BRIEF BEAT FOR DAMAGE TEXT & 0 HP BEFORE DISSOLVE ---
-	if data.def_dead or data.atk_dead or not cleave_dead_units.is_empty():
+	if data.def_dead or data.atk_dead or not extra_dead_units.is_empty():
 		await get_tree().create_timer(0.52).timeout
 		var all_dead_to_dissolve: Array[BaseCard] = []
 		if is_self_attack and (data.def_dead or data.atk_dead) and is_instance_valid(attacker):
@@ -274,9 +364,9 @@ func _play_combat_sequence(data: Dictionary):
 				all_dead_to_dissolve.append(defender)
 			if data.atk_dead and is_instance_valid(attacker) and not all_dead_to_dissolve.has(attacker):
 				all_dead_to_dissolve.append(attacker)
-		for cleave_victim in cleave_dead_units:
-			if is_instance_valid(cleave_victim) and not all_dead_to_dissolve.has(cleave_victim):
-				all_dead_to_dissolve.append(cleave_victim)
+		for extra_victim in extra_dead_units:
+			if is_instance_valid(extra_victim) and not all_dead_to_dissolve.has(extra_victim):
+				all_dead_to_dissolve.append(extra_victim)
 		if all_dead_to_dissolve.size() == 1:
 			await _kill_unit(all_dead_to_dissolve[0])
 		elif all_dead_to_dissolve.size() > 1:
@@ -468,6 +558,194 @@ static func run_attack_lunge(
 		attacker.skew = 0.0
 		attacker.z_index = maxi(1, original_z)
 		attacker.is_animating_move = false
+
+
+## Mid-swing repel / knockback lunge for pre-combat ON_ATTACKED effects (e.g. Kala, Pani).
+## Winds up and surges ~56% toward the defender, gets intercepted by a shockwave before contact,
+## and either gets violently blasted backward past its home tile (aborted_mid_swing = true)
+## or staggers briefly before breaking through to hit the defender (aborted_mid_swing = false).
+static func run_repelled_attack_lunge(
+	host_node: Node,
+	attacker: BaseCard,
+	defender: BaseCard,
+	aborted_mid_swing: bool,
+	on_repel_impact: Callable = Callable(),
+	on_combat_impact: Callable = Callable(),
+	override_config: AttackMotionConfig = null,
+	override_base_scale: Vector2 = Vector2.ZERO
+) -> void:
+	if OS.has_feature("server") or not is_instance_valid(host_node) or not is_instance_valid(attacker) or not is_instance_valid(defender):
+		if on_repel_impact.is_valid():
+			on_repel_impact.call()
+		if not aborted_mid_swing and on_combat_impact.is_valid():
+			on_combat_impact.call()
+		return
+
+	var config: AttackMotionConfig = load_attack_motion_config(override_config)
+	if attacker.has_method("set_board_lift_visual"):
+		attacker.set_board_lift_visual(false, true)
+	if attacker.has_node("AnimationPlayer"):
+		var attacker_anim := attacker.get_node("AnimationPlayer") as AnimationPlayer
+		if attacker_anim.is_playing():
+			attacker_anim.stop()
+
+	var attacker_rest_pos: Vector2 = attacker.card_is_in_slot.global_position if is_instance_valid(attacker.card_is_in_slot) else attacker.global_position
+	var defender_rest_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+	var to_defender: Vector2 = defender_rest_pos - attacker_rest_pos
+	var distance: float = maxf(to_defender.length(), 1.0)
+	var attack_dir: Vector2 = to_defender / distance
+	var perp_dir: Vector2 = Vector2(-attack_dir.y, attack_dir.x)
+	var is_horizontal: bool = absf(attack_dir.x) >= absf(attack_dir.y)
+	var horiz_sign: float = 1.0 if attack_dir.x >= 0.0 else -1.0
+
+	var base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else attacker.scale
+	var defender_base_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+	var forward_travel: float = minf(maxf(0.0, distance - config.contact_stop_offset), config.max_forward_lunge_distance)
+	var windup_pos: Vector2 = attacker_rest_pos - attack_dir * config.pullback_distance + Vector2(0.0, config.windup_lift_y)
+	var intercept_pos: Vector2 = attacker_rest_pos + attack_dir * (forward_travel * 0.56)
+	var impact_pos: Vector2 = attacker_rest_pos + attack_dir * forward_travel
+
+	var windup_scale: Vector2 = base_scale * config.windup_scale_mult
+	var strike_scale: Vector2 = base_scale * (
+		Vector2(config.strike_scale_parallel, config.strike_scale_perpendicular)
+		if is_horizontal else
+		Vector2(config.strike_scale_perpendicular, config.strike_scale_parallel)
+	)
+	var subtle_windup_tilt: float = (-horiz_sign * deg_to_rad(config.windup_tilt_degrees)) if is_horizontal else 0.0
+
+	var original_z: int = attacker.z_index
+	attacker.z_index = 30
+	attacker.is_animating_move = true
+	attacker.rotation = 0.0
+	attacker.skew = 0.0
+
+	var shadow_node: ColorRect = attacker.ensure_board_shadow_node() if attacker.has_method("ensure_board_shadow_node") else null
+	var shadow_rest_pos: Vector2 = Vector2.ZERO
+	if is_instance_valid(shadow_node):
+		shadow_rest_pos = -shadow_node.size * 0.5 + Vector2(0.0, 18.0)
+		shadow_node.visible = true
+
+	# Phase 1: Lift & weighty anticipation pullback
+	var windup_tween := host_node.create_tween().set_parallel(true)
+	windup_tween.tween_property(attacker, "global_position", windup_pos, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	windup_tween.tween_property(attacker, "scale", windup_scale, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	windup_tween.tween_property(attacker, "rotation", subtle_windup_tilt, config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		windup_tween.tween_property(shadow_node, "modulate:a", 0.95, config.windup_duration * 0.88).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		windup_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 18.0), config.windup_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await windup_tween.finished
+	if not is_instance_valid(attacker) or not is_instance_valid(defender) or not is_instance_valid(host_node):
+		return
+
+	# Phase 2: Mid-swing lunge stopping short of contact with defender
+	var lunge_duration: float = maxf(0.07, config.slam_duration * 0.85)
+	var lunge_tween := host_node.create_tween().set_parallel(true)
+	lunge_tween.tween_property(attacker, "global_position", intercept_pos, lunge_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	lunge_tween.tween_property(attacker, "scale", strike_scale, lunge_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	lunge_tween.tween_property(attacker, "rotation", 0.0, minf(0.05, lunge_duration)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(shadow_node):
+		lunge_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 8.0), lunge_duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	await lunge_tween.finished
+	if not is_instance_valid(attacker) or not is_instance_valid(defender) or not is_instance_valid(host_node):
+		return
+
+	# Phase 3: Mid-swing intercept shockwave + counter damage on attacker + crisp hitstop shudder
+	if on_repel_impact.is_valid():
+		on_repel_impact.call()
+	if is_instance_valid(defender):
+		CardVFXController.play_repel_shockwave_vfx(defender, -attack_dir)
+	if is_instance_valid(attacker) and not attacker.has_meta("dying"):
+		CardVFXController.play_ping_damage_vfx(attacker)
+		attacker.modulate = Color(2.2, 1.15, 1.15, 1.0)
+		var shudder_tween := host_node.create_tween()
+		shudder_tween.tween_property(attacker, "global_position", intercept_pos + perp_dir * 7.0, 0.03)
+		shudder_tween.tween_property(attacker, "global_position", intercept_pos - perp_dir * 6.0, 0.03)
+		await shudder_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+			return
+
+	if aborted_mid_swing:
+		# Phase 4A: Blasted backward past home tile — defender takes zero contact damage
+		var knockback_pos: Vector2 = attacker_rest_pos - attack_dir * 42.0 + Vector2(0.0, -10.0)
+		var recoil_scale: Vector2 = base_scale * (Vector2(0.86, 1.14) if is_horizontal else Vector2(1.14, 0.86))
+		var recoil_tilt: float = (-horiz_sign * deg_to_rad(14.0)) if is_horizontal else deg_to_rad(10.0)
+
+		var blast_tween := host_node.create_tween().set_parallel(true)
+		blast_tween.tween_property(attacker, "global_position", knockback_pos, 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		blast_tween.tween_property(attacker, "scale", recoil_scale, 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		blast_tween.tween_property(attacker, "rotation", recoil_tilt, 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(shadow_node):
+			blast_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 20.0), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await blast_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+			return
+
+		var settle_tween := host_node.create_tween().set_parallel(true)
+		settle_tween.tween_property(attacker, "global_position", attacker_rest_pos, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle_tween.tween_property(attacker, "scale", base_scale, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle_tween.tween_property(attacker, "rotation", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		settle_tween.tween_property(attacker, "modulate", Color.WHITE, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(shadow_node):
+			settle_tween.tween_property(shadow_node, "modulate:a", 0.0, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			settle_tween.tween_property(shadow_node, "position", shadow_rest_pos, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await settle_tween.finished
+	else:
+		# Phase 4B: Survived pre-combat hit — stagger back slightly, then break through to strike defender
+		var stagger_pos: Vector2 = attacker_rest_pos + attack_dir * (forward_travel * 0.18)
+		var stagger_tween := host_node.create_tween().set_parallel(true)
+		stagger_tween.tween_property(attacker, "global_position", stagger_pos, 0.11).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		stagger_tween.tween_property(attacker, "scale", base_scale * 0.96, 0.11).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		stagger_tween.tween_property(attacker, "modulate", Color.WHITE, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		await stagger_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(defender) or not is_instance_valid(host_node):
+			return
+
+		var breakthrough_tween := host_node.create_tween().set_parallel(true)
+		breakthrough_tween.tween_property(attacker, "global_position", impact_pos, 0.09).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		breakthrough_tween.tween_property(attacker, "scale", strike_scale, 0.09).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		if is_instance_valid(shadow_node):
+			breakthrough_tween.tween_property(shadow_node, "position", shadow_rest_pos + Vector2(0.0, 4.0), 0.09).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		await breakthrough_tween.finished
+		if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+			return
+
+		if on_combat_impact.is_valid():
+			on_combat_impact.call()
+		if is_instance_valid(defender):
+			CardVFXController.play_directional_hit_vfx(defender, attack_dir)
+			run_defender_hit_reaction(defender, attack_dir, config, defender_base_scale)
+
+		if config.hitstop_duration > 0.0:
+			var half_hitstop: float = config.hitstop_duration * 0.5
+			var shudder: float = config.hitstop_shudder_amplitude
+			var hitstop_tween := host_node.create_tween()
+			hitstop_tween.tween_property(attacker, "global_position", impact_pos + perp_dir * shudder, half_hitstop)
+			hitstop_tween.tween_property(attacker, "global_position", impact_pos - perp_dir * (shudder * 0.8), half_hitstop)
+			await hitstop_tween.finished
+			if not is_instance_valid(attacker) or not is_instance_valid(host_node):
+				return
+
+		var retract_tween := host_node.create_tween().set_parallel(true)
+		retract_tween.tween_property(attacker, "global_position", attacker_rest_pos, config.retract_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		retract_tween.tween_property(attacker, "scale", base_scale, config.retract_duration * 0.91).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		retract_tween.tween_property(attacker, "rotation", 0.0, config.retract_duration * 0.82).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(shadow_node):
+			retract_tween.tween_property(shadow_node, "modulate:a", 0.0, config.retract_duration * 0.82).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			retract_tween.tween_property(shadow_node, "position", shadow_rest_pos, config.retract_duration * 0.91).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await retract_tween.finished
+
+	if is_instance_valid(attacker) and not attacker.has_meta("dying"):
+		attacker.global_position = attacker_rest_pos
+		attacker.scale = base_scale
+		attacker.rotation = 0.0
+		attacker.skew = 0.0
+		attacker.modulate = Color.WHITE
+		attacker.z_index = maxi(1, original_z)
+		attacker.is_animating_move = false
+		if is_instance_valid(shadow_node):
+			shadow_node.position = shadow_rest_pos
+			if not attacker.is_board_lift_active:
+				shadow_node.modulate.a = 0.0
 
 
 ## Samples the editor-authored AttackLungeTimeline.tres frame-by-frame and projects it dynamically
