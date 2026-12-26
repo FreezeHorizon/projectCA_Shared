@@ -1352,8 +1352,12 @@ func generate_sim_unit_actions(
 				"reason": "Set %s face-down at %s" % [key, str(best_slot_name)],
 			})
 		elif cage_slot_idx >= 0 and hand_card.base_attack >= 3 and hand_card.base_health >= 3:
-			# Board-advantage Set cage: park a spell/curse-immune threat beside the enemy Emperor to lock their deploy slots and stage lethal!
+			# Board-advantage or anti-passive-LP Set cage: park a spell/Blood-Offering-immune threat beside
+			# the enemy Emperor to shrink their deploy slots and stage lethal!
 			var cage_slot_name: StringName = sim_state.slot_names[cage_slot_idx]
+			var enemy_p_cage: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+			var passive_lp_cage_bonus: float = 4.5 if (str(enemy_p_cage.get("emperor_id", "")) == "Emperor of Lost Paradise" and int(enemy_p_cage.get("hand_count", 0)) >= 7 and enemy_indices.size() <= 1) else 0.0
+			var cage_score: float = 8.5 + float(hand_card.base_attack) * 0.8 + (4.0 if enemy_dep_for_cage <= 2 else 0.0) + passive_lp_cage_bonus
 			results.append({
 				"type": "play_card",
 				"card_key": key,
@@ -1361,8 +1365,8 @@ func generate_sim_unit_actions(
 				"slot_name": cage_slot_name,
 				"is_face_down": true,
 				"target_card_names": [],
-				"pre_score": 8.5 + float(hand_card.base_attack) * 0.8 + (4.0 if enemy_dep_for_cage <= 2 else 0.0),
-				"score": 8.5 + float(hand_card.base_attack) * 0.8 + (4.0 if enemy_dep_for_cage <= 2 else 0.0),
+				"pre_score": cage_score,
+				"score": cage_score,
 				"reason": "Set %s face-down to cage at %s" % [key, str(cage_slot_name)],
 			})
 
@@ -1670,8 +1674,13 @@ func compute_hidden_hand_risk_penalty(
 	var enemy_has_robe: bool = false
 	var enemy_has_alaksmi_or_kubera: bool = false
 	var exposed_naked_boss_count: int = 0
+	var enemy_fd_heroes: int = 0
 	for unit in reply_state.units:
-		if not unit.alive or unit.is_face_down:
+		if not unit.alive:
+			continue
+		if unit.is_face_down:
+			if unit.owner_id == enemy_player_id and not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				enemy_fd_heroes += 1
 			continue
 		if unit.owner_id == bot_player_id and not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO):
 			my_fu_heroes += 1
@@ -1722,10 +1731,21 @@ func compute_hidden_hand_risk_penalty(
 			risk += float(faceup_heroes_played - 1) * (8.5 if my_hand_left <= 2 else 5.5)
 
 	# 1d. Control-vs-Control (OUTVALUE) anti-overdump vs patient high-hand opponent (e.g. LP sitting at 7-10 cards holding Blood Offering)
-	if (not is_aggro_archetype(archetype)) and enemy_fu_heroes == 0 and enemy_hand >= 7 and my_fu_heroes >= 2:
+	# Gated on enemy_fd_heroes <= 1 and open deploy ring >= 5 so we NEVER sit passively while the opponent builds a Set-card cage!
+	var my_open_deploy_slots: int = 0
+	if my_emp_idx >= 0:
+		var my_emp_slot_r: int = reply_state.units[my_emp_idx].slot_index
+		for slot_idx in range(reply_state.slot_occupant.size()):
+			if reply_state.slot_occupant[slot_idx] == -1 and reply_state.compute_grid_distance(my_emp_slot_r, slot_idx) <= 2:
+				my_open_deploy_slots += 1
+	if (not is_aggro_archetype(archetype)) and enemy_fu_heroes == 0 and enemy_fd_heroes <= 1 and my_open_deploy_slots >= 5 and enemy_hand >= 7 and my_fu_heroes >= 2:
 		risk += float(my_fu_heroes - 1) * 6.5
 		if my_hand_left <= enemy_hand - 2:
 			risk += float(enemy_hand - my_hand_left - 1) * 2.5
+
+	# 1e. Set-card cage defense: penalize ending turn with a shrinking deploy ring (<= 3 open tiles) while opponent has 2+ Set cards!
+	if my_emp_idx >= 0 and enemy_fd_heroes >= 2 and my_open_deploy_slots <= 3:
+		risk += float(4 - my_open_deploy_slots) * 5.5
 
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
