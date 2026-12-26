@@ -9,6 +9,7 @@ extends TargetSelector
 @export var required_status: GameConstants.StatusType = GameConstants.StatusType.NONE
 @export var required_card_name: String = ""
 @export var exclude_self: bool = false
+@export var exclude_emperor: bool = false
 @export var is_targeted_spell_or_skill: bool = false
 @export var max_range: int = -1
 @export var include_diagonals: bool = false
@@ -38,6 +39,8 @@ func get_candidates(effect_context: EffectContext) -> Array:
 		if not is_instance_valid(unit) or unit.current_health <= 0:
 			continue
 		if exclude_self and unit == effect_context.source_card:
+			continue
+		if exclude_emperor and (unit.is_emperor_card or unit.card_type_enum == GameConstants.CardType.EMPEROR):
 			continue
 		if not matches_team(effect_context, unit, source_owner):
 			continue

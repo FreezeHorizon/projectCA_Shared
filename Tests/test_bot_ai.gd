@@ -99,6 +99,7 @@ func run_all_tests() -> void:
 	test_matchup_advisor_switches_control_to_defender_vs_aggro_and_outvalue_vs_control()
 	test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece()
 	test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards()
+	test_vodnik_and_bushasp_never_target_or_flip_emperor()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -2854,5 +2855,60 @@ func test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards() -> void:
 		"test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards",
 		ok,
 		"seen=%s" % str(seen.keys())
+	)
+	host.queue_free()
+
+
+func test_vodnik_and_bushasp_never_target_or_flip_emperor() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_control_evo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	var effect_manager: EffectManager = host.get("effect_manager")
+
+	# Only the two Emperors are face-up on the board
+	var p1_emperor: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B2")
+	var p2_emperor: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"C3")
+
+	var vodnik_res: CardData = host.call("load_card_template_clone", "Vodnik")
+	var vodnik_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Vodnik_EmpCheck", vodnik_res, 1)
+	host.get("card_manager").add_child(vodnik_card)
+
+	var bushasp_res: CardData = host.call("load_card_template_clone", "Bushasp")
+	var bushasp_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Bushasp_EmpCheck", bushasp_res, 1)
+	host.get("card_manager").add_child(bushasp_card)
+
+	var vodnik_info: Dictionary = effect_manager.get_card_enter_targeting_info(vodnik_card, 1)
+	var bushasp_info: Dictionary = effect_manager.get_card_enter_targeting_info(bushasp_card, 1)
+
+	# Even if a buggy client/bot tries to pass enemy Emperor explicitly as selected target,
+	# resolve_card_entry_or_flip and set_face_down MUST refuse to flip any Emperor!
+	var vodnik_slot: Node2D = host.get("game_board").call("get_slot_by_name", &"B3")
+	vodnik_slot.set("is_occupied", true)
+	vodnik_slot.set("card_in_slot", vodnik_card)
+	vodnik_card.card_is_in_slot = vodnik_slot
+	vodnik_card.is_face_down = false
+	effect_manager.resolve_card_entry_or_flip(vodnik_card, true, game_constants_script.TriggerSource.PLAYER_CHOICE, p2_emperor, false, [p2_emperor])
+	var after_vodnik_emp_face_down: bool = p2_emperor.is_face_down
+
+	# Direct set_face_down guard check on both Emperors
+	effect_manager.set_face_down(p1_emperor)
+	effect_manager.set_face_down(p2_emperor)
+
+	var ok: bool = (
+		(vodnik_info.get("candidates", []) as Array).is_empty()
+		and (bushasp_info.get("candidates", []) as Array).is_empty()
+		and not after_vodnik_emp_face_down
+		and not p1_emperor.is_face_down
+		and not p2_emperor.is_face_down
+	)
+	record_result(
+		"test_vodnik_and_bushasp_never_target_or_flip_emperor",
+		ok,
+		"vodnik_cands=%d bushasp_cands=%d p1_fd=%s p2_fd=%s" % [
+			(vodnik_info.get("candidates", []) as Array).size(),
+			(bushasp_info.get("candidates", []) as Array).size(),
+			str(p1_emperor.is_face_down),
+			str(p2_emperor.is_face_down),
+		]
 	)
 	host.queue_free()

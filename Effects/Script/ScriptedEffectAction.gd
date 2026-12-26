@@ -375,27 +375,23 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 
 	match fn:
 		"select_one":
-			var allow_face_down_single := raw_args_has_tag(raw_args, "FACE_DOWN")
+			var candidates := query_board(raw_args, kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			if scope.has("selected") and is_instance_valid(scope["selected"]):
 				var picked: BaseCard = scope["selected"] as BaseCard
-				if effect_context.status_system != null and not effect_context.status_system.is_spell_targetable(picked, allow_face_down_single):
+				if not candidates.has(picked):
 					return null
 				return picked
-			var candidates := query_board(raw_args, kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			return candidates[0] if not candidates.is_empty() else null
 		"select_n":
-			var allow_face_down_multi := raw_args_has_tag(raw_args, "FACE_DOWN")
-			if scope.has("selected_list"):
-				var raw_list: Array = scope["selected_list"]
-				if effect_context.status_system == null:
-					return raw_list
-				var valid_list: Array = []
-				for unit_item in raw_list:
-					if is_instance_valid(unit_item) and effect_context.status_system.is_spell_targetable(unit_item as BaseCard, allow_face_down_multi):
-						valid_list.append(unit_item)
-				return valid_list
 			var n_count: int = int(eval_expr(raw_args[0], effect_context, scope)) if not raw_args.is_empty() else 1
 			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
+			if scope.has("selected_list"):
+				var raw_list: Array = scope["selected_list"]
+				var valid_list: Array = []
+				for unit_item in raw_list:
+					if is_instance_valid(unit_item) and candidates.has(unit_item):
+						valid_list.append(unit_item)
+				return valid_list
 			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
 		"random_one":
 			if raw_args.size() == 1 and kwargs.is_empty():

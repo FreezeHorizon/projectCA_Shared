@@ -847,8 +847,12 @@ func find_first_player_selector(body: Array) -> TargetSelector:
 							"NO_CURSE": sel.state_filter = GameConstants.TargetState.NO_CURSE
 					elif arg is Dictionary and arg.get("kind") == "call" and str(arg.get("name", "")) == "exclude":
 						for exclude_arg in arg.get("args", []):
-							if exclude_arg is Dictionary and str((exclude_arg as Dictionary).get("name", "")) == "self":
-								sel.exclude_self = true
+							if exclude_arg is Dictionary:
+								var exclude_name: String = str((exclude_arg as Dictionary).get("name", ""))
+								if exclude_name == "self":
+									sel.exclude_self = true
+								elif exclude_name == "EMPEROR":
+									sel.exclude_emperor = true
 				return sel
 	return null
 

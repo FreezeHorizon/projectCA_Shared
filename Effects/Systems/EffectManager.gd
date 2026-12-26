@@ -364,7 +364,7 @@ func on_flip_down(unit: BaseCard) -> void:
 
 
 func set_face_down(unit: BaseCard) -> void:
-	if not is_instance_valid(unit):
+	if not is_instance_valid(unit) or unit.is_emperor_card or unit.card_type_enum == GameConstants.CardType.EMPEROR:
 		return
 	unit.is_face_down = true
 	on_flip_down(unit)
@@ -652,13 +652,16 @@ func get_card_enter_targeting_info(unit: BaseCard, owner_player_id: int) -> Dict
 			continue
 		var effect_context := build_context(unit, card_effect.trigger)
 		effect_context.owner_player_id = owner_player_id
+		var handled_by_script := false
 		for action in card_effect.actions:
 			if action is ScriptedEffectAction:
 				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
-				var script_candidates: Array = script_info.get("candidates", [])
-				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
-					return script_info
-		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+				if str(script_info.get("mode", "none")) != "none":
+					handled_by_script = true
+					var script_candidates: Array = script_info.get("candidates", [])
+					if not script_candidates.is_empty():
+						return script_info
+		if not handled_by_script and card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
 			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
 			if not selector_candidates.is_empty():
 				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
@@ -683,13 +686,16 @@ func get_card_flip_targeting_info(unit: BaseCard, owner_player_id: int) -> Dicti
 			continue
 		var effect_context := build_context(unit, card_effect.trigger)
 		effect_context.owner_player_id = owner_player_id
+		var handled_by_script := false
 		for action in card_effect.actions:
 			if action is ScriptedEffectAction:
 				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
-				var script_candidates: Array = script_info.get("candidates", [])
-				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
-					return script_info
-		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+				if str(script_info.get("mode", "none")) != "none":
+					handled_by_script = true
+					var script_candidates: Array = script_info.get("candidates", [])
+					if not script_candidates.is_empty():
+						return script_info
+		if not handled_by_script and card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
 			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
 			if not selector_candidates.is_empty():
 				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
@@ -709,13 +715,16 @@ func get_emperor_skill_targeting_info(emperor: BaseCard, owner_player_id: int) -
 			continue
 		var effect_context := build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION)
 		effect_context.owner_player_id = owner_player_id
+		var handled_by_script := false
 		for action in card_effect.actions:
 			if action is ScriptedEffectAction:
 				var script_info: Dictionary = (action as ScriptedEffectAction).get_targeting_requirement(effect_context)
-				var script_candidates: Array = script_info.get("candidates", [])
-				if str(script_info.get("mode", "none")) != "none" and not script_candidates.is_empty():
-					return script_info
-		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
+				if str(script_info.get("mode", "none")) != "none":
+					handled_by_script = true
+					var script_candidates: Array = script_info.get("candidates", [])
+					if not script_candidates.is_empty():
+						return script_info
+		if not handled_by_script and card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
 			var selector_candidates: Array = card_effect.target_selector.get_candidates(effect_context)
 			if not selector_candidates.is_empty():
 				var target_count: int = maxi(1, int(card_effect.target_selector.get("target_count"))) if "target_count" in card_effect.target_selector else 1
