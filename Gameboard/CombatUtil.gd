@@ -317,9 +317,18 @@ func _play_combat_sequence(data: Dictionary):
 	if is_instance_valid(attacker) and attacker.state_machine:
 		attacker.state_machine.transition_to(attacker.state_machine.State.ON_BOARD_IDLE)
 
-	# --- PHASE 1B: SIMULTANEOUS CLEAVE / SPLASH AOE (e.g. Kaumodaki, Otso) ---
+	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY (always before cleave splash) ---
+	if has_face_down_reveal:
+		defender._update_health_visual()
+		await _play_flip_animation(defender.name, false)
+		if defender_damage_taken > 0:
+			spawn_floating_damage_text(defender, defender_damage_taken)
+		await get_tree().create_timer(0.18 if not cleave_hits.is_empty() else 0.5).timeout
+
+	# --- PHASE 2B: SIMULTANEOUS CLEAVE / SPLASH AOE (e.g. Kaumodaki, Otso) ---
 	if not cleave_hits.is_empty():
-		await get_tree().create_timer(0.08).timeout
+		if not has_face_down_reveal:
+			await get_tree().create_timer(0.08).timeout
 		var impact_origin: Vector2 = defender.global_position if is_instance_valid(defender) else (attacker.global_position if is_instance_valid(attacker) else Vector2.ZERO)
 		for hit_entry in cleave_hits:
 			if not (hit_entry is Dictionary):
@@ -344,14 +353,6 @@ func _play_combat_sequence(data: Dictionary):
 					spawn_floating_damage_text(cleave_target, c_dmg)
 				if c_dead and not extra_dead_units.has(cleave_target):
 					extra_dead_units.append(cleave_target)
-
-	# --- PHASE 2: THE REVEAL & DAMAGE DISPLAY ---
-	if has_face_down_reveal:
-		defender._update_health_visual()
-		await _play_flip_animation(defender.name, false)
-		if defender_damage_taken > 0:
-			spawn_floating_damage_text(defender, defender_damage_taken)
-		await get_tree().create_timer(0.5).timeout
 
 	# --- PHASE 3: BRIEF BEAT FOR DAMAGE TEXT & 0 HP BEFORE DISSOLVE ---
 	if data.def_dead or data.atk_dead or not extra_dead_units.is_empty():

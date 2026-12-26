@@ -539,6 +539,8 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 		"negate_damage":
 			effect_context.damage_negated = true
 			return null
+		"spell_lock":
+			return null
 		"draw", "add_to_hand", "add_to_deck", "summon_from_deck", "reduce_next_spell_cost", "reduce_random_hand_cost", "gain_ap", "discard", "custom":
 			exec_meta_hook(fn, raw_args, kwargs, effect_context, scope)
 			return null
@@ -858,7 +860,9 @@ func exec_apply_status(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 	var status_val: GameConstants.StatusType = GameConstants.StatusType[status_name]
 	var default_is_one_turn := StatusSystem.is_debuff(status_val) and status_val != GameConstants.StatusType.SILENCED
 	var duration_val: int = GameConstants.EffectDuration.UNTIL_NEXT_TURN if default_is_one_turn else GameConstants.EffectDuration.PERMANENT
-	if kwargs.has("duration"):
+	if kwargs.has("turns"):
+		duration_val = maxi(2, int(eval_expr(kwargs["turns"], effect_context, scope)) + 1)
+	elif kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):
 			duration_val = GameConstants.EffectDuration[dur_name]
@@ -1156,7 +1160,9 @@ func exec_redirect_damage(raw_args: Array, kwargs: Dictionary, effect_context: E
 		return
 	var protector: BaseCard = protectors[0]
 	var duration_val: int = GameConstants.EffectDuration.PERMANENT
-	if kwargs.has("duration"):
+	if kwargs.has("turns"):
+		duration_val = maxi(2, int(eval_expr(kwargs["turns"], effect_context, scope)) + 1)
+	elif kwargs.has("duration"):
 		var dur_name: String = str(kwargs["duration"].get("name", "PERMANENT"))
 		if GameConstants.EffectDuration.has(dur_name):
 			duration_val = GameConstants.EffectDuration[dur_name]

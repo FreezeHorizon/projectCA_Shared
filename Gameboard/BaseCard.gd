@@ -79,6 +79,7 @@ const STATUS_ICON_PATHS := {
 }
 
 var synced_status_ids: Array[int] = []
+var synced_sealed_layers: int = 0
 var synced_artifact_info: Dictionary = {}
 var had_synced_artifact: bool = false
 var last_synced_artifact_turns: int = 0
@@ -487,10 +488,16 @@ func sync_state_from_data(data: Dictionary):
 	_update_visuals_from_data()
 	if face_down_changed:
 		_update_visual_state()
+	if data.has("sealed_layers"):
+		synced_sealed_layers = int(data["sealed_layers"])
 	if data.has("statuses"):
 		synced_status_ids.clear()
 		for raw_status_id in data["statuses"]:
 			synced_status_ids.append(int(raw_status_id))
+		if not synced_status_ids.has(int(GameConstants.StatusType.SEALED)):
+			synced_sealed_layers = 0
+		elif synced_sealed_layers <= 0:
+			synced_sealed_layers = 1
 		update_status_icon_visuals(synced_status_ids)
 	if data.has("artifact") and data["artifact"] is Dictionary:
 		update_artifact_badge_visuals(synced_artifact_info)

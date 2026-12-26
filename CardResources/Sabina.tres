@@ -1,0 +1,118 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_sab1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_sab2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_sab3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_sab4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_sab5"]
+
+[sub_resource type="Resource" id="Resource_uue06"]
+script = ExtResource("3_sab3")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "allied_emperor"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_drawn(self):
+    damage(allied_emperor, 3)
+    damage(enemy_emperor, 3)
+
+on_death(self):
+    add_to_deck(\"Sabina\", count=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_8tgj3"]
+script = ExtResource("1_sab1")
+effect_name = "on_drawn"
+trigger = 20
+requires_face_up = false
+actions = Array[ExtResource("2_sab2")]([SubResource("Resource_uue06")])
+
+[sub_resource type="Resource" id="Resource_d1w60"]
+script = ExtResource("3_sab3")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Sabina"
+}],
+"kind": "call",
+"kwargs": {
+"count": {
+"kind": "literal",
+"value": 1
+},
+"player": {
+"kind": "literal",
+"value": "BOTH"
+}
+},
+"name": "add_to_deck"
+},
+"kind": "call"
+}]
+source_script = "on_drawn(self):
+    damage(allied_emperor, 3)
+    damage(enemy_emperor, 3)
+
+on_death(self):
+    add_to_deck(\"Sabina\", count=1, player=\"BOTH\")
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_whael"]
+script = ExtResource("1_sab1")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_sab2")]([SubResource("Resource_d1w60")])
+
+[resource]
+script = ExtResource("5_sab5")
+id = "Sabina"
+display_name = "Sabina"
+character_name = "Sammy"
+rarity = 3
+cannot_draw_first_turn = true
+auto_play_on_draw = true
+ap_cost = 3
+attack = 4
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+atlas_region = Rect2i(1723, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+small_atlas_region = Rect2i(1666, 446, 269, 109)
+full_art_path = "res://Assets/CardFullArt/Sabina.png"
+description = "Cannot be drawn on the first turn. When drawn, immediately play this card from your hand and deal 3 damage to both emperors. Deathrattle: Add a copy of Sabina to both players' decks."
+card_script = "on_drawn(self):
+    damage(allied_emperor, 3)
+    damage(enemy_emperor, 3)
+
+on_death(self):
+    add_to_deck(\"Sabina\", count=1, player=\"BOTH\")
+"
+effects = Array[ExtResource("1_sab1")]([SubResource("Resource_8tgj3"), SubResource("Resource_whael")])

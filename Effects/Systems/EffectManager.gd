@@ -423,6 +423,9 @@ func resolve_card_entry_or_flip(
 	# Flipping from face-down -> face-up
 	unit.revealed_to_players.clear()
 	unit.is_face_down = false
+	if not _emperor_fell and not has_lethal_emperor():
+		enqueue_bystander_effects(GameConstants.EffectTrigger.ON_FLIP_UP, unit, {"trigger_unit": unit})
+		drain_queue()
 	if is_silent:
 		return
 
@@ -553,10 +556,19 @@ func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effe
 				var status_name := str(kwargs["status"])
 				if GameConstants.StatusType.has(status_name):
 					status_filter = int(GameConstants.StatusType[status_name])
-			if live_draw_handler.is_valid():
-				live_draw_handler.call(owner_id, draw_count, type_filter, id_filter, status_filter)
+			var draw_target := str(kwargs.get("player", "ALLY")).to_upper()
+			var draw_player_ids: Array[int] = []
+			if draw_target == "BOTH":
+				draw_player_ids = [owner_id, 3 - owner_id]
+			elif draw_target == "ENEMY":
+				draw_player_ids = [3 - owner_id]
 			else:
-				zone_manager.draw_cards(owner_id, draw_count, type_filter, id_filter, status_filter)
+				draw_player_ids = [owner_id]
+			for draw_pid in draw_player_ids:
+				if live_draw_handler.is_valid():
+					live_draw_handler.call(draw_pid, draw_count, type_filter, id_filter, status_filter)
+				else:
+					zone_manager.draw_cards(draw_pid, draw_count, type_filter, id_filter, status_filter)
 		"add_to_hand":
 			if not args.is_empty():
 				var add_count: int = int(kwargs.get("count", 1))
@@ -568,10 +580,19 @@ func record_script_hook(hook_name: String, args: Array, kwargs: Dictionary, effe
 		"add_to_deck":
 			if not args.is_empty():
 				var deck_count: int = int(kwargs.get("count", 1))
-				if live_add_to_deck_handler.is_valid():
-					live_add_to_deck_handler.call(owner_id, str(args[0]), deck_count)
+				var deck_target := str(kwargs.get("player", "ALLY")).to_upper()
+				var deck_player_ids: Array[int] = []
+				if deck_target == "BOTH":
+					deck_player_ids = [owner_id, 3 - owner_id]
+				elif deck_target == "ENEMY":
+					deck_player_ids = [3 - owner_id]
 				else:
-					zone_manager.add_card_to_deck(owner_id, str(args[0]), deck_count)
+					deck_player_ids = [owner_id]
+				for deck_pid in deck_player_ids:
+					if live_add_to_deck_handler.is_valid():
+						live_add_to_deck_handler.call(deck_pid, str(args[0]), deck_count)
+					else:
+						zone_manager.add_card_to_deck(deck_pid, str(args[0]), deck_count)
 		"summon_from_deck":
 			var deck_id_filter: String = str(args[0]) if not args.is_empty() else ""
 			var deck_type_filter: int = -1
@@ -1025,6 +1046,19 @@ func enqueue_bystander_effects(
 				continue
 			var watcher_context := build_context(watcher, trigger, null, extra_context)
 			_effect_queue.append({"effect": card_effect, "effect_context": watcher_context})
+
+
+func is_spell_casting_locked() -> bool:
+	for unit in _registered_units:
+		if not is_instance_valid(unit) or unit.current_health <= 0 or unit.is_face_down:
+			continue
+		if status_system != null and status_system.has_status(unit, GameConstants.StatusType.SILENCED):
+			continue
+		if unit.db_key == "Dera Buranka":
+			return true
+		if unit.card_data != null and unit.card_data.card_script.contains("spell_lock("):
+			return true
+	return false
 
 
 func is_bystander_watch(watch_filters: Array[String]) -> bool:

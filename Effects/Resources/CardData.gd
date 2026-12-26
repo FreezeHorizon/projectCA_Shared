@@ -13,6 +13,8 @@ extends Resource
 @export var faction: GameConstants.Faction = GameConstants.Faction.NEUTRAL
 @export var rarity: GameConstants.Rarity = GameConstants.Rarity.BASIC
 @export var is_token: bool = false
+@export var cannot_draw_first_turn: bool = false
+@export var auto_play_on_draw: bool = false
 
 @export_group("Stats")
 @export var ap_cost: int = 0

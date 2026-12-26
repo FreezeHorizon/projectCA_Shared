@@ -33,8 +33,10 @@ func _ready() -> void:
 	#if self.is_emperor_card:
 		#print(self.position)
 		#print((randi()%2)+1) 
-const ALLY_OWNER_BAR_COLOR := Color(0.9882353, 0.43137255, 1.0, 1.0)
-const ENEMY_OWNER_BAR_COLOR := Color(0.9995603, 0.1931151, 0.44422638, 1.0)
+const ALLY_OWNER_BAR_COLOR := Color(0.22, 0.78, 1.0, 1.0)
+const ENEMY_OWNER_BAR_COLOR := Color(1.0, 0.16, 0.24, 1.0)
+const ALLY_BOARD_OUTLINE_COLOR := Color(0.32, 0.85, 1.0, 0.95)
+const ENEMY_BOARD_OUTLINE_COLOR := Color(1.0, 0.20, 0.26, 0.98)
 
 
 func set_owner_is_player(is_player: bool) -> void:
@@ -61,12 +63,19 @@ func set_owner_is_player(is_player: bool) -> void:
 
 func apply_owner_bar_color() -> void:
 	var owner_bar := get_node_or_null("CardImage/Stats/Panel") as Panel
-	if not is_instance_valid(owner_bar):
-		return
-	var base_style := owner_bar.get_theme_stylebox("panel")
-	var bar_style: StyleBoxFlat = base_style.duplicate() as StyleBoxFlat if base_style is StyleBoxFlat else StyleBoxFlat.new()
-	bar_style.bg_color = ALLY_OWNER_BAR_COLOR if is_player_card else ENEMY_OWNER_BAR_COLOR
-	owner_bar.add_theme_stylebox_override("panel", bar_style)
+	if is_instance_valid(owner_bar):
+		var base_style := owner_bar.get_theme_stylebox("panel")
+		var bar_style: StyleBoxFlat = base_style.duplicate() as StyleBoxFlat if base_style is StyleBoxFlat else StyleBoxFlat.new()
+		bar_style.bg_color = ALLY_OWNER_BAR_COLOR if is_player_card else ENEMY_OWNER_BAR_COLOR
+		owner_bar.add_theme_stylebox_override("panel", bar_style)
+	var outline := get_node_or_null("CardOutline") as Sprite2D
+	if is_instance_valid(outline):
+		if is_instance_valid(card_is_in_slot):
+			outline.self_modulate = ALLY_BOARD_OUTLINE_COLOR if is_player_card else ENEMY_BOARD_OUTLINE_COLOR
+			outline.scale = Vector2(1.065, 1.065)
+		else:
+			outline.self_modulate = Color.WHITE
+			outline.scale = Vector2(1.035, 1.035)
 
 
 #-----------------------------------------------------------------------------
@@ -91,6 +100,7 @@ func _update_visual_state() -> void:
 
 	# --- BOARD LOGIC (Run Base) ---
 	super._update_visual_state()
+	apply_owner_bar_color()
 
 #-----------------------------------------------------------------------------
 # INPUT HANDLERS (Specific to Player Card)

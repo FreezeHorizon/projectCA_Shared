@@ -37,14 +37,19 @@ statements = [{
 "name": "SEALED"
 }],
 "kind": "call",
-"kwargs": {},
+"kwargs": {
+"turns": {
+"kind": "literal",
+"value": 2
+}
+},
 "name": "apply_status"
 },
 "kind": "call"
 }]
 source_script = "on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_DOWN)
-    apply_status(target, SEALED)
+    apply_status(target, SEALED, turns=2)
 "
 watch_filters = Array[String](["self"])
 
@@ -68,16 +73,16 @@ character_name = "Misty"
 rarity = 4
 ap_cost = 2
 attack = 3
-health = 2
+health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1762, 764, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(287, 1223, 265, 109)
 small_atlas_margin = Rect2i(7, 0, 17, 0)
 full_art_path = "res://Assets/CardFullArt/Drud.png"
-description = "Battlecry: Seal 1 enemy {set} set card."
+description = "Battlecry: Seal 1 enemy {set} set card for 2 turns."
 card_script = "on_enter(self):
     target = select_one(ENEMY, UNIT, FACE_DOWN)
-    apply_status(target, SEALED)
+    apply_status(target, SEALED, turns=2)
 "
 effects = Array[ExtResource("1_dp5ri")]([SubResource("Resource_7kykw")])

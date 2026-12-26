@@ -395,3 +395,47 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
       - **Bot AI Upgrades (`BotAI.gd` + `BotTurnPlanner.gd`):** Prevented `Befana` from being played face-up when an allied Set card is the only face-down target on board (fixes self-destroying own Set `Erge`), exempted `Ereshkigal` from the same-turn `Vodnik` ally-bounce guard (`20 -> 40 -> 80 HP` double-bounce), added Control-vs-Control (`OUTVALUE`) anti-overdump penalties against high-hand (`7+` cards) zero-board opponents (gated on `enemy_fd_heroes <= 1` and `>= 5` open deploy slots so the bot never sits passively into a Set-card cage) plus Set-cage defense (`<= 3` open deploy tiles vs `2+` enemy Set cards) and offensive Set-cage bonus vs passive high-hand LP Control, full-HP `Lamastu` empty-board penalty, and Emperor critical self-HP guard (`<= 4 HP` non-Emperor trades / `<= 3 HP` cliff).
       - **`veda_normal` Deck Balance (`BotPresetDecks.gd`):** Replaced vanilla filler (`Ganesa x2`, `Dasa x2`, 2nd `Vajra`, 2nd `Aghora`, `Hariti`) with Veda/non-SSR staples (`Alaksmi x2`, `Daitya x2`, `Kuvalayapida`, 2nd `Nintu`, `Heros`; still 0 Neutral SSRs) to address its `0W-5L` playtest record vs humans.
     - **Next Follow-Up (Phase 3):** Revisit **Belief-Sampled ISMCTS / Multi-Ply Opponent Hidden-Card Sampling** once `v0.1.0-dev.28`/`dev.29` human playtest data is collected.
+
+
+---
+
+## Balance Pass & Pre-Onmyodo Neutral Rework (`2026-12-27`)
+
+### Implemented Changes
+- **Bugfixes & UX:**
+  - `Elel` (`Shared/CardResources/Elel.tres`): Outer-ring damage now requires `FACE_UP` (`random_one(ENEMY, UNIT, FACE_UP, OUTER_RING)`).
+  - Cleave reveal order (`Shared/Gameboard/CombatUtil.gd`): Face-down defender reveal (`PHASE 2`) now plays before cleave splash (`PHASE 2B`) for `Kaumodaki` / `Otso`.
+  - PvP Lobby Deck Lock (`UI/ClientLobby.gd`): Disabled `emperor_option` in PvP rooms to prevent lobby counter-picking (kept enabled in Bot lobbies).
+- **Neutral & LP Balance Pass:**
+  - `Pipedream Reverb`: `4 AP → 3 AP` (enables `Cursed Mirror (2) + Pipedream (3)` and `Nisroch (5) + Cursed Mirror (2) + Pipedream (3) = 10 AP`).
+  - `Jarri`: `4/4 → 4/3`.
+  - `Vodnik`: `5/4 → 4/4`.
+  - `Sappo Feruso`: `3/3 → 2/3`.
+  - `Sta Au`: `1/1 → 2/2`.
+  - `Drug`: `4/4 → 4/5`.
+  - `Drud`: `3/2 → 3/3`, `SEALED` duration updated to `2` turns (`apply_status(..., turns=2)` support added in `ScriptedEffectAction.gd`).
+  - `Vetehinen`: `2/3 → 3/4` (`Lioumere` kept at `5/3`; no free-ambush ignore-retaliation on Invisibility).
+  - `Citipati`: Reworked to *"Whenever any Set card is flipped or destroyed, both players draw a card."* Added `ON_FLIP_UP` bystander watcher notification and `draw(..., player="BOTH")` support in `EffectManager.gd`.
+
+### Recorded Design Ideas (Backlog)
+- **Self-Multiplying Anti-Deck-Out Neutral ("Plague / Infinite"):** Auto-plays itself when drawn (`ON_DRAWN`), damages both Emperors, and on death shuffles copies into both players' decks — acts as a fun anti-fatigue / anti-greedy-control card that shifts `Tawiskala` from deck-out insurance into value-copying counters like `Ereshkigal`.
+- **0-Cost / Low-Cost Neutral Draw:** Consider a `0 AP 0/1` (or `1 AP`) utility unit that draws 1 card on hitting the enemy Emperor, alongside existing `Fene` (`2 AP 1/1` Battlecry draw) and `Inguma` (`2 AP 2/1` Deathrattle draw).
+- **Board-State Toggle & Peek-at-Set Neutrals:** Rework a dead high-cost vanilla (e.g. `Sri`) into a Face-Up ↔ Set board toggle, and a dead 2–3 AP vanilla into a continuous Peek-at-enemy-Set-cards hero (plus `Kukulkan` cleave-reveal).
+
+### Second Pre-Onmyodo Batch (`2026-12-27`)
+- **Cards Updated / Added:**
+  - `Randa`: `4/2 → 2/4` (`Shared/CardResources/Randa.tres`).
+  - `Lilith`: `2 AP 3/2` vanilla → `2 AP 2/3`, *"After attacking the enemy emperor, draw a card."* (`Shared/CardResources/Lilith.tres`).
+  - `Legba`: `5 AP 4/4` enemy-only `+1/+1` → `5 AP 3/3`, *"Battlecry: All Face Up units lose Taunt. For every unit that loses Taunt, gain +2/+2."* (`Shared/CardResources/Legba.tres`).
+  - `Orphidon`: `5 AP 4/4 → 4/5` (`Shared/CardResources/Orphidon.tres`).
+  - `Grendel`: Removed `cost <= 3` restriction — destroys any Face Up hero and deals its cost to the allied emperor (`Shared/CardResources/Grendel.tres`).
+  - `Sabina` (NEW SSR Neutral `2 AP 3/2`): *"Cannot be drawn on the first turn. When drawn, immediately play this card from your hand and deal 3 damage to both emperors. Deathrattle: Add a copy of Sabina to both players' decks."* Wired `cannot_draw_first_turn`, `auto_play_on_draw`, `ON_DRAWN` trigger, and `add_to_deck(..., player="BOTH")` across `CardData.gd`, `EffectManager.gd`, `LocalMatchHost.gd`, `Server/BattleManager.gd`, and `Server/TurnManager.gd`.
+- **UI / UX & Sandbox:**
+  - `CardKeywordGlossary.gd`: All 4 Curses now explicitly display **`(Lasts 1 turn)`**; added `Seal / Sealed` entry.
+  - Ally vs. Enemy board clarity (`Scenes/Card.tscn`, `Shared/Gameboard/Card.gd`): Thicker owner bar + board `CardOutline` tint (`cyan-blue` Ally vs. `crimson-red` Enemy).
+  - 2-Layer Cracking Diamond Seal (`Assets/Shaders/Effects/sealed_diamond_layers.gdshader`, `StatusSystem.get_sealed_layer_count`, `CardVFXController.sync_sealed_diamond_layer`): Outer diamond breaks on `2 → 1` turns left, inner diamond shatters on `1 → 0`.
+  - Card Sandbox (`CardSandbox/CardSandbox.tscn`, `CardSandbox.gd`): Added `SmallAtlasOption`, `Pick Small...` region picker, and `SX/SY/SW/SH` controls.
+- **Additional Neutral Candidates Recorded for Future Passes:**
+  - `Koshchei` (revives unless killed at exact HP — classic Control check against `Kunda`/`Beelzebub`), `Bride Ereshkigal` (swap both Emperors' HP), `Costume Jarri` (whenever allied hero dies, shuffle copy into deck), `Nis-Y-Kuwe` (8-cost board flip-state toggle), `Kairos` (tutor a copy from deck), `Jehu` rework, and `Dera Buranka` (`5 AP 5/4 SR` spell-lock counterpart to `Orphidon`).
+- **`Dera Buranka` (NEW SR Neutral `5 AP 5/4`):** *"Both players cannot cast Spells."* (`continuous(self): spell_lock()` wired via `EffectManager.is_spell_casting_locked()` + `ActionValidator.validate_cast_spell()`).
+- **Full-Art Fallback Bleed Fix (`Scenes/UI/FullCardView.gd`):** Cropped atlas fallbacks into standalone cached `ImageTexture`s so cards without dedicated `CardFullArt` PNGs (`Mad Nightmare`, `Simbacher`, `Jehu`, `Sabina`, `Dera Buranka`) never bleed into neighboring atlas cells under the trapezoid shader.

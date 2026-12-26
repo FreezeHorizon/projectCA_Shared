@@ -30,20 +30,7 @@ statements = [{
 "name": "exclude"
 }],
 "kind": "call",
-"kwargs": {
-"where": {
-"kind": "binary",
-"left": {
-"kind": "ident",
-"name": "ap_cost"
-},
-"op": "<=",
-"right": {
-"kind": "literal",
-"value": 3
-}
-}
-},
+"kwargs": {},
 "name": "select_one"
 },
 "kind": "assign",
@@ -87,7 +74,7 @@ statements = [{
 }]
 }]
 source_script = "on_enter(self):
-    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
+    target = select_one(ANY, HERO, FACE_UP, exclude(self))
     if target:
         destroy(target)
         damage(allied_emperor, target.ap_cost)
@@ -122,9 +109,9 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1097, 1889, 245, 109)
 small_atlas_margin = Rect2i(2, 0, 37, 0)
 full_art_path = "res://Assets/CardFullArt/Grendel.png"
-description = "Battlecry: Destroy a {face_up} Face Up hero with a cost of 3 or less. Deal damage to the allied emperor equivalent to the target's cost."
+description = "Battlecry: Destroy a {face_up} Face Up hero. Deal damage to the allied emperor equal to the target's cost."
 card_script = "on_enter(self):
-    target = select_one(ANY, HERO, FACE_UP, exclude(self), where=(ap_cost <= 3))
+    target = select_one(ANY, HERO, FACE_UP, exclude(self))
     if target:
         destroy(target)
         damage(allied_emperor, target.ap_cost)

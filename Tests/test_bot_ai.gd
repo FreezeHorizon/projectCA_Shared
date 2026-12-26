@@ -674,7 +674,7 @@ func test_jarri_and_elel_effects() -> void:
 	var jarri_ok: bool = (
 		jarri.card_data.ap_cost == 4
 		and jarri.base_attack == 4
-		and jarri.base_health == 4
+		and jarri.base_health == 3
 		and bystander.current_health == bystander_hp_before - 1
 		and elel.current_health == elel_hp_before - 1
 		and set_hero.current_health == set_hero_hp_before
@@ -706,7 +706,10 @@ func test_jarri_and_elel_effects() -> void:
 
 	# Regression: When Elel is at full HP (7/7) on the inner ring alongside an injured inner-ring
 	# Emperor (e.g., 20/40 after Ereshkigal), Elel must reliably heal the injured Emperor and never
-	# waste its heal rolling full-HP Elel itself.
+	# waste its heal rolling full-HP Elel itself — and must never hit a face-down outer-ring unit.
+	var outer_set_enemy: BaseCard = place_test_unit_direct(host, "Dasa", 1, &"A4")
+	outer_set_enemy.is_face_down = true
+	var outer_set_hp_before: int = outer_set_enemy.current_health
 	elel.current_health = elel.max_health
 	p2_emp.base_health = 40
 	p2_emp.max_health = 40
@@ -716,7 +719,7 @@ func test_jarri_and_elel_effects() -> void:
 		p1_emp.current_health = 20
 		p2_emp.current_health = 20
 		host.get("effect_manager").on_turn_end(2)
-		if p2_emp.current_health != 24 or elel.current_health != elel.max_health:
+		if p2_emp.current_health != 24 or elel.current_health != elel.max_health or p1_emp.current_health != 16 or outer_set_enemy.current_health != outer_set_hp_before:
 			injured_only_ok = false
 			break
 

@@ -466,3 +466,13 @@ func get_active_status_ids(unit: BaseCard) -> Array[int]:
 	for status_key in statuses.keys():
 		active_ids.append(int(status_key))
 	return active_ids
+
+
+func get_sealed_layer_count(unit: BaseCard) -> int:
+	if not has_status(unit, GameConstants.StatusType.SEALED):
+		return 0
+	var entry := get_status_entry(unit, GameConstants.StatusType.SEALED)
+	var dur: int = int(entry.get("duration", GameConstants.EffectDuration.UNTIL_NEXT_TURN))
+	if dur == GameConstants.EffectDuration.PERMANENT or dur >= 2:
+		return 2
+	return 1

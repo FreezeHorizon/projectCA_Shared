@@ -330,8 +330,8 @@ func initiate_mulligan_for_player(player_id: int) -> void:
 	var player_obj := get_player_by_id(player_id)
 	var mulligan_nodes: Array[BaseCard] = []
 	for _i in range(INITIAL_MULLIGAN_CARDS_DRAWN):
-		if not player_obj.deck_cards.is_empty():
-			var drawn: BaseCard = player_obj.deck_cards.pop_front()
+		var drawn := pop_top_deck_card(player_id, false)
+		if is_instance_valid(drawn):
 			mulligan_nodes.append(drawn)
 			player_obj.mulligan_cards.append(drawn)
 
@@ -663,11 +663,70 @@ func reset_board_actions_for_player(player_id: int) -> void:
 	card_manager.board_state.precompute_all_movement_maps()
 
 
-func pop_top_deck_card(player_id: int) -> BaseCard:
+func pop_top_deck_card(player_id: int, allow_first_turn_restricted: bool = true) -> BaseCard:
 	var player_obj := get_player_by_id(player_id)
 	if player_obj == null or player_obj.deck_cards.is_empty():
 		return null
+	var enforce_first_turn_rule := (not allow_first_turn_restricted) or (current_game_phase == GamePhase.MULLIGAN) or (player_obj.max_ap <= 1)
+	if enforce_first_turn_rule:
+		for idx in range(player_obj.deck_cards.size()):
+			var candidate := player_obj.deck_cards[idx] as BaseCard
+			if is_instance_valid(candidate) and (candidate.card_data == null or not candidate.card_data.cannot_draw_first_turn):
+				return player_obj.deck_cards.pop_at(idx) as BaseCard
 	return player_obj.deck_cards.pop_front() as BaseCard
+
+
+func find_auto_play_slot_for_player(player_id: int) -> Variant:
+	if card_manager == null or card_manager.game_board_reference == null:
+		return null
+	var board_ref: Variant = card_manager.game_board_reference
+	var preferred_slots: Array = []
+	var fallback_slots: Array = []
+	var emp_slot: Variant = card_manager.get_emperor_slot(player_id)
+	for col in board_ref.board_slots:
+		for slot in col:
+			if not is_instance_valid(slot) or slot.is_occupied:
+				continue
+			fallback_slots.append(slot)
+			if is_instance_valid(emp_slot) and card_manager.placement.calculate_manhattan_distance(emp_slot, slot) <= GameConstantsScript.HERO_PLACEMENT_FROM_EMPEROR:
+				preferred_slots.append(slot)
+	if not preferred_slots.is_empty():
+		return preferred_slots[randi() % preferred_slots.size()]
+	if not fallback_slots.is_empty():
+		return fallback_slots[randi() % fallback_slots.size()]
+	return null
+
+
+func handle_on_drawn_card(drawn_card: BaseCard, player_id: int) -> void:
+	if not is_instance_valid(drawn_card) or drawn_card.card_data == null or effect_manager == null:
+		return
+	var has_on_drawn: bool = effect_manager.has_trigger_effects(drawn_card.card_data, GameConstantsScript.EffectTrigger.ON_DRAWN)
+	var auto_play: bool = drawn_card.card_data.auto_play_on_draw
+	if not has_on_drawn and not auto_play:
+		return
+	var player_obj := get_player_by_id(player_id)
+	if player_obj == null:
+		return
+	if auto_play:
+		var target_slot: Variant = find_auto_play_slot_for_player(player_id)
+		if is_instance_valid(target_slot):
+			player_obj.hand_cards.erase(drawn_card)
+			target_slot.is_occupied = true
+			target_slot.card_in_slot = drawn_card
+			drawn_card.card_is_in_slot = target_slot
+			drawn_card.is_face_down = false
+			drawn_card.use_action(BaseCard.ActionType.ENTER, GameConstantsScript.TriggerSource.GAME_RULE)
+			effect_manager.register_unit(drawn_card)
+			effect_manager.apply_innate_statuses(drawn_card)
+			emit_unit_placed_to_client(drawn_card)
+	if has_on_drawn:
+		effect_manager.trigger_card_effects(drawn_card, GameConstantsScript.EffectTrigger.ON_DRAWN)
+	cleanup_lethal_board_units()
+	if is_instance_valid(card_manager) and card_manager.board_state != null:
+		card_manager.board_state.precompute_all_movement_maps()
+	broadcast_game_state()
+	broadcast_board_units_sync()
+	check_for_game_over()
 
 
 func perform_standard_draw(player_id: int) -> void:
@@ -684,6 +743,7 @@ func perform_standard_draw(player_id: int) -> void:
 				"source": "turn_draw",
 				"card": new_card.get_database_key(),
 			})
+		handle_on_drawn_card(new_card, player_id)
 
 
 # ---------------------------------------------------------------------------
@@ -1231,6 +1291,7 @@ func execute_extra_draw(player_id: int) -> bool:
 		connect_card_signals(new_card)
 		emit_card_drawn_to_client(new_card, player_id)
 		player_obj.extra_draw_cost = mini(player_obj.extra_draw_cost + EXTRA_DRAW_COST_INCREMENT, EXTRA_DRAW_COST_MAX)
+		handle_on_drawn_card(new_card, player_id)
 
 	broadcast_game_state()
 	if is_recording_telemetry():
@@ -1420,6 +1481,7 @@ func on_effect_live_draw(player_id: int, draw_count: int, type_filter: int, id_f
 				"source": "effect_draw",
 				"card": drawn.get_database_key(),
 			})
+		handle_on_drawn_card(drawn, player_id)
 
 
 func on_effect_live_add_to_hand(player_id: int, card_id_or_pool: String, add_count: int, cost_delta: int) -> void:
@@ -1653,8 +1715,10 @@ func broadcast_board_units_sync() -> void:
 			if effect_manager.status_system.has_status(board_unit, status_type):
 				active_status_ids.append(int(status_type))
 		unit_state["statuses"] = active_status_ids
+		unit_state["sealed_layers"] = effect_manager.status_system.get_sealed_layer_count(board_unit)
 		# Keep headless synced_status_ids in sync so BoardStateManager computes exact status restrictions!
 		board_unit.synced_status_ids = active_status_ids
+		board_unit.synced_sealed_layers = int(unit_state["sealed_layers"])
 		unit_state["artifact"] = effect_manager.get_artifact_sync_snapshot(board_unit)
 		units_snapshot.append(unit_state)
 

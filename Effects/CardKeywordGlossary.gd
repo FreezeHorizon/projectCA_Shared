@@ -197,7 +197,7 @@ const KEYWORD_ENTRIES: Array[Dictionary] = [
 		"accent": "#ff7a90",
 		"icon": "res://Assets/StatusIcons/blindness.png",
 		"pattern": "\\bBlindness\\b|\\bBlinded\\b|\\bBlind\\b",
-		"summary": "Curse — This unit can still move, but cannot attack.",
+		"summary": "Curse (Lasts 1 turn) — This unit can still move, but cannot attack.",
 	},
 	{
 		"id": "grounded",
@@ -206,7 +206,7 @@ const KEYWORD_ENTRIES: Array[Dictionary] = [
 		"accent": "#ff7a90",
 		"icon": "res://Assets/StatusIcons/grounded.png",
 		"pattern": "\\bGrounded\\b",
-		"summary": "Curse — This unit cannot move or swap tiles, but can still attack.",
+		"summary": "Curse (Lasts 1 turn) — This unit cannot move or swap tiles, but can still attack.",
 	},
 	{
 		"id": "paralysis",
@@ -215,7 +215,7 @@ const KEYWORD_ENTRIES: Array[Dictionary] = [
 		"accent": "#ff7a90",
 		"icon": "res://Assets/StatusIcons/paralysis.png",
 		"pattern": "\\bParalysis\\b|\\bParalyzed\\b",
-		"summary": "Curse — This unit cannot move, attack, or use its Emperor Skill.",
+		"summary": "Curse (Lasts 1 turn) — This unit cannot move, attack, or use its Emperor Skill.",
 	},
 	{
 		"id": "slumber",
@@ -224,7 +224,16 @@ const KEYWORD_ENTRIES: Array[Dictionary] = [
 		"accent": "#ff7a90",
 		"icon": "res://Assets/StatusIcons/slumber.png",
 		"pattern": "\\bSlumber\\b|\\bSleeping\\b",
-		"summary": "Curse — This unit cannot move, attack, or use its Emperor Skill. Immediately wakes up when damaged.",
+		"summary": "Curse (Lasts 1 turn) — This unit cannot move, attack, or use its Emperor Skill. Immediately wakes up when damaged.",
+	},
+	{
+		"id": "sealed",
+		"title": "Seal / Sealed",
+		"category": "Debuff",
+		"accent": "#ff9e7d",
+		"icon": "res://Assets/StatusIcons/set.png",
+		"pattern": "\\bSealed\\b|\\bSeal\\b",
+		"summary": "Debuff — Prevents a Set card from being actively flipped Face Up until the Seal expires.",
 	},
 	{
 		"id": "silence",

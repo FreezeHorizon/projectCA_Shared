@@ -1,19 +1,74 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_16ufm"]
-[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_u1xbf"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_lil2"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_lil3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_lil4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_u1xbf"]
+
+[sub_resource type="Resource" id="Resource_lil1"]
+script = ExtResource("3_lil3")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "selected"
+},
+"property": "card_type"
+},
+"op": "==",
+"right": {
+"kind": "literal",
+"value": "EMPEROR"
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "draw"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_attack(self):
+    if selected.card_type == \"EMPEROR\":
+        draw(1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_lil2"]
+script = ExtResource("1_16ufm")
+effect_name = "on_attack"
+trigger = 3
+actions = Array[ExtResource("2_lil2")]([SubResource("Resource_lil1")])
 
 [resource]
-script = ExtResource("2_u1xbf")
+script = ExtResource("5_u1xbf")
 id = "Lilith"
 display_name = "Lilith"
 character_name = "Michelle"
 ap_cost = 2
-attack = 3
-health = 2
+attack = 2
+health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1356, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1392, 446, 272, 109)
 small_atlas_margin = Rect2i(0, 0, 10, 0)
 full_art_path = "res://Assets/CardFullArt/Lilith.png"
+description = "After attacking the enemy emperor, draw a card."
+card_script = "on_attack(self):
+    if selected.card_type == \"EMPEROR\":
+        draw(1)
+"
+effects = Array[ExtResource("1_16ufm")]([SubResource("Resource_lil2")])

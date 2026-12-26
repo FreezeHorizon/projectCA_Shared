@@ -28,6 +28,7 @@ const SHADER_MOVE_DASH := "res://Assets/Shaders/Effects/move_dash_streak.gdshade
 const SHADER_ARTIFACT_BREAK := "res://Assets/Shaders/Effects/artifact_break_shards.gdshader"
 const SHADER_CURSE_BLACK_ORB := "res://Assets/Shaders/Effects/curse_black_orb.gdshader"
 const SHADER_CURSE_DARK_AURA := "res://Assets/Shaders/Effects/curse_dark_aura.gdshader"
+const SHADER_SEALED_DIAMOND := "res://Assets/Shaders/Effects/sealed_diamond_layers.gdshader"
 const SHADER_BATTLECRY := "res://Assets/Shaders/Card/battlecry_trigger.gdshader"
 const SHADER_AOE_WAVE := "res://Assets/Shaders/Spells/aoe_wave_burst.gdshader"
 const MASTER_AUDIO_PRESET_PATH := "res://Assets/Animations/MasterAudioPresets.json"
@@ -304,6 +305,7 @@ static func sync_card_vfx(card: BaseCard, active_status_ids: Array) -> void:
 	sync_inner_card_flow(card, "DoubleAttackInnerFlow", has_double_attack, Color(1.0, 0.78, 0.24, 1.0), 2.2, 0.44)
 	sync_sdf_aura_layer(behind, "DodgeWindAura", has_dodge, SHADER_DODGE_WIND, Color.WHITE, Vector2(44.0, 44.0))
 	sync_sdf_aura_layer(behind, "SealedAura", has_sealed, SHADER_GENERIC_AURA, Color(0.95, 0.36, 0.42, 1.0), Vector2(44.0, 44.0))
+	sync_sealed_diamond_layer(card, over, has_sealed)
 	sync_move_speed_layers(card, behind, has_move_speed)
 
 	# 3. Over-card Status VFX (with 1-to-1 Curse Hex intro when a new LP Curse lands!)
@@ -409,6 +411,59 @@ static func sync_sdf_aura_layer(behind: Node2D, node_name: String, active: bool,
 	mat.set_shader_parameter("intensity", 1.22)
 	rect.material = mat
 	behind.add_child(rect)
+
+
+static func sync_sealed_diamond_layer(card: BaseCard, over: Node2D, has_sealed: bool) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(over):
+		return
+	var prev_layers: int = int(card.get_meta("vfx_sealed_layers", 0))
+	var target_layers: int = maxi(1, int(card.synced_sealed_layers)) if has_sealed else 0
+	card.set_meta("vfx_sealed_layers", target_layers)
+	var existing := over.get_node_or_null("SealedDiamondOverlay") as ColorRect
+	if target_layers <= 0:
+		if is_instance_valid(existing):
+			var mat := existing.material as ShaderMaterial
+			if prev_layers > 0 and mat != null:
+				mat.set_shader_parameter("layer_count", 0.0)
+				mat.set_shader_parameter("crack_flash", 1.0)
+				var tw := existing.create_tween()
+				tw.tween_method(func(v: float) -> void:
+					if is_instance_valid(existing) and existing.material is ShaderMaterial:
+						(existing.material as ShaderMaterial).set_shader_parameter("crack_flash", v)
+				, 1.0, 0.0, 0.36).set_ease(Tween.EASE_OUT)
+				tw.tween_callback(func() -> void:
+					if is_instance_valid(existing):
+						existing.queue_free()
+				)
+			else:
+				existing.queue_free()
+		return
+	if not is_instance_valid(existing):
+		var shader := load_shader_safe(SHADER_SEALED_DIAMOND)
+		if shader == null:
+			return
+		existing = ColorRect.new()
+		existing.name = "SealedDiamondOverlay"
+		existing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		existing.z_index = 25
+		existing.size = CARD_LOCAL_SIZE
+		existing.position = -CARD_LOCAL_SIZE * 0.5
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("layer_count", float(target_layers))
+		mat.set_shader_parameter("crack_flash", 0.0)
+		existing.material = mat
+		over.add_child(existing)
+	else:
+		var mat := existing.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("layer_count", float(target_layers))
+	if prev_layers > target_layers and is_instance_valid(existing) and existing.material is ShaderMaterial:
+		var crack_tw := existing.create_tween()
+		crack_tw.tween_method(func(v: float) -> void:
+			if is_instance_valid(existing) and existing.material is ShaderMaterial:
+				(existing.material as ShaderMaterial).set_shader_parameter("crack_flash", v)
+		, 1.0, 0.0, 0.42).set_ease(Tween.EASE_OUT)
 
 
 static func sync_inner_card_flow(card: BaseCard, node_name: String, active: bool, color: Color, flow_speed: float, flow_intensity: float) -> void:

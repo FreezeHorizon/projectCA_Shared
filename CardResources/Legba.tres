@@ -12,7 +12,7 @@ statements = [{
 "expr": {
 "args": [{
 "kind": "ident",
-"name": "ENEMY"
+"name": "ANY"
 }, {
 "kind": "ident",
 "name": "UNIT"
@@ -64,12 +64,28 @@ statements = [{
 "kind": "call",
 "kwargs": {
 "atk": {
+"kind": "binary",
+"left": {
 "kind": "ident",
 "name": "removed_count"
 },
+"op": "*",
+"right": {
+"kind": "literal",
+"value": 2
+}
+},
 "hp": {
+"kind": "binary",
+"left": {
 "kind": "ident",
 "name": "removed_count"
+},
+"op": "*",
+"right": {
+"kind": "literal",
+"value": 2
+}
 }
 },
 "name": "buff"
@@ -78,10 +94,10 @@ statements = [{
 }]
 }]
 source_script = "on_enter(self):
-    target = all(ENEMY, UNIT, FACE_UP)
+    target = all(ANY, UNIT, FACE_UP)
     remove_status(target, TAUNT)
     if removed_count > 0:
-        buff(self, atk=removed_count, hp=removed_count)
+        buff(self, atk=removed_count * 2, hp=removed_count * 2)
 "
 watch_filters = Array[String](["self"])
 
@@ -97,19 +113,19 @@ display_name = "Legba"
 character_name = "Zoey"
 rarity = 1
 ap_cost = 5
-attack = 4
-health = 4
+attack = 3
+health = 3
 atlas_path = "res://Assets/CardAtlas/Neutral1UnitAtlas.tres"
 atlas_region = Rect2i(1565, 2, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 779, 251, 109)
 small_atlas_margin = Rect2i(0, 0, 31, 0)
 full_art_path = "res://Assets/CardFullArt/Legba.png"
-description = "Battlecry: All enemy {face_up} Face Up units lose {taunt} Taunt. For every target that loses Taunt, gain +1/+1."
+description = "Battlecry: All {face_up} Face Up units lose {taunt} Taunt. For every unit that loses Taunt, gain +2/+2."
 card_script = "on_enter(self):
-    target = all(ENEMY, UNIT, FACE_UP)
+    target = all(ANY, UNIT, FACE_UP)
     remove_status(target, TAUNT)
     if removed_count > 0:
-        buff(self, atk=removed_count, hp=removed_count)
+        buff(self, atk=removed_count * 2, hp=removed_count * 2)
 "
 effects = Array[ExtResource("1_442n3")]([SubResource("Resource_3mk1q")])

@@ -11,47 +11,60 @@ script = ExtResource("3_l0e8d")
 statements = [{
 "expr": {
 "args": [{
-"kind": "ident",
-"name": "ENEMY"
-}, {
-"kind": "ident",
-"name": "HERO"
-}, {
-"kind": "ident",
-"name": "FACE_UP"
-}],
-"kind": "call",
-"kwargs": {},
-"name": "random_one"
-},
-"kind": "assign",
-"name": "target"
-}, {
-"expr": {
-"args": [{
-"kind": "ident",
-"name": "target"
-}, {
 "kind": "literal",
-"value": 2
+"value": 1
 }],
 "kind": "call",
-"kwargs": {},
-"name": "damage"
+"kwargs": {
+"player": {
+"kind": "literal",
+"value": "BOTH"
+}
+},
+"name": "draw"
 },
 "kind": "call"
 }]
-source_script = "on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):
-    target = random_one(ENEMY, HERO, FACE_UP)
-    damage(target, 2)
+source_script = "on_flip_up(ANY, UNIT, exclude(self)):
+    draw(1, player=\"BOTH\")
 "
-watch_filters = Array[String](["ALLY", "UNIT", "FACE_DOWN", "exclude(self)"])
+watch_filters = Array[String](["ANY", "UNIT", "exclude(self)"])
 
 [sub_resource type="Resource" id="Resource_3m4sv"]
 script = ExtResource("1_eg0sn")
+effect_name = "on_flip_up"
+trigger = 2
+actions = Array[ExtResource("2_3m4sv")]([SubResource("Resource_eg0sn")])
+
+[sub_resource type="Resource" id="Resource_citd1"]
+script = ExtResource("3_l0e8d")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {
+"player": {
+"kind": "literal",
+"value": "BOTH"
+}
+},
+"name": "draw"
+},
+"kind": "call"
+}]
+source_script = "on_death(ANY, UNIT, FACE_DOWN, exclude(self)):
+    draw(1, player=\"BOTH\")
+"
+watch_filters = Array[String](["ANY", "UNIT", "FACE_DOWN", "exclude(self)"])
+
+[sub_resource type="Resource" id="Resource_citd2"]
+script = ExtResource("1_eg0sn")
 effect_name = "on_death"
 trigger = 5
-actions = Array[ExtResource("2_3m4sv")]([SubResource("Resource_eg0sn")])
+actions = Array[ExtResource("2_3m4sv")]([SubResource("Resource_citd1")])
 
 [resource]
 script = ExtResource("5_uaorn")
@@ -68,9 +81,11 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(867, 1445, 206, 109)
 small_atlas_margin = Rect2i(49, 0, 76, 0)
 full_art_path = "res://Assets/CardFullArt/Citipati.png"
-description = "Whenever an allied {set} set card is destroyed, deal 2 damage to a random enemy {face_up} Face Up hero."
-card_script = "on_death(ALLY, UNIT, FACE_DOWN, exclude(self)):
-    target = random_one(ENEMY, HERO, FACE_UP)
-    damage(target, 2)
+description = "Whenever any {set} set card is flipped or destroyed, both players draw a card."
+card_script = "on_flip_up(ANY, UNIT, exclude(self)):
+    draw(1, player=\"BOTH\")
+
+on_death(ANY, UNIT, FACE_DOWN, exclude(self)):
+    draw(1, player=\"BOTH\")
 "
-effects = Array[ExtResource("1_eg0sn")]([SubResource("Resource_3m4sv")])
+effects = Array[ExtResource("1_eg0sn")]([SubResource("Resource_3m4sv"), SubResource("Resource_citd2")])

@@ -85,6 +85,11 @@ func validate_cast_spell(player: Player, card: BaseCard) -> int:
 		if not GameConstantsRef.silent_simulation: print("Spell Validation Failed: Emperor not on board.")
 		return GameConstants.PlacementReply.EMPEROR_MISSING
 
+	if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null and battle_manager.effect_manager.has_method("is_spell_casting_locked"):
+		if battle_manager.effect_manager.is_spell_casting_locked():
+			if not GameConstantsRef.silent_simulation: print("Spell Validation Failed: Spells are locked by a unit on board.")
+			return GameConstants.PlacementReply.INVALID_POSITION
+
 	var effective_cost: int = card.current_cost
 	if is_instance_valid(battle_manager) and battle_manager.get("effect_manager") != null and card.card_data != null:
 		effective_cost = battle_manager.effect_manager.zone_manager.get_effective_spell_cost(player.player_id, card.card_data)
