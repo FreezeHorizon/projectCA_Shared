@@ -2211,14 +2211,23 @@ func score_attack_pair(
 		if threat_units.has(str(defender.name)) and defender_dies:
 			score += 32.0 + float(int(threat_units[str(defender.name)])) * 3.5
 
-	# Pani self-destructs and AoEs all our non-Emperor face-up units for Pani's remaining HP!
-	if def_id == "Pani":
-		var my_heroes_count: int = 0
+	# Pani triggers on_attacked BEFORE combat damage: self-destructs and AoEs all our non-Emperor face-up units for Pani's remaining HP!
+	if def_id == "Pani" and not defender.is_face_down:
+		var pani_blast: int = maxi(0, defender.current_health)
+		var pani_loss: float = 0.0
+		var heroes_wiped: int = 0
 		for u in get_board_units(match_host, attacker.get_owner_player_id()):
 			if not u.is_emperor_card and not u.is_face_down:
-				my_heroes_count += 1
-		if my_heroes_count >= 2:
-			score -= float(defender.current_health) * float(my_heroes_count) * 1.6
+				if status_sys.has_status(u, GameConstantsScript.StatusType.SACRED_SHIELD):
+					pani_loss += 3.5
+				elif pani_blast >= u.current_health:
+					heroes_wiped += 1
+					pani_loss += evaluate_unit_value(match_host, u) * 1.4
+				else:
+					pani_loss += float(pani_blast) * 1.4
+		if heroes_wiped >= 2:
+			return -120.0 - pani_loss
+		score -= pani_loss
 
 	# Retaliation & survival cost
 	var retal_w: float = get_policy_weight("retaliation_cost_weight", 1.15)
@@ -2428,6 +2437,19 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 				else:
 					net_value -= float(dmg) * 1.2
 			return {"score": net_value - 2.0, "targets": []}
+
+		"Sacrificial Heal":
+			var sh_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+			if is_instance_valid(enemy_emperor) and valid_candidates.has(enemy_emperor) and not sh_emp_protected:
+				if not status_sys.has_status(enemy_emperor, GameConstantsScript.StatusType.SACRED_SHIELD) and enemy_emperor.current_health <= 5:
+					return {"score": 2050.0, "targets": [enemy_emperor.name]}
+			# Otherwise NEVER heal the enemy Emperor (+10 net +5 HP next turn)!
+			# Only consider self-healing our own Emperor when safely above 5 HP and missing >= 5 HP.
+			if is_instance_valid(my_emperor) and valid_candidates.has(my_emperor):
+				var missing_sh: int = my_emperor.max_health - my_emperor.current_health
+				if my_emperor.current_health >= 9 and missing_sh >= 5:
+					return {"score": 6.0 + float(mini(5, missing_sh)) * 1.2, "targets": [my_emperor.name]}
+			return {"score": -999.0, "targets": []}
 
 		"Fair Trade":
 			var best_target: BaseCard = null
@@ -3657,44 +3679,84 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				and bot_player.current_ap >= 8
 				and has_card_in_hand_by_id(bot_player, "Befana")
 			)
-			var best_enemy: BaseCard = null
+			var best_target: BaseCard = null
 			var best_s: float = -10.0
 			for cand in valid_candidates:
 				var e := cand as BaseCard
-				if e.get_owner_player_id() != enemy_id or e.is_emperor_card:
+				if e.is_emperor_card:
 					continue
 				var e_key: String = e.get_database_key()
-				var has_buffs: bool = (e.current_attack > e.base_attack) or (e.current_health > e.base_health)
-				var has_artifact: bool = (e.equipped_artifact != null)
-				var has_taunt_or_shield: bool = status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD)
-				var is_befana_kill: bool = has_befana_combo and e.base_cost <= 4
-				var is_dangerous_battlecry: bool = e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS
-				# NEVER reset an unbuffed enemy Battlecry unit (e.g. Manibhadra, Nintu, Ereshkigal, Diti) without a same-turn Befana kill!
-				# Doing so hands the opponent a free 1-AP re-trigger of their Battlecry plus an immediate attack on flip-up!
-				if is_dangerous_battlecry and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
-					continue
-				var s: float = evaluate_unit_value(match_host, e) * 1.1
-				if has_taunt_or_shield:
-					s += 7.0
-				if has_artifact:
-					s += 6.5
-				if has_buffs:
-					s += 7.5
-				if is_dangerous_battlecry and not is_befana_kill:
-					s -= 8.0
-				if is_befana_kill:
-					s += 18.0 # Setup guaranteed Vodnik -> Befana kill!
-				if s > best_s:
-					best_s = s
-					best_enemy = e
-			if best_enemy != null and best_s >= 7.0:
-				return {"bonus": best_s * 0.7, "targets": [best_enemy.name], "hold_face_up": false}
-			# No worthwhile Vodnik reset target (only Battlecry heroes or empty board) — hold face-up Battlecry or Set face-down as a 5/4 blocker!
+				if e.get_owner_player_id() == enemy_id:
+					var has_buffs: bool = (e.current_attack > e.base_attack) or (e.current_health > e.base_health)
+					var has_artifact: bool = (e.equipped_artifact != null)
+					var has_taunt_or_shield: bool = status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD)
+					var is_befana_kill: bool = has_befana_combo and e.base_cost <= 4
+					var is_dangerous_battlecry: bool = e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS
+					# NEVER reset an unbuffed enemy Battlecry unit (e.g. Manibhadra, Nintu, Ereshkigal, Diti) without a same-turn Befana kill!
+					# Doing so hands the opponent a free 1-AP re-trigger of their Battlecry plus an immediate attack on flip-up!
+					if is_dangerous_battlecry and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
+						continue
+					var s: float = evaluate_unit_value(match_host, e) * 1.1
+					if has_taunt_or_shield:
+						s += 7.0
+					if e_key == "Pani":
+						s += 12.0 # Setting Pani face-down disables her pre-combat AoE board wipe!
+					elif e_key == "Kala":
+						s += 10.0 # Setting Kala face-down disables her pre-combat HP reflect!
+					if has_artifact:
+						s += 6.5
+					if has_buffs:
+						s += 7.5
+					if is_dangerous_battlecry and not is_befana_kill:
+						s -= 8.0
+					if is_befana_kill:
+						s += 18.0 # Setup guaranteed Vodnik -> Befana kill!
+					if s > best_s:
+						best_s = s
+						best_target = e
+				elif e.get_owner_player_id() == bot_player_id and e_key != "Vodnik":
+					if status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD):
+						continue
+					if e.equipped_artifact != null:
+						continue
+					var missing_hp: int = maxi(0, e.base_health - e.current_health)
+					var is_hard_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.PARALYZED) or status_sys.has_status(e, GameConstantsScript.StatusType.SLUMBER)
+					var is_soft_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.BLINDNESS) or status_sys.has_status(e, GameConstantsScript.StatusType.GROUNDED)
+					var is_reusable_bc: bool = (e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS) and not status_sys.can_unit_attack(e)
+					if not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
+						continue
+					var ally_s: float = 0.0
+					if is_hard_cursed:
+						ally_s += 10.5
+					elif is_soft_cursed:
+						ally_s += 6.5
+					if missing_hp >= 2:
+						ally_s += float(missing_hp) * 2.4
+					if is_reusable_bc:
+						ally_s += 7.5
+					if e_key in ["Dimme", "Erge", "Ereshkigal", "Nintu", "Kuvalayapida", "Heros", "Befana", "Daitya"]:
+						ally_s += 3.0
+					if e.current_attack > e.base_attack:
+						ally_s -= float(e.current_attack - e.base_attack) * 2.5
+					if status_sys.can_unit_attack(e) and not is_hard_cursed:
+						ally_s -= 6.0
+					if ally_s > best_s:
+						best_s = ally_s
+						best_target = e
+			if best_target != null and best_s >= 7.0:
+				return {"bonus": best_s * 0.7, "targets": [best_target.name], "hold_face_up": false}
+			# No worthwhile Vodnik reset target — hold face-up Battlecry or Set face-down as a 5/4 blocker!
 			return {"bonus": -8.0, "targets": [], "hold_face_up": true}
 
 		"Befana":
 			var best_set: BaseCard = null
 			var best_s: float = -10.0
+			var open_around_emp_bef: int = 0
+			if is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot):
+				for slot_bef in get_all_board_slots(match_host):
+					if not slot_bef.is_occupied and calculate_grid_distance(slot_bef, my_emperor.card_is_in_slot) <= 2:
+						open_around_emp_bef += 1
+			var is_caged_bef: bool = is_instance_valid(my_emperor) and open_around_emp_bef <= 2
 			for cand in valid_candidates:
 				var u := cand as BaseCard
 				if u.get_owner_player_id() != enemy_id or not u.is_face_down:
@@ -3704,8 +3766,13 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					var known_cost: int = int(known_set_card_costs[str(u.name)])
 					if known_cost <= 4:
 						s = 24.0 # Guaranteed kill + 5/4 body from Vodnik+Befana combo!
+					elif is_caged_bef and not (u.get_database_key() in ["Pani", "Kala"]):
+						s = 9.0 # Worth sacrificing Befana to crack a high-cost Set cage!
 					else:
 						continue # Never suicide Befana into a known 5+ cost unit!
+				if is_caged_bef and is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(u.card_is_in_slot):
+					if calculate_grid_distance(u.card_is_in_slot, my_emperor.card_is_in_slot) <= 2:
+						s += 8.0
 				if s > best_s:
 					best_s = s
 					best_set = u
@@ -3813,6 +3880,8 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 		"Tawiskala":
 			var bot_p: Player = match_host.get_player_by_id(bot_player_id)
 			var deck_left: int = bot_p.deck_cards.size() if bot_p != null else 15
+			var enemy_p_tw: Player = match_host.get_player_by_id(enemy_id)
+			var enemy_deck_left: int = enemy_p_tw.deck_cards.size() if enemy_p_tw != null else 15
 			var fatigue_urgency: float = 0.0
 			if deck_left == 0:
 				fatigue_urgency = 24.0
@@ -3820,6 +3889,8 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				fatigue_urgency = 14.0
 			elif deck_left <= 8:
 				fatigue_urgency = 6.5
+			# Late-deck control-mirror discipline: hold Tawiskala until deck is low (<= 10) unless copying a game-winning boss!
+			var hold_for_fatigue: bool = (not is_aggro_archetype()) and deck_left > 10 and (enemy_deck_left <= deck_left + 4)
 			var best_copy: BaseCard = null
 			var best_copy_score: float = -999.0
 			for cand in valid_candidates:
@@ -3838,7 +3909,10 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					best_copy_score = copy_val
 					best_copy = u
 			if best_copy != null:
-				return {"bonus": clampf(best_copy_score * 0.55, 2.0, 14.0) + fatigue_urgency, "targets": [best_copy.name], "hold_face_up": false}
+				var tw_score: float = clampf(best_copy_score * 0.55, 2.0, 14.0) + fatigue_urgency
+				if hold_for_fatigue and not (best_copy.get_database_key() in ["Ereshkigal", "Puadotaci", "Elel", "Satan", "Shiva", "Lucifer"]):
+					tw_score -= 9.5
+				return {"bonus": tw_score, "targets": [best_copy.name], "hold_face_up": false}
 			# No other face-up hero yet — still worth playing if avoiding imminent deck-out (copies itself) or curving out in aggro
 			if fatigue_urgency > 0.0:
 				return {"bonus": fatigue_urgency, "targets": [], "hold_face_up": false}

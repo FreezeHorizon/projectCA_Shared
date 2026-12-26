@@ -91,6 +91,11 @@ func run_all_tests() -> void:
 	test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down()
 	test_bot_never_suicides_into_kala_precombat_reflect()
 	test_kala_pre_combat_repel_buffers_without_premature_death()
+	test_bot_never_suicides_board_into_pani_explosion()
+	test_vodnik_prioritizes_setting_face_up_pani_to_disable_explosion()
+	test_bot_escapes_emperor_cage_to_preserve_deploy_slots()
+	test_invis_karuhaimu_advances_to_deny_enemy_emperor_deploy_space()
+	test_sacrificial_heal_only_hits_enemy_for_lethal()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -2543,6 +2548,200 @@ func test_kala_pre_combat_repel_buffers_without_premature_death() -> void:
 			int(state["def_hp"]),
 			str(reveal_dict.get("aborted_mid_swing", false)),
 			str(pre_hits),
+		]
+	)
+	host.queue_free()
+
+
+func test_bot_never_suicides_board_into_pani_explosion() -> void:
+	# Reproduces Turn 5 of Freeze vs LP Hyper Aggro: Bot has 5 heroes on board vs face-up Pani (1/6).
+	# Bot MUST NOT attack Pani and wipe its own entire board!
+	var host: Node = create_headless_host("veda_control_evo", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 0
+	p2.max_ap = 6
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"D4")
+	var pani: BaseCard = place_test_unit_direct(host, "Pani", 1, &"C4")
+	pani.current_health = 6
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	var irad: BaseCard = place_test_unit_direct(host, "Irad", 2, &"C3")
+	irad.has_attack_action_available = true
+	irad.has_move_action_available = false
+	for pair in [["Karuhaimu", &"B3"], ["Karuhaimu", &"C2"], ["Aesma", &"D3"], ["Vodnik", &"D2"]]:
+		var ally: BaseCard = place_test_unit_direct(host, str(pair[0]), 2, pair[1])
+		ally.has_attack_action_available = false
+		ally.has_move_action_available = false
+
+	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var attacked_pani: bool = str(act.get("type", "")) == "attack" and str(act.get("defender_name", "")) == str(pani.name)
+	record_result(
+		"test_bot_never_suicides_board_into_pani_explosion",
+		not attacked_pani,
+		"act=%s attacker=%s defender=%s" % [str(act.get("type", "")), str(act.get("attacker_name", "")), str(act.get("defender_name", ""))]
+	)
+	host.queue_free()
+
+
+func test_vodnik_prioritizes_setting_face_up_pani_to_disable_explosion() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 4
+	p2.max_ap = 6
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"D4")
+	var pani: BaseCard = place_test_unit_direct(host, "Pani", 1, &"C4")
+	pani.current_health = 6
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	for pair in [["Irad", &"C3"], ["Karuhaimu", &"B3"]]:
+		var ally: BaseCard = place_test_unit_direct(host, str(pair[0]), 2, pair[1])
+		ally.has_attack_action_available = false
+		ally.has_move_action_available = false
+
+	var vod_res: CardData = host.call("load_card_template_clone", "Vodnik")
+	var vod_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Vodnik_Pani", vod_res, 2)
+	host.get("card_manager").add_child(vod_card)
+	p2.hand_cards.append(vod_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var vodnik_set_pani: bool = (
+		str(act.get("type", "")) == "play_card"
+		and str(act.get("card_key", "")) == "Vodnik"
+		and not bool(act.get("is_face_down", false))
+		and (act.get("target_card_names", []) as Array).has(pani.name)
+	)
+	record_result(
+		"test_vodnik_prioritizes_setting_face_up_pani_to_disable_explosion",
+		vodnik_set_pani,
+		"act=%s card=%s targets=%s" % [str(act.get("type", "")), str(act.get("card_key", "")), str(act.get("target_card_names", []))]
+	)
+	host.queue_free()
+
+
+func test_bot_escapes_emperor_cage_to_preserve_deploy_slots() -> void:
+	# Bot Emperor is pinned on edge C1 with almost every slot within distance 2 occupied by enemy units,
+	# while holding lethal Dimme (3 face burn vs 2 HP enemy Emperor) that needs an open deploy slot!
+	var host: Node = create_headless_host("veda_control_evo", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 0
+	p2.max_ap = 10
+	p2.hand_cards.clear()
+
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 1, &"C3")
+	enemy_emp.current_health = 2
+	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C1")
+	my_emp.has_move_action_available = true
+	my_emp.has_attack_action_available = true
+
+	# Occupy 5 of the 7 slots within dist <= 2 of C1 (plus C3 enemy emperor = 6/7), leaving B1 as ONLY escape!
+	for pair in [["Alaksmi", &"A1"], ["Nintu", &"B2"], ["Carvaka", &"C2"], ["Befana", &"D1"], ["Manibhadra", &"D2"]]:
+		var blocker: BaseCard = place_test_unit_direct(host, str(pair[0]), 1, pair[1])
+		blocker.is_face_down = true
+
+	var dimme_res: CardData = host.call("load_card_template_clone", "Dimme")
+	var dimme_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Dimme_Cage", dimme_res, 2)
+	host.get("card_manager").add_child(dimme_card)
+	p2.hand_cards.append(dimme_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var escaped_to_b1: bool = str(act.get("type", "")) == "move" and str(act.get("card_name", "")) == str(my_emp.name) and str(act.get("slot_name", "")) == "B1"
+	record_result(
+		"test_bot_escapes_emperor_cage_to_preserve_deploy_slots",
+		escaped_to_b1,
+		"act=%s card=%s slot=%s" % [str(act.get("type", "")), str(act.get("card_name", "")), str(act.get("slot_name", ""))]
+	)
+	host.queue_free()
+
+
+func test_invis_karuhaimu_advances_to_deny_enemy_emperor_deploy_space() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 0
+	p2.max_ap = 4
+	p2.hand_cards.clear()
+
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 1, &"D4")
+	enemy_emp.current_attack = 2 # Even with weapon ATK, cannot target Invisible Karuhaimu!
+	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	my_emp.has_move_action_available = false
+	my_emp.has_attack_action_available = false
+
+	var karu: BaseCard = place_test_unit_direct(host, "Karuhaimu", 2, &"C3")
+	host.get("effect_manager").apply_innate_statuses(karu)
+	karu.has_move_action_available = true
+	karu.has_attack_action_available = true
+
+	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var moved_onto_ring: bool = (
+		str(act.get("type", "")) == "move"
+		and str(act.get("card_name", "")) == str(karu.name)
+		and str(act.get("slot_name", "")) in ["C4", "D3"]
+	)
+	record_result(
+		"test_invis_karuhaimu_advances_to_deny_enemy_emperor_deploy_space",
+		moved_onto_ring,
+		"act=%s card=%s slot=%s" % [str(act.get("type", "")), str(act.get("card_name", "")), str(act.get("slot_name", ""))]
+	)
+	host.queue_free()
+
+
+func test_sacrificial_heal_only_hits_enemy_for_lethal() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 6
+	p2.max_ap = 6
+	p2.hand_cards.clear()
+
+	var enemy_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 1, &"C3")
+	enemy_emp.current_health = 5
+	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	my_emp.has_move_action_available = false
+	my_emp.has_attack_action_available = false
+
+	var sh_res: CardData = host.call("load_card_template_clone", "Sacrificial Heal")
+	var sh_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Sacrificial_Heal", sh_res, 2)
+	host.get("card_manager").add_child(sh_card)
+	p2.hand_cards.append(sh_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var lethal_act: Dictionary = ai.call("choose_next_action", host, 2)
+	var lethal_ok: bool = (
+		str(lethal_act.get("type", "")) == "cast_spell"
+		and str(lethal_act.get("card_key", "")) == "Sacrificial Heal"
+		and (lethal_act.get("target_card_names", []) as Array).has(enemy_emp.name)
+	)
+
+	enemy_emp.current_health = 10
+	var non_lethal_act: Dictionary = ai.call("choose_next_action", host, 2)
+	var avoided_enemy_heal: bool = not (
+		str(non_lethal_act.get("type", "")) == "cast_spell"
+		and str(non_lethal_act.get("card_key", "")) == "Sacrificial Heal"
+		and (non_lethal_act.get("target_card_names", []) as Array).has(enemy_emp.name)
+	)
+
+	record_result(
+		"test_sacrificial_heal_only_hits_enemy_for_lethal",
+		lethal_ok and avoided_enemy_heal,
+		"lethal=%s(%s) non_lethal=%s(%s)" % [
+			str(lethal_act.get("card_key", "")), str(lethal_act.get("target_card_names", [])),
+			str(non_lethal_act.get("card_key", "")), str(non_lethal_act.get("target_card_names", [])),
 		]
 	)
 	host.queue_free()

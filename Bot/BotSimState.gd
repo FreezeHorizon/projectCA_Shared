@@ -996,11 +996,14 @@ func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
 				if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.card_type == int(GameConstantsScript.CardType.HERO):
 					apply_damage_to_unit(victim_idx, 1, idx, false, false)
 
-	if died_key == "Pani" and not died_was_face_down and died_slot >= 0:
-		for victim_idx in range(units.size()):
-			var victim: SimUnit = units[victim_idx]
-			if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.owner_id != died_owner and not victim.is_emperor:
-				apply_damage_to_unit(victim_idx, 2, -1, false, false)
+	# Inguma: Deathrattle draw 1 card
+	if died_key == "Inguma" and not died_was_face_down:
+		var owner_dict: Dictionary = player_states[died_owner - 1]
+		if int(owner_dict["deck_count"]) > 0:
+			owner_dict["deck_count"] = maxi(0, int(owner_dict["deck_count"]) - 1)
+			owner_dict["hand_count"] = int(owner_dict["hand_count"]) + 1
+			owner_dict["virtual_cards_drawn"] = int(owner_dict["virtual_cards_drawn"]) + 1
+
 	effect_chain_depth -= 1
 
 
@@ -1267,7 +1270,10 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 	var attacker: SimUnit = units[atk_idx]
 	var defender: SimUnit = units[def_idx]
 	var should_retaliate: bool = can_unit_retaliate(attacker, defender)
+	var def_was_face_down: bool = defender.is_face_down
 	var def_atk_before: int = defender.current_attack
+	if attacker.has_status_bit(STATUS_INVIS):
+		attacker.clear_status_bit(STATUS_INVIS)
 	if defender.is_face_down:
 		defender.is_face_down = false
 		def_atk_before = defender.base_attack
@@ -1283,10 +1289,25 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 
 	# Kala triggers on_attacked BEFORE combat damage, dealing its full current HP to the attacker!
 	# If the attacker dies from Kala's on_attacked, the attack aborts and Kala takes ZERO damage!
-	if not defender.is_face_down and def_key_before == "Kala" and defender.current_health > 0:
+	if not def_was_face_down and def_key_before == "Kala" and defender.current_health > 0:
 		apply_damage_to_unit(atk_idx, defender.current_health, def_idx, false, false)
 		if not attacker.alive:
 			return true
+
+	# Pani triggers on_attacked BEFORE combat damage: self-destructs to deal its full remaining HP
+	# to ALL enemy face-up non-Emperor units!
+	if not def_was_face_down and def_key_before == "Pani" and defender.current_health > 0:
+		var pani_blast_damage: int = defender.current_health
+		for victim_idx in range(units.size()):
+			var victim: SimUnit = units[victim_idx]
+			if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.owner_id != def_owner_before and not victim.is_emperor:
+				apply_damage_to_unit(victim_idx, pani_blast_damage, def_idx, false, false)
+		destroy_unit(def_idx, true)
+		if attacker.alive:
+			consume_unit_all_actions(attacker)
+			if attacker.is_emperor:
+				player_states[acting_player_id - 1]["emperor_skill_used"] = true
+		return true
 
 	apply_damage_to_unit(def_idx, atk_damage, atk_idx, true, false)
 
@@ -1377,6 +1398,16 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 		"Pious Prayer":
 			if target_idx >= 0 and my_emp_idx >= 0:
 				heal_unit(my_emp_idx, maxi(0, units[target_idx].current_attack))
+		"Sacrificial Heal":
+			if target_idx >= 0:
+				var sh_target: SimUnit = units[target_idx]
+				apply_damage_to_unit(target_idx, 5, -1, false, false)
+				# If targeting enemy Emperor and it SURVIVES, it will heal +10 next turn (huge net +5 heal for opponent!)
+				if sh_target.alive and sh_target.owner_id != owner_id:
+					bonus_value_accum -= 35.0
+				elif sh_target.alive and sh_target.owner_id == owner_id:
+					# Net +5 self-heal next turn (delayed) when surviving the initial 5 dmg!
+					bonus_value_accum += 6.5
 		"Gospel", "Vicious Wish":
 			var draw_amt: int = mini(2, int(p_dict["deck_count"]))
 			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - draw_amt)

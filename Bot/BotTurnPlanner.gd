@@ -518,6 +518,24 @@ func generate_sim_actions_raw(
 			# Never suicide into Kala's pre-combat on_attacked reflect for 0 damage!
 			if not defender.is_face_down and defender.card_key == "Kala" and not attacker.has_status_bit(BotSimStateScript.STATUS_SHIELD) and attacker.current_health <= defender.current_health:
 				continue
+			# Never throw away our board attacking into face-up Pani's pre-combat AoE self-destruct!
+			var pani_board_loss: float = 0.0
+			if not defender.is_face_down and defender.card_key == "Pani" and defender.current_health > 0:
+				var pani_dmg: int = defender.current_health
+				var heroes_killed_by_pani: int = 0
+				for ally_chk_idx in ally_indices:
+					var ally_chk: BotSimStateScript.SimUnit = sim_state.units[ally_chk_idx]
+					if ally_chk.is_emperor or ally_chk.is_face_down:
+						continue
+					if ally_chk.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+						pani_board_loss += 3.5
+					elif pani_dmg >= ally_chk.current_health:
+						heroes_killed_by_pani += 1
+						pani_board_loss += estimate_sim_unit_value(ally_chk, false)
+					else:
+						pani_board_loss += float(pani_dmg) * 1.15
+				if heroes_killed_by_pani >= 2 or pani_board_loss > estimate_sim_unit_value(defender, false) * 1.1:
+					continue
 			var pre_s: float = 0.0
 			if defender.is_emperor:
 				pre_s = 1000.0 if atk_dmg >= defender.current_health else (18.0 + float(atk_dmg) * (4.0 if is_aggro else 2.2))
@@ -527,6 +545,8 @@ func generate_sim_actions_raw(
 				var kills: bool = (not defender.has_status_bit(BotSimStateScript.STATUS_SHIELD)) and atk_dmg >= defender.current_health
 				var def_val: float = estimate_sim_unit_value(defender, false)
 				pre_s = (16.0 + def_val * 1.1) if kills else (6.0 + float(atk_dmg) * 1.4)
+				if pani_board_loss > 0.0:
+					pre_s -= pani_board_loss * 1.35
 				if defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 					pre_s += 10.0 # Always evaluate Taunt clears (even sacrificial!)
 			results.append({
@@ -538,7 +558,8 @@ func generate_sim_actions_raw(
 				"reason": "Attack %s with %s" % [defender.card_key, attacker.card_key],
 			})
 
-	# 2. Moves (top 2 per movable unit: best attack-enabling slot + best defensive/approach slot)
+	# 2. Moves (top 2 per movable unit: best attack-enabling slot + best defensive/approach/anti-cage slot)
+	var cur_my_deploy_count: int = sim_state.get_valid_deploy_slots(acting_player_id).size()
 	for unit_idx in ally_indices:
 		var unit: BotSimStateScript.SimUnit = sim_state.units[unit_idx]
 		if not sim_state.can_sim_unit_move(unit):
@@ -546,6 +567,7 @@ func generate_sim_actions_raw(
 		var reachable: PackedInt32Array = sim_state.get_reachable_move_slots(unit_idx)
 		if reachable.is_empty():
 			continue
+		var unit_is_invis: bool = (not unit.is_face_down) and unit.has_status_bit(BotSimStateScript.STATUS_INVIS)
 		var best_atk_slot: int = -1
 		var best_atk_val: float = -1.0
 		var best_pos_slot: int = -1
@@ -557,6 +579,8 @@ func generate_sim_actions_raw(
 					var defender: BotSimStateScript.SimUnit = sim_state.units[def_idx]
 					var dist: int = sim_state.compute_grid_distance(dest_slot, defender.slot_index)
 					if dist <= unit.attack_range:
+						if not defender.is_face_down and defender.card_key == "Pani" and ally_indices.size() >= 3:
+							continue
 						var strike_val: float = 50.0 if defender.is_emperor else (12.0 + estimate_sim_unit_value(defender, false) * 0.5)
 						if not defender.is_face_down and defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 							strike_val += 8.0
@@ -588,6 +612,21 @@ func generate_sim_actions_raw(
 							if sim_state.compute_grid_distance(dest_slot, enemy_u.slot_index) <= enemy_u.attack_range:
 								dest_adj_threat += float(enemy_u.current_attack)
 					pos_val = (cur_adj_threat - dest_adj_threat) * 3.5 - danger * 0.4 + (1.8 if (sim_state.is_inner_ring_slot(dest_slot) and dest_adj_threat <= 0.1) else 0.0)
+				# Anti-cage escape: if our deploy ring is getting pinched, strongly favor moving Emperor toward open deployment slots!
+				if cur_my_deploy_count <= 3:
+					var open_around_dest: int = count_empty_slots_within_distance(sim_state, dest_slot, 2)
+					var open_around_cur: int = count_empty_slots_within_distance(sim_state, unit.slot_index, 2)
+					pos_val += float(open_around_dest - open_around_cur) * 5.5
+					if sim_state.is_inner_ring_slot(dest_slot) and not sim_state.is_inner_ring_slot(unit.slot_index):
+						pos_val += 6.0
+			elif unit_is_invis:
+				# Invisible units cannot be targeted by normal enemy attacks — advance onto enemy Emperor's deploy ring to deny space!
+				var invis_danger: float = compute_slot_enemy_damage(sim_state, dest_slot, enemy_indices, true)
+				pos_val = float(cur_dist_emp - dist_emp) * 3.2 - invis_danger * 1.2
+				if enemy_emp_slot >= 0 and dist_emp == 1 and cur_dist_emp > 1:
+					pos_val += 7.5
+				elif enemy_emp_slot >= 0 and dist_emp == 2 and cur_dist_emp > 2:
+					pos_val += 3.5
 			elif unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) and my_emp_slot >= 0:
 				pos_val = 10.0 if sim_state.compute_grid_distance(dest_slot, my_emp_slot) == 1 else 0.0
 			else:
@@ -642,7 +681,7 @@ func generate_sim_actions_raw(
 				continue
 			var target_names: Array = []
 			if unit.card_key == "Vodnik":
-				var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices)
+				var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices, ally_indices)
 				if best_e >= 0:
 					target_names = [sim_state.units[best_e].node_name]
 				else:
@@ -804,6 +843,35 @@ func generate_sim_spell_actions(
 			})
 		return
 
+	if key == "Sacrificial Heal":
+		var en_emp_sh: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+		if en_emp_sh >= 0:
+			var en_emp_u: BotSimStateScript.SimUnit = sim_state.units[en_emp_sh]
+			if not en_emp_u.has_status_bit(BotSimStateScript.STATUS_SHIELD) and en_emp_u.current_health <= 5:
+				results.append({
+					"type": "cast_spell",
+					"card_name": hand_card.node_name,
+					"card_key": key,
+					"target_card_names": [en_emp_u.node_name],
+					"pre_score": 1000.0,
+					"score": 1000.0,
+					"reason": "Lethal Sacrificial Heal on enemy Emperor",
+				})
+				return
+		if my_emp_idx >= 0:
+			var my_emp_sh: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+			if my_emp_sh.current_health >= 9 and (my_emp_sh.max_health - my_emp_sh.current_health) >= 5:
+				results.append({
+					"type": "cast_spell",
+					"card_name": hand_card.node_name,
+					"card_key": key,
+					"target_card_names": [my_emp_sh.node_name],
+					"pre_score": 7.5,
+					"score": 7.5,
+					"reason": "Self-heal with Sacrificial Heal",
+				})
+		return
+
 	if key == "Pious Prayer":
 		var best_u_idx: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
 		if best_u_idx >= 0 and my_emp_idx >= 0 and sim_state.units[my_emp_idx].current_health < sim_state.units[my_emp_idx].max_health - 2:
@@ -916,6 +984,7 @@ func generate_sim_unit_actions(
 	var key: String = hand_card.card_key
 	var is_charge: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0
 	var is_taunt: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_TAUNT)) != 0
+	var is_invis: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_INVIS)) != 0
 	var is_backline: bool = (key in BACKLINE_ENGINE_KEYS) or hand_card.attack_range >= 2
 
 	# Pick top 1-2 placement slots
@@ -924,7 +993,7 @@ func generate_sim_unit_actions(
 		var slot_score: float = 0.0
 		var dist_emp: int = sim_state.compute_grid_distance(slot_idx, enemy_emp_slot) if enemy_emp_slot >= 0 else 4
 		var dist_my_emp: int = sim_state.compute_grid_distance(slot_idx, my_emp_slot) if my_emp_slot >= 0 else 2
-		var zone_dmg: float = compute_slot_enemy_damage(sim_state, slot_idx, enemy_indices)
+		var zone_dmg: float = compute_slot_enemy_damage(sim_state, slot_idx, enemy_indices, is_invis)
 		if is_charge:
 			slot_score = float(6 - mini(dist_emp, 6)) * 3.0 + (12.0 if dist_emp == 1 else 0.0)
 			for n_slot in sim_state.get_orthogonal_neighbors(slot_idx):
@@ -934,6 +1003,9 @@ func generate_sim_unit_actions(
 						slot_score += 14.0 if key == "Aesma" else 7.0
 					elif not sim_state.units[occ_ch].is_emperor:
 						slot_score += 8.0
+		elif is_invis:
+			# Invis units excel at claiming prime space next to the enemy Emperor to deny defensive drops (Pani/Nintu)!
+			slot_score = float(6 - mini(dist_emp, 6)) * 3.2 + (10.0 if dist_emp == 1 else (4.0 if dist_emp == 2 else 0.0)) - zone_dmg * 1.4
 		elif is_taunt:
 			slot_score = (10.0 if dist_my_emp == 1 else 0.0) + float(5 - mini(dist_emp, 5))
 		elif is_backline:
@@ -976,7 +1048,7 @@ func generate_sim_unit_actions(
 				target_names = [sim_state.units[killable_e].node_name]
 				bc_bonus = 12.0
 	elif key == "Vodnik":
-		var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices)
+		var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices, ally_indices)
 		if best_e >= 0:
 			target_names = [sim_state.units[best_e].node_name]
 			bc_bonus = 14.0
@@ -997,11 +1069,26 @@ func generate_sim_unit_actions(
 				})
 			return
 	elif key == "Befana":
+		var best_bef_idx: int = -1
+		var best_bef_val: float = -1.0
+		var my_dep_bef: int = deploy_slots.size()
 		for e_idx in enemy_indices:
-			if sim_state.units[e_idx].is_face_down:
-				target_names = [sim_state.units[e_idx].node_name]
-				bc_bonus = 18.0 if sim_state.units[e_idx].known_set_cost <= 4 else 10.0
-				break
+			var eu_bef: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not eu_bef.is_face_down:
+				continue
+			# Never flip a known face-down Pani/Kala back face-up (that re-arms their on_attacked trap!)
+			if eu_bef.known_set_cost >= 0 and eu_bef.card_key in ["Pani", "Kala"]:
+				continue
+			var bef_val: float = 18.0 if (eu_bef.known_set_cost >= 0 and eu_bef.known_set_cost <= 4) else (11.0 if eu_bef.known_set_cost < 0 else 4.0)
+			# Prioritize cracking enemy Set cards that are caging our Emperor's deploy ring!
+			if my_emp_slot >= 0 and sim_state.compute_grid_distance(eu_bef.slot_index, my_emp_slot) <= 2:
+				bef_val += 8.0 if my_dep_bef <= 3 else 3.0
+			if bef_val > best_bef_val:
+				best_bef_val = bef_val
+				best_bef_idx = e_idx
+		if best_bef_idx >= 0:
+			target_names = [sim_state.units[best_bef_idx].node_name]
+			bc_bonus = best_bef_val
 	elif key == "Erge" or key == "Jall" or key == "Dimme":
 		var best_e: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
 		if key == "Erge" and not is_aggro_archetype(archetype):
@@ -1052,12 +1139,22 @@ func generate_sim_unit_actions(
 					break
 		bc_bonus = 18.0 if sinhika_can_swing else -14.0
 	elif key == "Tawiskala":
+		var my_deck_tw: int = int(sim_state.get_player_dict(acting_player_id)["deck_count"])
+		var en_deck_tw: int = int(sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))["deck_count"])
 		var best_copy: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
 		if best_copy < 0:
 			best_copy = pick_top_enemy_hero_idx(sim_state, ally_indices)
 		if best_copy >= 0:
+			var copy_key: String = sim_state.units[best_copy].card_key
 			target_names = [sim_state.units[best_copy].node_name]
-			bc_bonus = 10.0
+			if my_deck_tw <= 4:
+				bc_bonus = 24.0
+			elif my_deck_tw <= 8:
+				bc_bonus = 14.0
+			elif (not is_aggro_archetype(archetype)) and my_deck_tw > 10 and en_deck_tw <= my_deck_tw + 4 and not (copy_key in ["Ereshkigal", "Puadotaci", "Elel", "Satan", "Shiva", "Lucifer"]):
+				bc_bonus = -9.5 # Hold Tawiskala in control mirrors to reset fatigue late!
+			else:
+				bc_bonus = 10.0
 
 	var pre_s: float = 8.0 + float(hand_card.base_attack) * 1.4 + float(hand_card.base_health) + float(hand_card.effective_cost) * 1.2 + bc_bonus
 	results.append({
@@ -1075,6 +1172,16 @@ func generate_sim_unit_actions(
 	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO):
 		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
 		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
+		var enemy_dep_for_cage: int = sim_state.get_valid_deploy_slots(sim_state.get_enemy_id(acting_player_id)).size()
+		var has_board_lead: bool = ally_indices.size() >= enemy_indices.size() + 1
+		var cage_slot_idx: int = -1
+		if enemy_emp_slot >= 0 and (has_board_lead or enemy_dep_for_cage <= 4):
+			var best_cage_dist: int = 99
+			for s_cand in deploy_slots:
+				var d_en: int = sim_state.compute_grid_distance(s_cand, enemy_emp_slot)
+				if d_en <= 2 and d_en < best_cage_dist:
+					best_cage_dist = d_en
+					cage_slot_idx = s_cand
 		if key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"] or diti_emergency_set:
 			results.append({
 				"type": "play_card",
@@ -1087,9 +1194,23 @@ func generate_sim_unit_actions(
 				"score": 7.0 + float(hand_card.base_health) * 0.8,
 				"reason": "Set %s face-down at %s" % [key, str(best_slot_name)],
 			})
+		elif cage_slot_idx >= 0 and hand_card.base_attack >= 3 and hand_card.base_health >= 3:
+			# Board-advantage Set cage: park a spell/curse-immune threat beside the enemy Emperor to lock their deploy slots and stage lethal!
+			var cage_slot_name: StringName = sim_state.slot_names[cage_slot_idx]
+			results.append({
+				"type": "play_card",
+				"card_key": key,
+				"card_name": hand_card.node_name,
+				"slot_name": cage_slot_name,
+				"is_face_down": true,
+				"target_card_names": [],
+				"pre_score": 8.5 + float(hand_card.base_attack) * 0.8 + (4.0 if enemy_dep_for_cage <= 2 else 0.0),
+				"score": 8.5 + float(hand_card.base_attack) * 0.8 + (4.0 if enemy_dep_for_cage <= 2 else 0.0),
+				"reason": "Set %s face-down to cage at %s" % [key, str(cage_slot_name)],
+			})
 
 
-func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id: int, enemy_indices: Array[int]) -> int:
+func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id: int, enemy_indices: Array[int], ally_indices: Array[int] = []) -> int:
 	var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
 	var cur_ap: int = int(p_dict["current_ap"])
 	var has_befana_combo: bool = false
@@ -1116,6 +1237,10 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var val: float = estimate_sim_unit_value(unit, false)
 		if has_taunt_or_shield:
 			val += 7.0
+		if unit.card_key == "Pani":
+			val += 12.0 # Setting Pani face-down disables her pre-combat AoE board wipe!
+		elif unit.card_key == "Kala":
+			val += 10.0 # Setting Kala face-down disables her pre-combat HP reflect!
 		if has_artifact:
 			val += 6.5
 		if has_buffs:
@@ -1127,6 +1252,42 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		if val > best_val:
 			best_val = val
 			best_idx = idx
+	# Allied targets: Vodnik can reset our OWN face-up heroes to cleanse curses, full-heal damaged bodies,
+	# shield them from spells, and re-arm valuable Battlecries (e.g. Dimme, Erge, Nintu, Heros, Ereshkigal)!
+	for ally_idx in ally_indices:
+		var ally: BotSimStateScript.SimUnit = sim_state.units[ally_idx]
+		if not ally.alive or ally.is_emperor or ally.is_face_down or ally.card_type != int(GameConstantsScript.CardType.HERO):
+			continue
+		if ally.card_key == "Vodnik":
+			continue
+		if ally.has_status_bit(BotSimStateScript.STATUS_TAUNT) or ally.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+			continue
+		if ally.artifact_name != "" and ally.artifact_turns >= 2:
+			continue
+		var ally_missing_hp: int = maxi(0, ally.base_health - ally.current_health)
+		var is_hard_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or ally.has_status_bit(BotSimStateScript.STATUS_SLUMBER)
+		var is_soft_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_BLIND) or ally.has_status_bit(BotSimStateScript.STATUS_GROUNDED)
+		var is_reusable_bc: bool = (ally.card_key in VODNIK_DANGEROUS_BATTLECRY_KEYS) and not ally.can_attack
+		if not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
+			continue
+		var ally_val: float = 0.0
+		if is_hard_cursed:
+			ally_val += 10.5
+		elif is_soft_cursed:
+			ally_val += 6.5
+		if ally_missing_hp >= 2:
+			ally_val += float(ally_missing_hp) * 2.4
+		if is_reusable_bc:
+			ally_val += 7.5
+		if ally.card_key in ["Dimme", "Erge", "Ereshkigal", "Nintu", "Kuvalayapida", "Heros", "Befana", "Daitya"]:
+			ally_val += 3.0
+		if ally.current_attack > ally.base_attack:
+			ally_val -= float(ally.current_attack - ally.base_attack) * 2.5
+		if ally.can_attack and not is_hard_cursed:
+			ally_val -= 6.0 # Don't forfeit a ready attack unless cleansing a hard lock!
+		if ally_val > best_val:
+			best_val = ally_val
+			best_idx = ally_idx
 	return best_idx
 
 
@@ -1146,11 +1307,13 @@ func pick_top_enemy_hero_idx(sim_state: BotSimStateScript, unit_indices: Array[i
 	return best_idx
 
 
-func compute_slot_enemy_damage(sim_state: BotSimStateScript, slot_index: int, enemy_indices: Array[int]) -> float:
+func compute_slot_enemy_damage(sim_state: BotSimStateScript, slot_index: int, enemy_indices: Array[int], target_is_invis: bool = false) -> float:
 	var total: float = 0.0
 	for e_idx in enemy_indices:
 		var enemy: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 		if not enemy.alive or enemy.is_face_down:
+			continue
+		if target_is_invis and not enemy.has_status_bit(BotSimStateScript.STATUS_IGNORE_INVIS):
 			continue
 		if enemy.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or enemy.has_status_bit(BotSimStateScript.STATUS_SLUMBER) or enemy.has_status_bit(BotSimStateScript.STATUS_BLIND):
 			continue
@@ -1161,6 +1324,16 @@ func compute_slot_enemy_damage(sim_state: BotSimStateScript, slot_index: int, en
 		if sim_state.compute_grid_distance(slot_index, enemy.slot_index) <= enemy.attack_range + move_r:
 			total += float(eff_atk)
 	return total
+
+
+func count_empty_slots_within_distance(sim_state: BotSimStateScript, center_slot: int, max_distance: int) -> int:
+	if center_slot < 0:
+		return 0
+	var count: int = 0
+	for slot_idx in range(sim_state.slot_occupant.size()):
+		if sim_state.slot_occupant[slot_idx] == -1 and sim_state.compute_grid_distance(slot_idx, center_slot) <= max_distance:
+			count += 1
+	return count
 
 
 func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player_id: int) -> bool:
@@ -1520,10 +1693,51 @@ func evaluate_state_static(
 				var danger: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
 				if danger >= unit.current_health:
 					score -= 3.5
+			# Invisible units occupying enemy Emperor's deploy ring deny prime defensive placements (Pani/Nintu) without being attackable!
+			if not unit.is_face_down and unit.has_status_bit(BotSimStateScript.STATUS_INVIS) and enemy_emp_slot >= 0:
+				var invis_dist_en: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot)
+				if invis_dist_en == 1:
+					score += 4.5
+				elif invis_dist_en == 2:
+					score += 2.0
 		else:
 			if not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
 				enemy_fu_heroes += 1
 			score -= estimate_sim_unit_value(unit, true)
+
+	# Placement-slot economy: Defensive Anti-Cage & Offensive Space-Denial / Board Lock!
+	var my_deploy_slots: int = sim_state.get_valid_deploy_slots(bot_player_id).size()
+	var enemy_deploy_slots: int = sim_state.get_valid_deploy_slots(enemy_id).size()
+	var has_unplayed_unit_in_hand: bool = false
+	for hc_cage in sim_state.hand_cards:
+		if not hc_cage.used and hc_cage.card_type == int(GameConstantsScript.CardType.HERO):
+			has_unplayed_unit_in_hand = true
+			break
+	if my_deploy_slots == 0:
+		score -= 65.0 if has_unplayed_unit_in_hand else 34.0
+	elif my_deploy_slots == 1:
+		score -= 18.0 if has_unplayed_unit_in_hand else 10.0
+	elif my_deploy_slots == 2:
+		score -= 7.0
+	# Penalize trapping our own Emperor on an edge/corner surrounded by 2+ enemies
+	if my_emp_slot >= 0 and not sim_state.is_inner_ring_slot(my_emp_slot):
+		var adj_enemies_around_my_emp: int = 0
+		for n_slot_emp in sim_state.get_orthogonal_neighbors(my_emp_slot):
+			var occ_emp: int = sim_state.slot_occupant[n_slot_emp]
+			if occ_emp >= 0 and sim_state.units[occ_emp].owner_id == enemy_id:
+				adj_enemies_around_my_emp += 1
+		if adj_enemies_around_my_emp >= 2:
+			score -= float(adj_enemies_around_my_emp) * 5.5
+
+	# Reward squeezing the opponent's legal placement squares (total cage = crushing win condition!)
+	if enemy_deploy_slots == 0:
+		score += 38.0
+	elif enemy_deploy_slots == 1:
+		score += 14.0
+	elif enemy_deploy_slots == 2:
+		score += 6.0
+	elif enemy_deploy_slots == 3 and my_fu_heroes >= enemy_fu_heroes:
+		score += 2.0
 
 	# Anti-board-flooding discipline:
 	# - Control/Fortress/OTK avoid overextending generic bodies into clears.
