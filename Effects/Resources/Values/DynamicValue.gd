@@ -17,7 +17,7 @@ func get_value(effect_context: EffectContext, target: Variant = null) -> int:
 		GameConstants.ValueSource.MISSING_HP:
 			var subject := effect_context.get_emperor_for_player(effect_context.owner_player_id) if use_allied_emperor else (card if is_instance_valid(card) else effect_context.source_card)
 			if is_instance_valid(subject):
-				raw = max(0, subject.base_health - subject.current_health)
+				raw = max(0, maxi(subject.base_health, subject.max_health) - subject.current_health)
 		GameConstants.ValueSource.COUNT_INJURED, GameConstants.ValueSource.COUNT_STATUS:
 			if count_selector != null:
 				raw = count_selector.get_candidates(effect_context).size()

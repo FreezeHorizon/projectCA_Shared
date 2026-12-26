@@ -141,7 +141,7 @@ func matches_state(effect_context: EffectContext, unit: BaseCard) -> bool:
 		GameConstants.TargetState.FACE_DOWN:
 			return unit.is_face_down
 		GameConstants.TargetState.INJURED:
-			return (not unit.is_face_down) and unit.current_health < unit.base_health
+			return (not unit.is_face_down) and unit.current_health < maxi(unit.base_health, unit.max_health)
 		GameConstants.TargetState.HAS_NEGATIVE_STATUS:
 			return effect_context.status_system != null and effect_context.status_system.has_debuff(unit)
 		GameConstants.TargetState.NO_NEGATIVE_STATUS:

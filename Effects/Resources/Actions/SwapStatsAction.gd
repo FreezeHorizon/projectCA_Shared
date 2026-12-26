@@ -10,7 +10,7 @@ func execute(_ctx: EffectContext, targets: Array) -> void:
 		var old_atk := unit.current_attack
 		var old_hp := unit.current_health
 		unit.current_attack = max(0, old_hp)
-		unit.base_health = max(1, old_atk)
+		unit.max_health = max(1, old_atk)
 		unit.current_health = max(0, old_atk)
 		unit._update_attack_visual()
 		unit._update_health_visual()

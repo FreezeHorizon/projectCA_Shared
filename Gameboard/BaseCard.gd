@@ -191,7 +191,7 @@ func get_current_card_data_dict() -> Dictionary:
 	return {
 		"db_key": db_key, "name": card_name,
 		"base_attack": base_attack, "current_attack": current_attack,
-		"base_health": base_health, "current_health": current_health,
+		"base_health": base_health, "max_health": max_health, "current_health": current_health,
 		"base_cost": base_cost, "current_cost": current_cost,
 		"type": card_type_enum, "faction": faction_enum,
 		"base_move_range": base_move_range, "current_move_range": current_move_range,
@@ -200,7 +200,8 @@ func get_current_card_data_dict() -> Dictionary:
 		"is_emperor": is_emperor_card, "is_player_card": is_player_card,
 		"has_action_available": general_action_available, # General status
 		"can_move": has_move_action_available,        # Specific status
-		"can_attack": has_attack_action_available     # Specific status
+		"can_attack": has_attack_action_available,    # Specific status
+		"can_flip": has_flip_action_available
 	}
 
 func set_as_emperor(is_emp: bool = true) -> void:
@@ -210,8 +211,9 @@ func set_owner_is_player(is_player: bool) -> void:
 	is_player_card = is_player
 
 func use_action(action: ActionType, trigger_source: GameConstants.TriggerSource):
-	# Actions triggered by effects should not consume the card's own turn budget.
-	if trigger_source != GameConstants.TriggerSource.PLAYER_CHOICE:
+	# Effect-triggered MOVE/ATTACK/FLIP actions should not consume the card's own turn budget.
+	# ENTER always exhausts a newly placed/summoned unit (e.g., Mirror Familiars, Satan's Demon).
+	if trigger_source != GameConstants.TriggerSource.PLAYER_CHOICE and action != ActionType.ENTER:
 		if not GameConstantsRef.silent_simulation: print(name, ": Action '{action_name}' triggered by an effect, not consuming player action budget.".format({"action_name": ActionType.keys()[action]}))
 		return
 

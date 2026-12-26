@@ -358,6 +358,11 @@ func on_flip_down(unit: BaseCard) -> void:
 	detach_auras_from(unit)
 	remove_equipped_artifact(unit)
 	status_system.clear_temporary_on_flip_down(unit)
+	var kept_temp_buffs: Array = []
+	for temp_entry in _temporary_stat_buffs:
+		if temp_entry.get("unit") != unit:
+			kept_temp_buffs.append(temp_entry)
+	_temporary_stat_buffs = kept_temp_buffs
 	unit.reset_dynamic_stats_to_base()
 	unit.revealed_to_players.clear()
 	refresh_continuous_auras()
@@ -1193,7 +1198,8 @@ func attach_aura_entry(source_unit: BaseCard, entry: Dictionary) -> void:
 			var hp_delta: int = int(entry.get("hp", 0))
 			target_unit.current_attack = maxi(0, target_unit.current_attack + atk_delta)
 			if hp_delta != 0:
-				target_unit.base_health = maxi(1, target_unit.base_health + hp_delta)
+				var effective_max_hp: int = maxi(target_unit.base_health, target_unit.max_health)
+				target_unit.max_health = maxi(1, effective_max_hp + hp_delta)
 				target_unit.current_health = maxi(1, target_unit.current_health + hp_delta)
 			target_unit._update_attack_visual()
 			target_unit._update_health_visual()
@@ -1225,8 +1231,9 @@ func detach_aura_entry(source_unit: BaseCard, entry: Dictionary) -> void:
 				var hp_delta: int = int(entry.get("hp", 0))
 				target_unit.current_attack = maxi(0, target_unit.current_attack - atk_delta)
 				if hp_delta != 0:
-					target_unit.base_health = maxi(1, target_unit.base_health - hp_delta)
-					target_unit.current_health = mini(target_unit.base_health, target_unit.current_health)
+					var effective_max_hp: int = maxi(target_unit.base_health, target_unit.max_health)
+					target_unit.max_health = maxi(target_unit.base_health, effective_max_hp - hp_delta)
+					target_unit.current_health = mini(target_unit.max_health, target_unit.current_health)
 				target_unit._update_attack_visual()
 				target_unit._update_health_visual()
 		"status":
@@ -1413,8 +1420,12 @@ func expire_temporary_stat_buffs(event_name: String, player_id: int) -> void:
 		if not is_instance_valid(unit):
 			continue
 		if entry["expire_event"] == event_name and entry["owner_player_id"] == player_id:
+			var hp_delta: int = int(entry["hp_delta"])
 			unit.current_attack = maxi(0, unit.current_attack - int(entry["atk_delta"]))
-			unit.current_health = maxi(1, unit.current_health - int(entry["hp_delta"])) if unit.current_health > 0 else 0
+			if hp_delta != 0:
+				var effective_max_hp: int = maxi(unit.base_health, unit.max_health)
+				unit.max_health = maxi(unit.base_health, effective_max_hp - hp_delta)
+			unit.current_health = maxi(1, unit.current_health - hp_delta) if unit.current_health > 0 else 0
 			unit._update_attack_visual()
 			unit._update_health_visual()
 		else:

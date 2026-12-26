@@ -702,12 +702,29 @@ func test_jarri_and_elel_effects() -> void:
 		and (p2_emp.current_health + elel.current_health) > inner_hp_sum_before
 	)
 
+	# Regression: When Elel is at full HP (7/7) on the inner ring alongside an injured inner-ring
+	# Emperor (e.g., 20/40 after Ereshkigal), Elel must reliably heal the injured Emperor and never
+	# waste its heal rolling full-HP Elel itself.
+	elel.current_health = elel.max_health
+	p2_emp.base_health = 40
+	p2_emp.max_health = 40
+	p2_emp.current_health = 20
+	var injured_only_ok: bool = true
+	for _trial in range(6):
+		p1_emp.current_health = 20
+		p2_emp.current_health = 20
+		host.get("effect_manager").on_turn_end(2)
+		if p2_emp.current_health != 24 or elel.current_health != elel.max_health:
+			injured_only_ok = false
+			break
+
 	record_result(
 		"test_jarri_and_elel_effects",
-		jarri_ok and elel_ok,
-		"jarri_ok=%s elel_ok=%s p1_emp_dmg=%d inner_hp_gain=%d p2_emp_max=%d elel_max=%d" % [
+		jarri_ok and elel_ok and injured_only_ok,
+		"jarri_ok=%s elel_ok=%s injured_only_ok=%s p1_emp_dmg=%d inner_hp_gain=%d p2_emp_max=%d elel_max=%d" % [
 			str(jarri_ok),
 			str(elel_ok),
+			str(injured_only_ok),
 			p1_emp_hp_before - p1_emp.current_health,
 			(p2_emp.current_health + elel.current_health) - inner_hp_sum_before,
 			p2_emp.max_health,
@@ -1300,13 +1317,37 @@ func test_vodnik_reset_lucifer_no_combat_reveal_sacred_shield_and_resets_hp() ->
 		and lucifer_unit.current_attack == lucifer_unit.base_attack
 	)
 
+	# Regression: Ashmodai gains +1/+1 via ModifyStatsAction when cursed (2/3 -> 3/4 -> 4/5);
+	# flipping face-down (Vodnik) MUST reset BOTH ATK and HP back to printed 2/3 (not keep 5 HP).
+	var ashmodai_unit: BaseCard = place_test_unit_direct(host, "Ashmodai", 2, &"B3")
+	var curse_context: EffectContext = host.get("effect_manager").build_context(ashmodai_unit, game_constants_script.EffectTrigger.ON_STATUS_APPLIED)
+	host.get("effect_manager").status_system.apply_status(ashmodai_unit, game_constants_script.StatusType.GROUNDED, game_constants_script.EffectDuration.UNTIL_NEXT_TURN, 1, curse_context)
+	host.get("effect_manager").status_system.apply_status(ashmodai_unit, game_constants_script.StatusType.BLINDNESS, game_constants_script.EffectDuration.UNTIL_NEXT_TURN, 1, curse_context)
+	var ashmodai_buffed_ok: bool = (
+		ashmodai_unit.base_attack == 2
+		and ashmodai_unit.base_health == 3
+		and ashmodai_unit.current_attack == 4
+		and ashmodai_unit.current_health == 5
+		and ashmodai_unit.max_health == 5
+	)
+	host.get("effect_manager").set_face_down(ashmodai_unit)
+	var ashmodai_reset_ok: bool = (
+		ashmodai_unit.is_face_down
+		and ashmodai_unit.current_attack == 2
+		and ashmodai_unit.current_health == 3
+		and ashmodai_unit.max_health == 3
+		and ashmodai_unit.base_health == 3
+	)
+
 	record_result(
 		"test_vodnik_reset_lucifer_no_combat_reveal_sacred_shield_and_resets_hp",
-		lucifer_pre_reset_ok and face_down_reset_ok and post_combat_ok,
-		"pre=%s reset=%s post=%s (hp=%d/%d atk=%d shield=%s)" % [
+		lucifer_pre_reset_ok and face_down_reset_ok and post_combat_ok and ashmodai_buffed_ok and ashmodai_reset_ok,
+		"pre=%s reset=%s post=%s ash_buff=%s ash_reset=%s (hp=%d/%d atk=%d shield=%s)" % [
 			str(lucifer_pre_reset_ok),
 			str(face_down_reset_ok),
 			str(post_combat_ok),
+			str(ashmodai_buffed_ok),
+			str(ashmodai_reset_ok),
 			lucifer_unit.current_health,
 			lucifer_unit.max_health,
 			lucifer_unit.current_attack,

@@ -307,14 +307,14 @@ func read_member(obj: Variant, prop: String, effect_context: EffectContext) -> V
 		var card: BaseCard = obj as BaseCard
 		match prop:
 			"hp", "health": return card.current_health
-			"max_hp": return card.base_health
-			"missing_hp": return maxi(0, card.base_health - card.current_health)
+			"max_hp": return maxi(card.base_health, card.max_health)
+			"missing_hp": return maxi(0, maxi(card.base_health, card.max_health) - card.current_health)
 			"atk", "attack": return card.current_attack
 			"base_atk", "base_attack": return card.base_attack
 			"ap_cost", "cost": return card.current_cost
 			"move_range": return card.current_move_range
 			"attack_range": return card.current_attack_range
-			"is_injured": return card.current_health < card.base_health
+			"is_injured": return card.current_health < maxi(card.base_health, card.max_health)
 			"is_alive": return card.current_health > 0
 			"is_face_down": return card.is_face_down
 			"is_face_up": return not card.is_face_down
@@ -1209,13 +1209,13 @@ func exec_swap_stats(raw_args: Array, effect_context: EffectContext, scope: Dict
 			return
 		var temp_attack: int = unit_a.current_attack
 		var temp_health: int = unit_a.current_health
-		var temp_base_health: int = unit_a.base_health
+		var temp_max_health: int = maxi(unit_a.base_health, unit_a.max_health)
 		unit_a.current_attack = unit_b.current_attack
 		unit_a.current_health = unit_b.current_health
-		unit_a.base_health = maxi(unit_b.base_health, unit_a.current_health)
+		unit_a.max_health = maxi(maxi(unit_b.base_health, unit_b.max_health), unit_a.current_health)
 		unit_b.current_attack = temp_attack
 		unit_b.current_health = temp_health
-		unit_b.base_health = maxi(temp_base_health, unit_b.current_health)
+		unit_b.max_health = maxi(temp_max_health, unit_b.current_health)
 		unit_a._update_attack_visual()
 		unit_a._update_health_visual()
 		unit_b._update_attack_visual()
@@ -1230,7 +1230,7 @@ func exec_swap_stats(raw_args: Array, effect_context: EffectContext, scope: Dict
 		var old_health: int = unit.current_health
 		unit.current_attack = maxi(0, old_health)
 		unit.current_health = maxi(0, old_attack)
-		unit.base_health = maxi(1, unit.current_health) if unit.current_health > 0 else unit.base_health
+		unit.max_health = maxi(1, unit.current_health) if unit.current_health > 0 else unit.max_health
 		unit._update_attack_visual()
 		unit._update_health_visual()
 		if unit.current_health <= 0:
@@ -1382,6 +1382,8 @@ func exec_set_hp(raw_args: Array, kwargs: Dictionary, effect_context: EffectCont
 		var old_hp: int = unit.current_health
 		if raise_max and new_hp > unit.base_health:
 			unit.base_health = new_hp
+		if raise_max and new_hp > unit.max_health:
+			unit.max_health = new_hp
 		unit.current_health = new_hp if raise_max else mini(unit.base_health, new_hp)
 		unit._update_health_visual()
 		unit.emit_signal("health_changed", unit.current_health, old_hp, unit)

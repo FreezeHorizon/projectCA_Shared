@@ -193,5 +193,37 @@ func run_all_tests() -> void:
 		"Invisibility hides enemy unit from attack pointers"
 	)
 
+	# 9. Summoned units (ENTER with GAME_RULE, e.g. Mirror Familiars / Satan's Demon) must exhaust actions
+	var summoned_token := create_unit("P_1_Mirror_Familiars_1", true, slots["C2"])
+	summoned_token.has_move_action_available = true
+	summoned_token.has_attack_action_available = true
+	summoned_token.has_flip_action_available = true
+	summoned_token.use_action(BaseCard.ActionType.ENTER, GameConstants.TriggerSource.GAME_RULE)
+	assert_true(
+		not summoned_token.has_move_action_available
+		and not summoned_token.has_attack_action_available
+		and not summoned_token.has_flip_action_available,
+		"ENTER triggered by GAME_RULE exhausts move, attack, and flip actions on summoned tokens"
+	)
+	var token_data: Dictionary = summoned_token.get_current_card_data_dict()
+	assert_true(
+		token_data.get("can_move", true) == false
+		and token_data.get("can_attack", true) == false
+		and token_data.get("can_flip", true) == false
+		and token_data.get("has_action_available", true) == false,
+		"get_current_card_data_dict reports exhausted action flags including can_flip for summoned tokens"
+	)
+
+	# 10. Effect-triggered MOVE still does not consume the unit's own turn action budget
+	var pushed_unit := create_unit("P_1_Pushed_1", true, slots["C1"])
+	pushed_unit.has_move_action_available = true
+	pushed_unit.has_attack_action_available = true
+	pushed_unit.has_flip_action_available = true
+	pushed_unit.use_action(BaseCard.ActionType.MOVE, GameConstants.TriggerSource.EFFECT_ALLY)
+	assert_true(
+		pushed_unit.has_move_action_available and pushed_unit.has_attack_action_available,
+		"Effect-triggered MOVE still preserves the unit's own action budget"
+	)
+
 	print("=== Board Targeting & Status Tests Complete: %d passed, %d failed ===" % [passed_count, failed_count])
 	quit(0 if failed_count == 0 else 1)
