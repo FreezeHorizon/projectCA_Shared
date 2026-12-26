@@ -8,7 +8,7 @@ const COLLISION_MASK_DECK:int = 4 # Added from InputManager
 
 # Build & export version (single source of truth across dev-builds and stable channels)
 const BUILD_CHANNEL: String = "dev-builds"
-const APP_VERSION: String = "v0.1.0-dev.22"
+const APP_VERSION: String = "v0.1.0-dev.23"
 
 # Set true only during headless Bot-vs-Bot simulations / tuning to skip noisy per-check prints.
 static var silent_simulation: bool = false

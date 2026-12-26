@@ -55,7 +55,14 @@ var is_connecting_to_master: bool = false
 var current_room_code: String = ""
 var current_room_name: String = ""
 var current_room_port: int = DEFAULT_PORT
+var last_connected_ws_url: String = ""
 var master_room_request_handler: Callable = Callable()
+
+const KEEPALIVE_INTERVAL_SEC: float = 25.0
+var keepalive_accum_sec: float = 0.0
+var last_keepalive_sent_msec: int = 0
+var last_keepalive_pong_msec: int = 0
+var last_rtt_msec: int = -1
 
 # --- Properties ---
 var player_name: String = "Player" # Default name
@@ -105,6 +112,20 @@ func _ready():
 		multiplayer.multiplayer_peer = null
 	load_player_profile()
 	print("ConnectionManager initialized.")
+
+
+func _process(delta: float) -> void:
+	if is_local_bot_match or multiplayer.multiplayer_peer == null or multiplayer.is_server():
+		keepalive_accum_sec = 0.0
+		return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		keepalive_accum_sec = 0.0
+		return
+	keepalive_accum_sec += delta
+	if keepalive_accum_sec >= KEEPALIVE_INTERVAL_SEC:
+		keepalive_accum_sec = 0.0
+		last_keepalive_sent_msec = Time.get_ticks_msec()
+		rpc_id(1, "server_keepalive_ping", last_keepalive_sent_msec)
 
 
 func load_player_profile() -> void:
@@ -333,7 +354,17 @@ func host_game(port: int = DEFAULT_PORT) -> bool:
 # --- Joining ---
 func join_game(ip_address: String, port: int = DEFAULT_PORT) -> bool:
 	var ws_url := build_websocket_url(ip_address, port)
+	last_connected_ws_url = ws_url
+	keepalive_accum_sec = 0.0
+	last_keepalive_sent_msec = 0
+	last_keepalive_pong_msec = 0
+	last_rtt_msec = -1
 	print("ConnectionManager: Attempting to join WebSocket server at ", ws_url)
+	ClientLogCollectorScript.record_structured_event("network", "INFO", "Connecting to WebSocket server", {
+		"ws_url": ws_url,
+		"room_code": current_room_code,
+		"is_master": is_connecting_to_master,
+	})
 
 	if is_instance_valid(multiplayer.multiplayer_peer):
 		multiplayer.multiplayer_peer.close()
@@ -666,6 +697,15 @@ func _on_mp_api_peer_disconnected(id: int):
 func _on_mp_api_server_disconnected():
 	print("ConnectionManager: Disconnected from server (I was a client).")
 	var was_suppressed := suppress_next_disconnect_notice
+	var ms_since_pong: int = (Time.get_ticks_msec() - last_keepalive_pong_msec) if last_keepalive_pong_msec > 0 else -1
+	ClientLogCollectorScript.record_structured_event("network", "INFO" if was_suppressed else "ERROR", "Disconnected from server", {
+		"was_suppressed": was_suppressed,
+		"ws_url": last_connected_ws_url,
+		"room_code": current_room_code,
+		"is_master": is_connecting_to_master,
+		"last_rtt_msec": last_rtt_msec,
+		"ms_since_pong": ms_since_pong,
+	})
 	disconnect_from_game(true)
 	if not was_suppressed:
 		emit_signal("unexpected_server_disconnect", "Connection to the server was lost.")
@@ -673,6 +713,14 @@ func _on_mp_api_server_disconnected():
 func _on_mp_api_connected_to_server():
 	print("ConnectionManager: Successfully connected to server! My ID: ", multiplayer.get_unique_id())
 	connection_status = ConnectionStatus.CONNECTED_AS_CLIENT
+	keepalive_accum_sec = 0.0
+	last_keepalive_pong_msec = Time.get_ticks_msec()
+	ClientLogCollectorScript.record_structured_event("network", "INFO", "Connected to server", {
+		"peer_id": multiplayer.get_unique_id(),
+		"ws_url": last_connected_ws_url,
+		"room_code": current_room_code,
+		"is_master": is_connecting_to_master,
+	})
 	if is_connecting_to_master:
 		rpc_id(1, "server_request_room_list")
 		flush_queued_bot_telemetry()
@@ -687,10 +735,30 @@ func _on_mp_api_connected_to_server():
 
 func _on_mp_api_connection_failed():
 	printerr("ConnectionManager: Connection failed!")
+	ClientLogCollectorScript.record_structured_event("network", "ERROR", "WebSocket connection failed", {
+		"ws_url": last_connected_ws_url,
+		"room_code": current_room_code,
+		"is_master": is_connecting_to_master,
+	})
 	multiplayer.multiplayer_peer = null
 	get_tree().multiplayer_peer = null
 	connection_status = ConnectionStatus.CONNECTION_FAILED
 	emit_signal("connection_failed", "Could not connect to server.")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_keepalive_ping(client_sent_msec: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id > 0:
+		client_keepalive_pong.rpc_id(sender_id, client_sent_msec)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_keepalive_pong(client_sent_msec: int) -> void:
+	last_keepalive_pong_msec = Time.get_ticks_msec()
+	last_rtt_msec = maxi(0, last_keepalive_pong_msec - client_sent_msec)
 
 # --- Master Lobby Browser RPCs ---
 @rpc("any_peer", "call_remote", "reliable")

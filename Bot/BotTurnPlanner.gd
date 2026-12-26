@@ -1,0 +1,1532 @@
+class_name BotTurnPlanner
+extends RefCounted
+
+## 1-Turn Beam Search + 1-Ply Opponent Reply Lookahead planner over BotSimState.
+## Evaluates complete multi-action turn sequences (Spell -> Move -> Attack -> Flip -> Play -> Set)
+## and checks the opponent's strongest visible reply plus hidden-hand risk buffers.
+
+const BotSimStateScript := preload("res://Shared/Bot/BotSimState.gd")
+const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+
+const BEAM_WIDTH: int = 5
+const MAX_BRANCHES_PER_STATE: int = 8
+const MAX_SEARCH_DEPTH: int = 5
+const MAX_TERMINAL_STATES_FOR_OPPONENT_REPLY: int = 6
+const TIME_BUDGET_MSEC: int = 35
+const MAX_OPPONENT_REPLY_ACTIONS: int = 6
+
+const ENGINE_THREAT_BONUSES: Dictionary = {
+	"Indrajit": 8.5,
+	"Preta": 7.5,
+	"Shiva": 7.5,
+	"Lucifer": 7.5,
+	"Satan": 7.5,
+	"Vala": 6.5,
+	"Orphidon": 6.5,
+	"Kubera": 5.5,
+	"Leviathan": 5.0,
+	"Puadotaci": 5.5,
+	"Mot": 5.0,
+	"Zu": 5.5,
+	"Kala": 4.5,
+	"Pani": 4.5,
+	"Belphegor": 4.0,
+	"Astaroth": 4.0,
+	"Mulciber": 4.5,
+	"Sion": 4.0,
+	"Hariti": 4.0,
+	"Alambusa": 4.0,
+	"Ashmodai": 4.0,
+	"Dumuzid": 4.5,
+	"Nisroch": 4.0,
+	"Etemmu": 4.5,
+	"Alaksmi": 4.5,
+	"Jarri": 6.5,
+	"Elel": 8.0,
+}
+
+const BACKLINE_ENGINE_KEYS: Array[String] = [
+	"Indrajit", "Vala", "Preta", "Kubera", "Leviathan", "Orphidon",
+	"Lucifer", "Satan", "Belphegor", "Astaroth", "Mot", "Nisroch", "Etemmu", "Jarri"
+]
+
+const DEFENDER_KEYS: Array[String] = [
+	"Azrael", "Sion", "Kala", "Pani", "Alaksmi", "Hariti",
+	"Diti", "Puadotaci", "Mulciber", "Carvaka", "Chert", "Mirror Familiars"
+]
+
+const NO_SET_KEYS: Array[String] = [
+	"Heros", "Befana", "Dimme", "Vodnik", "Daitya", "Belial", "Remmon",
+	"Erge", "Aghora", "Andhaka", "Ereshkigal", "Lucifer", "Satan", "Shiva",
+	"Beelzebub", "Elel", "Jarri", "Puadotaci"
+]
+
+const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
+	"Fair Trade": 3,
+	"Forbidden Fruit": 4,
+	"Soul Smasher": 2,
+	"Piety Test": 2,
+}
+
+const SINGLE_TARGET_KILL_SPELLS: Array[String] = [
+	"Grim Reaper", "Moksha", "Wrath of God", "Mutating Poison"
+]
+
+
+func is_aggro_archetype(archetype: String) -> bool:
+	return archetype in ["aggro_meta", "tempo", "aggro_synergy"]
+
+
+func get_policy_val(policy: Dictionary, param_name: String, fallback: float) -> float:
+	if policy.has(param_name):
+		return float(policy[param_name])
+	return fallback
+
+
+func plan_turn(
+	match_host: Node,
+	bot_player_id: int,
+	archetype: String,
+	policy: Dictionary,
+	known_set_costs: Dictionary,
+	root_candidates: Array[Dictionary],
+	legal_validator_callable: Callable,
+	heuristic_bonuses_by_key: Dictionary = {}
+) -> Dictionary:
+	var start_msec: int = Time.get_ticks_msec()
+	var root_state: BotSimStateScript = BotSimStateScript.capture_from_match_host(
+		match_host,
+		bot_player_id,
+		known_set_costs,
+		heuristic_bonuses_by_key
+	)
+	var enemy_player_id: int = root_state.get_enemy_id(bot_player_id)
+	var root_static: float = evaluate_state_static(root_state, bot_player_id, archetype, policy)
+
+	var root_node := {
+		"state": root_state,
+		"actions": [] as Array[Dictionary],
+		"step_fingerprints": [] as Array[String],
+		"static_score": root_static,
+		"is_lethal": false,
+		"has_defensive_play": false,
+	}
+
+	var current_beam: Array[Dictionary] = [root_node]
+	var terminal_map: Dictionary = {}
+	var root_tkey: String = "ROOT|" + root_state.compute_transposition_key()
+	terminal_map[root_tkey] = root_node
+
+	var best_lethal_node: Dictionary = {}
+	var timed_out: bool = false
+
+	for depth in range(MAX_SEARCH_DEPTH):
+		if not best_lethal_node.is_empty():
+			break
+		if Time.get_ticks_msec() - start_msec >= TIME_BUDGET_MSEC:
+			timed_out = true
+			break
+
+		var next_beam_map: Dictionary = {}
+		for beam_node in current_beam:
+			if Time.get_ticks_msec() - start_msec >= TIME_BUDGET_MSEC:
+				timed_out = true
+				break
+			var sim_state: BotSimStateScript = beam_node["state"]
+			var is_root: bool = (depth == 0)
+			var actions_to_try: Array[Dictionary] = generate_pruned_sim_actions(
+				sim_state,
+				bot_player_id,
+				archetype,
+				policy,
+				is_root,
+				root_candidates,
+				legal_validator_callable
+			)
+			for action_dict in actions_to_try:
+				var next_state: BotSimStateScript = sim_state.clone_state()
+				var step_fp: String = sim_state.compute_state_fingerprint()
+				var applied: bool = next_state.apply_action(action_dict, bot_player_id)
+				if not applied:
+					continue
+
+				var new_actions: Array[Dictionary] = (beam_node["actions"] as Array[Dictionary]).duplicate()
+				new_actions.append(action_dict)
+				var new_fps: Array[String] = (beam_node["step_fingerprints"] as Array[String]).duplicate()
+				new_fps.append(step_fp)
+
+				var enemy_emp_hp: int = next_state.get_emperor_hp(enemy_player_id)
+				if enemy_emp_hp <= 0:
+					var lethal_score: float = 100000.0 - float(new_actions.size()) * 10.0
+					var lethal_node := {
+						"state": next_state,
+						"actions": new_actions,
+						"step_fingerprints": new_fps,
+						"static_score": lethal_score,
+						"is_lethal": true,
+						"has_defensive_play": false,
+					}
+					if best_lethal_node.is_empty() or lethal_score > float(best_lethal_node["static_score"]):
+						best_lethal_node = lethal_node
+					continue
+
+				var eval_score: float = evaluate_state_static(next_state, bot_player_id, archetype, policy)
+				var tkey: String = next_state.compute_transposition_key()
+				var is_def: bool = bool(beam_node["has_defensive_play"]) or is_defensive_action(action_dict, sim_state)
+				var child_node := {
+					"state": next_state,
+					"actions": new_actions,
+					"step_fingerprints": new_fps,
+					"static_score": eval_score,
+					"is_lethal": false,
+					"has_defensive_play": is_def,
+				}
+
+				if (not terminal_map.has(tkey)) or eval_score > float(terminal_map[tkey]["static_score"]) or (is_equal_approx(eval_score, float(terminal_map[tkey]["static_score"])) and new_actions.size() < (terminal_map[tkey]["actions"] as Array).size()):
+					terminal_map[tkey] = child_node
+
+				if (not next_beam_map.has(tkey)) or eval_score > float(next_beam_map[tkey]["static_score"]):
+					next_beam_map[tkey] = child_node
+
+		if next_beam_map.is_empty():
+			break
+
+		var next_beam: Array[Dictionary] = []
+		for node_val in next_beam_map.values():
+			next_beam.append(node_val)
+		next_beam.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["static_score"]) > float(b["static_score"])
+		)
+		if next_beam.size() > BEAM_WIDTH:
+			next_beam.resize(BEAM_WIDTH)
+		current_beam = next_beam
+
+	# Immediate confirmed lethal shortcut!
+	if not best_lethal_node.is_empty():
+		var lethal_actions: Array[Dictionary] = best_lethal_node["actions"]
+		var lethal_fps: Array[String] = best_lethal_node["step_fingerprints"]
+		var elapsed_l: int = Time.get_ticks_msec() - start_msec
+		return {
+			"actions": lethal_actions,
+			"step_fingerprints": lethal_fps,
+			"score": float(best_lethal_node["static_score"]),
+			"is_lethal": true,
+			"elapsed_msec": elapsed_l,
+			"timed_out": timed_out,
+			"top_plans": [summarize_plan_node(best_lethal_node, float(best_lethal_node["static_score"]))],
+		}
+
+	# Select diverse top terminal states for 1-ply opponent reply lookahead
+	var all_terminals: Array[Dictionary] = []
+	for node_val in terminal_map.values():
+		all_terminals.append(node_val)
+	all_terminals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["static_score"]) > float(b["static_score"])
+	)
+
+	var reply_candidates: Array[Dictionary] = []
+	var added_keys: Dictionary = {}
+	for candidate in all_terminals:
+		if reply_candidates.size() >= MAX_TERMINAL_STATES_FOR_OPPONENT_REPLY - 1:
+			break
+		reply_candidates.append(candidate)
+		added_keys[str(candidate["actions"])] = true
+
+	# Always include the 0-action "end turn immediately" state for comparison
+	var root_key_str: String = str(root_node["actions"])
+	if not added_keys.has(root_key_str):
+		reply_candidates.append(root_node)
+		added_keys[root_key_str] = true
+
+	# Also guarantee at least one defensive/non-flooding plan is evaluated if present
+	var has_defensive_candidate: bool = false
+	for existing in reply_candidates:
+		if bool(existing["has_defensive_play"]):
+			has_defensive_candidate = true
+			break
+	if not has_defensive_candidate:
+		for candidate in all_terminals:
+			if bool(candidate["has_defensive_play"]):
+				reply_candidates.append(candidate)
+				break
+
+	var evaluated_plans: Array[Dictionary] = []
+	for terminal_node in reply_candidates:
+		var pre_state: BotSimStateScript = terminal_node["state"]
+		var pre_eval: float = float(terminal_node["static_score"])
+		var reply_state: BotSimStateScript = pre_state.clone_state()
+		reply_state.advance_to_opponent_turn(bot_player_id)
+		var opp_found_lethal: bool = simulate_opponent_greedy_reply(reply_state, enemy_player_id)
+		var post_eval: float = evaluate_state_static(reply_state, bot_player_id, archetype, policy)
+		if opp_found_lethal or reply_state.get_emperor_hp(bot_player_id) <= 0:
+			var enemy_hp_left: int = maxi(0, reply_state.get_emperor_hp(enemy_player_id))
+			if is_aggro_archetype(archetype):
+				# Still rank maximizing face damage / pressure highest even if opponent has visible lethal!
+				post_eval = -50000.0 - float(enemy_hp_left) * 50.0 + float(pre_eval) * 0.1
+			else:
+				post_eval = -50000.0 - float(enemy_hp_left) * 5.0
+		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy)
+		# Penalize ending the turn with unspent temporary 1-turn ATK buffs (Heart Devourer / Sinhika / Insane Contract)!
+		var wasted_temp_buff_penalty: float = 0.0
+		for pre_u in pre_state.units:
+			if pre_u.alive and pre_u.owner_id == bot_player_id and pre_u.temp_attack_bonus > 0:
+				if pre_u.can_attack or pre_u.attacks_remaining > 0:
+					wasted_temp_buff_penalty += 14.0 + float(pre_u.temp_attack_bonus) * 2.5
+		# Archetype-calibrated reply blend: Aggro races face harder instead of over-respecting defensive counter-swings,
+		# while Control/Fortress/OTK prioritize post-reply board stability (0.30/0.70).
+		var pre_weight: float = 0.30
+		if archetype in ["aggro_meta", "aggro_synergy"]:
+			pre_weight = 0.62
+		elif archetype == "tempo":
+			pre_weight = 0.48
+		var post_weight: float = 1.0 - pre_weight
+		var final_score: float = pre_weight * pre_eval + post_weight * post_eval - hidden_risk - wasted_temp_buff_penalty - float((terminal_node["actions"] as Array).size()) * 0.06
+		evaluated_plans.append({
+			"node": terminal_node,
+			"final_score": final_score,
+			"pre_eval": pre_eval,
+			"post_eval": post_eval,
+			"hidden_risk": hidden_risk,
+			"opp_lethal": opp_found_lethal,
+		})
+
+	evaluated_plans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var score_a: float = float(a["final_score"])
+		var score_b: float = float(b["final_score"])
+		if absf(score_a - score_b) < 0.05:
+			return ((a["node"]["actions"]) as Array).size() < ((b["node"]["actions"]) as Array).size()
+		return score_a > score_b
+	)
+
+	var best_entry: Dictionary = evaluated_plans[0]
+	var best_node: Dictionary = best_entry["node"]
+	var top_summaries: Array[Dictionary] = []
+	for idx in range(mini(4, evaluated_plans.size())):
+		var entry: Dictionary = evaluated_plans[idx]
+		top_summaries.append(summarize_plan_node(entry["node"], float(entry["final_score"])))
+
+	var elapsed_total: int = Time.get_ticks_msec() - start_msec
+	return {
+		"actions": best_node["actions"],
+		"step_fingerprints": best_node["step_fingerprints"],
+		"score": float(best_entry["final_score"]),
+		"is_lethal": false,
+		"elapsed_msec": elapsed_total,
+		"timed_out": timed_out,
+		"top_plans": top_summaries,
+	}
+
+
+func summarize_plan_node(plan_node: Dictionary, score_value: float) -> Dictionary:
+	var action_list: Array = plan_node["actions"]
+	var labels: Array[String] = []
+	for act in action_list:
+		labels.append(str(act.get("reason", act.get("type", "?"))))
+	var summary_text: String = " -> ".join(labels) if not labels.is_empty() else "End turn"
+	return {
+		"type": str(action_list[0].get("type", "end_turn")) if not action_list.is_empty() else "end_turn",
+		"score": score_value,
+		"reason": summary_text,
+	}
+
+
+func is_defensive_action(action_dict: Dictionary, sim_state: BotSimStateScript) -> bool:
+	var action_type: String = str(action_dict.get("type", ""))
+	if action_type == "play_card":
+		if bool(action_dict.get("is_face_down", false)):
+			return true
+		var key: String = str(action_dict.get("card_key", ""))
+		if key in DEFENDER_KEYS or key in ["Sion", "Nintu", "Ereshkigal", "Puadotaci", "Lamastu", "Dice", "Tunda", "Alaksmi", "Pani", "Kala"]:
+			return true
+	elif action_type == "cast_spell":
+		var key: String = str(action_dict.get("card_key", ""))
+		if key in ["Cursed Mirror", "Iron Body", "Fair Trade", "Blood Offering", "Pious Prayer", "Forbidden Fruit"]:
+			return true
+	elif action_type == "attack":
+		var def_idx: int = sim_state.find_living_unit_index_by_name(str(action_dict.get("defender_name", "")))
+		if def_idx >= 0 and not sim_state.units[def_idx].is_emperor:
+			return true
+	return false
+
+
+func generate_pruned_sim_actions(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	archetype: String,
+	policy: Dictionary,
+	is_root: bool,
+	root_candidates: Array[Dictionary],
+	legal_validator_callable: Callable
+) -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	var seen_signatures: Dictionary = {}
+
+	var has_better_emp_artifact: bool = false
+	for h_card in sim_state.hand_cards:
+		if not h_card.used and h_card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+			if h_card.card_key in ["Prickly Robe", "Vajra", "Jade Sphere", "Kaumodaki", "Mystical Bell"]:
+				has_better_emp_artifact = true
+				break
+
+	if is_root:
+		# Seed directly from BotAI's validated root candidates first!
+		var sorted_root := root_candidates.duplicate()
+		sorted_root.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a.get("score", -9999.0)) > float(b.get("score", -9999.0))
+		)
+		for cand in sorted_root:
+			if str(cand.get("type", "")) == "end_turn":
+				continue
+			if float(cand.get("score", 0.0)) < -15.0:
+				continue
+			if has_better_emp_artifact and str(cand.get("type", "")) == "emperor_skill":
+				var my_e_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+				if my_e_idx >= 0 and sim_state.units[my_e_idx].card_key != "Emperor of Lost Paradise":
+					continue # Never waste 2 AP on Katar only to overwrite it with a real Emperor artifact!
+			if str(cand.get("type", "")) == "play_card":
+				var cand_slot_idx: int = sim_state.get_slot_index_by_name(StringName(str(cand.get("slot_name", ""))))
+				if cand_slot_idx >= 0 and sim_state.slot_occupant[cand_slot_idx] >= 0:
+					var occ_unit: BotSimStateScript.SimUnit = sim_state.units[sim_state.slot_occupant[cand_slot_idx]]
+					if occ_unit.artifact_name != "" and occ_unit.artifact_name != "Katar" and occ_unit.artifact_turns >= 2:
+						if not (str(cand.get("card_key", "")) == "Prickly Robe" and archetype == "otk_combo") and float(cand.get("score", 0.0)) < 1500.0:
+							continue # Never overwrite a fresh undamaged artifact (e.g. Vajra -> Jade Sphere)!
+			var clean_cand: Dictionary = cand.duplicate()
+			var sig: String = make_action_signature(clean_cand)
+			if not seen_signatures.has(sig):
+				seen_signatures[sig] = true
+				pool.append(clean_cand)
+				if pool.size() >= MAX_BRANCHES_PER_STATE:
+					break
+
+	# Supplement with pure-data sim generator (discovers sacrificial Taunt clears, alternate slots,
+	# post-spell/post-move follow-ups, and multi-card combos!)
+	var extra_actions: Array[Dictionary] = generate_sim_actions_raw(sim_state, acting_player_id, archetype, policy)
+	for extra in extra_actions:
+		var sig: String = make_action_signature(extra)
+		if seen_signatures.has(sig):
+			continue
+		if is_root and legal_validator_callable.is_valid():
+			if not bool(legal_validator_callable.call(extra)):
+				continue
+		seen_signatures[sig] = true
+		pool.append(extra)
+
+	if pool.size() > MAX_BRANCHES_PER_STATE:
+		# Always keep highest pre-score plus diversity across action types
+		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a.get("pre_score", a.get("score", 0.0))) > float(b.get("pre_score", b.get("score", 0.0)))
+		)
+		var pruned: Array[Dictionary] = []
+		var picked_sigs: Dictionary = {}
+		var type_counts: Dictionary = {}
+		for act in pool:
+			var atype: String = str(act.get("type", ""))
+			var count_so_far: int = int(type_counts.get(atype, 0))
+			var cap: int = 3 if atype in ["attack", "play_card", "cast_spell"] else 2
+			if count_so_far < cap:
+				pruned.append(act)
+				picked_sigs[make_action_signature(act)] = true
+				type_counts[atype] = count_so_far + 1
+				if pruned.size() >= MAX_BRANCHES_PER_STATE:
+					break
+		if pruned.size() < MAX_BRANCHES_PER_STATE:
+			for act in pool:
+				var sig: String = make_action_signature(act)
+				if not picked_sigs.has(sig):
+					pruned.append(act)
+					if pruned.size() >= MAX_BRANCHES_PER_STATE:
+						break
+		return pruned
+
+	return pool
+
+
+func make_action_signature(action: Dictionary) -> String:
+	var atype: String = str(action.get("type", ""))
+	match atype:
+		"attack":
+			return "atk|%s|%s" % [str(action.get("attacker_name", "")), str(action.get("defender_name", ""))]
+		"move":
+			return "mv|%s|%s" % [str(action.get("card_name", "")), str(action.get("slot_name", ""))]
+		"flip":
+			return "fl|%s|%s" % [str(action.get("card_name", "")), str(action.get("target_card_names", []))]
+		"emperor_skill":
+			return "sk|%s" % str(action.get("target_card_names", []))
+		"play_card":
+			return "pl|%s|%s|%d|%s" % [
+				str(action.get("card_key", "")),
+				str(action.get("slot_name", "")),
+				1 if bool(action.get("is_face_down", false)) else 0,
+				str(action.get("target_card_names", [])),
+			]
+		"cast_spell":
+			return "sp|%s|%s" % [str(action.get("card_key", "")), str(action.get("target_card_names", []))]
+		"extra_draw":
+			return "dr"
+	return atype
+
+
+func generate_sim_actions_raw(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	archetype: String,
+	policy: Dictionary
+) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	var enemy_id: int = sim_state.get_enemy_id(acting_player_id)
+	var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
+	var current_ap: int = int(p_dict["current_ap"])
+	var is_aggro: bool = is_aggro_archetype(archetype)
+	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(enemy_id)
+	var my_emp_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+	var enemy_emp_slot: int = sim_state.units[enemy_emp_idx].slot_index if enemy_emp_idx >= 0 else -1
+	var my_emp_slot: int = sim_state.units[my_emp_idx].slot_index if my_emp_idx >= 0 else -1
+
+	var enemy_indices: Array[int] = []
+	var ally_indices: Array[int] = []
+	var board_taunts_exist: bool = false
+	for idx in range(sim_state.units.size()):
+		var unit: BotSimStateScript.SimUnit = sim_state.units[idx]
+		if not unit.alive or unit.current_health <= 0:
+			continue
+		if unit.owner_id == acting_player_id:
+			ally_indices.append(idx)
+		else:
+			enemy_indices.append(idx)
+			if not unit.is_face_down and unit.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				board_taunts_exist = true
+
+	# 1. Attacks (including sacrificial Taunt clears for lethal setups!)
+	for atk_idx in ally_indices:
+		var attacker: BotSimStateScript.SimUnit = sim_state.units[atk_idx]
+		if not sim_state.can_sim_unit_attack_flag(attacker) or sim_state.get_effective_attack_damage(attacker) <= 0:
+			continue
+		var atk_dmg: int = sim_state.get_effective_attack_damage(attacker)
+		for def_idx in enemy_indices:
+			if not sim_state.can_unit_attack_target(atk_idx, def_idx):
+				continue
+			var defender: BotSimStateScript.SimUnit = sim_state.units[def_idx]
+			if not defender.is_face_down and defender.card_key == "Shiva" and attacker.current_attack < defender.current_attack:
+				continue
+			var pre_s: float = 0.0
+			if defender.is_emperor:
+				pre_s = 1000.0 if atk_dmg >= defender.current_health else (18.0 + float(atk_dmg) * (4.0 if is_aggro else 2.2))
+			elif defender.is_face_down:
+				pre_s = 10.0 + (6.0 if attacker.card_key == "Aesma" else 0.0)
+			else:
+				var kills: bool = (not defender.has_status_bit(BotSimStateScript.STATUS_SHIELD)) and atk_dmg >= defender.current_health
+				var def_val: float = estimate_sim_unit_value(defender, false)
+				pre_s = (16.0 + def_val * 1.1) if kills else (6.0 + float(atk_dmg) * 1.4)
+				if defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+					pre_s += 10.0 # Always evaluate Taunt clears (even sacrificial!)
+			results.append({
+				"type": "attack",
+				"attacker_name": attacker.node_name,
+				"defender_name": defender.node_name,
+				"pre_score": pre_s,
+				"score": pre_s,
+				"reason": "Attack %s with %s" % [defender.card_key, attacker.card_key],
+			})
+
+	# 2. Moves (top 2 per movable unit: best attack-enabling slot + best defensive/approach slot)
+	for unit_idx in ally_indices:
+		var unit: BotSimStateScript.SimUnit = sim_state.units[unit_idx]
+		if not sim_state.can_sim_unit_move(unit):
+			continue
+		var reachable: PackedInt32Array = sim_state.get_reachable_move_slots(unit_idx)
+		if reachable.is_empty():
+			continue
+		var best_atk_slot: int = -1
+		var best_atk_val: float = -1.0
+		var best_pos_slot: int = -1
+		var best_pos_val: float = -999.0
+		var cur_dist_emp: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot) if enemy_emp_slot >= 0 else 4
+		for dest_slot in reachable:
+			if sim_state.can_sim_unit_attack_flag(unit) and sim_state.get_effective_attack_damage(unit) > 0:
+				for def_idx in enemy_indices:
+					var defender: BotSimStateScript.SimUnit = sim_state.units[def_idx]
+					var dist: int = sim_state.compute_grid_distance(dest_slot, defender.slot_index)
+					if dist <= unit.attack_range:
+						var strike_val: float = 50.0 if defender.is_emperor else (12.0 + estimate_sim_unit_value(defender, false) * 0.5)
+						if not defender.is_face_down and defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+							strike_val += 8.0
+						if strike_val > best_atk_val:
+							best_atk_val = strike_val
+							best_atk_slot = dest_slot
+			var pos_val: float = 0.0
+			var dist_emp: int = sim_state.compute_grid_distance(dest_slot, enemy_emp_slot) if enemy_emp_slot >= 0 else 4
+			if unit.is_emperor:
+				var danger: float = compute_slot_enemy_damage(sim_state, dest_slot, enemy_indices)
+				var is_veda_emp_mv: bool = unit.card_key != "Emperor of Lost Paradise"
+				var has_emp_buff_mv: bool = false
+				for hc_mv in sim_state.hand_cards:
+					if not hc_mv.used and hc_mv.card_key in ["Heart Devourer", "Sinhika", "Kaumodaki", "Vajra", "Jade Sphere", "Mystical Bell", "Manibhadra"]:
+						has_emp_buff_mv = true
+						break
+				var veda_chase_mv: bool = is_veda_emp_mv and unit.current_health >= 11 and not (archetype == "otk_combo" and unit.artifact_name == "Prickly Robe") and (unit.current_attack >= 1 or unit.artifact_name != "" or has_emp_buff_mv)
+				if is_aggro or veda_chase_mv:
+					var chase_s: float = 1.5 if is_aggro else 1.0
+					pos_val = -danger * (2.5 if is_aggro else 1.8) + float(5 - mini(dist_emp, 5)) * chase_s + (2.0 if sim_state.is_inner_ring_slot(dest_slot) else 0.0)
+				else:
+					var cur_adj_threat: float = 0.0
+					var dest_adj_threat: float = 0.0
+					for e_idx in enemy_indices:
+						var enemy_u: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+						if enemy_u.alive and not enemy_u.is_face_down and enemy_u.current_attack > 0:
+							if sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
+								cur_adj_threat += float(enemy_u.current_attack)
+							if sim_state.compute_grid_distance(dest_slot, enemy_u.slot_index) <= enemy_u.attack_range:
+								dest_adj_threat += float(enemy_u.current_attack)
+					pos_val = (cur_adj_threat - dest_adj_threat) * 3.5 - danger * 0.4 + (1.8 if (sim_state.is_inner_ring_slot(dest_slot) and dest_adj_threat <= 0.1) else 0.0)
+			elif unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) and my_emp_slot >= 0:
+				pos_val = 10.0 if sim_state.compute_grid_distance(dest_slot, my_emp_slot) == 1 else 0.0
+			else:
+				pos_val = float(cur_dist_emp - dist_emp) * 2.5 - compute_slot_enemy_damage(sim_state, dest_slot, enemy_indices) * 0.5
+			if pos_val > best_pos_val:
+				best_pos_val = pos_val
+				best_pos_slot = dest_slot
+
+		if best_atk_slot >= 0:
+			var sname_a: StringName = sim_state.slot_names[best_atk_slot]
+			results.append({
+				"type": "move",
+				"card_name": unit.node_name,
+				"slot_name": sname_a,
+				"pre_score": 14.0 + best_atk_val * 0.25,
+				"score": 14.0 + best_atk_val * 0.25,
+				"reason": "Move %s to %s" % [unit.card_key, str(sname_a)],
+			})
+		if best_pos_slot >= 0 and best_pos_slot != best_atk_slot and best_pos_val > 1.5:
+			var sname_p: StringName = sim_state.slot_names[best_pos_slot]
+			results.append({
+				"type": "move",
+				"card_name": unit.node_name,
+				"slot_name": sname_p,
+				"pre_score": 4.0 + best_pos_val,
+				"score": 4.0 + best_pos_val,
+				"reason": "Move %s to %s" % [unit.card_key, str(sname_p)],
+			})
+
+	# 3. Hand cards (playable spells, artifacts, units)
+	var deploy_slots: PackedInt32Array = sim_state.get_valid_deploy_slots(acting_player_id)
+	var seen_card_keys: Dictionary = {}
+	for hand_card in sim_state.hand_cards:
+		if hand_card.used or hand_card.effective_cost > current_ap:
+			continue
+		if seen_card_keys.has(hand_card.card_key):
+			continue
+		seen_card_keys[hand_card.card_key] = true
+
+		if hand_card.card_type == int(GameConstantsScript.CardType.SPELL):
+			generate_sim_spell_actions(sim_state, acting_player_id, hand_card, ally_indices, enemy_indices, is_aggro, results)
+		elif hand_card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+			generate_sim_artifact_actions(sim_state, acting_player_id, hand_card, ally_indices, archetype, policy, results)
+		elif hand_card.card_type != int(GameConstantsScript.CardType.EMPEROR) and not deploy_slots.is_empty():
+			generate_sim_unit_actions(sim_state, acting_player_id, hand_card, deploy_slots, ally_indices, enemy_indices, enemy_emp_slot, my_emp_slot, board_taunts_exist, archetype, results)
+
+	# 4. Flips
+	if current_ap >= 1:
+		for unit_idx in ally_indices:
+			var unit: BotSimStateScript.SimUnit = sim_state.units[unit_idx]
+			if not sim_state.can_sim_unit_flip(unit):
+				continue
+			var target_names: Array = []
+			if unit.card_key == "Vodnik":
+				var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+				if best_e >= 0:
+					target_names = [sim_state.units[best_e].node_name]
+			elif unit.card_key == "Erge" or unit.card_key == "Jall" or unit.card_key == "Dimme":
+				if enemy_emp_idx >= 0:
+					target_names = [sim_state.units[enemy_emp_idx].node_name]
+			var pre_fl: float = 9.0 + float(unit.base_attack) * 1.1
+			if unit.card_key == "Alaksmi" and my_emp_idx >= 0 and sim_state.units[my_emp_idx].artifact_name == "Prickly Robe":
+				pre_fl = 45.0
+			results.append({
+				"type": "flip",
+				"card_name": unit.node_name,
+				"target_card_names": target_names,
+				"pre_score": pre_fl,
+				"score": pre_fl,
+				"reason": "Flip %s face-up" % unit.card_key,
+			})
+
+	# 5. Emperor Skill
+	if not bool(p_dict["emperor_skill_used"]) and my_emp_idx >= 0 and current_ap >= 2:
+		var my_emp: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+		if sim_state.can_sim_unit_attack_flag(my_emp):
+			if my_emp.card_key == "Emperor of Lost Paradise":
+				var holding_bo_sk: bool = false
+				for h_bo in sim_state.hand_cards:
+					if not h_bo.used and h_bo.card_key == "Blood Offering":
+						holding_bo_sk = true
+						break
+				var best_c_idx: int = -1
+				var best_c_score: float = -1.0
+				for idx in ally_indices:
+					var ally: BotSimStateScript.SimUnit = sim_state.units[idx]
+					if not ally.is_face_down and ally.card_key == "Satan":
+						best_c_idx = idx
+						best_c_score = 35.0
+				if best_c_idx < 0 and not holding_bo_sk:
+					var next_curse_id: int = sim_state.peek_curse_queue(acting_player_id)
+					for idx in enemy_indices:
+						var enemy: BotSimStateScript.SimUnit = sim_state.units[idx]
+						if enemy.is_face_down or enemy.card_key in BotSimStateScript.CURSE_BENEFIT_KEYS:
+							continue
+						if enemy.has_status_bit(BotSimStateScript.STATUS_CURSE_IMMUNE) or enemy.has_status_bit(BotSimStateScript.STATUS_NEG_IMMUNE):
+							continue
+						var cs: float = 0.0
+						if enemy.is_emperor:
+							cs = float(maxi(0, enemy.current_attack)) * 2.5 if enemy.current_attack > 0 else 0.5
+						else:
+							cs = estimate_sim_unit_value(enemy, false)
+						if enemy.has_status_bit(next_curse_id):
+							cs -= 10.0
+						if cs > best_c_score:
+							best_c_score = cs
+							best_c_idx = idx
+				if best_c_idx >= 0:
+					results.append({
+						"type": "emperor_skill",
+						"target_card_names": [sim_state.units[best_c_idx].node_name],
+						"pre_score": 11.0 + best_c_score * 0.4,
+						"score": 11.0 + best_c_score * 0.4,
+						"reason": "Use Patricia Emperor Skill",
+					})
+			elif my_emp.artifact_name.is_empty():
+				var has_better_emp_artifact: bool = false
+				for h_card in sim_state.hand_cards:
+					if not h_card.used and h_card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+						if h_card.card_key in ["Prickly Robe", "Vajra", "Jade Sphere", "Kaumodaki", "Mystical Bell"]:
+							has_better_emp_artifact = true
+							break
+				if not has_better_emp_artifact:
+					results.append({
+						"type": "emperor_skill",
+						"target_card_names": [],
+						"pre_score": 11.0 if is_aggro else 6.5,
+						"score": 11.0 if is_aggro else 6.5,
+						"reason": "Equip Katar via Veda Emperor Skill",
+					})
+
+	# 6. Extra Draw
+	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= int(p_dict["extra_draw_cost"]) and int(p_dict["deck_count"]) > (6 if not is_aggro else 3):
+		if int(p_dict["hand_count"]) <= 3:
+			results.append({
+				"type": "extra_draw",
+				"pre_score": 6.5 if int(p_dict["hand_count"]) <= 1 else 4.0,
+				"score": 6.5 if int(p_dict["hand_count"]) <= 1 else 4.0,
+				"reason": "Use Extra Draw to refill hand",
+			})
+
+	return results
+
+
+func generate_sim_spell_actions(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	hand_card: BotSimStateScript.SimHandCard,
+	ally_indices: Array[int],
+	enemy_indices: Array[int],
+	is_aggro: bool,
+	results: Array[Dictionary]
+) -> void:
+	var key: String = hand_card.card_key
+	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+	var my_emp_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+
+	if key == "Belief Crystal" or key == "BeliefCrystal":
+		var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
+		if int(p_dict["current_ap"]) < BotSimStateScript.OVERALL_MAX_AP:
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [],
+				"pre_score": 8.0,
+				"score": 8.0,
+				"reason": "Ramp +1 AP with Belief Crystal",
+			})
+		return
+
+	if key in SINGLE_TARGET_KILL_SPELLS or SINGLE_TARGET_DAMAGE_SPELLS.has(key) or key == "Calamity":
+		var target_scores: Array[Dictionary] = []
+		var is_kill: bool = key in SINGLE_TARGET_KILL_SPELLS
+		var base_dmg: int = int(SINGLE_TARGET_DAMAGE_SPELLS.get(key, 0))
+		if key == "Calamity" and my_emp_idx >= 0:
+			base_dmg = maxi(0, sim_state.units[my_emp_idx].max_health - sim_state.units[my_emp_idx].current_health)
+		for def_idx in enemy_indices:
+			var enemy: BotSimStateScript.SimUnit = sim_state.units[def_idx]
+			if enemy.is_face_down or enemy.has_status_bit(BotSimStateScript.STATUS_INVIS) or enemy.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE):
+				continue
+			if is_kill and enemy.is_emperor:
+				continue
+			if key == "Forbidden Fruit" and enemy.is_emperor:
+				target_scores.append({"idx": def_idx, "val": 26.0 if is_aggro else 10.0})
+				continue
+			if enemy.is_emperor and key != "Forbidden Fruit":
+				continue
+			var dmg: int = base_dmg
+			if key == "Soul Smasher" and enemy.has_any_debuff():
+				dmg = 4
+			elif key == "Piety Test" and enemy.current_health < enemy.max_health:
+				dmg = 5
+			var val: float = estimate_sim_unit_value(enemy, false)
+			if is_kill or dmg >= enemy.current_health:
+				val += 10.0
+			if enemy.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				val += 8.0
+			target_scores.append({"idx": def_idx, "val": val})
+		target_scores.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["val"]) > float(b["val"])
+		)
+		for pick_idx in range(mini(2, target_scores.size())):
+			var tgt: BotSimStateScript.SimUnit = sim_state.units[int(target_scores[pick_idx]["idx"])]
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [tgt.node_name],
+				"pre_score": float(target_scores[pick_idx]["val"]),
+				"score": float(target_scores[pick_idx]["val"]),
+				"reason": "Cast %s on %s" % [key, tgt.card_key],
+			})
+		return
+
+	if key == "Pious Prayer":
+		var best_u_idx: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+		if best_u_idx >= 0 and my_emp_idx >= 0 and sim_state.units[my_emp_idx].current_health < sim_state.units[my_emp_idx].max_health - 2:
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [sim_state.units[best_u_idx].node_name],
+				"pre_score": 12.0,
+				"score": 12.0,
+				"reason": "Cast Pious Prayer",
+			})
+		return
+
+	if key in ["Blood Offering", "Heart Devourer", "Gospel", "Vicious Wish", "Smelting Oven", "Asceticism", "Iron Body", "Scorch", "Evil Fury", "Soul Freeze", "Evil Murmur", "Cursed Mirror", "Shadow Contract", "Pipedream Reverb"]:
+		var pre_val: float = 12.0
+		if key == "Blood Offering":
+			pre_val = 20.0
+		elif key == "Heart Devourer":
+			pre_val = -10.0
+			if my_emp_idx >= 0 and sim_state.can_sim_unit_attack_flag(sim_state.units[my_emp_idx]):
+				var my_e: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+				var emp_can_hit_any: bool = false
+				var reach_slots: PackedInt32Array = PackedInt32Array([my_e.slot_index])
+				if sim_state.can_sim_unit_move(my_e):
+					for rs in sim_state.get_reachable_move_slots(my_emp_idx):
+						reach_slots.append(rs)
+				for rs_slot in reach_slots:
+					for e_idx in enemy_indices:
+						var en: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+						if not en.alive or sim_state.compute_grid_distance(rs_slot, en.slot_index) > my_e.attack_range:
+							continue
+						if not en.is_face_down and en.card_key == "Shiva" and (sim_state.get_effective_attack_damage(my_e) + 4) < en.current_attack:
+							continue
+						if not en.is_emperor and not en.is_face_down:
+							var retal_hd: int = 0 if (my_e.has_status_bit(BotSimStateScript.STATUS_IGNORE_RETAL) or my_e.artifact_name == "Jade Sphere" or my_e.has_status_bit(BotSimStateScript.STATUS_SHIELD)) else en.current_attack
+							if my_e.current_health - maxi(0, retal_hd - my_e.artifact_health) <= 5:
+								continue
+						emp_can_hit_any = true
+						break
+					if emp_can_hit_any:
+						break
+				if emp_can_hit_any:
+					pre_val = 22.0
+		elif key == "Gospel" or key == "Vicious Wish":
+			pre_val = 11.0
+		if pre_val > 0.0:
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [],
+				"pre_score": pre_val,
+				"score": pre_val,
+				"reason": "Cast %s" % key,
+			})
+
+
+func generate_sim_artifact_actions(
+	sim_state: BotSimStateScript,
+	_acting_player_id: int,
+	hand_card: BotSimStateScript.SimHandCard,
+	ally_indices: Array[int],
+	archetype: String,
+	_policy: Dictionary,
+	results: Array[Dictionary]
+) -> void:
+	for ally_idx in ally_indices:
+		var ally: BotSimStateScript.SimUnit = sim_state.units[ally_idx]
+		if ally.is_face_down:
+			continue
+		if hand_card.emperor_only and not ally.is_emperor:
+			continue
+		if hand_card.card_key == "Insane Contract" and (ally.is_emperor or not sim_state.can_sim_unit_attack_flag(ally)):
+			continue
+		if ally.artifact_name != "" and ally.artifact_name != "Katar" and ally.artifact_turns >= 2:
+			if not (hand_card.card_key == "Prickly Robe" and archetype == "otk_combo"):
+				continue
+		if ally.artifact_name == "Prickly Robe" and ally.artifact_health >= 2 and archetype == "otk_combo":
+			continue
+		var pre_s: float = 14.0 if ally.is_emperor else 10.0
+		if hand_card.card_key == "Prickly Robe" and archetype == "otk_combo" and ally.is_emperor:
+			pre_s = 32.0
+		results.append({
+			"type": "play_card",
+			"card_key": hand_card.card_key,
+			"card_name": hand_card.node_name,
+			"slot_name": sim_state.slot_names[ally.slot_index],
+			"is_face_down": false,
+			"target_card_names": [],
+			"pre_score": pre_s,
+			"score": pre_s,
+			"reason": "Equip %s" % hand_card.card_key,
+		})
+
+
+func generate_sim_unit_actions(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	hand_card: BotSimStateScript.SimHandCard,
+	deploy_slots: PackedInt32Array,
+	ally_indices: Array[int],
+	enemy_indices: Array[int],
+	enemy_emp_slot: int,
+	my_emp_slot: int,
+	_board_taunts_exist: bool,
+	archetype: String,
+	results: Array[Dictionary]
+) -> void:
+	var key: String = hand_card.card_key
+	var is_charge: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0
+	var is_taunt: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_TAUNT)) != 0
+	var is_backline: bool = (key in BACKLINE_ENGINE_KEYS) or hand_card.attack_range >= 2
+
+	# Pick top 1-2 placement slots
+	var scored_slots: Array[Dictionary] = []
+	for slot_idx in deploy_slots:
+		var slot_score: float = 0.0
+		var dist_emp: int = sim_state.compute_grid_distance(slot_idx, enemy_emp_slot) if enemy_emp_slot >= 0 else 4
+		var dist_my_emp: int = sim_state.compute_grid_distance(slot_idx, my_emp_slot) if my_emp_slot >= 0 else 2
+		var zone_dmg: float = compute_slot_enemy_damage(sim_state, slot_idx, enemy_indices)
+		if is_charge:
+			slot_score = float(6 - mini(dist_emp, 6)) * 3.0 + (12.0 if dist_emp == 1 else 0.0)
+			for n_slot in sim_state.get_orthogonal_neighbors(slot_idx):
+				var occ_ch: int = sim_state.slot_occupant[n_slot]
+				if occ_ch >= 0 and sim_state.units[occ_ch].owner_id != acting_player_id and sim_state.units[occ_ch].alive:
+					if sim_state.units[occ_ch].is_face_down:
+						slot_score += 14.0 if key == "Aesma" else 7.0
+					elif not sim_state.units[occ_ch].is_emperor:
+						slot_score += 8.0
+		elif is_taunt:
+			slot_score = (10.0 if dist_my_emp == 1 else 0.0) + float(5 - mini(dist_emp, 5))
+		elif is_backline:
+			slot_score = -zone_dmg * 1.4 + float(dist_emp) * 1.2
+		else:
+			slot_score = float(5 - mini(dist_emp, 5)) * 1.6 - (zone_dmg * 0.9 if zone_dmg >= hand_card.base_health else 0.0)
+		if key == "Elel" and sim_state.is_inner_ring_slot(slot_idx):
+			slot_score += 8.0
+		elif key == "Ljubi":
+			for n_slot in sim_state.get_orthogonal_neighbors(slot_idx):
+				var occ: int = sim_state.slot_occupant[n_slot]
+				if occ >= 0 and sim_state.units[occ].owner_id == acting_player_id and not sim_state.units[occ].is_face_down and sim_state.units[occ].card_type == int(GameConstantsScript.CardType.HERO):
+					slot_score += 7.0
+		elif key == "Kuvalayapida":
+			for n_slot in sim_state.get_orthogonal_neighbors(slot_idx):
+				var occ: int = sim_state.slot_occupant[n_slot]
+				if occ >= 0 and sim_state.units[occ].owner_id != acting_player_id and not sim_state.units[occ].is_face_down and sim_state.units[occ].card_type == int(GameConstantsScript.CardType.HERO):
+					slot_score += float(sim_state.units[occ].current_attack) * 3.0
+		scored_slots.append({"slot": slot_idx, "score": slot_score})
+	scored_slots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["score"]) > float(b["score"])
+	)
+	var best_slot_idx: int = int(scored_slots[0]["slot"])
+	var best_slot_name: StringName = sim_state.slot_names[best_slot_idx]
+
+	var target_names: Array = []
+	var bc_bonus: float = 0.0
+	if key == "Daitya":
+		for a_idx in ally_indices:
+			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if not ally.is_face_down and ally.card_key == "Alaksmi" and my_emp_slot >= 0:
+				var my_emp_idx: int = sim_state.slot_occupant[my_emp_slot]
+				if my_emp_idx >= 0 and sim_state.units[my_emp_idx].artifact_name == "Prickly Robe":
+					target_names = [ally.node_name]
+					bc_bonus = 60.0
+					break
+		if target_names.is_empty():
+			var killable_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+			if killable_e >= 0:
+				target_names = [sim_state.units[killable_e].node_name]
+				bc_bonus = 12.0
+	elif key == "Vodnik":
+		var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+		if best_e >= 0:
+			target_names = [sim_state.units[best_e].node_name]
+			bc_bonus = 14.0
+	elif key == "Befana":
+		for e_idx in enemy_indices:
+			if sim_state.units[e_idx].is_face_down:
+				target_names = [sim_state.units[e_idx].node_name]
+				bc_bonus = 18.0 if sim_state.units[e_idx].known_set_cost <= 4 else 10.0
+				break
+	elif key == "Erge" or key == "Jall" or key == "Dimme":
+		var best_e: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+		if key == "Erge" and not is_aggro_archetype(archetype):
+			var hero_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+			if hero_e >= 0:
+				best_e = hero_e
+		if best_e >= 0:
+			target_names = [sim_state.units[best_e].node_name]
+			bc_bonus = 10.0
+	elif key == "Carvaka":
+		var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+		if best_e >= 0:
+			target_names = [sim_state.units[best_e].node_name]
+			bc_bonus = 10.0
+	elif key == "Lamastu":
+		for a_idx in ally_indices:
+			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if ally.current_health <= ally.max_health - 2:
+				target_names = [ally.node_name]
+				bc_bonus = 8.0
+				break
+		if target_names.is_empty():
+			bc_bonus = -6.0
+	elif key == "Nintu":
+		var my_emp_n_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+		if my_emp_n_idx >= 0:
+			var missing_n: int = sim_state.units[my_emp_n_idx].max_health - sim_state.units[my_emp_n_idx].current_health
+			if missing_n >= 3:
+				bc_bonus = float(mini(4, missing_n)) * 2.8
+			elif missing_n <= 1:
+				bc_bonus = -5.5
+	elif key == "Sinhika":
+		var my_emp_s_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+		var sinhika_can_swing: bool = false
+		if my_emp_s_idx >= 0 and sim_state.can_sim_unit_attack_flag(sim_state.units[my_emp_s_idx]):
+			var my_es: BotSimStateScript.SimUnit = sim_state.units[my_emp_s_idx]
+			var s_slots: PackedInt32Array = PackedInt32Array([my_es.slot_index])
+			if sim_state.can_sim_unit_move(my_es):
+				for rs in sim_state.get_reachable_move_slots(my_emp_s_idx):
+					s_slots.append(rs)
+			for rs_slot in s_slots:
+				for e_idx in enemy_indices:
+					var en: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+					if en.alive and sim_state.compute_grid_distance(rs_slot, en.slot_index) <= my_es.attack_range:
+						sinhika_can_swing = true
+						break
+				if sinhika_can_swing:
+					break
+		bc_bonus = 18.0 if sinhika_can_swing else -14.0
+	elif key == "Tawiskala":
+		var best_copy: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+		if best_copy < 0:
+			best_copy = pick_top_enemy_hero_idx(sim_state, ally_indices)
+		if best_copy >= 0:
+			target_names = [sim_state.units[best_copy].node_name]
+			bc_bonus = 10.0
+
+	var pre_s: float = 8.0 + float(hand_card.base_attack) * 1.4 + float(hand_card.base_health) + float(hand_card.effective_cost) * 1.2 + bc_bonus
+	results.append({
+		"type": "play_card",
+		"card_key": key,
+		"card_name": hand_card.node_name,
+		"slot_name": best_slot_name,
+		"is_face_down": false,
+		"target_card_names": target_names,
+		"pre_score": pre_s,
+		"score": pre_s,
+		"reason": "Play %s at %s" % [key, str(best_slot_name)],
+	})
+
+	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO):
+		if key in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]:
+			results.append({
+				"type": "play_card",
+				"card_key": key,
+				"card_name": hand_card.node_name,
+				"slot_name": best_slot_name,
+				"is_face_down": true,
+				"target_card_names": [],
+				"pre_score": 7.0 + float(hand_card.base_health) * 0.8,
+				"score": 7.0 + float(hand_card.base_health) * 0.8,
+				"reason": "Set %s face-down at %s" % [key, str(best_slot_name)],
+			})
+
+
+func pick_top_enemy_hero_idx(sim_state: BotSimStateScript, unit_indices: Array[int]) -> int:
+	var best_idx: int = -1
+	var best_val: float = -1.0
+	for idx in unit_indices:
+		var unit: BotSimStateScript.SimUnit = sim_state.units[idx]
+		if not unit.alive or unit.is_emperor or unit.is_face_down or unit.card_type != int(GameConstantsScript.CardType.HERO):
+			continue
+		if unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
+			continue
+		var val: float = estimate_sim_unit_value(unit, false)
+		if val > best_val:
+			best_val = val
+			best_idx = idx
+	return best_idx
+
+
+func compute_slot_enemy_damage(sim_state: BotSimStateScript, slot_index: int, enemy_indices: Array[int]) -> float:
+	var total: float = 0.0
+	for e_idx in enemy_indices:
+		var enemy: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+		if not enemy.alive or enemy.is_face_down:
+			continue
+		if enemy.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or enemy.has_status_bit(BotSimStateScript.STATUS_SLUMBER) or enemy.has_status_bit(BotSimStateScript.STATUS_BLIND):
+			continue
+		var eff_atk: int = sim_state.get_effective_attack_damage(enemy)
+		if eff_atk <= 0:
+			continue
+		var move_r: int = 0 if (enemy.has_status_bit(BotSimStateScript.STATUS_GROUNDED) or enemy.has_status_bit(BotSimStateScript.STATUS_CANNOT_MOVE)) else enemy.move_range
+		if sim_state.compute_grid_distance(slot_index, enemy.slot_index) <= enemy.attack_range + move_r:
+			total += float(eff_atk)
+	return total
+
+
+func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player_id: int) -> bool:
+	var target_player_id: int = reply_state.get_enemy_id(enemy_player_id)
+	var actions_taken: int = 0
+
+	while actions_taken < MAX_OPPONENT_REPLY_ACTIONS:
+		if reply_state.get_emperor_hp(target_player_id) <= 0:
+			return true
+
+		var best_action: Dictionary = {}
+		var best_score: float = 0.5
+		var emp_idx: int = reply_state.get_emperor_unit_index(target_player_id)
+
+		for idx in range(reply_state.units.size()):
+			var attacker: BotSimStateScript.SimUnit = reply_state.units[idx]
+			if not attacker.alive or attacker.owner_id != enemy_player_id:
+				continue
+			if attacker.is_face_down:
+				continue
+
+			# A. Direct attack
+			if reply_state.can_sim_unit_attack_flag(attacker) and reply_state.get_effective_attack_damage(attacker) > 0:
+				var atk_dmg: int = reply_state.get_effective_attack_damage(attacker)
+				for def_idx in range(reply_state.units.size()):
+					if not reply_state.can_unit_attack_target(idx, def_idx):
+						continue
+					var defender: BotSimStateScript.SimUnit = reply_state.units[def_idx]
+					if not defender.is_face_down and defender.card_key == "Shiva" and attacker.current_attack < defender.current_attack:
+						continue
+					var s: float = score_opponent_reply_attack(attacker, defender, atk_dmg)
+					if s > best_score:
+						best_score = s
+						best_action = {"type": "attack", "attacker_name": attacker.node_name, "defender_name": defender.node_name}
+
+			# B. Move -> Attack (especially Emperor lethal or free kills!)
+			if reply_state.can_sim_unit_move(attacker) and reply_state.can_sim_unit_attack_flag(attacker) and reply_state.get_effective_attack_damage(attacker) > 0:
+				var atk_dmg: int = reply_state.get_effective_attack_damage(attacker)
+				var reachable: PackedInt32Array = reply_state.get_reachable_move_slots(idx)
+				for dest_slot in reachable:
+					if emp_idx >= 0:
+						var emp_dist: int = reply_state.compute_grid_distance(dest_slot, reply_state.units[emp_idx].slot_index)
+						if emp_dist <= attacker.attack_range:
+							var emp_unit: BotSimStateScript.SimUnit = reply_state.units[emp_idx]
+							var s_emp: float = (900.0 if atk_dmg >= emp_unit.current_health else (14.0 + float(atk_dmg) * 2.5))
+							if s_emp > best_score and not is_slot_taunt_blocked(reply_state, attacker, dest_slot, emp_unit):
+								best_score = s_emp
+								best_action = {"type": "move", "card_name": attacker.node_name, "slot_name": reply_state.slot_names[dest_slot]}
+					for def_idx in range(reply_state.units.size()):
+						var defender: BotSimStateScript.SimUnit = reply_state.units[def_idx]
+						if not defender.alive or defender.owner_id != target_player_id or defender.is_emperor:
+							continue
+						if reply_state.compute_grid_distance(dest_slot, defender.slot_index) <= attacker.attack_range:
+							if defender.is_face_down or (defender.has_status_bit(BotSimStateScript.STATUS_INVIS) and not attacker.has_status_bit(BotSimStateScript.STATUS_IGNORE_INVIS)):
+								continue
+							if not is_slot_taunt_blocked(reply_state, attacker, dest_slot, defender):
+								var s_mv: float = score_opponent_reply_attack(attacker, defender, atk_dmg) - 1.0
+								if s_mv > best_score:
+									best_score = s_mv
+									best_action = {"type": "move", "card_name": attacker.node_name, "slot_name": reply_state.slot_names[dest_slot]}
+
+		# C. Opponent Emperor Skill (Patricia curse on strongest unit or Veda Katar)
+		var opp_p: Dictionary = reply_state.get_player_dict(enemy_player_id)
+		var opp_emp_idx: int = reply_state.get_emperor_unit_index(enemy_player_id)
+		if not bool(opp_p["emperor_skill_used"]) and opp_emp_idx >= 0 and int(opp_p["current_ap"]) >= 2:
+			var opp_emp: BotSimStateScript.SimUnit = reply_state.units[opp_emp_idx]
+			if reply_state.can_sim_unit_attack_flag(opp_emp):
+				if opp_emp.card_key == "Emperor of Lost Paradise":
+					var best_tgt_idx: int = -1
+					var best_tgt_val: float = 4.0
+					for idx in range(reply_state.units.size()):
+						var cand: BotSimStateScript.SimUnit = reply_state.units[idx]
+						if cand.alive and cand.owner_id == target_player_id and not cand.is_face_down:
+							if not cand.has_status_bit(BotSimStateScript.STATUS_CURSE_IMMUNE) and not cand.has_status_bit(BotSimStateScript.STATUS_NEG_IMMUNE) and not (cand.card_key in BotSimStateScript.CURSE_BENEFIT_KEYS):
+								var val: float = 0.0
+								if cand.is_emperor:
+									# LP also curses an armed Veda Emperor to shut down weapon/buff swings!
+									val = float(maxi(0, cand.current_attack)) * 2.8 + (3.0 if cand.artifact_name != "" else 0.0)
+								else:
+									val = estimate_sim_unit_value(cand, false)
+								if val > best_tgt_val:
+									best_tgt_val = val
+									best_tgt_idx = idx
+					if best_tgt_idx >= 0 and 8.0 > best_score:
+						best_score = 8.0
+						best_action = {"type": "emperor_skill", "target_card_names": [reply_state.units[best_tgt_idx].node_name]}
+				elif opp_emp.artifact_name.is_empty() and 6.0 > best_score:
+					best_score = 6.0
+					best_action = {"type": "emperor_skill", "target_card_names": []}
+
+		if best_action.is_empty():
+			break
+		if not reply_state.apply_action(best_action, enemy_player_id):
+			break
+		actions_taken += 1
+
+	return reply_state.get_emperor_hp(target_player_id) <= 0
+
+
+func is_slot_taunt_blocked(sim_state: BotSimStateScript, attacker: BotSimStateScript.SimUnit, from_slot: int, defender: BotSimStateScript.SimUnit) -> bool:
+	if attacker.has_status_bit(BotSimStateScript.STATUS_IGNORE_TAUNT):
+		return false
+	if not defender.is_face_down and defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+		return false
+	for other in sim_state.units:
+		if other.alive and other.owner_id == defender.owner_id and not other.is_face_down and other.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+			if sim_state.compute_grid_distance(from_slot, other.slot_index) <= attacker.attack_range:
+				return true
+	return false
+
+
+func score_opponent_reply_attack(attacker: BotSimStateScript.SimUnit, defender: BotSimStateScript.SimUnit, atk_dmg: int) -> float:
+	var def_shield: bool = (not defender.is_face_down) and defender.has_status_bit(BotSimStateScript.STATUS_SHIELD) and (not attacker.has_status_bit(BotSimStateScript.STATUS_IGNORE_SHIELD))
+	if defender.is_emperor:
+		if not def_shield and atk_dmg >= defender.current_health:
+			return 1000.0
+		return 10.0 + float(0 if def_shield else atk_dmg) * 2.5
+	var def_val: float = estimate_sim_unit_value(defender, false)
+	var atk_val: float = estimate_sim_unit_value(attacker, false)
+	var dies: bool = (not def_shield) and atk_dmg >= defender.current_health
+	var retal_dmg: int = (defender.base_attack if defender.is_face_down else defender.current_attack)
+	if attacker.has_status_bit(BotSimStateScript.STATUS_IGNORE_RETAL) or attacker.artifact_name == "Jade Sphere" or attacker.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+		retal_dmg = 0
+	var atk_dies: bool = retal_dmg >= attacker.current_health
+	if attacker.is_emperor and atk_dies:
+		return -500.0
+	if dies and not atk_dies:
+		return 18.0 + def_val * 1.4 - float(retal_dmg) * 0.8
+	if dies and atk_dies:
+		return (8.0 + def_val - atk_val) if def_val >= atk_val * 0.85 else -5.0
+	return float(atk_dmg) * 1.2 - float(retal_dmg) * 1.0
+
+
+func compute_hidden_hand_risk_penalty(
+	reply_state: BotSimStateScript,
+	bot_player_id: int,
+	enemy_player_id: int,
+	archetype: String,
+	_policy: Dictionary
+) -> float:
+	var risk: float = 0.0
+	var enemy_p: Dictionary = reply_state.get_player_dict(enemy_player_id)
+	var enemy_ap: int = int(enemy_p["current_ap"])
+	var enemy_hand: int = int(enemy_p["hand_count"])
+	var enemy_emp_id: String = str(enemy_p["emperor_id"])
+	var my_emp_idx: int = reply_state.get_emperor_unit_index(bot_player_id)
+
+	var my_uncursed_fu: int = 0
+	var enemy_uncursed_fu: int = 0
+	var enemy_has_robe: bool = false
+	var enemy_has_alaksmi_or_kubera: bool = false
+	for unit in reply_state.units:
+		if not unit.alive or unit.is_face_down:
+			continue
+		if unit.owner_id == bot_player_id and not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
+			my_uncursed_fu += 1
+		elif unit.owner_id == enemy_player_id:
+			if not unit.is_emperor and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
+				enemy_uncursed_fu += 1
+			if unit.is_emperor and unit.artifact_name == "Prickly Robe":
+				enemy_has_robe = true
+			if unit.card_key in ["Alaksmi", "Kubera"]:
+				enemy_has_alaksmi_or_kubera = true
+
+	# 1. LP Blood Offering overextension risk when enemy hits 7+ AP with cards in hand
+	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
+		if my_uncursed_fu >= 3 and enemy_uncursed_fu <= 1:
+			var bo_risk: float = float(my_uncursed_fu - 2) * (10.5 if not is_aggro_archetype(archetype) else 5.5)
+			risk += bo_risk
+
+	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
+	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
+		risk += 24.0
+
+	# 3. Low Emperor HP Charge/burn buffer penalty
+	if my_emp_idx >= 0:
+		var my_hp: int = reply_state.units[my_emp_idx].current_health
+		if my_hp <= 6 and enemy_ap >= 4 and enemy_hand >= 2:
+			risk += float(7 - my_hp) * 6.5
+
+	# 4. LP Visible Curse Queue awareness: if enemy LP's next curse halts movement/advances (Paralyzed/Slumber/Grounded),
+	# penalize relying on a single lone face-up attacker at distance >= 2 with no backup or Set pressure!
+	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 2:
+		var next_lp_curse: int = reply_state.peek_curse_queue(enemy_player_id)
+		if next_lp_curse in [BotSimStateScript.STATUS_PARALYZED, BotSimStateScript.STATUS_SLUMBER, BotSimStateScript.STATUS_GROUNDED]:
+			var enemy_emp_idx_r: int = reply_state.get_emperor_unit_index(enemy_player_id)
+			var enemy_emp_slot_r: int = reply_state.units[enemy_emp_idx_r].slot_index if enemy_emp_idx_r >= 0 else -1
+			var active_faceup_threats: int = 0
+			var lone_distant_threat: bool = false
+			for unit in reply_state.units:
+				if unit.alive and unit.owner_id == bot_player_id and not unit.is_face_down and not unit.is_emperor and unit.current_attack >= 2:
+					active_faceup_threats += 1
+					if enemy_emp_slot_r >= 0 and reply_state.compute_grid_distance(unit.slot_index, enemy_emp_slot_r) >= 2:
+						lone_distant_threat = true
+			if active_faceup_threats == 1 and lone_distant_threat:
+				risk += 3.5
+
+	return risk
+
+
+func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspective: bool) -> float:
+	if not unit.alive or unit.current_health <= 0:
+		return 0.0
+	if unit.is_face_down:
+		return 5.8
+	# Strip temporary 1-turn attack bonuses so unspent Heart Devourer / Sinhika / Insane Contract NEVER inflate static board value!
+	var permanent_atk: int = maxi(0, unit.current_attack - unit.temp_attack_bonus)
+	var val: float = float(permanent_atk) * 1.6 + float(unit.current_health) * 1.15
+	if ENGINE_THREAT_BONUSES.has(unit.card_key):
+		var eng_bonus: float = float(ENGINE_THREAT_BONUSES[unit.card_key])
+		val += eng_bonus * (1.15 if is_enemy_perspective else 1.0)
+	if unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+		val += 3.5
+	if unit.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+		val += 2.6
+	if unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
+		val += 2.8
+	if unit.attack_range >= 2:
+		val += 2.0
+	if unit.move_range >= 2:
+		val += 1.2
+	if unit.artifact_name != "":
+		val += float(unit.artifact_attack) * 1.6 + float(unit.artifact_health) * 1.1
+		if unit.artifact_name == "Vajra":
+			val += 3.5
+		elif unit.artifact_name == "Jade Sphere":
+			val += 3.2
+		elif unit.artifact_name == "Kaumodaki":
+			val += 4.5
+		elif unit.artifact_name == "Prickly Robe":
+			val += 5.0
+	if unit.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or unit.has_status_bit(BotSimStateScript.STATUS_SLUMBER):
+		val *= 0.65
+	elif unit.has_status_bit(BotSimStateScript.STATUS_BLIND):
+		val *= 0.78
+	return val
+
+
+func evaluate_state_static(
+	sim_state: BotSimStateScript,
+	bot_player_id: int,
+	archetype: String,
+	policy: Dictionary
+) -> float:
+	var enemy_id: int = sim_state.get_enemy_id(bot_player_id)
+	var my_emp_idx: int = sim_state.get_emperor_unit_index(bot_player_id)
+	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(enemy_id)
+
+	var my_hp: int = sim_state.units[my_emp_idx].current_health if my_emp_idx >= 0 else 0
+	var enemy_hp: int = sim_state.units[enemy_emp_idx].current_health if enemy_emp_idx >= 0 else 0
+	if enemy_hp <= 0:
+		return 100000.0
+	if my_hp <= 0:
+		return -100000.0
+
+	var is_aggro: bool = is_aggro_archetype(archetype)
+	var my_emp_slot: int = sim_state.units[my_emp_idx].slot_index
+	var enemy_emp_slot: int = sim_state.units[enemy_emp_idx].slot_index
+
+	# 1. Emperor HP & non-linear danger curve
+	var face_w: float = get_policy_val(policy, "emperor_face_weight", 6.5 if is_aggro else 3.8)
+	var my_hp_score: float = float(my_hp) * (1.4 if is_aggro else 3.1)
+	if my_hp <= 10:
+		my_hp_score -= float(11 - my_hp) * 2.2
+	if my_hp <= 6:
+		my_hp_score -= float(7 - my_hp) * 5.0
+
+	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2)
+	var score: float = my_hp_score - enemy_hp_cost
+	if enemy_hp <= 10:
+		score += float(11 - enemy_hp) * (2.8 if is_aggro else 1.8)
+
+	# Gentle late-game closing pressure so Control converts wins instead of stalling to cap
+	if sim_state.game_round >= 14:
+		score += float(20 - mini(20, enemy_hp)) * (1.15 if sim_state.game_round >= 18 else 0.75)
+
+	# 2. Board units, positional geometry, and artifacts
+	var my_board_atk: int = 0
+	var my_fu_heroes: int = 0
+	var enemy_fu_heroes: int = 0
+	var my_uncursed_fu_heroes: int = 0
+	var enemy_indices: Array[int] = []
+	for idx in range(sim_state.units.size()):
+		if sim_state.units[idx].alive and sim_state.units[idx].owner_id == enemy_id:
+			enemy_indices.append(idx)
+
+	for unit in sim_state.units:
+		if not unit.alive or unit.current_health <= 0:
+			continue
+		if unit.is_emperor:
+			if unit.artifact_name != "":
+				var art_val: float = float(unit.artifact_attack) * 2.0 + float(unit.artifact_health) * 1.3
+				if unit.artifact_name == "Prickly Robe" and archetype == "otk_combo":
+					art_val += get_policy_val(policy, "robe_proactive_equip_bonus", 10.0) * 0.65
+				elif unit.artifact_name == "Vajra":
+					art_val += 9.5 if is_aggro else 6.0
+				elif unit.artifact_name == "Kaumodaki":
+					art_val += 7.0 if is_aggro else 5.5
+				elif unit.artifact_name == "Jade Sphere":
+					art_val += 5.5 if is_aggro else 4.5
+				elif unit.artifact_name == "Mystical Bell":
+					art_val += 6.5 if is_aggro else 4.0
+				score += art_val if unit.owner_id == bot_player_id else -art_val
+			if unit.owner_id == bot_player_id:
+				var emp_safety_w: float = get_policy_val(policy, "emperor_safety_weight", 2.2)
+				var is_veda_emp_ev: bool = unit.card_key != "Emperor of Lost Paradise"
+				var has_emp_buff_ev: bool = false
+				for h_ev in sim_state.hand_cards:
+					if not h_ev.used and h_ev.card_key in ["Heart Devourer", "Sinhika", "Kaumodaki", "Vajra", "Jade Sphere", "Mystical Bell", "Manibhadra"]:
+						has_emp_buff_ev = true
+						break
+				var protect_robe_ev: bool = archetype == "otk_combo" and unit.artifact_name == "Prickly Robe"
+				if not is_aggro:
+					var adj_threat: float = 0.0
+					for e_idx in enemy_indices:
+						var enemy_u: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+						if enemy_u.alive and not enemy_u.is_face_down and sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
+							adj_threat += float(maxi(1, enemy_u.current_attack)) * emp_safety_w * 2.0
+					score -= adj_threat
+					# Healthy Veda Emperors (or decks holding weapon/buffs) still contest midfield instead of letting LP farm free turns!
+					if is_veda_emp_ev and not protect_robe_ev and unit.current_health >= 11 and adj_threat <= 3.0 and (unit.current_attack >= 1 or unit.artifact_name != "" or has_emp_buff_ev):
+						var dist_emp_v: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot)
+						score += float(5 - mini(dist_emp_v, 5)) * 0.95
+				elif unit.current_health >= 9 and (sim_state.get_effective_attack_damage(unit) >= 1 or unit.artifact_name != "" or has_emp_buff_ev):
+					var dist_emp: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot)
+					score += float(5 - mini(dist_emp, 5)) * 1.4
+				# Inner center control bonus for any healthy Emperor (when not stepping adjacent to an unknown Set card or enemy attacker!)
+				if unit.current_health >= 12 and sim_state.is_inner_ring_slot(unit.slot_index):
+					var has_adj_enemy_emp: bool = false
+					for e_idx_c in enemy_indices:
+						var eu_c: BotSimStateScript.SimUnit = sim_state.units[e_idx_c]
+						if eu_c.alive and sim_state.compute_grid_distance(unit.slot_index, eu_c.slot_index) <= 1:
+							has_adj_enemy_emp = true
+							break
+					if not has_adj_enemy_emp or is_aggro:
+						score += 1.8
+			continue
+
+		if unit.owner_id == bot_player_id:
+			score += estimate_sim_unit_value(unit, false)
+			if unit.is_face_down and not is_aggro:
+				# Patient Set discipline: value spell/curse-proof hidden units in non-aggro archetypes!
+				score += 2.6
+			elif not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				my_fu_heroes += 1
+				if not unit.has_any_debuff():
+					my_uncursed_fu_heroes += 1
+			if not unit.is_face_down and not unit.has_status_bit(BotSimStateScript.STATUS_PARALYZED) and not unit.has_status_bit(BotSimStateScript.STATUS_SLUMBER):
+				my_board_atk += sim_state.get_effective_attack_damage(unit)
+			if unit.card_key == "Elel" and sim_state.is_inner_ring_slot(unit.slot_index):
+				score += 3.5
+			if unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) and sim_state.compute_grid_distance(unit.slot_index, my_emp_slot) == 1:
+				score += 2.8
+				if sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot) < sim_state.compute_grid_distance(my_emp_slot, enemy_emp_slot):
+					score += 1.5
+			if unit.card_key in BACKLINE_ENGINE_KEYS and unit.current_attack <= 3:
+				var danger: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
+				if danger >= unit.current_health:
+					score -= 3.5
+		else:
+			if not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				enemy_fu_heroes += 1
+			score -= estimate_sim_unit_value(unit, true)
+
+	# Anti-board-flooding discipline:
+	# - Control/Fortress/OTK avoid overextending generic bodies into clears.
+	# - Even Aggro avoids clogging lanes when orthogonal slots around Enemy Emperor are already full!
+	if not is_aggro and sim_state.game_round < 16 and my_fu_heroes >= 4 and enemy_fu_heroes <= 1:
+		score -= float(my_fu_heroes - 3) * 8.0
+	elif is_aggro and my_fu_heroes >= 4 and enemy_emp_slot >= 0:
+		var open_en_adj: int = 0
+		for n_slot in sim_state.get_orthogonal_neighbors(enemy_emp_slot):
+			if sim_state.slot_occupant[n_slot] < 0:
+				open_en_adj += 1
+		if open_en_adj == 0:
+			score -= float(my_fu_heroes - 3) * 4.5
+
+	# 2-turn clock bonus
+	if my_board_atk * 2 >= enemy_hp and not sim_state.has_living_unit_key(enemy_id, "Indrajit") and not sim_state.has_living_unit_key(enemy_id, "Preta"):
+		score += get_policy_val(policy, "two_turn_clock_bonus", 6.0) * 0.5
+
+	# 3. Hand retention, card advantage, combo assembly, and fatigue awareness
+	var my_p: Dictionary = sim_state.get_player_dict(bot_player_id)
+	var enemy_p: Dictionary = sim_state.get_player_dict(enemy_id)
+	var unspent_cards: int = 0
+	var crystal_held: bool = false
+	var holding_bo_eval: bool = false
+	var otk_pieces: Dictionary = {}
+	for hand_card in sim_state.hand_cards:
+		if not hand_card.used:
+			unspent_cards += 1
+			if hand_card.card_key == "Belief Crystal" or hand_card.card_key == "BeliefCrystal":
+				crystal_held = true
+			if hand_card.card_key == "Blood Offering":
+				holding_bo_eval = true
+			if archetype == "otk_combo" and hand_card.card_key in ["Prickly Robe", "Alaksmi", "Kubera", "Daitya"]:
+				otk_pieces[hand_card.card_key] = true
+
+	# Reward baiting with Blood Offering instead of cursing the enemy's uncursed heroes!
+	if holding_bo_eval:
+		var enemy_uncursed_count: int = 0
+		for e_idx in enemy_indices:
+			var eu: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if eu.alive and not eu.is_emperor and not eu.is_face_down and eu.card_type == int(GameConstantsScript.CardType.HERO) and not eu.has_any_debuff():
+				enemy_uncursed_count += 1
+		score += float(enemy_uncursed_count) * 4.5
+		if my_uncursed_fu_heroes >= 2:
+			score -= float(my_uncursed_fu_heroes - 1) * 4.0
+
+	var hand_val: float = 1.8 if is_aggro else 2.6
+	score += float(unspent_cards) * hand_val
+	var my_deck: int = int(my_p["deck_count"])
+	var enemy_deck: int = int(enemy_p["deck_count"])
+	if my_deck > 6:
+		score += float(int(my_p["virtual_cards_drawn"])) * 4.8
+	elif archetype in ["fortress", "meta_control", "otk_combo"]:
+		score += float(my_deck - enemy_deck) * 1.4
+		score -= float(int(my_p["virtual_cards_drawn"])) * 2.0
+
+	if crystal_held:
+		score += 2.8
+
+	if archetype == "otk_combo":
+		var my_emp_unit: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+		if my_emp_unit.artifact_name == "Prickly Robe":
+			otk_pieces["Prickly Robe"] = true
+		for unit in sim_state.units:
+			if unit.alive and unit.owner_id == bot_player_id and unit.card_key in ["Alaksmi", "Kubera"]:
+				otk_pieces[unit.card_key] = true
+		if otk_pieces.size() >= 3:
+			score += 9.5
+		elif otk_pieces.size() == 2:
+			score += 4.0
+
+	# 4. Small AP efficiency tie-breaker + accumulated heuristic fallback bonuses
+	score -= float(int(my_p["current_ap"])) * (0.25 if is_aggro else 0.08)
+	score += sim_state.bonus_value_accum
+
+	return score

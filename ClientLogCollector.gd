@@ -4,6 +4,7 @@ extends RefCounted
 ## Collects client runtime logs (Godot user://logs/godot.log tail + UI event ring buffer)
 ## for bug diagnosis, queues them locally when offline/in-PvP, and persists them on the Master Server.
 
+const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const SCHEMA_VERSION: int = 2
 const CHUNK_SIZE_CHARS: int = 8192
 const MAX_PAYLOAD_BYTES: int = 524288
@@ -234,6 +235,7 @@ static func build_diagnostic_bundle(
 		"schema_version": SCHEMA_VERSION,
 		"resource": {
 			"service.name": "ProjectCA.Client",
+			"app.version": GameConstantsScript.APP_VERSION,
 			"os.type": OS.get_name(),
 			"engine.version": version_str,
 		},

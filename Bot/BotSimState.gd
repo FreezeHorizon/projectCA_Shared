@@ -1,0 +1,1677 @@
+class_name BotSimState
+extends RefCounted
+
+## Pure-data, zero-Node2D match state snapshot and deterministic forward simulator
+## used by BotTurnPlanner for 1-turn Beam Search and 1-ply opponent reply lookahead.
+
+const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+
+const MAX_EFFECT_CHAIN_DEPTH: int = 32
+const OVERALL_MAX_AP: int = 10
+
+const CURSE_BENEFIT_KEYS: Array[String] = [
+	"Satan", "Dumuzid", "Ashmodai", "Sion", "Nisroch"
+]
+
+const STATUS_BLIND: int = GameConstantsScript.StatusType.BLINDNESS
+const STATUS_GROUNDED: int = GameConstantsScript.StatusType.GROUNDED
+const STATUS_PARALYZED: int = GameConstantsScript.StatusType.PARALYZED
+const STATUS_SLUMBER: int = GameConstantsScript.StatusType.SLUMBER
+const STATUS_TAUNT: int = GameConstantsScript.StatusType.TAUNT
+const STATUS_SHIELD: int = GameConstantsScript.StatusType.SACRED_SHIELD
+const STATUS_INVIS: int = GameConstantsScript.StatusType.INVISIBILITY
+const STATUS_UNTARGETABLE: int = GameConstantsScript.StatusType.UNTARGETABLE
+const STATUS_DMG_IMMUNE: int = GameConstantsScript.StatusType.DAMAGE_IMMUNITY
+const STATUS_IGNORE_RETAL: int = GameConstantsScript.StatusType.IGNORE_RETALIATION
+const STATUS_NEG_IMMUNE: int = GameConstantsScript.StatusType.NEGATIVE_EFFECT_IMMUNE
+const STATUS_SILENCED: int = GameConstantsScript.StatusType.SILENCED
+const STATUS_CANNOT_ATTACK: int = GameConstantsScript.StatusType.CANNOT_ATTACK
+const STATUS_CURSE_IMMUNE: int = GameConstantsScript.StatusType.CURSE_IMMUNE
+const STATUS_CHARGE: int = GameConstantsScript.StatusType.CHARGE
+const STATUS_CRIPPLED: int = GameConstantsScript.StatusType.CRIPPLED
+const STATUS_SEALED: int = GameConstantsScript.StatusType.SEALED
+const STATUS_CANNOT_MOVE: int = GameConstantsScript.StatusType.CANNOT_MOVE
+const STATUS_NO_DR_KILL: int = GameConstantsScript.StatusType.NO_DEATHRATTLE_KILL
+const STATUS_IGNORE_TAUNT: int = GameConstantsScript.StatusType.IGNORE_TAUNT
+const STATUS_IGNORE_SHIELD: int = GameConstantsScript.StatusType.IGNORE_SACRED_SHIELD
+const STATUS_IGNORE_INVIS: int = GameConstantsScript.StatusType.IGNORE_INVISIBILITY
+const STATUS_REFLECT: int = GameConstantsScript.StatusType.REFLECT_DAMAGE
+
+const CURSE_MASK: int = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4)
+const DEBUFF_MASK: int = CURSE_MASK | (1 << 14) | (1 << 18) | (1 << 19) | (1 << 20)
+
+
+class SimUnit extends RefCounted:
+	var node_name: String = ""
+	var card_key: String = ""
+	var owner_id: int = 1
+	var card_type: int = 1
+	var is_emperor: bool = false
+	var is_face_down: bool = false
+	var slot_index: int = -1
+	var base_cost: int = 0
+	var base_attack: int = 0
+	var base_health: int = 1
+	var max_health: int = 1
+	var current_attack: int = 0
+	var current_health: int = 1
+	var temp_attack_bonus: int = 0
+	var move_range: int = 1
+	var attack_range: int = 1
+	var can_move: bool = false
+	var can_attack: bool = false
+	var can_flip: bool = false
+	var attacks_remaining: int = 1
+	var has_flipped_up_this_turn: bool = false
+	var can_retaliate: bool = true
+	var status_mask: int = 0
+	var temp_status_mask: int = 0
+	var artifact_name: String = ""
+	var artifact_attack: int = 0
+	var artifact_health: int = 0
+	var artifact_turns: int = 0
+	var known_set_cost: int = -1
+	var alive: bool = true
+
+	func clone_unit() -> SimUnit:
+		var copy := SimUnit.new()
+		copy.node_name = node_name
+		copy.card_key = card_key
+		copy.owner_id = owner_id
+		copy.card_type = card_type
+		copy.is_emperor = is_emperor
+		copy.is_face_down = is_face_down
+		copy.slot_index = slot_index
+		copy.base_cost = base_cost
+		copy.base_attack = base_attack
+		copy.base_health = base_health
+		copy.max_health = max_health
+		copy.current_attack = current_attack
+		copy.current_health = current_health
+		copy.temp_attack_bonus = temp_attack_bonus
+		copy.move_range = move_range
+		copy.attack_range = attack_range
+		copy.can_move = can_move
+		copy.can_attack = can_attack
+		copy.can_flip = can_flip
+		copy.attacks_remaining = attacks_remaining
+		copy.has_flipped_up_this_turn = has_flipped_up_this_turn
+		copy.can_retaliate = can_retaliate
+		copy.status_mask = status_mask
+		copy.temp_status_mask = temp_status_mask
+		copy.artifact_name = artifact_name
+		copy.artifact_attack = artifact_attack
+		copy.artifact_health = artifact_health
+		copy.artifact_turns = artifact_turns
+		copy.known_set_cost = known_set_cost
+		copy.alive = alive
+		return copy
+
+	func has_status_bit(status_type: int) -> bool:
+		if status_type <= 0 or status_type >= 30:
+			return false
+		return (status_mask & (1 << status_type)) != 0
+
+	func has_any_curse() -> bool:
+		return (status_mask & CURSE_MASK) != 0
+
+	func has_any_debuff() -> bool:
+		return (status_mask & DEBUFF_MASK) != 0
+
+	func add_status_bit(status_type: int, is_temporary: bool = false) -> void:
+		if status_type <= 0 or status_type >= 30:
+			return
+		var bit: int = 1 << status_type
+		status_mask |= bit
+		if is_temporary:
+			temp_status_mask |= bit
+
+	func clear_status_bit(status_type: int) -> void:
+		if status_type <= 0 or status_type >= 30:
+			return
+		var bit: int = 1 << status_type
+		status_mask &= ~bit
+		temp_status_mask &= ~bit
+
+
+class SimHandCard extends RefCounted:
+	var node_name: String = ""
+	var card_key: String = ""
+	var card_type: int = 1
+	var effective_cost: int = 0
+	var base_cost: int = 0
+	var base_attack: int = 0
+	var base_health: int = 1
+	var move_range: int = 1
+	var attack_range: int = 1
+	var innate_status_mask: int = 0
+	var emperor_only: bool = false
+	var artifact_bonus_attack: int = 0
+	var artifact_bonus_health: int = 0
+	var heuristic_effect_bonus: float = 0.0
+	var used: bool = false
+
+	func clone_hand_card() -> SimHandCard:
+		var copy := SimHandCard.new()
+		copy.node_name = node_name
+		copy.card_key = card_key
+		copy.card_type = card_type
+		copy.effective_cost = effective_cost
+		copy.base_cost = base_cost
+		copy.base_attack = base_attack
+		copy.base_health = base_health
+		copy.move_range = move_range
+		copy.attack_range = attack_range
+		copy.innate_status_mask = innate_status_mask
+		copy.emperor_only = emperor_only
+		copy.artifact_bonus_attack = artifact_bonus_attack
+		copy.artifact_bonus_health = artifact_bonus_health
+		copy.heuristic_effect_bonus = heuristic_effect_bonus
+		copy.used = used
+		return copy
+
+
+var grid_cols: int = 4
+var grid_rows: int = 4
+var slot_names: Array[StringName] = []
+var slot_index_by_name: Dictionary = {}
+var slot_occupant: PackedInt32Array = PackedInt32Array()
+
+var planning_player_id: int = 1
+var active_player_id: int = 1
+var game_round: int = 1
+var synthetic_unit_counter: int = 0
+var effect_chain_depth: int = 0
+var bonus_value_accum: float = 0.0
+
+var units: Array[SimUnit] = []
+var hand_cards: Array[SimHandCard] = []
+var player_states: Array[Dictionary] = [{}, {}]
+
+
+static func status_bit(status_type: int) -> int:
+	return (1 << status_type) if (status_type > 0 and status_type < 30) else 0
+
+
+static func build_status_mask_from_card(unit: BaseCard, status_system: StatusSystem) -> int:
+	var mask: int = 0
+	for status_id in range(1, 26):
+		if status_system.has_status(unit, status_id as GameConstantsScript.StatusType):
+			mask |= (1 << status_id)
+	return mask
+
+
+static func build_innate_status_mask(card_data: CardData) -> int:
+	var mask: int = 0
+	if card_data != null:
+		for raw_status in card_data.innate_statuses:
+			var status_int: int = int(raw_status)
+			if status_int > 0 and status_int < 30:
+				mask |= (1 << status_int)
+	return mask
+
+
+static func make_player_state_dict(
+	player_obj: Player,
+	emperor_skill_already_used: bool,
+	emperor_key: String,
+	queue_snapshot: Dictionary
+) -> Dictionary:
+	var raw_order: Array = queue_snapshot.get("order", [])
+	var order_packed := PackedInt32Array()
+	for entry in raw_order:
+		order_packed.append(int(entry))
+	if order_packed.is_empty():
+		order_packed = PackedInt32Array([STATUS_BLIND, STATUS_GROUNDED, STATUS_PARALYZED, STATUS_SLUMBER])
+	return {
+		"current_ap": player_obj.current_ap,
+		"max_ap": player_obj.max_ap,
+		"emperor_on_board": player_obj.emperor_on_board,
+		"emperor_skill_used": emperor_skill_already_used,
+		"emperor_id": emperor_key,
+		"extra_draw_cost": player_obj.extra_draw_cost,
+		"has_used_extra_draw": player_obj.has_used_extra_draw,
+		"deck_count": player_obj.deck_cards.size(),
+		"turns_since_empty_deck": player_obj.turns_since_empty_deck,
+		"hand_count": player_obj.hand_cards.size(),
+		"virtual_cards_drawn": 0,
+		"curse_queue_order": order_packed,
+		"curse_queue_index": int(queue_snapshot.get("index", 0)),
+	}
+
+
+static func capture_from_match_host(
+	match_host: Node,
+	bot_player_id: int,
+	known_set_costs: Dictionary = {},
+	heuristic_bonuses_by_key: Dictionary = {}
+) -> RefCounted:
+	var sim = new()
+	sim.planning_player_id = bot_player_id
+	sim.active_player_id = bot_player_id
+	sim.game_round = int(match_host.game_round)
+
+	var board_slots: Array = match_host.game_board.board_slots
+	sim.grid_cols = board_slots.size()
+	sim.grid_rows = (board_slots[0] as Array).size() if sim.grid_cols > 0 and board_slots[0] is Array else 0
+	var total_slots: int = sim.grid_cols * sim.grid_rows
+	sim.slot_names.resize(total_slots)
+	sim.slot_occupant.resize(total_slots)
+	sim.slot_occupant.fill(-1)
+
+	var status_system: StatusSystem = match_host.effect_manager.status_system
+
+	for col_index in range(sim.grid_cols):
+		var col_array: Array = board_slots[col_index]
+		for row_index in range(sim.grid_rows):
+			var flat_index: int = col_index * sim.grid_rows + row_index
+			var slot_node: Node2D = col_array[row_index]
+			if not is_instance_valid(slot_node) or slot_node.data == null:
+				continue
+			var slot_name: StringName = slot_node.data.slot_name
+			sim.slot_names[flat_index] = slot_name
+			sim.slot_index_by_name[slot_name] = flat_index
+
+			if slot_node.is_occupied and is_instance_valid(slot_node.card_in_slot):
+				var board_unit := slot_node.card_in_slot as BaseCard
+				if board_unit == null or board_unit.current_health <= 0:
+					continue
+				var unit := SimUnit.new()
+				unit.node_name = str(board_unit.name)
+				unit.card_key = board_unit.get_database_key()
+				unit.owner_id = board_unit.get_owner_player_id()
+				unit.card_type = int(board_unit.card_type_enum)
+				unit.is_emperor = board_unit.is_emperor_card
+				unit.is_face_down = board_unit.is_face_down
+				unit.slot_index = flat_index
+				unit.base_cost = board_unit.base_cost
+				unit.base_attack = board_unit.base_attack
+				unit.base_health = board_unit.base_health
+				unit.max_health = board_unit.max_health
+				unit.current_attack = board_unit.current_attack
+				unit.current_health = board_unit.current_health
+				unit.move_range = maxi(0, board_unit.current_move_range)
+				unit.attack_range = maxi(1, board_unit.current_attack_range)
+				unit.can_move = status_system.can_unit_move(board_unit)
+				unit.can_attack = status_system.can_unit_attack(board_unit)
+				unit.can_flip = board_unit.is_face_down and board_unit.has_flip_action_available and status_system.can_unit_flip(board_unit)
+				unit.attacks_remaining = board_unit.attacks_remaining if board_unit.attacks_remaining > 0 else (1 if unit.can_attack else 0)
+				unit.has_flipped_up_this_turn = board_unit.has_flipped_up_this_turn
+				unit.can_retaliate = board_unit.can_retaliate
+				unit.status_mask = build_status_mask_from_card(board_unit, status_system)
+				if known_set_costs.has(unit.node_name):
+					unit.known_set_cost = int(known_set_costs[unit.node_name])
+
+				var art_snapshot: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(board_unit)
+				unit.artifact_name = str(art_snapshot.get("artifact_name", ""))
+				unit.artifact_attack = int(art_snapshot.get("artifact_attack", 0))
+				unit.artifact_health = int(art_snapshot.get("artifact_health", 0))
+				unit.artifact_turns = int(art_snapshot.get("artifact_turns", 0))
+
+				var unit_index: int = sim.units.size()
+				sim.units.append(unit)
+				sim.slot_occupant[flat_index] = unit_index
+
+	for player_id in [1, 2]:
+		var player_obj: Player = match_host.get_player_by_id(player_id)
+		var emp_key: String = ""
+		var emp_idx: int = sim.get_emperor_unit_index(player_id)
+		if emp_idx >= 0:
+			emp_key = sim.units[emp_idx].card_key
+		elif player_obj.emperor_card_node != null:
+			emp_key = player_obj.emperor_card_node.get_database_key()
+		var queue_snapshot: Dictionary = status_system.get_player_curse_queue_snapshot(player_id)
+		sim.player_states[player_id - 1] = make_player_state_dict(
+			player_obj,
+			bool(match_host.emperor_skill_used.get(player_id, false)),
+			emp_key,
+			queue_snapshot
+		)
+
+	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
+	for hand_node in bot_player.hand_cards:
+		if not is_instance_valid(hand_node):
+			continue
+		var sim_card := SimHandCard.new()
+		sim_card.node_name = str(hand_node.name)
+		sim_card.card_key = hand_node.get_database_key()
+		sim_card.card_type = int(hand_node.card_type_enum)
+		sim_card.base_cost = hand_node.base_cost
+		sim_card.effective_cost = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_node.card_data, hand_node.current_cost)
+		sim_card.base_attack = hand_node.base_attack
+		sim_card.base_health = hand_node.base_health
+		sim_card.move_range = maxi(1, hand_node.card_data.move_range if hand_node.card_data != null else 1)
+		sim_card.attack_range = maxi(1, hand_node.card_data.attack_range if hand_node.card_data != null else 1)
+		sim_card.innate_status_mask = build_innate_status_mask(hand_node.card_data)
+		if hand_node.card_data != null:
+			sim_card.emperor_only = hand_node.card_data.emperor_only
+			if hand_node.card_data.artifact_data != null:
+				sim_card.artifact_bonus_attack = hand_node.card_data.artifact_data.bonus_attack
+				sim_card.artifact_bonus_health = hand_node.card_data.artifact_data.bonus_health
+				sim_card.emperor_only = sim_card.emperor_only or (int(hand_node.card_data.artifact_data.allowed_target_type) == int(GameConstantsScript.TargetType.EMPEROR))
+			elif sim_card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+				sim_card.artifact_bonus_attack = hand_node.base_attack
+				sim_card.artifact_bonus_health = hand_node.base_health
+		if heuristic_bonuses_by_key.has(sim_card.card_key):
+			sim_card.heuristic_effect_bonus = float(heuristic_bonuses_by_key[sim_card.card_key])
+		sim.hand_cards.append(sim_card)
+
+	return sim
+
+
+static func compute_live_fingerprint(match_host: Node, bot_player_id: int) -> String:
+	var p1: Player = match_host.get_player_by_id(1)
+	var p2: Player = match_host.get_player_by_id(2)
+	var bot_player: Player = p1 if bot_player_id == 1 else p2
+	var status_system: StatusSystem = match_host.effect_manager.status_system
+	var unit_tokens: Array[String] = []
+	var board_slots: Array = match_host.game_board.board_slots
+	for col_array in board_slots:
+		for slot_node in col_array:
+			if not is_instance_valid(slot_node) or not slot_node.is_occupied or not is_instance_valid(slot_node.card_in_slot):
+				continue
+			var unit := slot_node.card_in_slot as BaseCard
+			if unit == null or unit.current_health <= 0:
+				continue
+			var art_snap: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(unit)
+			var can_mv: int = 1 if status_system.can_unit_move(unit) else 0
+			var can_atk: int = 1 if status_system.can_unit_attack(unit) else 0
+			unit_tokens.append("%s:%d:%s:%d:%d:%d:%s:%d:%d:%d" % [
+				str(slot_node.data.slot_name),
+				unit.get_owner_player_id(),
+				unit.get_database_key(),
+				1 if unit.is_face_down else 0,
+				unit.current_attack,
+				unit.current_health,
+				str(art_snap.get("artifact_name", "")),
+				int(art_snap.get("artifact_health", 0)),
+				can_mv,
+				can_atk,
+			])
+	unit_tokens.sort()
+	return "%d|%d|%d|%d|%d|%s" % [
+		bot_player_id,
+		int(match_host.game_round),
+		p1.current_ap,
+		p2.current_ap,
+		bot_player.hand_cards.size(),
+		";".join(unit_tokens),
+	]
+
+
+func compute_state_fingerprint() -> String:
+	var p1_state: Dictionary = player_states[0]
+	var p2_state: Dictionary = player_states[1]
+	var bot_state: Dictionary = player_states[planning_player_id - 1]
+	var unit_tokens: Array[String] = []
+	for unit in units:
+		if not unit.alive or unit.current_health <= 0 or unit.slot_index < 0:
+			continue
+		var sname: String = str(slot_names[unit.slot_index]) if unit.slot_index < slot_names.size() else ""
+		var can_mv: int = 1 if can_sim_unit_move(unit) else 0
+		var can_atk: int = 1 if can_sim_unit_attack_flag(unit) else 0
+		unit_tokens.append("%s:%d:%s:%d:%d:%d:%s:%d:%d:%d" % [
+			sname,
+			unit.owner_id,
+			unit.card_key,
+			1 if unit.is_face_down else 0,
+			unit.current_attack,
+			unit.current_health,
+			unit.artifact_name,
+			unit.artifact_health,
+			can_mv,
+			can_atk,
+		])
+	unit_tokens.sort()
+	return "%d|%d|%d|%d|%d|%s" % [
+		planning_player_id,
+		game_round,
+		int(p1_state["current_ap"]),
+		int(p2_state["current_ap"]),
+		int(bot_state["hand_count"]),
+		";".join(unit_tokens),
+	]
+
+
+func compute_transposition_key() -> String:
+	var p_state: Dictionary = player_states[active_player_id - 1]
+	var unused_keys: Array[String] = []
+	for hand_card in hand_cards:
+		if not hand_card.used:
+			unused_keys.append(hand_card.card_key)
+	unused_keys.sort()
+	var unit_tokens: Array[String] = []
+	for unit in units:
+		if not unit.alive or unit.current_health <= 0 or unit.slot_index < 0:
+			continue
+		unit_tokens.append("%d:%d:%s:%d:%d:%d:%d:%s:%d:%d:%d" % [
+			unit.slot_index,
+			unit.owner_id,
+			unit.card_key,
+			1 if unit.is_face_down else 0,
+			unit.current_attack,
+			unit.current_health,
+			unit.status_mask,
+			unit.artifact_name,
+			unit.artifact_health,
+			1 if unit.can_move else 0,
+			1 if unit.can_attack else 0,
+		])
+	unit_tokens.sort()
+	return "%d|%d|%d|%d|%s|%s" % [
+		int(p_state["current_ap"]),
+		1 if bool(p_state["emperor_skill_used"]) else 0,
+		int(p_state["virtual_cards_drawn"]),
+		int(p_state["deck_count"]),
+		",".join(unused_keys),
+		";".join(unit_tokens),
+	]
+
+
+func clone_state() -> RefCounted:
+	var copy = (get_script() as GDScript).new()
+	copy.grid_cols = grid_cols
+	copy.grid_rows = grid_rows
+	copy.slot_names = slot_names
+	copy.slot_index_by_name = slot_index_by_name
+	copy.slot_occupant = slot_occupant.duplicate()
+	copy.planning_player_id = planning_player_id
+	copy.active_player_id = active_player_id
+	copy.game_round = game_round
+	copy.synthetic_unit_counter = synthetic_unit_counter
+	copy.effect_chain_depth = 0
+	copy.bonus_value_accum = bonus_value_accum
+
+	copy.units.resize(units.size())
+	for idx in range(units.size()):
+		copy.units[idx] = units[idx].clone_unit()
+
+	copy.hand_cards.resize(hand_cards.size())
+	for idx in range(hand_cards.size()):
+		copy.hand_cards[idx] = hand_cards[idx].clone_hand_card()
+
+	for p_idx in range(2):
+		var src_dict: Dictionary = player_states[p_idx]
+		var dst_dict := src_dict.duplicate()
+		dst_dict["curse_queue_order"] = (src_dict["curse_queue_order"] as PackedInt32Array).duplicate()
+		copy.player_states[p_idx] = dst_dict
+	return copy
+
+
+func get_player_dict(player_id: int) -> Dictionary:
+	return player_states[player_id - 1]
+
+
+func get_enemy_id(player_id: int) -> int:
+	return 2 if player_id == 1 else 1
+
+
+func get_slot_index_by_name(slot_name: StringName) -> int:
+	if slot_index_by_name.has(slot_name):
+		return int(slot_index_by_name[slot_name])
+	return -1
+
+
+func compute_grid_distance(slot_a: int, slot_b: int) -> int:
+	if slot_a < 0 or slot_b < 0 or grid_rows <= 0:
+		return 99
+	var col_a: int = int(slot_a / grid_rows)
+	var row_a: int = slot_a % grid_rows
+	var col_b: int = int(slot_b / grid_rows)
+	var row_b: int = slot_b % grid_rows
+	return absi(col_a - col_b) + absi(row_a - row_b)
+
+
+func get_orthogonal_neighbors(slot_index: int) -> PackedInt32Array:
+	var neighbors := PackedInt32Array()
+	if slot_index < 0 or grid_rows <= 0:
+		return neighbors
+	var col: int = int(slot_index / grid_rows)
+	var row: int = slot_index % grid_rows
+	if col > 0:
+		neighbors.append((col - 1) * grid_rows + row)
+	if col < grid_cols - 1:
+		neighbors.append((col + 1) * grid_rows + row)
+	if row > 0:
+		neighbors.append(col * grid_rows + (row - 1))
+	if row < grid_rows - 1:
+		neighbors.append(col * grid_rows + (row + 1))
+	return neighbors
+
+
+func is_inner_ring_slot(slot_index: int) -> bool:
+	if slot_index < 0 or grid_cols <= 2 or grid_rows <= 2:
+		return false
+	var col: int = int(slot_index / grid_rows)
+	var row: int = slot_index % grid_rows
+	return col > 0 and col < grid_cols - 1 and row > 0 and row < grid_rows - 1
+
+
+func get_emperor_unit_index(owner_id: int) -> int:
+	for idx in range(units.size()):
+		var unit: SimUnit = units[idx]
+		if unit.alive and unit.current_health > 0 and unit.is_emperor and unit.owner_id == owner_id:
+			return idx
+	return -1
+
+
+func get_emperor_hp(owner_id: int) -> int:
+	var emp_idx: int = get_emperor_unit_index(owner_id)
+	if emp_idx < 0:
+		return 0
+	return units[emp_idx].current_health
+
+
+func has_living_unit_key(owner_id: int, target_key: String) -> bool:
+	for unit in units:
+		if unit.alive and unit.current_health > 0 and unit.owner_id == owner_id and not unit.is_face_down and unit.card_key == target_key:
+			return true
+	return false
+
+
+func find_living_unit_index_by_name(target_node_name: String) -> int:
+	for idx in range(units.size()):
+		var unit: SimUnit = units[idx]
+		if unit.alive and unit.current_health > 0 and unit.node_name == target_node_name:
+			return idx
+	return -1
+
+
+func find_first_empty_slot(owner_id: int) -> int:
+	var deploy_slots: PackedInt32Array = get_valid_deploy_slots(owner_id)
+	if not deploy_slots.is_empty():
+		return deploy_slots[0]
+	for idx in range(slot_occupant.size()):
+		if slot_occupant[idx] == -1:
+			return idx
+	return -1
+
+
+func get_effective_attack_damage(unit: SimUnit) -> int:
+	if unit == null or not unit.alive:
+		return 0
+	if unit.has_status_bit(STATUS_CRIPPLED):
+		return 0
+	var base_damage: int = maxi(0, unit.current_attack)
+	if unit.artifact_name == "Vajra":
+		base_damage += 2
+	return base_damage
+
+
+func can_sim_unit_move(unit: SimUnit) -> bool:
+	if not unit.alive or not unit.can_move:
+		return false
+	if unit.has_status_bit(STATUS_GROUNDED) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_MOVE):
+		return false
+	return true
+
+
+func can_sim_unit_attack_flag(unit: SimUnit) -> bool:
+	if not unit.alive or unit.is_face_down or not unit.can_attack or unit.attacks_remaining <= 0:
+		return false
+	if unit.has_status_bit(STATUS_BLIND) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_ATTACK):
+		return false
+	return true
+
+
+func can_sim_unit_flip(unit: SimUnit) -> bool:
+	if not unit.alive or not unit.is_face_down or not unit.can_flip:
+		return false
+	if unit.has_status_bit(STATUS_SEALED):
+		return false
+	return true
+
+
+func is_attack_targetable(attacker: SimUnit, defender: SimUnit) -> bool:
+	if not defender.alive or defender.current_health <= 0 or defender.slot_index < 0:
+		return false
+	if defender.owner_id == attacker.owner_id:
+		return false
+	if defender.is_face_down:
+		return true
+	if defender.has_status_bit(STATUS_INVIS) and not attacker.has_status_bit(STATUS_IGNORE_INVIS):
+		return false
+	return true
+
+
+func can_unit_retaliate(attacker: SimUnit, defender: SimUnit) -> bool:
+	if not defender.alive or defender.current_health <= 0:
+		return false
+	if defender.has_status_bit(STATUS_INVIS) or defender.has_status_bit(STATUS_PARALYZED) or defender.has_status_bit(STATUS_SLUMBER) or defender.has_status_bit(STATUS_CRIPPLED):
+		return false
+	if attacker.has_status_bit(STATUS_IGNORE_RETAL) or attacker.artifact_name == "Jade Sphere":
+		return false
+	if not defender.can_retaliate:
+		return false
+	var dist: int = compute_grid_distance(attacker.slot_index, defender.slot_index)
+	return dist <= defender.attack_range
+
+
+func get_valid_deploy_slots(owner_id: int) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var emp_idx: int = get_emperor_unit_index(owner_id)
+	var emp_slot: int = units[emp_idx].slot_index if emp_idx >= 0 else -1
+	for slot_idx in range(slot_occupant.size()):
+		if slot_occupant[slot_idx] != -1:
+			continue
+		var valid: bool = false
+		if emp_slot >= 0 and compute_grid_distance(slot_idx, emp_slot) <= 2:
+			valid = true
+		if not valid:
+			var neighbors: PackedInt32Array = get_orthogonal_neighbors(slot_idx)
+			for neighbor_slot in neighbors:
+				var occ_idx: int = slot_occupant[neighbor_slot]
+				if occ_idx >= 0:
+					var neighbor_unit: SimUnit = units[occ_idx]
+					if neighbor_unit.alive and neighbor_unit.owner_id == owner_id and not neighbor_unit.is_face_down and neighbor_unit.card_type == int(GameConstantsScript.CardType.HERO):
+						valid = true
+						break
+		if valid:
+			result.append(slot_idx)
+	return result
+
+
+func get_reachable_move_slots(unit_index: int) -> PackedInt32Array:
+	var reachable := PackedInt32Array()
+	if unit_index < 0 or unit_index >= units.size():
+		return reachable
+	var unit: SimUnit = units[unit_index]
+	if not can_sim_unit_move(unit) or unit.slot_index < 0:
+		return reachable
+	var max_steps: int = 1 if unit.is_emperor else maxi(0, unit.move_range)
+	if max_steps <= 0:
+		return reachable
+
+	var visited: Dictionary = {unit.slot_index: 0}
+	var queue: Array[int] = [unit.slot_index]
+	var head: int = 0
+	while head < queue.size():
+		var curr_slot: int = queue[head]
+		head += 1
+		var curr_dist: int = int(visited[curr_slot])
+		if curr_dist >= max_steps:
+			continue
+		var neighbors: PackedInt32Array = get_orthogonal_neighbors(curr_slot)
+		for next_slot in neighbors:
+			if visited.has(next_slot):
+				continue
+			var occ_idx: int = slot_occupant[next_slot]
+			if occ_idx == -1:
+				visited[next_slot] = curr_dist + 1
+				queue.append(next_slot)
+				reachable.append(next_slot)
+			elif curr_dist == 0:
+				var other_unit: SimUnit = units[occ_idx]
+				if other_unit.alive and other_unit.owner_id == unit.owner_id and can_sim_unit_move(other_unit):
+					if unit.card_type == int(GameConstantsScript.CardType.HERO) or unit.is_emperor:
+						if other_unit.card_type == int(GameConstantsScript.CardType.HERO) or other_unit.is_emperor:
+							visited[next_slot] = 1
+							reachable.append(next_slot)
+	return reachable
+
+
+func can_unit_attack_target(attacker_index: int, defender_index: int) -> bool:
+	if attacker_index < 0 or defender_index < 0 or attacker_index >= units.size() or defender_index >= units.size():
+		return false
+	var attacker: SimUnit = units[attacker_index]
+	var defender: SimUnit = units[defender_index]
+	if not can_sim_unit_attack_flag(attacker) or get_effective_attack_damage(attacker) <= 0:
+		return false
+	if not is_attack_targetable(attacker, defender):
+		return false
+	var dist: int = compute_grid_distance(attacker.slot_index, defender.slot_index)
+	if dist <= 0 or dist > attacker.attack_range:
+		return false
+	if not attacker.has_status_bit(STATUS_IGNORE_TAUNT) and not (not defender.is_face_down and defender.has_status_bit(STATUS_TAUNT)):
+		for other in units:
+			if other.alive and other.current_health > 0 and other.owner_id == defender.owner_id and not other.is_face_down and other.has_status_bit(STATUS_TAUNT):
+				if compute_grid_distance(attacker.slot_index, other.slot_index) <= attacker.attack_range:
+					return false
+	return true
+
+
+func peek_curse_queue(player_id: int) -> int:
+	var p_dict: Dictionary = player_states[player_id - 1]
+	var order: PackedInt32Array = p_dict["curse_queue_order"]
+	if order.is_empty():
+		return STATUS_BLIND
+	var idx: int = posmod(int(p_dict["curse_queue_index"]), order.size())
+	return int(order[idx])
+
+
+func advance_curse_queue(player_id: int, steps: int = 1) -> int:
+	var p_dict: Dictionary = player_states[player_id - 1]
+	var order: PackedInt32Array = p_dict["curse_queue_order"]
+	if order.is_empty():
+		return STATUS_BLIND
+	p_dict["curse_queue_index"] = posmod(int(p_dict["curse_queue_index"]) + steps, order.size())
+	return int(order[int(p_dict["curse_queue_index"])])
+
+
+func spawn_synthetic_unit(
+	card_key: String,
+	owner_id: int,
+	slot_index: int,
+	attack_val: int,
+	health_val: int,
+	status_mask_val: int = 0,
+	is_face_down_val: bool = false,
+	card_type_val: int = 1,
+	base_cost_val: int = 1,
+	move_range_val: int = 1,
+	attack_range_val: int = 1
+) -> int:
+	if slot_index < 0 or slot_index >= slot_occupant.size() or slot_occupant[slot_index] != -1:
+		return -1
+	synthetic_unit_counter += 1
+	var unit := SimUnit.new()
+	unit.node_name = "SIM_%d_%s_%d" % [owner_id, card_key.replace(" ", "_"), synthetic_unit_counter]
+	unit.card_key = card_key
+	unit.owner_id = owner_id
+	unit.card_type = card_type_val
+	unit.is_face_down = is_face_down_val
+	unit.slot_index = slot_index
+	unit.base_cost = base_cost_val
+	unit.base_attack = attack_val
+	unit.base_health = health_val
+	unit.max_health = health_val
+	unit.current_attack = attack_val
+	unit.current_health = health_val
+	unit.move_range = move_range_val
+	unit.attack_range = attack_range_val
+	unit.status_mask = status_mask_val
+	unit.attacks_remaining = 0
+	var unit_index: int = units.size()
+	units.append(unit)
+	slot_occupant[slot_index] = unit_index
+	return unit_index
+
+
+func apply_status_to_unit(unit_index: int, status_type: int, is_temporary: bool = false) -> bool:
+	if unit_index < 0 or unit_index >= units.size() or effect_chain_depth > MAX_EFFECT_CHAIN_DEPTH:
+		return false
+	var unit: SimUnit = units[unit_index]
+	if not unit.alive or unit.current_health <= 0:
+		return false
+	var is_curse: bool = (status_type >= 1 and status_type <= 4)
+	var is_debuff: bool = is_curse or status_type in [STATUS_SILENCED, STATUS_CRIPPLED, STATUS_SEALED, STATUS_CANNOT_MOVE]
+	if is_curse and unit.has_status_bit(STATUS_CURSE_IMMUNE):
+		return false
+	if is_debuff and unit.has_status_bit(STATUS_NEG_IMMUNE):
+		return false
+	if status_type == STATUS_SILENCED:
+		unit.status_mask = 0
+		unit.temp_status_mask = 0
+		unit.move_range = 1
+		unit.attack_range = 1
+		unit.can_retaliate = true
+	unit.add_status_bit(status_type, is_temporary)
+
+	if is_curse and not unit.is_face_down:
+		effect_chain_depth += 1
+		if unit.card_key == "Satan":
+			var empty_slot: int = find_first_empty_slot(unit.owner_id)
+			if empty_slot >= 0:
+				var demon_idx: int = spawn_synthetic_unit("Demon", unit.owner_id, empty_slot, 6, 6, 0, false, int(GameConstantsScript.CardType.HERO), 5, 1, 1)
+				if demon_idx >= 0:
+					units[demon_idx].add_status_bit(status_type, is_temporary)
+		elif unit.card_key == "Dumuzid":
+			unit.current_attack += 2
+			unit.current_health += 2
+			unit.max_health += 2
+		elif unit.card_key == "Ashmodai":
+			bonus_value_accum += 2.0
+		elif unit.card_key == "Sion":
+			heal_unit(get_emperor_unit_index(unit.owner_id), 2)
+		elif unit.card_key == "Nisroch":
+			player_states[unit.owner_id - 1]["virtual_cards_drawn"] = int(player_states[unit.owner_id - 1]["virtual_cards_drawn"]) + 1
+		effect_chain_depth -= 1
+	return true
+
+
+func heal_unit(unit_index: int, amount: int) -> int:
+	if unit_index < 0 or unit_index >= units.size() or amount <= 0:
+		return 0
+	var unit: SimUnit = units[unit_index]
+	if not unit.alive or unit.current_health <= 0:
+		return 0
+	var missing: int = maxi(0, unit.max_health - unit.current_health)
+	var actual: int = mini(missing, amount)
+	unit.current_health += actual
+	return actual
+
+
+func equip_artifact_on_unit(unit_index: int, artifact_name: String, bonus_atk: int, bonus_hp: int, innate_mask: int = 0) -> void:
+	if unit_index < 0 or unit_index >= units.size():
+		return
+	var unit: SimUnit = units[unit_index]
+	if not unit.alive:
+		return
+	unit.artifact_name = artifact_name
+	unit.artifact_attack = bonus_atk
+	unit.artifact_health = bonus_hp
+	unit.artifact_turns = 3
+	if artifact_name == "Jade Sphere":
+		unit.add_status_bit(STATUS_IGNORE_RETAL, false)
+	elif artifact_name == "Mystical Bell" or artifact_name == "Kaumodaki" or artifact_name == "Insane Contract":
+		unit.current_attack += bonus_atk
+		if artifact_name == "Insane Contract":
+			unit.temp_attack_bonus += bonus_atk
+	elif artifact_name == "Prickly Robe":
+		unit.current_attack += bonus_atk
+	elif bonus_atk > 0 and artifact_name != "Vajra":
+		unit.current_attack += bonus_atk
+	if innate_mask != 0:
+		unit.status_mask |= innate_mask
+
+
+func apply_damage_to_unit(
+	target_index: int,
+	amount: int,
+	source_index: int = -1,
+	is_combat: bool = false,
+	ignores_shield: bool = false
+) -> Dictionary:
+	var result := {"hp_dealt": 0, "absorbed": 0, "died": false, "shield_popped": false}
+	if target_index < 0 or target_index >= units.size() or amount <= 0 or effect_chain_depth > MAX_EFFECT_CHAIN_DEPTH:
+		return result
+	var target: SimUnit = units[target_index]
+	if not target.alive or target.current_health <= 0:
+		return result
+
+	if not target.is_face_down and target.card_key == "Shiva" and is_combat and source_index >= 0 and source_index < units.size():
+		if units[source_index].current_attack < target.current_attack:
+			return result
+
+	if target.has_status_bit(STATUS_DMG_IMMUNE):
+		return result
+
+	# Preta redirects damage taken by allied Emperor to itself
+	if target.is_emperor and not target.is_face_down:
+		for idx in range(units.size()):
+			var candidate: SimUnit = units[idx]
+			if candidate.alive and candidate.current_health > 0 and candidate.owner_id == target.owner_id and not candidate.is_face_down and candidate.card_key == "Preta":
+				effect_chain_depth += 1
+				var redir_res := apply_damage_to_unit(idx, amount, source_index, false, ignores_shield)
+				effect_chain_depth -= 1
+				return redir_res
+
+	var source_ignores_shield: bool = ignores_shield or (source_index >= 0 and source_index < units.size() and units[source_index].has_status_bit(STATUS_IGNORE_SHIELD))
+	if not target.is_face_down and target.has_status_bit(STATUS_SHIELD) and not source_ignores_shield:
+		target.clear_status_bit(STATUS_SHIELD)
+		result["shield_popped"] = true
+		return result
+
+	var remaining: int = amount
+	if target.artifact_health > 0:
+		var absorbed: int = mini(target.artifact_health, remaining)
+		target.artifact_health -= absorbed
+		remaining -= absorbed
+		result["absorbed"] = absorbed
+		if target.artifact_health <= 0 and target.artifact_name == "Prickly Robe":
+			# Keep artifact_name cleared after break; still trigger damage check below before clearing if > 0
+			pass
+
+	var hp_dealt: int = 0
+	if remaining > 0:
+		hp_dealt = remaining
+		target.current_health -= remaining
+		# Indrajit prevents allied Emperor from dropping below 1 HP
+		if target.is_emperor and target.current_health <= 0 and has_living_unit_key(target.owner_id, "Indrajit"):
+			target.current_health = 1
+		result["hp_dealt"] = hp_dealt
+
+	var total_hit: int = int(result["hp_dealt"]) + int(result["absorbed"])
+	if total_hit > 0 and not target.is_face_down and target.has_status_bit(STATUS_SLUMBER):
+		target.clear_status_bit(STATUS_SLUMBER)
+
+	var was_prickly_robe: bool = target.artifact_name == "Prickly Robe"
+	if target.artifact_name != "" and target.artifact_health <= 0:
+		if target.artifact_name == "Prickly Robe":
+			target.current_attack = maxi(0, target.current_attack - target.artifact_attack)
+		target.artifact_name = ""
+		target.artifact_attack = 0
+
+	if target.current_health <= 0:
+		result["died"] = true
+		destroy_unit(target_index, true)
+		return result
+
+	if total_hit > 0:
+		effect_chain_depth += 1
+		# Prickly Robe triggers on ally turn when damaged (ping or combat)
+		if was_prickly_robe and target.owner_id == active_player_id:
+			var enemy_emp_idx: int = get_emperor_unit_index(get_enemy_id(target.owner_id))
+			if enemy_emp_idx >= 0:
+				apply_damage_to_unit(enemy_emp_idx, 2, target_index, false, false)
+		# Alaksmi: when damaged, deals 1 damage to allied Emperor
+		if not target.is_face_down and target.card_key == "Alaksmi":
+			var ally_emp_idx: int = get_emperor_unit_index(target.owner_id)
+			if ally_emp_idx >= 0:
+				apply_damage_to_unit(ally_emp_idx, 1, target_index, false, false)
+		# Kubera: when another allied face-up hero is damaged during ally turn, heal 1 HP
+		if not target.is_face_down and not target.is_emperor and target.card_type == int(GameConstantsScript.CardType.HERO) and target.owner_id == active_player_id:
+			for ally in units:
+				if ally.alive and ally.current_health > 0 and ally.owner_id == target.owner_id and not ally.is_face_down and ally.card_key == "Kubera" and ally != target:
+					heal_unit(target_index, 1)
+					break
+		effect_chain_depth -= 1
+
+	return result
+
+
+func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
+	if target_index < 0 or target_index >= units.size():
+		return
+	var target: SimUnit = units[target_index]
+	if not target.alive:
+		return
+	target.alive = false
+	target.current_health = 0
+	if target.slot_index >= 0 and target.slot_index < slot_occupant.size() and slot_occupant[target.slot_index] == target_index:
+		slot_occupant[target.slot_index] = -1
+	var died_key: String = target.card_key
+	var died_owner: int = target.owner_id
+	var died_was_face_down: bool = target.is_face_down
+	var died_is_emperor: bool = target.is_emperor
+	var died_slot: int = target.slot_index
+	target.slot_index = -1
+
+	if died_is_emperor or not trigger_deathrattles or effect_chain_depth > MAX_EFFECT_CHAIN_DEPTH:
+		return
+
+	effect_chain_depth += 1
+	# Jarri: whenever another unit dies, deal 1 dmg to all other face-up heroes
+	for idx in range(units.size()):
+		var watcher: SimUnit = units[idx]
+		if watcher.alive and watcher.current_health > 0 and not watcher.is_face_down and watcher.card_key == "Jarri":
+			for victim_idx in range(units.size()):
+				if victim_idx == idx:
+					continue
+				var victim: SimUnit = units[victim_idx]
+				if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.card_type == int(GameConstantsScript.CardType.HERO):
+					apply_damage_to_unit(victim_idx, 1, idx, false, false)
+
+	if died_key == "Pani" and not died_was_face_down and died_slot >= 0:
+		for victim_idx in range(units.size()):
+			var victim: SimUnit = units[victim_idx]
+			if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.owner_id != died_owner and not victim.is_emperor:
+				apply_damage_to_unit(victim_idx, 2, -1, false, false)
+	effect_chain_depth -= 1
+
+
+func reset_unit_to_face_down(target_index: int) -> void:
+	if target_index < 0 or target_index >= units.size():
+		return
+	var target: SimUnit = units[target_index]
+	if not target.alive or target.is_emperor:
+		return
+	target.known_set_cost = target.base_cost
+	target.is_face_down = true
+	target.current_attack = target.base_attack
+	target.current_health = target.base_health
+	target.max_health = target.base_health
+	target.temp_attack_bonus = 0
+	target.artifact_name = ""
+	target.artifact_attack = 0
+	target.artifact_health = 0
+	target.artifact_turns = 0
+	target.status_mask &= CURSE_MASK
+	target.temp_status_mask = 0
+
+
+func transform_unit_to_frog(target_index: int) -> void:
+	if target_index < 0 or target_index >= units.size():
+		return
+	var target: SimUnit = units[target_index]
+	if not target.alive or target.is_emperor:
+		return
+	target.card_key = "Frog"
+	target.is_face_down = false
+	target.base_cost = 1
+	target.base_attack = 1
+	target.base_health = 1
+	target.max_health = 1
+	target.current_attack = 1
+	target.current_health = 1
+	target.temp_attack_bonus = 0
+	target.move_range = 1
+	target.attack_range = 1
+	target.status_mask = 0
+	target.temp_status_mask = 0
+	target.artifact_name = ""
+	target.artifact_attack = 0
+	target.artifact_health = 0
+
+
+func consume_unit_all_actions(unit: SimUnit) -> void:
+	unit.can_move = false
+	unit.can_attack = false
+	unit.can_flip = false
+	unit.attacks_remaining = 0
+
+
+func find_hand_card_index(card_name: String, card_key: String) -> int:
+	for idx in range(hand_cards.size()):
+		var card: SimHandCard = hand_cards[idx]
+		if not card.used and (card.node_name == card_name or (card_name.is_empty() and card.card_key == card_key)):
+			return idx
+	for idx in range(hand_cards.size()):
+		var card: SimHandCard = hand_cards[idx]
+		if not card.used and card.card_key == card_key:
+			return idx
+	return -1
+
+
+func apply_action(action: Dictionary, acting_player_id: int) -> bool:
+	active_player_id = acting_player_id
+	var action_type: String = str(action.get("type", "end_turn"))
+	if action_type == "end_turn":
+		return true
+
+	match action_type:
+		"attack":
+			var atk_idx: int = find_living_unit_index_by_name(str(action.get("attacker_name", "")))
+			var def_idx: int = find_living_unit_index_by_name(str(action.get("defender_name", "")))
+			if atk_idx < 0 or def_idx < 0:
+				return false
+			if not can_unit_attack_target(atk_idx, def_idx):
+				return false
+			return apply_combat_attack(atk_idx, def_idx, acting_player_id)
+
+		"move":
+			var unit_idx: int = find_living_unit_index_by_name(str(action.get("card_name", "")))
+			var dest_slot: int = get_slot_index_by_name(StringName(str(action.get("slot_name", ""))))
+			if unit_idx < 0 or dest_slot < 0:
+				return false
+			var unit: SimUnit = units[unit_idx]
+			if unit.owner_id != acting_player_id or not can_sim_unit_move(unit):
+				return false
+			var src_slot: int = unit.slot_index
+			if src_slot == dest_slot:
+				return false
+			var occ_idx: int = slot_occupant[dest_slot]
+			if occ_idx == -1:
+				slot_occupant[src_slot] = -1
+				slot_occupant[dest_slot] = unit_idx
+				unit.slot_index = dest_slot
+				unit.can_move = false
+			else:
+				var ally: SimUnit = units[occ_idx]
+				if ally.owner_id != acting_player_id or not can_sim_unit_move(ally):
+					return false
+				slot_occupant[src_slot] = occ_idx
+				slot_occupant[dest_slot] = unit_idx
+				unit.slot_index = dest_slot
+				ally.slot_index = src_slot
+				unit.can_move = false
+				ally.can_move = false
+			return true
+
+		"flip":
+			var p_dict: Dictionary = player_states[acting_player_id - 1]
+			if int(p_dict["current_ap"]) < 1:
+				return false
+			var flip_idx: int = find_living_unit_index_by_name(str(action.get("card_name", "")))
+			if flip_idx < 0:
+				return false
+			var flip_unit: SimUnit = units[flip_idx]
+			if flip_unit.owner_id != acting_player_id or not can_sim_unit_flip(flip_unit):
+				return false
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - 1
+			flip_unit.is_face_down = false
+			flip_unit.can_flip = false
+			var first_flip: bool = not flip_unit.has_flipped_up_this_turn
+			flip_unit.has_flipped_up_this_turn = true
+			var target_names: Array = action.get("target_card_names", [])
+			apply_unit_enter_or_flip_effect(flip_idx, acting_player_id, target_names, false)
+			if flip_unit.alive:
+				if flip_unit.has_status_bit(STATUS_CHARGE):
+					flip_unit.can_move = true
+					flip_unit.can_attack = true
+					flip_unit.attacks_remaining = maxi(1, flip_unit.attacks_remaining)
+				elif first_flip:
+					flip_unit.can_attack = true
+					flip_unit.attacks_remaining = maxi(1, flip_unit.attacks_remaining)
+			return true
+
+		"emperor_skill":
+			var p_dict: Dictionary = player_states[acting_player_id - 1]
+			if bool(p_dict["emperor_skill_used"]):
+				return false
+			var emp_idx: int = get_emperor_unit_index(acting_player_id)
+			if emp_idx < 0:
+				return false
+			var emp_unit: SimUnit = units[emp_idx]
+			if not can_sim_unit_attack_flag(emp_unit):
+				return false
+			var emp_key: String = emp_unit.card_key
+			var skill_cost: int = 2
+			if int(p_dict["current_ap"]) < skill_cost:
+				return false
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - skill_cost
+			p_dict["emperor_skill_used"] = true
+			consume_unit_all_actions(emp_unit)
+			if emp_key == "Emperor of Lost Paradise":
+				var target_names: Array = action.get("target_card_names", [])
+				if not target_names.is_empty():
+					var target_idx: int = find_living_unit_index_by_name(str(target_names[0]))
+					if target_idx >= 0:
+						var next_curse: int = peek_curse_queue(acting_player_id)
+						apply_status_to_unit(target_idx, next_curse, false)
+						advance_curse_queue(acting_player_id, 1)
+			else:
+				equip_artifact_on_unit(emp_idx, "Katar", 1, 0, 0)
+			return true
+
+		"play_card":
+			var p_dict: Dictionary = player_states[acting_player_id - 1]
+			var card_idx: int = find_hand_card_index(str(action.get("card_name", "")), str(action.get("card_key", "")))
+			if card_idx < 0:
+				return false
+			var card: SimHandCard = hand_cards[card_idx]
+			if int(p_dict["current_ap"]) < card.effective_cost:
+				return false
+			var dest_slot: int = get_slot_index_by_name(StringName(str(action.get("slot_name", ""))))
+			if dest_slot < 0:
+				return false
+			if card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+				var target_idx: int = slot_occupant[dest_slot]
+				if target_idx < 0:
+					return false
+				var target_unit: SimUnit = units[target_idx]
+				if target_unit.owner_id != acting_player_id or target_unit.is_face_down:
+					return false
+				if card.emperor_only and not target_unit.is_emperor:
+					return false
+				p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
+				p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
+				card.used = true
+				equip_artifact_on_unit(target_idx, card.card_key, card.artifact_bonus_attack, card.artifact_bonus_health, card.innate_status_mask)
+				return true
+			if slot_occupant[dest_slot] != -1:
+				return false
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
+			p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
+			card.used = true
+			var is_face_down_play: bool = bool(action.get("is_face_down", false))
+			var spawned := SimUnit.new()
+			spawned.node_name = card.node_name
+			spawned.card_key = card.card_key
+			spawned.owner_id = acting_player_id
+			spawned.card_type = card.card_type
+			spawned.is_emperor = false
+			spawned.is_face_down = is_face_down_play
+			spawned.slot_index = dest_slot
+			spawned.base_cost = card.base_cost
+			spawned.base_attack = card.base_attack
+			spawned.base_health = card.base_health
+			spawned.max_health = card.base_health
+			spawned.current_attack = card.base_attack
+			spawned.current_health = card.base_health
+			spawned.move_range = card.move_range
+			spawned.attack_range = card.attack_range
+			spawned.can_move = false
+			spawned.can_attack = false
+			spawned.can_flip = false
+			spawned.attacks_remaining = 0
+			spawned.status_mask = 0 if is_face_down_play else card.innate_status_mask
+			var spawned_idx: int = units.size()
+			units.append(spawned)
+			slot_occupant[dest_slot] = spawned_idx
+			if not is_face_down_play:
+				var target_names: Array = action.get("target_card_names", [])
+				apply_unit_enter_or_flip_effect(spawned_idx, acting_player_id, target_names, true, card.heuristic_effect_bonus)
+				if spawned.alive and spawned.has_status_bit(STATUS_CHARGE):
+					spawned.can_move = true
+					spawned.can_attack = true
+					spawned.attacks_remaining = 1
+			return true
+
+		"cast_spell":
+			var p_dict: Dictionary = player_states[acting_player_id - 1]
+			var card_idx: int = find_hand_card_index(str(action.get("card_name", "")), str(action.get("card_key", "")))
+			if card_idx < 0:
+				return false
+			var card: SimHandCard = hand_cards[card_idx]
+			if int(p_dict["current_ap"]) < card.effective_cost:
+				return false
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
+			p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
+			card.used = true
+			var target_names: Array = action.get("target_card_names", [])
+			apply_spell_effect(card.card_key, acting_player_id, target_names, card.heuristic_effect_bonus)
+			return true
+
+		"extra_draw":
+			var p_dict: Dictionary = player_states[acting_player_id - 1]
+			var draw_cost: int = int(p_dict["extra_draw_cost"])
+			if bool(p_dict["has_used_extra_draw"]) or int(p_dict["current_ap"]) < draw_cost or int(p_dict["deck_count"]) <= 0:
+				return false
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - draw_cost
+			p_dict["has_used_extra_draw"] = true
+			p_dict["extra_draw_cost"] = mini(10, draw_cost + 2)
+			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - 1)
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + 1
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + 1
+			return true
+
+	return false
+
+
+func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> bool:
+	var attacker: SimUnit = units[atk_idx]
+	var defender: SimUnit = units[def_idx]
+	var should_retaliate: bool = can_unit_retaliate(attacker, defender)
+	var def_atk_before: int = defender.current_attack
+	if defender.is_face_down:
+		defender.is_face_down = false
+		def_atk_before = defender.base_attack
+		defender.current_attack = defender.base_attack
+		defender.current_health = defender.base_health
+		defender.max_health = defender.base_health
+
+	var atk_damage: int = get_effective_attack_damage(attacker)
+	var cleave_hit: bool = (attacker.artifact_name == "Kaumodaki")
+	var def_slot_before: int = defender.slot_index
+	var def_owner_before: int = defender.owner_id
+	var def_key_before: String = defender.card_key
+
+	apply_damage_to_unit(def_idx, atk_damage, atk_idx, true, false)
+
+	if cleave_hit and def_slot_before >= 0:
+		var neighbors: PackedInt32Array = get_orthogonal_neighbors(def_slot_before)
+		for n_slot in neighbors:
+			var n_occ: int = slot_occupant[n_slot]
+			if n_occ >= 0 and n_occ != def_idx:
+				var adj_unit: SimUnit = units[n_occ]
+				if adj_unit.alive and adj_unit.owner_id == def_owner_before and not adj_unit.is_face_down:
+					apply_damage_to_unit(n_occ, atk_damage, atk_idx, false, false)
+
+	if should_retaliate and attacker.alive and defender.alive:
+		var retal_dmg: int = def_atk_before
+		if def_key_before == "Kala":
+			retal_dmg = maxi(0, defender.current_health)
+		apply_damage_to_unit(atk_idx, retal_dmg, def_idx, true, false)
+
+	if attacker.alive:
+		consume_unit_all_actions(attacker)
+		if attacker.is_emperor:
+			player_states[acting_player_id - 1]["emperor_skill_used"] = true
+	return true
+
+
+func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fallback_bonus: float) -> void:
+	var enemy_id: int = get_enemy_id(owner_id)
+	var p_dict: Dictionary = player_states[owner_id - 1]
+	var target_idx: int = find_living_unit_index_by_name(str(target_names[0])) if not target_names.is_empty() else -1
+	var my_emp_idx: int = get_emperor_unit_index(owner_id)
+
+	match card_key:
+		"Belief Crystal", "BeliefCrystal":
+			p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + 1)
+		"Fair Trade":
+			if target_idx >= 0:
+				apply_damage_to_unit(target_idx, 3, -1, false, false)
+			heal_unit(my_emp_idx, 3)
+		"Forbidden Fruit":
+			if target_idx >= 0:
+				var tgt: SimUnit = units[target_idx]
+				if tgt.owner_id == owner_id:
+					heal_unit(target_idx, 4)
+				else:
+					apply_damage_to_unit(target_idx, 4, -1, false, false)
+		"Soul Smasher":
+			if target_idx >= 0:
+				var dmg_amt: int = 4 if units[target_idx].has_any_debuff() else 2
+				apply_damage_to_unit(target_idx, dmg_amt, -1, false, false)
+		"Soul Freeze":
+			for idx in range(units.size()):
+				var unit: SimUnit = units[idx]
+				if unit.alive and unit.current_health > 0 and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					var sf_dmg: int = 3 if unit.has_any_debuff() else 1
+					apply_damage_to_unit(idx, sf_dmg, -1, false, false)
+		"Calamity":
+			if target_idx >= 0 and my_emp_idx >= 0:
+				var missing_hp: int = maxi(0, units[my_emp_idx].max_health - units[my_emp_idx].current_health)
+				apply_damage_to_unit(target_idx, missing_hp, -1, false, false)
+		"Piety Test":
+			if target_idx >= 0:
+				var tgt: SimUnit = units[target_idx]
+				var pt_dmg: int = 5 if tgt.current_health < tgt.max_health else 2
+				apply_damage_to_unit(target_idx, pt_dmg, -1, false, false)
+		"Blood Offering":
+			var victims: Array[int] = []
+			for idx in range(units.size()):
+				var unit: SimUnit = units[idx]
+				if unit.alive and unit.current_health > 0 and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
+					victims.append(idx)
+			for victim_idx in victims:
+				destroy_unit(victim_idx, true)
+		"Mutating Poison":
+			if target_idx >= 0:
+				transform_unit_to_frog(target_idx)
+		"Grim Reaper", "Moksha", "Wrath of God":
+			if target_idx >= 0:
+				destroy_unit(target_idx, true)
+		"Heart Devourer":
+			if my_emp_idx >= 0:
+				units[my_emp_idx].current_attack += 4
+				units[my_emp_idx].temp_attack_bonus += 4
+		"Scorch", "Evil Fury":
+			var empowered: bool = (card_key == "Evil Fury" and my_emp_idx >= 0 and units[my_emp_idx].current_health <= 10)
+			var aoe_dmg: int = 3 if empowered else 1
+			for idx in range(units.size()):
+				var unit: SimUnit = units[idx]
+				if unit.alive and unit.current_health > 0 and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					apply_damage_to_unit(idx, aoe_dmg, -1, false, false)
+		"Pious Prayer":
+			if target_idx >= 0 and my_emp_idx >= 0:
+				heal_unit(my_emp_idx, maxi(0, units[target_idx].current_attack))
+		"Gospel", "Vicious Wish":
+			var draw_amt: int = mini(2, int(p_dict["deck_count"]))
+			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - draw_amt)
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + draw_amt
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + draw_amt
+			if card_key == "Vicious Wish":
+				bonus_value_accum += 2.0
+		"Smelting Oven":
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + 1
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + 1
+		"Asceticism":
+			var injured_count: int = 0
+			for unit in units:
+				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO) and unit.current_health < unit.max_health:
+					injured_count += 1
+			var drawn: int = mini(injured_count, int(p_dict["deck_count"]))
+			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - drawn)
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + drawn
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + drawn
+		"Iron Body":
+			for unit in units:
+				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					unit.add_status_bit(STATUS_TAUNT, false)
+		"Curse", "Curse: Paralysis", "Curse: Slumber", "Curse: Grounded", "Curse: Blind":
+			if target_idx >= 0:
+				var curse_id: int = peek_curse_queue(owner_id)
+				if card_key == "Curse: Paralysis": curse_id = STATUS_PARALYZED
+				elif card_key == "Curse: Slumber": curse_id = STATUS_SLUMBER
+				elif card_key == "Curse: Grounded": curse_id = STATUS_GROUNDED
+				elif card_key == "Curse: Blind": curse_id = STATUS_BLIND
+				apply_status_to_unit(target_idx, curse_id, false)
+				if card_key == "Curse":
+					advance_curse_queue(owner_id, 1)
+		"Evil Murmur":
+			var curse_id: int = peek_curse_queue(owner_id)
+			for idx in range(units.size()):
+				var unit: SimUnit = units[idx]
+				if unit.alive and unit.current_health > 0 and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					apply_status_to_unit(idx, curse_id, false)
+			advance_curse_queue(owner_id, 1)
+		"Cursed Mirror":
+			if my_emp_idx >= 0:
+				var neighbors: PackedInt32Array = get_orthogonal_neighbors(units[my_emp_idx].slot_index)
+				for n_slot in neighbors:
+					if slot_occupant[n_slot] == -1:
+						spawn_synthetic_unit("Mirror Familiars", owner_id, n_slot, 0, 2, status_bit(STATUS_TAUNT), false, int(GameConstantsScript.CardType.HERO), 1, 1, 1)
+		"Degenerate":
+			if target_idx >= 0:
+				var tgt: SimUnit = units[target_idx]
+				tgt.card_key = "Demon"
+				tgt.current_attack = 6
+				tgt.current_health = 6
+				tgt.max_health = 6
+				tgt.status_mask = 0
+		"Shadow Contract":
+			var count: int = 0
+			for unit in units:
+				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.has_any_debuff():
+					count += 1
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + count
+		"Pipedream Reverb":
+			var heroes: int = 0
+			for unit in units:
+				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					heroes += 1
+			if heroes > 0:
+				bonus_value_accum += fallback_bonus * 0.25 + float(heroes) * 2.5
+		_:
+			bonus_value_accum += fallback_bonus * 0.35
+			if enemy_id > 0 and target_idx >= 0 and units[target_idx].owner_id == enemy_id:
+				bonus_value_accum += 2.0
+
+
+func apply_unit_enter_or_flip_effect(
+	unit_idx: int,
+	owner_id: int,
+	target_names: Array,
+	is_enter_trigger: bool,
+	fallback_bonus: float = 0.0
+) -> void:
+	if unit_idx < 0 or unit_idx >= units.size() or (not is_enter_trigger and not units[unit_idx].alive):
+		return
+	var unit: SimUnit = units[unit_idx]
+	var enemy_id: int = get_enemy_id(owner_id)
+	var target_idx: int = find_living_unit_index_by_name(str(target_names[0])) if not target_names.is_empty() else -1
+	var my_emp_idx: int = get_emperor_unit_index(owner_id)
+	var enemy_emp_idx: int = get_emperor_unit_index(enemy_id)
+
+	match unit.card_key:
+		"Erge":
+			if target_idx >= 0:
+				apply_damage_to_unit(target_idx, 2, unit_idx, false, false)
+		"Dimme":
+			if target_idx >= 0:
+				apply_damage_to_unit(target_idx, 3, unit_idx, false, false)
+			else:
+				var best_idx: int = enemy_emp_idx
+				if best_idx >= 0:
+					apply_damage_to_unit(best_idx, 3, unit_idx, false, false)
+		"Jall":
+			if target_idx >= 0:
+				apply_damage_to_unit(target_idx, 1, unit_idx, false, false)
+		"Irad":
+			var face_up_enemies: Array[int] = []
+			for idx in range(units.size()):
+				var cand: SimUnit = units[idx]
+				if cand.alive and cand.current_health > 0 and cand.owner_id == enemy_id and not cand.is_face_down:
+					face_up_enemies.append(idx)
+			if not face_up_enemies.is_empty():
+				apply_damage_to_unit(face_up_enemies[0], 1, unit_idx, false, false)
+		"Heros":
+			var highest_cost: int = -1
+			var top_indices: Array[int] = []
+			for idx in range(units.size()):
+				var cand: SimUnit = units[idx]
+				if cand.alive and cand.current_health > 0 and not cand.is_face_down and cand.card_type == int(GameConstantsScript.CardType.HERO) and idx != unit_idx:
+					if cand.base_cost > highest_cost:
+						highest_cost = cand.base_cost
+						top_indices = [idx]
+					elif cand.base_cost == highest_cost:
+						top_indices.append(idx)
+			for victim_idx in top_indices:
+				destroy_unit(victim_idx, true)
+		"Kuvalayapida":
+			var neighbors: PackedInt32Array = get_orthogonal_neighbors(unit.slot_index)
+			for n_slot in neighbors:
+				var occ_idx: int = slot_occupant[n_slot]
+				if occ_idx >= 0:
+					var adj_unit: SimUnit = units[occ_idx]
+					if adj_unit.alive and adj_unit.owner_id == enemy_id and not adj_unit.is_face_down and adj_unit.card_type == int(GameConstantsScript.CardType.HERO):
+						apply_damage_to_unit(occ_idx, maxi(0, adj_unit.current_attack), occ_idx, false, false)
+		"Vodnik":
+			if target_idx >= 0:
+				reset_unit_to_face_down(target_idx)
+		"Befana":
+			if target_idx >= 0:
+				var tgt: SimUnit = units[target_idx]
+				if tgt.is_face_down:
+					tgt.is_face_down = false
+					if tgt.known_set_cost >= 0:
+						if tgt.known_set_cost <= unit.base_cost:
+							destroy_unit(target_idx, true)
+						else:
+							destroy_unit(unit_idx, true)
+					else:
+						# Unknown cost: assume expected win if unit.base_cost >= 4
+						destroy_unit(target_idx, true)
+		"Sappo Feruso":
+			var best_enemy_idx: int = -1
+			var best_score: float = -1.0
+			for idx in range(units.size()):
+				var cand: SimUnit = units[idx]
+				if cand.alive and cand.current_health > 0 and cand.owner_id == enemy_id and not cand.is_face_down and cand.card_type == int(GameConstantsScript.CardType.HERO):
+					var score_val: float = float(cand.current_attack * 2 + cand.current_health)
+					if score_val > best_score:
+						best_score = score_val
+						best_enemy_idx = idx
+			if best_enemy_idx >= 0:
+				units[best_enemy_idx].owner_id = owner_id
+				unit.owner_id = enemy_id
+		"Daitya":
+			if target_idx >= 0:
+				var loops: int = 0
+				while loops < 24 and unit.alive and unit.current_health > 0 and units[target_idx].alive and units[target_idx].current_health > 0:
+					loops += 1
+					apply_damage_to_unit(target_idx, 1, unit_idx, false, false)
+					if get_emperor_hp(enemy_id) <= 0 or get_emperor_hp(owner_id) <= 0:
+						break
+					if unit.alive and unit.current_health > 0:
+						apply_damage_to_unit(unit_idx, 1, target_idx, false, false)
+					if get_emperor_hp(enemy_id) <= 0 or get_emperor_hp(owner_id) <= 0:
+						break
+		"Dice":
+			var hits: int = 0
+			for idx in range(units.size()):
+				var cand: SimUnit = units[idx]
+				if cand.alive and cand.current_health > 0 and cand.owner_id == enemy_id and not cand.is_face_down and cand.card_type == int(GameConstantsScript.CardType.HERO):
+					hits += 1
+					apply_damage_to_unit(idx, 1, unit_idx, false, false)
+			if hits > 0 and my_emp_idx >= 0:
+				heal_unit(my_emp_idx, hits)
+		"Carvaka":
+			if target_idx >= 0:
+				apply_damage_to_unit(target_idx, maxi(0, units[target_idx].current_attack), target_idx, false, false)
+		"Camazotz":
+			for ally in units:
+				if ally.alive and ally.owner_id == owner_id and not ally.is_face_down and ally.card_type == int(GameConstantsScript.CardType.HERO):
+					ally.current_attack += 1
+		"Ljubi":
+			var neighbors: PackedInt32Array = get_orthogonal_neighbors(unit.slot_index)
+			for n_slot in neighbors:
+				var occ_idx: int = slot_occupant[n_slot]
+				if occ_idx >= 0:
+					var ally: SimUnit = units[occ_idx]
+					if ally.alive and ally.owner_id == owner_id and not ally.is_face_down and ally.card_type == int(GameConstantsScript.CardType.HERO):
+						ally.current_attack += 1
+						ally.current_health += 1
+						ally.max_health += 1
+		"Sinhika":
+			if my_emp_idx >= 0:
+				units[my_emp_idx].current_attack += 3
+				units[my_emp_idx].temp_attack_bonus += 3
+		"Manibhadra":
+			if my_emp_idx >= 0:
+				units[my_emp_idx].can_attack = true
+				units[my_emp_idx].attacks_remaining = maxi(1, units[my_emp_idx].attacks_remaining)
+				player_states[owner_id - 1]["emperor_skill_used"] = false
+		"Lamastu":
+			if target_idx >= 0:
+				heal_unit(target_idx, 3)
+		"Nintu":
+			heal_unit(my_emp_idx, 4)
+		"Ereshkigal":
+			if my_emp_idx >= 0:
+				var emp: SimUnit = units[my_emp_idx]
+				emp.max_health = maxi(emp.max_health, emp.current_health * 2)
+				emp.current_health = emp.current_health * 2
+		"Tawiskala":
+			player_states[owner_id - 1]["deck_count"] = int(player_states[owner_id - 1]["deck_count"]) + 1
+			if target_idx >= 0:
+				bonus_value_accum += minf(6.0, float(units[target_idx].base_cost) * 0.75)
+		"Diti":
+			player_states[owner_id - 1]["virtual_cards_drawn"] = int(player_states[owner_id - 1]["virtual_cards_drawn"]) + 1
+		"Shiva":
+			for idx in range(units.size()):
+				var enemy: SimUnit = units[idx]
+				if enemy.alive and enemy.current_health > 0 and enemy.owner_id == enemy_id and not enemy.is_face_down and enemy.card_type == int(GameConstantsScript.CardType.HERO):
+					if enemy.current_attack < unit.current_attack:
+						apply_damage_to_unit(unit_idx, enemy.current_attack, idx, true, false)
+						if enemy.alive and unit.alive:
+							apply_damage_to_unit(idx, unit.current_attack, unit_idx, true, false)
+		"Aesma", "Beng", "Eratemu":
+			unit.add_status_bit(STATUS_CHARGE, false)
+		"Leviathan":
+			var curse_id: int = peek_curse_queue(owner_id)
+			for idx in range(units.size()):
+				var cand: SimUnit = units[idx]
+				if cand.alive and cand.current_health > 0 and cand.owner_id == enemy_id and not cand.is_face_down and cand.card_type == int(GameConstantsScript.CardType.HERO):
+					apply_status_to_unit(idx, curse_id, false)
+					break
+			advance_curse_queue(owner_id, 1)
+		"Alardi":
+			bonus_value_accum += 3.0
+		_:
+			if fallback_bonus > 0.0:
+				bonus_value_accum += fallback_bonus * 0.3
+
+
+func advance_to_opponent_turn(ending_player_id: int) -> void:
+	# 1. Deterministic end-of-turn triggers (Elel)
+	for idx in range(units.size()):
+		var unit: SimUnit = units[idx]
+		if unit.alive and unit.current_health > 0 and unit.owner_id == ending_player_id and not unit.is_face_down and unit.card_key == "Elel":
+			for ally_idx in range(units.size()):
+				var ally: SimUnit = units[ally_idx]
+				if ally.alive and ally.owner_id == ending_player_id and is_inner_ring_slot(ally.slot_index):
+					ally.current_health += 4
+					ally.max_health = maxi(ally.max_health, ally.current_health)
+					break
+			for enemy_idx in range(units.size()):
+				var enemy: SimUnit = units[enemy_idx]
+				if enemy.alive and enemy.owner_id != ending_player_id and not is_inner_ring_slot(enemy.slot_index):
+					apply_damage_to_unit(enemy_idx, 4, idx, false, false)
+					break
+
+	# 2. Clear temporary end-of-turn buffs/statuses belonging to ending player
+	for unit in units:
+		if not unit.alive:
+			continue
+		if unit.owner_id == ending_player_id:
+			if unit.temp_attack_bonus != 0:
+				unit.current_attack = maxi(0, unit.current_attack - unit.temp_attack_bonus)
+				unit.temp_attack_bonus = 0
+			if unit.artifact_name == "Insane Contract":
+				unit.artifact_name = ""
+				unit.artifact_attack = 0
+				unit.artifact_health = 0
+			if unit.temp_status_mask != 0:
+				unit.status_mask &= ~unit.temp_status_mask
+				unit.temp_status_mask = 0
+
+	# 3. Switch active player, refill AP, and refresh opponent units
+	var next_player_id: int = get_enemy_id(ending_player_id)
+	active_player_id = next_player_id
+	var next_p: Dictionary = player_states[next_player_id - 1]
+	next_p["max_ap"] = mini(OVERALL_MAX_AP, int(next_p["max_ap"]) + 1)
+	next_p["current_ap"] = int(next_p["max_ap"])
+	next_p["emperor_skill_used"] = false
+	next_p["has_used_extra_draw"] = false
+	if int(next_p["deck_count"]) > 0:
+		next_p["deck_count"] = int(next_p["deck_count"]) - 1
+		next_p["hand_count"] = int(next_p["hand_count"]) + 1
+
+	for unit in units:
+		if not unit.alive or unit.owner_id != next_player_id:
+			continue
+		unit.has_flipped_up_this_turn = false
+		if unit.is_face_down:
+			unit.can_flip = not unit.has_status_bit(STATUS_SEALED)
+			unit.can_move = not (unit.has_status_bit(STATUS_GROUNDED) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_MOVE))
+			unit.can_attack = false
+			unit.attacks_remaining = 0
+		else:
+			unit.can_flip = false
+			unit.can_move = not (unit.has_status_bit(STATUS_GROUNDED) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_MOVE))
+			unit.can_attack = not (unit.has_status_bit(STATUS_BLIND) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_ATTACK))
+			unit.attacks_remaining = 1 if unit.can_attack else 0
