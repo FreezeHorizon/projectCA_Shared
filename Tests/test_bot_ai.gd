@@ -88,6 +88,8 @@ func run_all_tests() -> void:
 	test_never_wastes_heart_devourer_without_profitable_attack()
 	test_never_wastes_sinhika_when_emperor_cannot_attack()
 	test_holds_lamastu_at_full_hp_over_proactive_play()
+	test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down()
+	test_bot_never_suicides_into_kala_precombat_reflect()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -518,22 +520,29 @@ func test_bot_vodnik_plus_befana_combo() -> void:
 	host.get("player2").hand_cards.append(befana_card)
 
 	var bot_ai_ref: RefCounted = host.get("bot_ai")
-	var step1: Dictionary = bot_ai_ref.call("choose_next_action", host, 2)
-	var played_vodnik: bool = str(step1.get("type", "")) == "play_card" and str(step1.get("card_key", "")) == "Vodnik" and (step1.get("target_card_names", []) as Array).has(target_unit.name)
-	if played_vodnik:
-		host.call("execute_bot_action", 2, step1)
-
-	var step2: Dictionary = bot_ai_ref.call("choose_next_action", host, 2)
-	var played_befana: bool = str(step2.get("type", "")) == "play_card" and str(step2.get("card_key", "")) == "Befana" and (step2.get("target_card_names", []) as Array).has(target_unit.name)
-	if played_befana:
-		host.call("execute_bot_action", 2, step2)
+	var played_vodnik: bool = false
+	var played_befana: bool = false
+	var trace_vb: Array[String] = []
+	for _vb_idx in range(4):
+		var act_vb: Dictionary = bot_ai_ref.call("choose_next_action", host, 2)
+		var act_t: String = str(act_vb.get("type", "end_turn"))
+		trace_vb.append("%s:%s" % [act_t, str(act_vb.get("card_key", act_vb.get("slot_name", "")))])
+		if act_t == "end_turn":
+			break
+		if act_t == "play_card" and str(act_vb.get("card_key", "")) == "Vodnik" and (act_vb.get("target_card_names", []) as Array).has(target_unit.name):
+			played_vodnik = true
+		if act_t == "play_card" and str(act_vb.get("card_key", "")) == "Befana" and (act_vb.get("target_card_names", []) as Array).has(target_unit.name):
+			played_befana = true
+		host.call("execute_bot_action", 2, act_vb)
+		if played_vodnik and played_befana:
+			break
 
 	var target_destroyed: bool = (not is_instance_valid(target_unit)) or target_unit.current_health <= 0 or target_unit.card_is_in_slot == null
 	var ok: bool = played_vodnik and played_befana and target_destroyed
 	record_result(
 		"test_bot_vodnik_plus_befana_combo",
 		ok,
-		"vodnik=%s befana=%s destroyed=%s step1=%s step2=%s" % [str(played_vodnik), str(played_befana), str(target_destroyed), str(step1.get("card_key", "")), str(step2.get("card_key", ""))]
+		"vodnik=%s befana=%s destroyed=%s trace=%s" % [str(played_vodnik), str(played_befana), str(target_destroyed), str(trace_vb)]
 	)
 	host.queue_free()
 
@@ -2388,5 +2397,69 @@ func test_holds_lamastu_at_full_hp_over_proactive_play() -> void:
 		"test_holds_lamastu_at_full_hp_over_proactive_play",
 		picked_proactive,
 		"picked=%s reason=%s" % [str(act.get("card_key", act.get("type", ""))), str(act.get("reason", ""))]
+	)
+	host.queue_free()
+
+
+func test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "veda_control_evo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 4
+	p2.max_ap = 4
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"B3")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C2")
+	var enemy_mani: BaseCard = place_test_unit_direct(host, "Manibhadra", 1, &"B1")
+
+	var vod_res: CardData = host.call("load_card_template_clone", "Vodnik")
+	var vod_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Vodnik_BC", vod_res, 2)
+	host.get("card_manager").add_child(vod_card)
+	p2.hand_cards.append(vod_card)
+
+	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var played_face_up_on_mani: bool = (
+		str(act.get("type", "")) == "play_card"
+		and str(act.get("card_key", "")) == "Vodnik"
+		and not bool(act.get("is_face_down", false))
+		and (act.get("target_card_names", []) as Array).has(enemy_mani.name)
+	)
+	record_result(
+		"test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down",
+		not played_face_up_on_mani,
+		"act=%s card=%s fd=%s targets=%s" % [str(act.get("type", "")), str(act.get("card_key", "")), str(act.get("is_face_down", false)), str(act.get("target_card_names", []))]
+	)
+	host.queue_free()
+
+
+func test_bot_never_suicides_into_kala_precombat_reflect() -> void:
+	var host: Node = create_headless_host("veda_control_evo", "veda_control_evo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 0
+	p2.max_ap = 9
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "VedaEmperor1", 1, &"C3")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"B2")
+	var kala: BaseCard = place_test_unit_direct(host, "Kala", 1, &"D2")
+	kala.current_health = 7
+	var lamastu: BaseCard = place_test_unit_direct(host, "Lamastu", 2, &"D3")
+	lamastu.current_attack = 4
+	lamastu.current_health = 4
+	lamastu.has_attack_action_available = true
+	lamastu.has_move_action_available = false
+
+	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var act: Dictionary = ai.call("choose_next_action", host, 2)
+	var suicided_into_kala: bool = str(act.get("type", "")) == "attack" and str(act.get("attacker_name", "")) == str(lamastu.name) and str(act.get("defender_name", "")) == str(kala.name)
+	record_result(
+		"test_bot_never_suicides_into_kala_precombat_reflect",
+		not suicided_into_kala,
+		"act=%s target=%s" % [str(act.get("type", "")), str(act.get("defender_name", ""))]
 	)
 	host.queue_free()

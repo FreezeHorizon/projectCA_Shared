@@ -56,9 +56,16 @@ const DEFENDER_KEYS: Array[String] = [
 ]
 
 const NO_SET_KEYS: Array[String] = [
-	"Heros", "Befana", "Dimme", "Vodnik", "Daitya", "Belial", "Remmon",
+	"Heros", "Befana", "Dimme", "Daitya", "Belial", "Remmon",
 	"Erge", "Aghora", "Andhaka", "Ereshkigal", "Lucifer", "Satan", "Shiva",
 	"Beelzebub", "Elel", "Jarri", "Puadotaci"
+]
+
+const VODNIK_DANGEROUS_BATTLECRY_KEYS: Array[String] = [
+	"Manibhadra", "Ereshkigal", "Nintu", "Diti", "Heros", "Befana", "Vodnik",
+	"Erge", "Daitya", "Kuvalayapida", "Sappo Feruso", "Ljubi", "Camazotz",
+	"Tawiskala", "Carvaka", "Lamastu", "Dice", "Dimme", "Jall", "Sinhika",
+	"Puadotaci", "Jarri"
 ]
 
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
@@ -508,6 +515,9 @@ func generate_sim_actions_raw(
 			var defender: BotSimStateScript.SimUnit = sim_state.units[def_idx]
 			if not defender.is_face_down and defender.card_key == "Shiva" and attacker.current_attack < defender.current_attack:
 				continue
+			# Never suicide into Kala's pre-combat on_attacked reflect for 0 damage!
+			if not defender.is_face_down and defender.card_key == "Kala" and not attacker.has_status_bit(BotSimStateScript.STATUS_SHIELD) and attacker.current_health <= defender.current_health:
+				continue
 			var pre_s: float = 0.0
 			if defender.is_emperor:
 				pre_s = 1000.0 if atk_dmg >= defender.current_health else (18.0 + float(atk_dmg) * (4.0 if is_aggro else 2.2))
@@ -632,9 +642,11 @@ func generate_sim_actions_raw(
 				continue
 			var target_names: Array = []
 			if unit.card_key == "Vodnik":
-				var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+				var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices)
 				if best_e >= 0:
 					target_names = [sim_state.units[best_e].node_name]
+				else:
+					continue # Don't flip Vodnik face-up into a dangerous Battlecry enemy or empty board!
 			elif unit.card_key == "Erge" or unit.card_key == "Jall" or unit.card_key == "Dimme":
 				if enemy_emp_idx >= 0:
 					target_names = [sim_state.units[enemy_emp_idx].node_name]
@@ -964,10 +976,26 @@ func generate_sim_unit_actions(
 				target_names = [sim_state.units[killable_e].node_name]
 				bc_bonus = 12.0
 	elif key == "Vodnik":
-		var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+		var best_e: int = pick_best_vodnik_target_idx(sim_state, acting_player_id, enemy_indices)
 		if best_e >= 0:
 			target_names = [sim_state.units[best_e].node_name]
 			bc_bonus = 14.0
+		else:
+			# No worthwhile Vodnik reset target — don't play face-up just to reset an enemy Battlecry!
+			# Allow Setting Vodnik face-down as a 5/4 ambush blocker instead.
+			if not is_aggro_archetype(archetype):
+				results.append({
+					"type": "play_card",
+					"card_key": key,
+					"card_name": hand_card.node_name,
+					"slot_name": best_slot_name,
+					"is_face_down": true,
+					"target_card_names": [],
+					"pre_score": 8.0 + float(hand_card.base_health) * 0.9,
+					"score": 8.0 + float(hand_card.base_health) * 0.9,
+					"reason": "Set Vodnik face-down at %s" % str(best_slot_name),
+				})
+			return
 	elif key == "Befana":
 		for e_idx in enemy_indices:
 			if sim_state.units[e_idx].is_face_down:
@@ -1045,7 +1073,7 @@ func generate_sim_unit_actions(
 	})
 
 	if (not is_aggro_archetype(archetype)) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO):
-		if key in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]:
+		if key in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]:
 			results.append({
 				"type": "play_card",
 				"card_key": key,
@@ -1057,6 +1085,47 @@ func generate_sim_unit_actions(
 				"score": 7.0 + float(hand_card.base_health) * 0.8,
 				"reason": "Set %s face-down at %s" % [key, str(best_slot_name)],
 			})
+
+
+func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id: int, enemy_indices: Array[int]) -> int:
+	var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
+	var cur_ap: int = int(p_dict["current_ap"])
+	var has_befana_combo: bool = false
+	if cur_ap >= 8:
+		for hc in sim_state.hand_cards:
+			if not hc.used and hc.card_key == "Befana":
+				has_befana_combo = true
+				break
+	var best_idx: int = -1
+	var best_val: float = 6.5
+	for idx in enemy_indices:
+		var unit: BotSimStateScript.SimUnit = sim_state.units[idx]
+		if not unit.alive or unit.is_emperor or unit.is_face_down or unit.card_type != int(GameConstantsScript.CardType.HERO):
+			continue
+		if unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
+			continue
+		var has_buffs: bool = (unit.current_attack > unit.base_attack) or (unit.current_health > unit.base_health)
+		var has_artifact: bool = (unit.artifact_name != "")
+		var has_taunt_or_shield: bool = unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) or unit.has_status_bit(BotSimStateScript.STATUS_SHIELD)
+		var is_befana_kill: bool = has_befana_combo and unit.base_cost <= 4
+		var is_dangerous_bc: bool = unit.card_key in VODNIK_DANGEROUS_BATTLECRY_KEYS
+		if is_dangerous_bc and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
+			continue
+		var val: float = estimate_sim_unit_value(unit, false)
+		if has_taunt_or_shield:
+			val += 7.0
+		if has_artifact:
+			val += 6.5
+		if has_buffs:
+			val += 7.5
+		if is_dangerous_bc and not is_befana_kill:
+			val -= 8.0
+		if is_befana_kill:
+			val += 18.0
+		if val > best_val:
+			best_val = val
+			best_idx = idx
+	return best_idx
 
 
 func pick_top_enemy_hero_idx(sim_state: BotSimStateScript, unit_indices: Array[int]) -> int:

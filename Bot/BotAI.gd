@@ -125,7 +125,6 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Heros",
 	"Befana",
 	"Dimme",
-	"Vodnik",
 	"Daitya",
 	"Belial",
 	"Remmon",
@@ -140,6 +139,33 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Elel",
 	"Jarri",
 	"Puadotaci",
+]
+
+## Enemy heroes whose On-Faceup / Battlecry is valuable enough that resetting them with Vodnik
+## (without a same-turn Befana kill or major buffs/artifact/shield/taunt to strip) helps the opponent!
+const VODNIK_DANGEROUS_BATTLECRY_UNITS: Array[String] = [
+	"Manibhadra",
+	"Ereshkigal",
+	"Nintu",
+	"Diti",
+	"Heros",
+	"Befana",
+	"Vodnik",
+	"Erge",
+	"Daitya",
+	"Kuvalayapida",
+	"Sappo Feruso",
+	"Ljubi",
+	"Camazotz",
+	"Tawiskala",
+	"Carvaka",
+	"Lamastu",
+	"Dice",
+	"Dimme",
+	"Jall",
+	"Sinhika",
+	"Puadotaci",
+	"Jarri",
 ]
 
 var difficulty: Difficulty = Difficulty.TACTICAL
@@ -2106,13 +2132,14 @@ func score_attack_pair(
 	var expected_retaliation: int = defender.current_attack if (can_retaliate and not defender.is_face_down) else (2 if (can_retaliate and defender.is_face_down) else 0)
 	if attacker_has_shield:
 		expected_retaliation = 0
-	# Kala reflects remaining HP on attack!
-	if def_id == "Kala":
-		expected_retaliation = maxi(0, defender.current_health - (0 if def_has_shield else atk_damage))
-		if attacker_has_shield:
-			expected_retaliation = 0
-
+	# Kala triggers on_attacked BEFORE combat damage and deals its current HP to the attacker!
+	# If attacker dies to Kala's on_attacked, attacker deals ZERO damage to Kala!
 	var effective_damage: int = 0 if def_has_shield else atk_damage
+	if def_id == "Kala" and not defender.is_face_down:
+		expected_retaliation = 0 if attacker_has_shield else maxi(0, defender.current_health)
+		if expected_retaliation >= attacker.current_health:
+			return -500.0 if attacker.is_emperor_card else -45.0
+
 	var defender_dies: bool = (not def_has_shield) and effective_damage >= defender.current_health
 	var attacker_dies: bool = expected_retaliation >= attacker.current_health
 
@@ -3212,7 +3239,8 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 				and not is_otk_step_now
 				and (
 					((is_defensive_archetype or deck_archetype == "midrange") and (
-						card_id in ["Sappo Feruso", "Chert", "Diti", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]
+						card_id in ["Sappo Feruso", "Chert", "Sion", "Pani", "Nisroch", "Moloch", "Adrammelech"]
+						or (card_id == "Vodnik" and should_hold_face_up)
 						or (enemy_is_lp and hand_card.base_health >= 3 and bc_bonus < 4.0 and my_faceup_heroes <= 1)
 					))
 					or (enemy_is_lp and lp_halt_curse_next and hand_card.base_health >= 3 and bc_bonus < 4.0 and my_faceup_heroes == 0)
@@ -3634,21 +3662,34 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				var e := cand as BaseCard
 				if e.get_owner_player_id() != enemy_id or e.is_emperor_card:
 					continue
-				var s := evaluate_unit_value(match_host, e) * 1.2
-				if status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD):
-					s += 6.0
-				if e.equipped_artifact != null:
-					s += 5.0
-				if e.current_attack > e.base_attack or e.current_health > e.base_health:
-					s += 4.5
-				if has_befana_combo and e.base_cost <= 4:
+				var e_key: String = e.get_database_key()
+				var has_buffs: bool = (e.current_attack > e.base_attack) or (e.current_health > e.base_health)
+				var has_artifact: bool = (e.equipped_artifact != null)
+				var has_taunt_or_shield: bool = status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD)
+				var is_befana_kill: bool = has_befana_combo and e.base_cost <= 4
+				var is_dangerous_battlecry: bool = e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS
+				# NEVER reset an unbuffed enemy Battlecry unit (e.g. Manibhadra, Nintu, Ereshkigal, Diti) without a same-turn Befana kill!
+				# Doing so hands the opponent a free 1-AP re-trigger of their Battlecry plus an immediate attack on flip-up!
+				if is_dangerous_battlecry and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
+					continue
+				var s: float = evaluate_unit_value(match_host, e) * 1.1
+				if has_taunt_or_shield:
+					s += 7.0
+				if has_artifact:
+					s += 6.5
+				if has_buffs:
+					s += 7.5
+				if is_dangerous_battlecry and not is_befana_kill:
+					s -= 8.0
+				if is_befana_kill:
 					s += 18.0 # Setup guaranteed Vodnik -> Befana kill!
 				if s > best_s:
 					best_s = s
 					best_enemy = e
-			if best_enemy != null:
+			if best_enemy != null and best_s >= 7.0:
 				return {"bonus": best_s * 0.7, "targets": [best_enemy.name], "hold_face_up": false}
-			return {"bonus": 1.0, "targets": [], "hold_face_up": false}
+			# No worthwhile Vodnik reset target (only Battlecry heroes or empty board) — hold face-up Battlecry or Set face-down as a 5/4 blocker!
+			return {"bonus": -8.0, "targets": [], "hold_face_up": true}
 
 		"Befana":
 			var best_set: BaseCard = null

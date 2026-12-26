@@ -1281,6 +1281,13 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 	var def_owner_before: int = defender.owner_id
 	var def_key_before: String = defender.card_key
 
+	# Kala triggers on_attacked BEFORE combat damage, dealing its full current HP to the attacker!
+	# If the attacker dies from Kala's on_attacked, the attack aborts and Kala takes ZERO damage!
+	if not defender.is_face_down and def_key_before == "Kala" and defender.current_health > 0:
+		apply_damage_to_unit(atk_idx, defender.current_health, def_idx, false, false)
+		if not attacker.alive:
+			return true
+
 	apply_damage_to_unit(def_idx, atk_damage, atk_idx, true, false)
 
 	if cleave_hit and def_slot_before >= 0:
@@ -1292,10 +1299,8 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 				if adj_unit.alive and adj_unit.owner_id == def_owner_before and not adj_unit.is_face_down:
 					apply_damage_to_unit(n_occ, atk_damage, atk_idx, false, false)
 
-	if should_retaliate and attacker.alive and defender.alive:
+	if should_retaliate and attacker.alive and defender.alive and def_key_before != "Kala":
 		var retal_dmg: int = def_atk_before
-		if def_key_before == "Kala":
-			retal_dmg = maxi(0, defender.current_health)
 		apply_damage_to_unit(atk_idx, retal_dmg, def_idx, true, false)
 
 	if attacker.alive:
