@@ -108,6 +108,8 @@ func run_all_tests() -> void:
 	test_blood_offering_skips_two_low_threat_units_when_healthy()
 	test_satan_sets_face_down_against_open_removal_without_payoff()
 	test_crowded_board_scales_beam_search_budget()
+	test_befana_never_destroys_own_set_card()
+	test_vodnik_allows_same_turn_ereshkigal_bounce()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -3366,5 +3368,81 @@ func test_crowded_board_scales_beam_search_budget() -> void:
 		"test_crowded_board_scales_beam_search_budget",
 		valid_decision,
 		"units=12 decision=%s elapsed=%dms" % [str(crowded_decision.get("type", "")), int(ai.get("last_plan_elapsed_msec"))]
+	)
+	host.queue_free()
+
+
+func test_befana_never_destroys_own_set_card() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "lp_anti_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 9)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 9
+	p2.current_ap = 9
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"A3")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
+	var own_set_erge: BaseCard = place_test_unit_direct(host, "Erge", 2, &"C2")
+	own_set_erge.is_face_down = true
+	own_set_erge.has_move_action_available = false
+	own_set_erge.has_attack_action_available = false
+	own_set_erge.has_flip_action_available = false
+
+	var befana_res: CardData = host.call("load_card_template_clone", "Befana")
+	var befana_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Befana_OwnSet", befana_res, 2)
+	host.get("card_manager").add_child(befana_card)
+	p2.hand_cards.append(befana_card)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var played_befana_faceup: bool = (
+		str(action.get("type", "")) == "play_card"
+		and str(action.get("card_key", "")) == "Befana"
+		and not bool(action.get("is_face_down", false))
+	)
+	record_result(
+		"test_befana_never_destroys_own_set_card",
+		not played_befana_faceup,
+		"action=%s card=%s fd=%s" % [str(action.get("type", "")), str(action.get("card_key", "")), str(action.get("is_face_down", false))]
+	)
+	host.queue_free()
+
+
+func test_vodnik_allows_same_turn_ereshkigal_bounce() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "lp_anti_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 10)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 10
+	p2.current_ap = 10
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D2")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"A3")
+	var eresh_unit: BaseCard = place_test_unit_direct(host, "Ereshkigal", 2, &"B3")
+	eresh_unit.has_move_action_available = false
+	eresh_unit.has_attack_action_available = false
+	eresh_unit.has_flip_action_available = false
+
+	var vodnik_res: CardData = host.call("load_card_template_clone", "Vodnik")
+	var vodnik_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_Vodnik_Eresh", vodnik_res, 2)
+	host.get("card_manager").add_child(vodnik_card)
+	p2.hand_cards.append(vodnik_card)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var summoned_map: Dictionary = ai.get("summoned_unit_names_this_turn")
+	summoned_map[str(eresh_unit.name)] = true
+	ai.call("refresh_decision_board_cache", host)
+	var eval_res: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 2, vodnik_card)
+	ai.call("clear_decision_board_cache")
+	var targets: Array = eval_res.get("targets", [])
+	var allows_bounce: bool = not bool(eval_res.get("hold_face_up", true)) and (targets.has(eresh_unit.name) or targets.has(str(eresh_unit.name)))
+	record_result(
+		"test_vodnik_allows_same_turn_ereshkigal_bounce",
+		allows_bounce,
+		"hold=%s targets=%s bonus=%.1f" % [str(eval_res.get("hold_face_up", true)), str(targets), float(eval_res.get("bonus", 0.0))]
 	)
 	host.queue_free()

@@ -1186,6 +1186,11 @@ func generate_sim_unit_actions(
 		if best_bef_idx >= 0:
 			target_names = [sim_state.units[best_bef_idx].node_name]
 			bc_bonus = best_bef_val
+		else:
+			# Never play Befana face-up if an allied Set card is on board (Battlecry would destroy our own Set unit!)
+			for a_bef_idx in ally_indices:
+				if sim_state.units[a_bef_idx].is_face_down:
+					return
 	elif key == "Erge" or key == "Jall" or key == "Dimme":
 		var best_e: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
 		if key == "Erge" and not is_aggro_archetype(archetype):
@@ -1208,7 +1213,11 @@ func generate_sim_unit_actions(
 				bc_bonus = 8.0 * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
 				break
 		if target_names.is_empty():
-			bc_bonus = -6.0
+			var enemy_hero_count_lam: int = 0
+			for e_lam_idx in enemy_indices:
+				if not sim_state.units[e_lam_idx].is_emperor:
+					enemy_hero_count_lam += 1
+			bc_bonus = -14.0 if enemy_hero_count_lam == 0 else -6.0
 	elif key == "Alaksmi":
 		var my_emp_hp_al: int = sim_state.get_emperor_hp(acting_player_id)
 		var robe_pkg_al: bool = has_robe_combo_package(sim_state, acting_player_id, archetype)
@@ -1415,11 +1424,11 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var ally_missing_hp: int = maxi(0, ally.base_health - ally.current_health)
 		var is_hard_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_PARALYZED) or ally.has_status_bit(BotSimStateScript.STATUS_SLUMBER)
 		var is_soft_cursed: bool = ally.has_status_bit(BotSimStateScript.STATUS_BLIND) or ally.has_status_bit(BotSimStateScript.STATUS_GROUNDED)
-		if ally.summoned_this_turn and not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2:
+		if ally.summoned_this_turn and ally.card_key != "Ereshkigal" and not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2:
 			continue
 		var my_emp_v_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 		var nintu_heal_ready: bool = ally.card_key == "Nintu" and my_emp_v_idx >= 0 and (sim_state.units[my_emp_v_idx].max_health - sim_state.units[my_emp_v_idx].current_health) >= 3
-		var is_reusable_bc: bool = (not ally.summoned_this_turn) and ((ally.card_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not ally.can_attack
+		var is_reusable_bc: bool = ((not ally.summoned_this_turn) or ally.card_key == "Ereshkigal") and ((ally.card_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not ally.can_attack
 		if not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
 			continue
 		var ally_val: float = 0.0
@@ -1712,6 +1721,12 @@ func compute_hidden_hand_risk_penalty(
 		if my_hp_risk >= 11 and enemy_hp_risk >= 10 and enemy_ap >= 5 and enemy_hand >= 2 and my_fu_heroes >= enemy_fu_heroes + 1:
 			risk += float(faceup_heroes_played - 1) * (8.5 if my_hand_left <= 2 else 5.5)
 
+	# 1d. Control-vs-Control (OUTVALUE) anti-overdump vs patient high-hand opponent (e.g. LP sitting at 7-10 cards holding Blood Offering)
+	if (not is_aggro_archetype(archetype)) and enemy_fu_heroes == 0 and enemy_hand >= 7 and my_fu_heroes >= 2:
+		risk += float(my_fu_heroes - 1) * 6.5
+		if my_hand_left <= enemy_hand - 2:
+			risk += float(enemy_hand - my_hand_left - 1) * 2.5
+
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
 		risk += 24.0
@@ -1817,6 +1832,8 @@ func evaluate_state_static(
 		my_hp_score -= float(11 - my_hp) * 2.2
 	if my_hp <= 6:
 		my_hp_score -= float(7 - my_hp) * 5.0
+	if my_hp <= 3:
+		my_hp_score -= float(4 - my_hp) * 12.0
 
 	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult
 	var score: float = my_hp_score - enemy_hp_cost

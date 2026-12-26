@@ -2298,6 +2298,8 @@ func score_attack_pair(
 	# Be very cautious attacking with our Emperor if taking heavy retaliation (never applies to 0-retaliation Enemy Emperor!)
 	if attacker.is_emperor_card and expected_retaliation >= 4 and not defender.is_emperor_card:
 		return -25.0
+	if attacker.is_emperor_card and expected_retaliation > 0 and not defender.is_emperor_card and (attacker.current_health - expected_retaliation) <= 4:
+		return -40.0
 
 	var score: float = 0.0
 	var defender_value: float = evaluate_unit_value(match_host, defender)
@@ -3916,10 +3918,10 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					var is_hard_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.PARALYZED) or status_sys.has_status(e, GameConstantsScript.StatusType.SLUMBER)
 					var is_soft_cursed: bool = status_sys.has_status(e, GameConstantsScript.StatusType.BLINDNESS) or status_sys.has_status(e, GameConstantsScript.StatusType.GROUNDED)
 					var was_summoned_this_turn: bool = summoned_unit_names_this_turn.has(str(e.name))
-					if was_summoned_this_turn and not is_hard_cursed and not is_soft_cursed and missing_hp < 2:
+					if was_summoned_this_turn and e_key != "Ereshkigal" and not is_hard_cursed and not is_soft_cursed and missing_hp < 2:
 						continue
 					var nintu_heal_ready: bool = e_key == "Nintu" and is_instance_valid(my_emperor) and (my_emperor.max_health - my_emperor.current_health) >= 3
-					var is_reusable_bc: bool = (not was_summoned_this_turn) and ((e_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
+					var is_reusable_bc: bool = ((not was_summoned_this_turn) or e_key == "Ereshkigal") and ((e_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
 					if not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
 						continue
 					var ally_s: float = 0.0
@@ -3975,6 +3977,11 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					best_set = u
 			if best_set != null:
 				return {"bonus": best_s, "targets": [best_set.name], "hold_face_up": false}
+			# Never play Befana face-up if an allied Set card is the only face-down target on board!
+			for cand_ally in valid_candidates:
+				var ally_u := cand_ally as BaseCard
+				if is_instance_valid(ally_u) and ally_u.get_owner_player_id() == bot_player_id and ally_u.is_face_down:
+					return {"bonus": -25.0, "targets": [], "hold_face_up": true}
 			return {"bonus": 0.5, "targets": [], "hold_face_up": false}
 
 		"Heros":
