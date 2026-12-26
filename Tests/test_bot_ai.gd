@@ -104,6 +104,7 @@ func run_all_tests() -> void:
 	test_bot_vodnik_never_resets_newly_summoned_ally_same_turn()
 	test_bot_never_sets_dice_face_down()
 	test_veda_holds_alaksmi_when_ahead_with_robe_combo()
+	test_four_difficulty_tiers_and_starter_deck_rules()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -116,7 +117,7 @@ func create_headless_host(p1_preset: String, p2_preset: String) -> Node:
 	root.add_child(host)
 	var p1_deck: DeckData = bot_presets_script.call("build_deck_data", p1_preset)
 	var p2_deck: DeckData = bot_presets_script.call("build_deck_data", p2_preset)
-	host.call("configure_match", p1_deck, p2_preset, 1, true, p2_deck)
+	host.call("configure_match", p1_deck, p2_preset, bot_ai_script.Difficulty.EXPERT, true, p2_deck)
 	return host
 
 
@@ -185,7 +186,7 @@ func test_all_preset_decks_are_legal_and_have_art() -> void:
 
 func test_mulligan_keeps_early_curve_and_returns_bricks() -> void:
 	var host: Node = create_headless_host("lp_curse_control", "lp_curse_control")
-	var ai: RefCounted = bot_ai_script.new(1, "control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
 
 	var early_card: BaseCard = local_match_entities_script.call("create_headless_card", "P_2_Moloch_0", host.call("load_card_template_clone", "Moloch"), 2)
 	var heavy_card: BaseCard = local_match_entities_script.call("create_headless_card", "P_2_Lucifer_1", host.call("load_card_template_clone", "Lucifer"), 2)
@@ -425,7 +426,7 @@ func test_bot_heros_does_not_destroy_own_highest_cost_unit() -> void:
 func test_full_bot_vs_bot_match_simulation(p1_preset: String, p2_preset: String, label: String) -> void:
 	var host: Node = create_headless_host(p1_preset, p2_preset)
 	var p1_preset_info: Dictionary = bot_presets_script.call("get_preset_by_id", p1_preset)
-	var p1_ai: RefCounted = bot_ai_script.new(1, str(p1_preset_info.get("archetype", "control")))
+	var p1_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, str(p1_preset_info.get("archetype", "control")))
 	host.call("start_new_match")
 	host.call("resolve_bot_mulligan", 1, p1_ai)
 	host.call("resolve_bot_mulligan", 2, host.get("bot_ai"))
@@ -618,7 +619,7 @@ func test_tawiskala_adds_selected_hero_copy_to_deck() -> void:
 	host.get("card_manager").add_child(taw_card)
 	p2.hand_cards.append(taw_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var played_taw: bool = str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Tawiskala"
 	if played_taw:
@@ -736,7 +737,7 @@ func test_bot_holds_belief_crystal_on_turn_one_and_sets_sappo_feruso() -> void:
 		host.get("card_manager").add_child(card_node)
 		p2.hand_cards.append(card_node)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var r1_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var held_crystal: bool = str(r1_action.get("card_key", "")) != "Belief Crystal"
 
@@ -791,7 +792,7 @@ func test_bot_aesma_disrupts_enemy_set_card() -> void:
 	host.get("card_manager").add_child(aesma_card)
 	p2.hand_cards.append(aesma_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var played_aesma: bool = false
 	var attacked_set: bool = false
 	var aesma_slot: String = ""
@@ -851,7 +852,7 @@ func test_bot_baits_blood_offering_vs_single_enemy_and_sweeps_multi() -> void:
 	host.get("card_manager").add_child(blocker_card)
 	p2.hand_cards.append(blocker_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var bait_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var held_bo_single: bool = str(bait_action.get("card_key", "")) != "Blood Offering"
 	var set_face_down_to_bait: bool = str(bait_action.get("type", "")) == "play_card" and str(bait_action.get("card_key", "")) == "Diti" and bool(bait_action.get("is_face_down", false))
@@ -903,7 +904,7 @@ func test_bot_holds_belief_crystal_when_on_curve_and_spends_for_spike() -> void:
 		host.get("card_manager").add_child(card_node)
 		p2.hand_cards.append(card_node)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var act_a: Dictionary = ai.call("choose_next_action", host, 2)
 	var held_on_curve: bool = str(act_a.get("card_key", "")) != "Belief Crystal" and str(act_a.get("card_key", "")) == "Tunda"
 
@@ -1073,8 +1074,8 @@ func test_bot_match_telemetry_capture_chunking_and_save() -> void:
 	host.set("telemetry_auto_upload", false)
 	host.call("start_new_match")
 
-	var ai_p1: RefCounted = bot_ai_script.new(1, "meta_control")
-	var ai_p2: RefCounted = bot_ai_script.new(1, "aggro")
+	var ai_p1: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var ai_p2: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro")
 	host.call("resolve_bot_mulligan", 1, ai_p1)
 	host.call("resolve_bot_mulligan", 2, ai_p2)
 
@@ -1564,7 +1565,7 @@ func test_bot_never_overwrites_fresh_artifact_same_turn() -> void:
 		host.get("card_manager").add_child(c)
 		p2.hand_cards.append(c)
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var picked_robe_first: bool = str(first_action.get("card_key", "")) == "Prickly Robe"
 	record_result(
@@ -1595,7 +1596,7 @@ func test_bot_never_sets_heros_face_down() -> void:
 	host.get("card_manager").add_child(heros_card)
 	p2.hand_cards.append(heros_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var wasted_set_heros: bool = str(action.get("type", "")) == "play_card" and str(action.get("card_key", "")) == "Heros" and bool(action.get("is_face_down", false))
 	record_result(
@@ -1626,7 +1627,7 @@ func test_bot_responds_to_incoming_enemy_lethal_danger() -> void:
 	var ally_attacker: BaseCard = place_test_unit_direct(host, "Erge", 2, &"A1")
 	ally_attacker.reset_action()
 
-	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var killed_threat: bool = str(action.get("type", "")) == "attack" and str(action.get("defender_name", "")) == str(nintu.name)
 	record_result(
@@ -1651,7 +1652,7 @@ func test_bot_moves_emperor_before_using_emperor_skill() -> void:
 	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B4")
 	my_emp.reset_action()
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var step1: Dictionary = ai.call("choose_next_action", host, 2)
 	var moved_emp_first: bool = str(step1.get("type", "")) == "move" and str(step1.get("card_name", "")) == str(my_emp.name)
 	if moved_emp_first:
@@ -1685,7 +1686,7 @@ func test_bot_moves_then_attacks_high_value_target() -> void:
 	host.get("card_manager").add_child(hand_card)
 	p2.hand_cards.append(hand_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
 	var moved_striker: bool = false
 	var attacked_emp: bool = false
 	var log_steps: Array[String] = []
@@ -1736,7 +1737,7 @@ func test_bot_holds_set_card_and_avoids_board_flooding() -> void:
 	host.get("card_manager").add_child(extra_card)
 	p2.hand_cards.append(extra_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var avoided_flood_and_premature_flip: bool = str(action.get("type", "")) != "flip" and not (str(action.get("type", "")) == "play_card" and not bool(action.get("is_face_down", false)))
 	record_result(
@@ -1768,7 +1769,7 @@ func test_stall4robe_same_turn_otk_from_hand() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var first_ok: bool = str(first_action.get("type", "")) == "play_card" and str(first_action.get("card_key", "")) == "Prickly Robe"
 	host.call("execute_bot_action", 2, first_action)
@@ -1803,7 +1804,7 @@ func test_bot_avoids_moving_into_free_death_threat_zone() -> void:
 	enemy.current_attack = 5
 	enemy.current_health = 4
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	# Leviathan should stay safe at B1 (or not walk into lethal reach at B2/C1/C2)!
 	var moved_into_death: bool = str(action.get("type", "")) == "move" and str(action.get("card_name", "")) == str(ally.name) and str(action.get("slot_name", "")) in ["B2", "C1", "C2"]
@@ -1834,7 +1835,7 @@ func test_bot_ljubi_and_kuvalayapida_adjacent_synergy() -> void:
 	host.get("card_manager").add_child(lj_card)
 	p2.hand_cards.append(lj_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var lj_action: Dictionary = ai.call("choose_next_action", host, 2)
 	var lj_slot: String = str(lj_action.get("slot_name", ""))
 	var lj_ok: bool = str(lj_action.get("type", "")) == "play_card" and str(lj_action.get("card_key", "")) == "Ljubi" and lj_slot == "B2"
@@ -1879,7 +1880,7 @@ func test_bot_removes_taunt_before_attacking_emperor() -> void:
 	host.get("card_manager").add_child(gr_card)
 	p2.hand_cards.append(gr_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok: bool = str(action.get("type", "")) == "cast_spell" and str(action.get("card_key", "")) == "Grim Reaper" and (action.get("target_card_names", []) as Array).has(taunt_enemy.name)
 	record_result(
@@ -1910,7 +1911,7 @@ func test_bot_lethal_does_not_swap_stronger_ally_out_of_range() -> void:
 	tunda_ally.has_attack_action_available = true
 	tunda_ally.has_move_action_available = true
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var swap_slot: StringName = ai.call("can_unit_attack_target_after_move", host, 2, tunda_ally, enemy_emp)
 	record_result(
 		"test_bot_lethal_does_not_swap_stronger_ally_out_of_range",
@@ -1940,7 +1941,7 @@ func test_bot_never_double_equips_prickly_robe_same_turn() -> void:
 	host.get("card_manager").add_child(robe2_card)
 	p2.hand_cards.append(robe2_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var first_act: Dictionary = ai.call("choose_next_action", host, 2)
 	var equipped_first: bool = str(first_act.get("type", "")) == "play_card" and str(first_act.get("card_key", "")) == "Prickly Robe"
 	host.call("execute_bot_action", 2, first_act)
@@ -1980,7 +1981,7 @@ func test_stall4robe_otk_flips_set_alaksmi_for_lethal() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "otk_combo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "otk_combo")
 	var step1: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok1: bool = str(step1.get("type", "")) == "flip" and str(step1.get("card_name", "")) == str(alaksmi_set.name)
 	host.call("execute_bot_action", 2, step1)
@@ -2013,7 +2014,7 @@ func test_bot_commits_move_then_attack_without_stranding_or_stealing_face_lethal
 	erate.has_attack_action_available = true
 	erate.has_move_action_available = true
 	place_test_unit_direct(host, "Leviathan", 1, &"A2")
-	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var act_a: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok_a: bool = str(act_a.get("type", "")) == "attack" and str(act_a.get("defender_name", "")) == str(emp1.name)
 	host.queue_free()
@@ -2031,7 +2032,7 @@ func test_bot_commits_move_then_attack_without_stranding_or_stealing_face_lethal
 	var bef: BaseCard = place_test_unit_direct(host_b, "Befana", 2, &"A1")
 	bef.has_attack_action_available = true
 	bef.has_move_action_available = true
-	var ai_b: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai_b: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var mv_act: Dictionary = ai_b.call("choose_next_action", host_b, 2)
 	var ok_b1: bool = str(mv_act.get("type", "")) == "move"
 	host_b.call("execute_bot_action", 2, mv_act)
@@ -2062,7 +2063,7 @@ func test_aggro_uses_belief_crystal_for_r1_aesma() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok: bool = str(action.get("type", "")) == "cast_spell" and str(action.get("card_key", "")) == "Belief Crystal"
 	record_result(
@@ -2096,7 +2097,7 @@ func test_beam_search_clears_taunt_then_moves_for_lethal() -> void:
 	host.get("card_manager").add_child(grim_card)
 	p2.hand_cards.append(grim_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var step1: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok1: bool = str(step1.get("type", "")) == "cast_spell" and str(step1.get("card_key", "")) == "Grim Reaper" and (step1.get("target_card_names", []) as Array).has(taunt_wall.name)
 	host.call("execute_bot_action", 2, step1)
@@ -2136,7 +2137,7 @@ func test_beam_search_defends_against_opponent_next_turn_lethal() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
 	var survived: bool = (str(action.get("type", "")) == "cast_spell" and str(action.get("card_key", "")) == "Fair Trade") or (str(action.get("type", "")) == "play_card" and str(action.get("card_key", "")) == "Chert")
 	record_result(
@@ -2209,7 +2210,7 @@ func test_beam_search_vodnik_plus_befana_same_turn_combo() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var step1: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok1: bool = str(step1.get("type", "")) == "play_card" and str(step1.get("card_key", "")) == "Vodnik" and (step1.get("target_card_names", []) as Array).has(target_enemy.name)
 	host.call("execute_bot_action", 2, step1)
@@ -2240,7 +2241,7 @@ func test_beam_search_holds_belief_crystal_when_no_net_gain_and_cracks_for_combo
 		var card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_BC_H_" + cid.replace(" ", "_"), res, 2)
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var hold_act: Dictionary = ai.call("choose_next_action", host, 2)
 	var held_ok: bool = str(hold_act.get("card_key", "")) != "Belief Crystal"
 
@@ -2258,7 +2259,7 @@ func test_beam_search_holds_belief_crystal_when_no_net_gain_and_cracks_for_combo
 		var card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_BC_C_" + cid.replace(" ", "_"), res, 2)
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
-	var ai2: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai2: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var crack_act: Dictionary = ai2.call("choose_next_action", host, 2)
 	var cracked_ok: bool = str(crack_act.get("type", "")) == "cast_spell" and str(crack_act.get("card_key", "")) == "Belief Crystal"
 	record_result(
@@ -2284,7 +2285,7 @@ func test_beam_search_plan_cache_invalidates_on_board_divergence() -> void:
 	my_unit.has_move_action_available = true
 	my_unit.has_attack_action_available = true
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var _first_act: Dictionary = ai.call("choose_next_action", host, 2)
 	# Inject a fake cached step with a stale fingerprint to verify immediate invalidation!
 	var stale_plan: Array[Dictionary] = [{"type": "attack", "attacker_name": "NONEXISTENT", "defender_name": "NONEXISTENT"}]
@@ -2311,14 +2312,14 @@ func test_center_diagonal_emperor_opening() -> void:
 	p2.emperor_on_board = false
 
 	# P1 Control going first should choose an inner 2x2 center slot (B2/B3/C2/C3), never an edge!
-	var ai_control_p1: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai_control_p1: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var p1_slot: Node2D = ai_control_p1.call("choose_best_emperor_slot", host, 1)
 	var p1_slot_name: String = str(p1_slot.data.slot_name) if is_instance_valid(p1_slot) else ""
 	var p1_in_center: bool = p1_slot_name in ["B2", "B3", "C2", "C3"]
 
 	# Place P1 Emperor at C3 (exact Diagram 2); P2 Control should diagonally oppose at B2!
 	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"C3")
-	var ai_control_p2: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai_control_p2: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var p2_slot: Node2D = ai_control_p2.call("choose_best_emperor_slot", host, 2)
 	var p2_slot_name: String = str(p2_slot.data.slot_name) if is_instance_valid(p2_slot) else ""
 	var p2_diagonal_ok: bool = (p2_slot_name == "B2")
@@ -2353,7 +2354,7 @@ func test_never_wastes_heart_devourer_without_profitable_attack() -> void:
 	host.get("card_manager").add_child(hd_card)
 	p2.hand_cards.append(hd_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	# Case 1: No enemy reachable at all -> MUST NOT cast Heart Devourer!
 	var act_far: Dictionary = ai.call("choose_next_action", host, 2)
 	var ok_far: bool = str(act_far.get("card_key", "")) != "Heart Devourer"
@@ -2392,7 +2393,7 @@ func test_never_wastes_sinhika_when_emperor_cannot_attack() -> void:
 	host.get("card_manager").add_child(sh_card)
 	p2.hand_cards.append(sh_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "aggro_meta")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var avoided_waste: bool = not (str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Sinhika" and not bool(act.get("is_face_down", false)))
 	record_result(
@@ -2424,7 +2425,7 @@ func test_holds_lamastu_at_full_hp_over_proactive_play() -> void:
 		host.get("card_manager").add_child(card)
 		p2.hand_cards.append(card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var picked_proactive: bool = str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Pulgasari"
 	record_result(
@@ -2453,7 +2454,7 @@ func test_vodnik_never_resets_enemy_battlecry_and_can_set_face_down() -> void:
 	host.get("card_manager").add_child(vod_card)
 	p2.hand_cards.append(vod_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var played_face_up_on_mani: bool = (
 		str(act.get("type", "")) == "play_card"
@@ -2488,7 +2489,7 @@ func test_bot_never_suicides_into_kala_precombat_reflect() -> void:
 	lamastu.has_attack_action_available = true
 	lamastu.has_move_action_available = false
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var suicided_into_kala: bool = str(act.get("type", "")) == "attack" and str(act.get("attacker_name", "")) == str(lamastu.name) and str(act.get("defender_name", "")) == str(kala.name)
 	record_result(
@@ -2605,7 +2606,7 @@ func test_bot_never_suicides_board_into_pani_explosion() -> void:
 		ally.has_attack_action_available = false
 		ally.has_move_action_available = false
 
-	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var attacked_pani: bool = str(act.get("type", "")) == "attack" and str(act.get("defender_name", "")) == str(pani.name)
 	record_result(
@@ -2639,7 +2640,7 @@ func test_vodnik_prioritizes_setting_face_up_pani_to_disable_explosion() -> void
 	host.get("card_manager").add_child(vod_card)
 	p2.hand_cards.append(vod_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var vodnik_set_pani: bool = (
 		str(act.get("type", "")) == "play_card"
@@ -2682,7 +2683,7 @@ func test_bot_escapes_emperor_cage_to_preserve_deploy_slots() -> void:
 	host.get("card_manager").add_child(dimme_card)
 	p2.hand_cards.append(dimme_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var escaped_to_b1: bool = str(act.get("type", "")) == "move" and str(act.get("card_name", "")) == str(my_emp.name) and str(act.get("slot_name", "")) == "B1"
 	record_result(
@@ -2713,7 +2714,7 @@ func test_invis_karuhaimu_advances_to_deny_enemy_emperor_deploy_space() -> void:
 	karu.has_move_action_available = true
 	karu.has_attack_action_available = true
 
-	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
 	var act: Dictionary = ai.call("choose_next_action", host, 2)
 	var moved_onto_ring: bool = (
 		str(act.get("type", "")) == "move"
@@ -2748,7 +2749,7 @@ func test_sacrificial_heal_only_hits_enemy_for_lethal() -> void:
 	host.get("card_manager").add_child(sh_card)
 	p2.hand_cards.append(sh_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "tempo")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
 	var lethal_act: Dictionary = ai.call("choose_next_action", host, 2)
 	var lethal_ok: bool = (
 		str(lethal_act.get("type", "")) == "cast_spell"
@@ -2831,7 +2832,7 @@ func test_matchup_advisor_detects_robe_otk_and_prioritizes_removing_combo_piece(
 	var my_alaksmi: BaseCard = place_test_unit_direct(host, "Alaksmi", 2, &"C3")
 	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C2")
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	ai.call("refresh_decision_board_cache", host)
 	ai.call("refresh_matchup_profile", host, 2)
 	var profile: Dictionary = ai.get("current_matchup_profile")
@@ -2864,7 +2865,7 @@ func test_matchup_advisor_never_peeks_hidden_enemy_hand_or_set_cards() -> void:
 	hidden_set.is_face_down = true
 	place_test_unit_direct(host, "VedaEmperor1", 1, &"B2")
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	ai.call("refresh_decision_board_cache", host)
 	ai.call("observe_public_enemy_cards", host, 1)
 	var seen: Dictionary = ai.get("seen_enemy_card_keys")
@@ -2952,7 +2953,7 @@ func test_bot_never_curses_zero_atk_lp_emperor_or_doomed_unit() -> void:
 	var p2_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B2")
 	p2_emp.has_attack_action_available = true
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	ai.call("refresh_decision_board_cache", host)
 	var candidates: Array[Dictionary] = []
 	ai.call("collect_emperor_skill_candidates", host, 2, candidates)
@@ -3017,7 +3018,7 @@ func test_bot_vodnik_never_resets_newly_summoned_ally_same_turn() -> void:
 	p2.hand_cards.append(ljubi_card)
 	p2.hand_cards.append(vodnik_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	var first_action: Dictionary = ai.call("choose_next_action", host, 2)
 	# Also verify directly that Vodnik won't target a healthy uncursed Ljubi summoned this turn
 	var ljubi_board: BaseCard = place_test_unit_direct(host, "Ljubi", 2, &"C2")
@@ -3060,7 +3061,7 @@ func test_bot_never_sets_dice_face_down() -> void:
 	host.get("card_manager").add_child(dice_card)
 	p2.hand_cards.append(dice_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "meta_control")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	ai.call("refresh_decision_board_cache", host)
 	var cands: Array[Dictionary] = []
 	ai.call("collect_play_unit_candidates", host, 2, cands)
@@ -3100,7 +3101,7 @@ func test_veda_holds_alaksmi_when_ahead_with_robe_combo() -> void:
 	p2.hand_cards.append(robe_card)
 	p2.hand_cards.append(alak_card)
 
-	var ai: RefCounted = bot_ai_script.new(1, "fortress")
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
 	ai.call("refresh_decision_board_cache", host)
 	var bc_result: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 2, alak_card)
 	ai.call("clear_decision_board_cache")
@@ -3111,3 +3112,71 @@ func test_veda_holds_alaksmi_when_ahead_with_robe_combo() -> void:
 		"hold_face_up=%s bonus=%.1f" % [str(bc_result.get("hold_face_up", false)), float(bc_result.get("bonus", 0.0))]
 	)
 	host.queue_free()
+
+
+func test_four_difficulty_tiers_and_starter_deck_rules() -> void:
+	var details: Array[String] = []
+	var all_ok: bool = true
+
+	# 1. All 6 bundled player decks (Starter, Intermediate, Expert for LP + Veda) must validate with art.
+	var bundled_decks: Array[DeckData] = DeckValidator.create_all_bundled_player_decks()
+	if bundled_decks.size() != 6:
+		all_ok = false
+		details.append("Expected 6 bundled player decks, got %d" % bundled_decks.size())
+	for deck in bundled_decks:
+		var val: Dictionary = DeckValidator.validate_deck(deck)
+		if not bool(val.get("valid", false)):
+			all_ok = false
+			details.append("Bundled %s invalid: %s" % [deck.deck_id, str(val.get("errors", []))])
+
+	# 2. Starter & Normal decks must contain ZERO Neutral SSRs (no Jarri, Elel, Ereshkigal, Puadotaci, etc.).
+	var banned_neutral_ssrs: Array[String] = ["Jarri", "Elel", "Ereshkigal", "Puadotaci", "Zu", "Mot", "Cain"]
+	for check_id in ["lp_starter", "veda_starter", "lp_normal", "veda_normal"]:
+		var d: DeckData = bot_presets_script.call("build_deck_data", check_id)
+		for cid in d.card_ids:
+			if banned_neutral_ssrs.has(cid):
+				all_ok = false
+				details.append("%s illegally contains Neutral SSR '%s'" % [check_id, cid])
+
+	# 3. Tiered random pools must match Easy / Normal / Intermediate / Expert.
+	for diff_check in [
+		{"diff": bot_ai_script.Difficulty.EASY, "pool": bot_presets_script.EASY_RANDOM_PRESET_IDS},
+		{"diff": bot_ai_script.Difficulty.NORMAL, "pool": bot_presets_script.NORMAL_RANDOM_PRESET_IDS},
+		{"diff": bot_ai_script.Difficulty.INTERMEDIATE, "pool": bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS},
+		{"diff": bot_ai_script.Difficulty.EXPERT, "pool": bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS},
+	]:
+		for _i in range(10):
+			var picked: Dictionary = bot_presets_script.call("get_preset_for_difficulty", "random", int(diff_check["diff"]))
+			var pid: String = str(picked.get("preset_id", ""))
+			if not (diff_check["pool"] as Array).has(pid):
+				all_ok = false
+				details.append("diff %d picked wrong preset %s" % [int(diff_check["diff"]), pid])
+				break
+
+	# 4. Easy Bot AI must instantiate cleanly, skip Set traps, and run a decision without error.
+	var host: Node = create_headless_host("lp_starter", "veda_starter")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 3)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.current_ap = 3
+	p2.max_ap = 3
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B2")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C3")
+	var easy_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EASY, "aggro_synergy")
+	var easy_decision: Dictionary = easy_ai.call("choose_next_action", host, 2)
+	if bool(easy_decision.get("is_face_down", false)):
+		all_ok = false
+		details.append("Easy AI set a card face-down")
+	var inter_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.INTERMEDIATE, "fortress")
+	var inter_decision: Dictionary = inter_ai.call("choose_next_action", host, 2)
+	if not (inter_decision is Dictionary) or str(inter_decision.get("type", "")).is_empty():
+		all_ok = false
+		details.append("Intermediate AI returned invalid decision")
+	host.queue_free()
+
+	record_result(
+		"test_four_difficulty_tiers_and_starter_deck_rules",
+		all_ok,
+		"6 bundled decks + 4 tiered pools + Easy/Normal/Intermediate/Expert validated" if all_ok else "; ".join(details)
+	)

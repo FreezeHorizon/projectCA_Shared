@@ -37,8 +37,8 @@ var is_local_bot_match: bool = false
 var is_server_bot_lobby: bool = false
 var server_bot_lobby_code: String = ""
 var local_bot_selected_preset_id: String = "random"
-var local_bot_resolved_preset_id: String = "lp_curse_control"
-var local_bot_difficulty: int = 1 # BotAI.Difficulty.TACTICAL
+var local_bot_resolved_preset_id: String = "lp_starter"
+var local_bot_difficulty: int = 0 # BotAI.Difficulty.EASY (default for new players)
 var local_bot_display_name: String = "Bot"
 
 # Master / Room browser state (WebSocketMultiplayerPeer: ws:// locally, wss:// online for Windows + Browser cross-play)
@@ -417,13 +417,13 @@ func enter_server_bot_lobby(room_info: Dictionary) -> void:
 	current_room_code = server_bot_lobby_code
 	current_room_name = str(room_info.get("room_name", "BOT Lobby"))
 	local_bot_selected_preset_id = "random"
-	local_bot_difficulty = 1
+	local_bot_difficulty = 0
 
 
-func configure_bot_room_worker(default_difficulty: int = 1) -> void:
+func configure_bot_room_worker(default_difficulty: int = 0) -> void:
 	is_bot_room_worker = true
 	is_server_bot_lobby = true
-	local_bot_difficulty = default_difficulty
+	local_bot_difficulty = clampi(default_difficulty, 0, 3)
 	local_bot_selected_preset_id = "random"
 	next_available_p_num = 1
 	players[VIRTUAL_BOT_PEER_ID] = {
@@ -568,20 +568,21 @@ func flush_queued_client_logs() -> void:
 			send_client_log_chunks_to_master(queued_id, queued_json)
 
 
-func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 1, keep_master_connection: bool = false) -> void:
+func prepare_local_bot_match(p1_deck_dict: Dictionary, preset_id: String = "random", difficulty: int = 0, keep_master_connection: bool = false) -> void:
 	if keep_master_connection:
 		clear_local_bot_match()
 	else:
 		disconnect_from_game(true)
+	var clean_difficulty: int = clampi(difficulty, 0, 3)
 	var bot_presets_script = load("res://Shared/Bot/BotPresetDecks.gd")
-	var chosen_preset: Dictionary = bot_presets_script.get_preset_by_id(preset_id)
+	var chosen_preset: Dictionary = bot_presets_script.get_preset_for_difficulty(preset_id, clean_difficulty)
 
 	is_local_bot_match = true
 	game_has_started = true
 	my_player_number = 1
 	local_bot_selected_preset_id = preset_id
-	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_meta_control"))
-	local_bot_difficulty = difficulty
+	local_bot_resolved_preset_id = str(chosen_preset.get("preset_id", "lp_starter"))
+	local_bot_difficulty = clean_difficulty
 	local_bot_display_name = str(bot_presets_script.call("get_public_bot_display_name", chosen_preset))
 	if not keep_master_connection:
 		current_room_code = "BOT_%04d" % (randi() % 10000)
@@ -872,7 +873,7 @@ func client_receive_room_join_approved(room_info: Dictionary) -> void:
 func server_set_bot_difficulty(difficulty: int) -> void:
 	if not multiplayer.is_server() or not is_bot_room_worker:
 		return
-	local_bot_difficulty = clampi(difficulty, 0, 1)
+	local_bot_difficulty = clampi(difficulty, 0, 3)
 	print("Server: Bot difficulty set to ", local_bot_difficulty)
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id > 0:
@@ -893,7 +894,7 @@ func server_set_bot_preset(preset_id: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func client_receive_bot_room_config(is_bot_room: bool, difficulty: int) -> void:
 	is_server_bot_lobby = is_bot_room
-	local_bot_difficulty = clampi(difficulty, 0, 1)
+	local_bot_difficulty = clampi(difficulty, 0, 3)
 	emit_signal("bot_room_config_received", is_bot_room, local_bot_difficulty)
 
 

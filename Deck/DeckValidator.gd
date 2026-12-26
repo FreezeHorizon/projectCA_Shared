@@ -102,22 +102,21 @@ static func create_starter_lp_deck() -> DeckData:
 	]
 	deck.card_ids = [
 		"Fog Raven", "Fog Raven",
+		"Curse", "Curse",
 		"Ashmodai", "Ashmodai",
-		"Aesma", "Aesma",
-		"Sappo Feruso", "Sappo Feruso",
+		"Moloch", "Moloch",
 		"Soul Smasher", "Soul Smasher",
+		"Soul Freeze", "Soul Freeze",
+		"Inguma", "Inguma",
+		"Asmodeus", "Asmodeus",
+		"Daagon", "Daagon",
 		"Leviathan", "Leviathan",
-		"Fair Trade", "Fair Trade",
 		"Gospel", "Gospel",
-		"Nintu", "Nintu",
-		"Erge", "Erge",
-		"Vodnik", "Vodnik",
-		"Mutating Poison", "Mutating Poison",
-		"Heros", "Heros",
-		"Blood Offering",
-		"Jarri",
-		"Satan",
-		"Ereshkigal",
+		"Fair Trade", "Fair Trade",
+		"Mammon", "Mammon",
+		"Azrael", "Azrael",
+		"Sion",
+		"Lucifer",
 	]
 	return deck
 
@@ -135,23 +134,175 @@ static func create_starter_veda_deck() -> DeckData:
 	]
 	deck.card_ids = [
 		"Ganesa", "Ganesa",
-		"Vajra", "Vajra",
-		"Tunda", "Tunda",
-		"Diti", "Diti",
-		"Dasa", "Dasa",
 		"Scorch", "Scorch",
+		"Vajra", "Vajra",
+		"Dasa", "Dasa",
+		"Diti", "Diti",
+		"Jarrah", "Jarrah",
+		"Tunda", "Tunda",
 		"Piety Test", "Piety Test",
-		"Kubera", "Kubera",
+		"Jade Sphere", "Jade Sphere",
 		"Raka", "Raka",
-		"Erge", "Erge",
-		"Nintu", "Nintu",
+		"Kubera", "Kubera",
+		"Lamastu", "Lamastu",
+		"Alambusa", "Alambusa",
 		"Aghora", "Aghora",
-		"Hariti", "Hariti",
-		"Pani", "Pani",
-		"Puadotaci",
-		"Ereshkigal",
+		"Hariti",
+		"Shiva",
 	]
 	return deck
+
+
+static func create_intermediate_lp_deck() -> DeckData:
+	var deck := DeckData.new()
+	deck.deck_id = "preset_lp_intermediate"
+	deck.deck_name = "LP Intermediate"
+	deck.emperor_id = "Emperor of Lost Paradise"
+	deck.curse_queue = [
+		GameConstantsScript.StatusType.SLUMBER,
+		GameConstantsScript.StatusType.GROUNDED,
+		GameConstantsScript.StatusType.BLINDNESS,
+		GameConstantsScript.StatusType.PARALYZED,
+	]
+	deck.card_ids = [
+		"Ashmodai", "Ashmodai",
+		"Aesma", "Aesma",
+		"Soul Smasher", "Soul Smasher",
+		"Leviathan", "Leviathan",
+		"Fair Trade", "Fair Trade",
+		"Gospel", "Gospel",
+		"Sappo Feruso", "Sappo Feruso",
+		"Erge", "Erge",
+		"Nintu", "Nintu",
+		"Vodnik", "Vodnik",
+		"Befana",
+		"Mutating Poison", "Mutating Poison",
+		"Azrael",
+		"Heros",
+		"Grim Reaper",
+		"Nisroch",
+		"Beelzebub",
+		"Blood Offering",
+		"Satan",
+	]
+	return deck
+
+
+static func create_intermediate_veda_deck() -> DeckData:
+	var deck := DeckData.new()
+	deck.deck_id = "preset_veda_intermediate"
+	deck.deck_name = "Veda Intermediate"
+	deck.emperor_id = "VedaEmperor1"
+	deck.curse_queue = [
+		GameConstantsScript.StatusType.BLINDNESS,
+		GameConstantsScript.StatusType.GROUNDED,
+		GameConstantsScript.StatusType.PARALYZED,
+		GameConstantsScript.StatusType.SLUMBER,
+	]
+	deck.card_ids = [
+		"Vajra",
+		"Tunda", "Tunda",
+		"Diti", "Diti",
+		"Piety Test", "Piety Test",
+		"Calamity", "Calamity",
+		"Jade Sphere", "Jade Sphere",
+		"Mystical Bell",
+		"Prickly Robe",
+		"Alaksmi", "Alaksmi",
+		"Kubera",
+		"Sappo Feruso",
+		"Daitya", "Daitya",
+		"Erge", "Erge",
+		"Nintu", "Nintu",
+		"Vodnik",
+		"Kuvalayapida", "Kuvalayapida",
+		"Heros",
+		"Pani",
+		"Kala",
+		"Shiva",
+	]
+	return deck
+
+
+static func create_expert_lp_deck() -> DeckData:
+	var deck := DeckData.new()
+	deck.deck_id = "preset_lp_expert"
+	deck.deck_name = "LP Expert"
+	deck.emperor_id = "Emperor of Lost Paradise"
+	deck.curse_queue = [
+		GameConstantsScript.StatusType.SLUMBER,
+		GameConstantsScript.StatusType.GROUNDED,
+		GameConstantsScript.StatusType.BLINDNESS,
+		GameConstantsScript.StatusType.PARALYZED,
+	]
+	deck.card_ids = [
+		"Beelzebub", "Beelzebub",
+		"Befana", "Befana",
+		"Blood Offering",
+		"Chonchon",
+		"Dice",
+		"Double-Edged Sword",
+		"Ereshkigal",
+		"Erge", "Erge",
+		"Fair Trade", "Fair Trade",
+		"Heros", "Heros",
+		"Jarri",
+		"Kunda", "Kunda",
+		"Lamastu", "Lamastu",
+		"Leviathan", "Leviathan",
+		"Nintu", "Nintu",
+		"Puadotaci",
+		"Sappo Feruso", "Sappo Feruso",
+		"Tawiskala",
+		"Vodnik", "Vodnik",
+	]
+	return deck
+
+
+static func create_expert_veda_deck() -> DeckData:
+	var deck := DeckData.new()
+	deck.deck_id = "preset_veda_expert"
+	deck.deck_name = "Veda Expert"
+	deck.emperor_id = "VedaEmperor1"
+	deck.curse_queue = [
+		GameConstantsScript.StatusType.BLINDNESS,
+		GameConstantsScript.StatusType.GROUNDED,
+		GameConstantsScript.StatusType.PARALYZED,
+		GameConstantsScript.StatusType.SLUMBER,
+	]
+	deck.card_ids = [
+		"Calamity", "Calamity",
+		"Piety Test",
+		"Lamastu",
+		"Diti", "Diti",
+		"Befana",
+		"Alaksmi", "Alaksmi",
+		"Kubera",
+		"Jade Sphere", "Jade Sphere",
+		"Prickly Robe", "Prickly Robe",
+		"Sappo Feruso", "Sappo Feruso",
+		"Daitya", "Daitya",
+		"Erge", "Erge",
+		"Nintu", "Nintu",
+		"Heros", "Heros",
+		"Kuvalayapida", "Kuvalayapida",
+		"Pani",
+		"Kala",
+		"Ereshkigal",
+		"Puadotaci",
+	]
+	return deck
+
+
+static func create_all_bundled_player_decks() -> Array[DeckData]:
+	return [
+		create_starter_lp_deck(),
+		create_starter_veda_deck(),
+		create_intermediate_lp_deck(),
+		create_intermediate_veda_deck(),
+		create_expert_lp_deck(),
+		create_expert_veda_deck(),
+	]
 
 
 static func build_legal_starter_card_list(target_faction: GameConstantsScript.Faction, preferred_ids: Array) -> Array[String]:

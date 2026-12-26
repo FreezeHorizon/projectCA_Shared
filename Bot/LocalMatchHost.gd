@@ -41,7 +41,7 @@ var game_over_reason: String = ""
 var bot_player_id: int = 2
 var bot_ai: BotAIScript = null
 var bot_preset_id: String = BotPresetDecksScript.PRESET_LP_CURSE_CONTROL
-var bot_difficulty: int = BotAIScript.Difficulty.TACTICAL
+var bot_difficulty: int = BotAIScript.Difficulty.EASY
 var bot_deck_data: DeckData = null
 var player1_deck_data: DeckData = null
 var resolved_player1_deck_data: DeckData = null
@@ -109,17 +109,17 @@ func build_subsystems() -> void:
 func configure_match(
 	p1_deck: DeckData,
 	p2_preset_id: String,
-	difficulty_level: int = BotAIScript.Difficulty.TACTICAL,
+	difficulty_level: int = BotAIScript.Difficulty.EASY,
 	headless_mode: bool = false,
 	p2_custom_deck: DeckData = null
 ) -> void:
 	player1_deck_data = p1_deck
 	bot_preset_id = p2_preset_id
-	bot_difficulty = difficulty_level
+	bot_difficulty = clampi(difficulty_level, BotAIScript.Difficulty.EASY, BotAIScript.Difficulty.EXPERT)
 	is_headless_simulation = headless_mode
 	emit_to_network_interface = not headless_mode
 
-	var preset_info := BotPresetDecksScript.get_preset_by_id(bot_preset_id)
+	var preset_info := BotPresetDecksScript.get_preset_for_difficulty(bot_preset_id, bot_difficulty)
 	resolved_bot_preset_info = preset_info.duplicate(true)
 	bot_preset_id = str(preset_info.get("preset_id", bot_preset_id))
 	bot_deck_data = p2_custom_deck if p2_custom_deck != null else BotPresetDecksScript.build_deck_data(bot_preset_id)

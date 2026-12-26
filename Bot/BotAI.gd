@@ -6,9 +6,24 @@ extends RefCounted
 ## targeting, board positioning, combat trade math, flips, tactical movement/swaps, and draws.
 
 enum Difficulty {
-	NORMAL = 0,
-	TACTICAL = 1,
+	EASY = 0,
+	NORMAL = 1,
+	INTERMEDIATE = 2,
+	EXPERT = 3,
+	TACTICAL = 3, ## Backwards-compatible alias for EXPERT
 }
+
+
+static func get_difficulty_display_name(difficulty_value: int) -> String:
+	match difficulty_value:
+		Difficulty.EASY:
+			return "Easy"
+		Difficulty.NORMAL:
+			return "Normal"
+		Difficulty.INTERMEDIATE:
+			return "Intermediate"
+		_:
+			return "Expert"
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const BotPolicyProfilesScript := preload("res://Shared/Bot/BotPolicyProfiles.gd")
@@ -183,7 +198,7 @@ const VODNIK_DANGEROUS_BATTLECRY_UNITS: Array[String] = [
 	"Jarri",
 ]
 
-var difficulty: Difficulty = Difficulty.TACTICAL
+var difficulty: Difficulty = Difficulty.EXPERT
 var deck_archetype: String = "control"
 var policy: Dictionary = {}
 var enable_turn_beam_search: bool = true
@@ -218,8 +233,8 @@ var cached_p1_emperor: BaseCard = null
 var cached_p2_emperor: BaseCard = null
 
 
-func _init(bot_difficulty: Difficulty = Difficulty.TACTICAL, archetype: String = "control", policy_overrides: Dictionary = {}) -> void:
-	difficulty = bot_difficulty
+func _init(bot_difficulty: Difficulty = Difficulty.EXPERT, archetype: String = "control", policy_overrides: Dictionary = {}) -> void:
+	difficulty = clampi(int(bot_difficulty), Difficulty.EASY, Difficulty.EXPERT) as Difficulty
 	deck_archetype = archetype
 	policy = BotPolicyProfilesScript.get_profile(deck_archetype, policy_overrides)
 	turn_planner = BotTurnPlannerScript.new()
@@ -388,7 +403,7 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		last_turn_round_key = current_turn_key
 		summoned_unit_names_this_turn.clear()
 
-	var use_beam_search: bool = (difficulty == Difficulty.TACTICAL and enable_turn_beam_search and turn_planner != null)
+	var use_beam_search: bool = (difficulty == Difficulty.EXPERT and enable_turn_beam_search and turn_planner != null)
 
 	# Plan-cache fast path: execute remaining steps of validated beam search plan if live board matches fingerprint!
 	if use_beam_search and not cached_turn_plan.is_empty() and cached_plan_owner_id == bot_player_id:
@@ -460,7 +475,7 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		clear_decision_board_cache()
 		return {"type": "end_turn"}
 
-	if difficulty == Difficulty.TACTICAL:
+	if difficulty >= Difficulty.INTERMEDIATE:
 		refine_candidates_with_tactical_lookahead(match_host, bot_player_id, candidates)
 
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -531,13 +546,43 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		last_decision_candidates.append(candidates[idx])
 
 	var best_action: Dictionary = candidates[0]
-	if float(best_action.get("score", 0.0)) <= 0.25:
+	var min_action_threshold: float = 2.5 if difficulty == Difficulty.EASY else 0.25
+	if float(best_action.get("score", 0.0)) <= min_action_threshold:
 		clear_decision_board_cache()
 		return {"type": "end_turn"}
 
-	# In NORMAL (Mediocre) difficulty, always take lethal/mandatory moves (>= 500),
+	# In EASY difficulty, give new players breathing room: still take obvious direct lethal (>= 1500),
+	# otherwise sample softly across the top 4 positive moves (skipping advanced Set/trap optimization).
+	if difficulty == Difficulty.EASY and float(best_action.get("score", 0.0)) < 1500.0:
+		var easy_top: Array[Dictionary] = []
+		for candidate in candidates:
+			if float(candidate.get("score", 0.0)) > min_action_threshold:
+				easy_top.append(candidate)
+				if easy_top.size() >= 4:
+					break
+		if easy_top.size() >= 4:
+			var easy_roll: float = randf()
+			if easy_roll < 0.32:
+				best_action = easy_top[0]
+			elif easy_roll < 0.60:
+				best_action = easy_top[1]
+			elif easy_roll < 0.82:
+				best_action = easy_top[2]
+			else:
+				best_action = easy_top[3]
+		elif easy_top.size() == 3:
+			var easy_roll_3: float = randf()
+			if easy_roll_3 < 0.42:
+				best_action = easy_top[0]
+			elif easy_roll_3 < 0.75:
+				best_action = easy_top[1]
+			else:
+				best_action = easy_top[2]
+		elif easy_top.size() == 2:
+			best_action = easy_top[0] if randf() < 0.55 else easy_top[1]
+	# In NORMAL difficulty, always take lethal/mandatory moves (>= 500),
 	# otherwise pick a weighted mix of the 1st, 2nd, and 3rd best positive-scoring moves.
-	if difficulty == Difficulty.NORMAL and float(best_action.get("score", 0.0)) < 500.0:
+	elif difficulty == Difficulty.NORMAL and float(best_action.get("score", 0.0)) < 500.0:
 		var viable_top: Array[Dictionary] = []
 		for candidate in candidates:
 			if float(candidate.get("score", 0.0)) > 0.25:
@@ -555,11 +600,11 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		elif viable_top.size() == 2:
 			best_action = viable_top[0] if randf() < 0.65 else viable_top[1]
 
-	# Remember enemy unit's cost when Tactical Bot sets it face-down with Vodnik (for Befana combo!)
+	# Remember enemy unit's cost when Intermediate/Expert Bot sets it face-down with Vodnik (for Befana combo!)
 	record_post_selection_side_effects(match_host, enemy_player_id, best_action)
 
-	# Commit atomic follow-up attack when a Move->Attack action wins on the greedy fallback path!
-	if difficulty == Difficulty.TACTICAL and not use_beam_search and str(best_action.get("type", "")) == "move":
+	# Commit atomic follow-up attack when a Move->Attack action wins on Intermediate or greedy fallback path!
+	if difficulty >= Difficulty.INTERMEDIATE and not use_beam_search and str(best_action.get("type", "")) == "move":
 		var follow_def: String = str(best_action.get("follow_up_attack_defender", ""))
 		var follow_score: float = float(best_action.get("move_attack_score", 0.0))
 		if not follow_def.is_empty() and follow_score >= 8.0 and float(best_action.get("score", 0.0)) < 1500.0:
@@ -599,7 +644,7 @@ func record_post_selection_side_effects(match_host: Node, enemy_player_id: int, 
 		var played_node_name: String = str(chosen_action.get("card_name", ""))
 		if not played_node_name.is_empty():
 			summoned_unit_names_this_turn[played_node_name] = true
-	if difficulty == Difficulty.TACTICAL and str(chosen_action.get("type", "")) == "play_card" and str(chosen_action.get("card_key", "")) == "Vodnik":
+	if difficulty >= Difficulty.INTERMEDIATE and str(chosen_action.get("type", "")) == "play_card" and str(chosen_action.get("card_key", "")) == "Vodnik":
 		var vodnik_targets: Array = chosen_action.get("target_card_names", [])
 		if not vodnik_targets.is_empty():
 			var set_target: BaseCard = find_card_node_safe(match_host, str(vodnik_targets[0]))
@@ -3407,7 +3452,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 						"reason": "Play %s at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
 					})
 				# Control / Midrange / LP decks can Set spell-proof units face-down to dodge Curses/removal and flip later!
-				if allow_set_face_down and ((is_defensive_archetype and bot_deck_left <= 10) or is_good_ambush_set or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
+				if difficulty >= Difficulty.NORMAL and allow_set_face_down and ((is_defensive_archetype and bot_deck_left <= 10) or is_good_ambush_set or (holding_blood_offering and is_standard_unit and not is_charge_unit)):
 					var set_score: float = 10.0 + float(hand_card.base_health) * 0.95 + best_slot_score * 0.65 + (board_flood_penalty * 0.5)
 					if bot_deck_left <= 10 and is_defensive_archetype and my_faceup_heroes <= enemy_faceup_heroes:
 						set_score += 4.5
@@ -3426,7 +3471,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 							"score": set_score,
 							"reason": "Set %s face-down as blocker at %s" % [hand_card.card_name, str(best_slot.data.slot_name)],
 						})
-			elif allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
+			elif difficulty >= Difficulty.NORMAL and allow_set_face_down and bot_player.current_ap >= effective_cost and (get_board_units(match_host, bot_player_id).size() <= 3 or is_defensive_archetype or holding_blood_offering):
 				# Preserve situational Battlecry (Sappo Feruso, Leviathan in LP mirror, Dice on empty board)
 				# by Setting face-down as a spell-proof blocker / Ambush threat!
 				var hold_set_score: float = 9.0 + float(hand_card.base_health) * 0.85 + best_slot_score * 0.6 + (board_flood_penalty * 0.5)
@@ -3781,7 +3826,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 		"Vodnik":
 			var bot_player: Player = match_host.get_player_by_id(bot_player_id)
 			var has_befana_combo: bool = (
-				difficulty == Difficulty.TACTICAL
+				difficulty >= Difficulty.INTERMEDIATE
 				and bot_player != null
 				and bot_player.current_ap >= 8
 				and has_card_in_hand_by_id(bot_player, "Befana")
@@ -3873,7 +3918,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				if u.get_owner_player_id() != enemy_id or not u.is_face_down:
 					continue
 				var s: float = 10.5
-				if difficulty == Difficulty.TACTICAL and known_set_card_costs.has(str(u.name)):
+				if difficulty >= Difficulty.INTERMEDIATE and known_set_card_costs.has(str(u.name)):
 					var known_cost: int = int(known_set_card_costs[str(u.name)])
 					if known_cost <= 4:
 						s = 24.0 # Guaranteed kill + 5/4 body from Vodnik+Befana combo!

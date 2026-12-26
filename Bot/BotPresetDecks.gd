@@ -7,6 +7,12 @@ extends RefCounted
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 
 const PRESET_RANDOM_ID: String = "random"
+const PRESET_LP_STARTER: String = "lp_starter"
+const PRESET_VEDA_STARTER: String = "veda_starter"
+const PRESET_LP_NORMAL: String = "lp_normal"
+const PRESET_VEDA_NORMAL: String = "veda_normal"
+const PRESET_LP_INTERMEDIATE: String = "lp_intermediate"
+const PRESET_VEDA_INTERMEDIATE: String = "veda_intermediate"
 const PRESET_LP_CURSE_CONTROL: String = "lp_curse_control"
 const PRESET_LP_DEMON_TEMPO: String = "lp_demon_tempo"
 const PRESET_LP_HYPER_AGGRO: String = "lp_hyper_aggro"
@@ -21,7 +27,23 @@ const PRESET_VEDA_CONTROL_JARRI_ELEL: String = "veda_control_jarri_elel"
 const PRESET_LP_ANTI_META_CONTROL: String = "lp_anti_meta_control"
 const PRESET_VEDA_ROBE_CONTROL: String = "veda_robe_control"
 
-## Top-winrate evolved & meta decks used when the Bot picks a randomized deck.
+## Tiered randomized Bot deck pools matching Easy / Normal / Intermediate / Expert difficulties.
+const EASY_RANDOM_PRESET_IDS: Array[String] = [
+	PRESET_LP_STARTER,
+	PRESET_VEDA_STARTER,
+]
+
+const NORMAL_RANDOM_PRESET_IDS: Array[String] = [
+	PRESET_LP_NORMAL,
+	PRESET_VEDA_NORMAL,
+]
+
+const INTERMEDIATE_RANDOM_PRESET_IDS: Array[String] = [
+	PRESET_LP_INTERMEDIATE,
+	PRESET_VEDA_INTERMEDIATE,
+]
+
+## Top-winrate evolved & meta decks used when the Expert Bot picks a randomized deck.
 const TOP_WINRATE_RANDOM_PRESET_IDS: Array[String] = [
 	PRESET_LP_ANTI_META_CONTROL,
 	PRESET_VEDA_ROBE_CONTROL,
@@ -36,6 +58,217 @@ const TOP_WINRATE_RANDOM_PRESET_IDS: Array[String] = [
 
 static func get_all_presets() -> Array[Dictionary]:
 	return [
+		{
+			"preset_id": PRESET_LP_STARTER,
+			"display_name": "LP - Starter (Easy)",
+			"bot_name": "Bot: Patricia (Starter)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "control",
+			"tier": "easy",
+			"summary": "Beginner Lost Paradise starter showcasing Curses, Battlecries, Deathrattles (Mammon, Inguma), Taunt walls, and Lucifer — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Fog Raven", "Fog Raven",
+				"Curse", "Curse",
+				"Ashmodai", "Ashmodai",
+				"Moloch", "Moloch",
+				"Soul Smasher", "Soul Smasher",
+				"Soul Freeze", "Soul Freeze",
+				"Inguma", "Inguma",
+				"Asmodeus", "Asmodeus",
+				"Daagon", "Daagon",
+				"Leviathan", "Leviathan",
+				"Gospel", "Gospel",
+				"Fair Trade", "Fair Trade",
+				"Mammon", "Mammon",
+				"Azrael", "Azrael",
+				"Sion",
+				"Lucifer",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_STARTER,
+			"display_name": "Veda - Starter (Easy)",
+			"bot_name": "Bot: Gagan (Starter)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "aggro_synergy",
+			"tier": "easy",
+			"summary": "Beginner Veda starter showcasing Injured synergies, Emperor Artifacts (Vajra, Jade Sphere), Taunt/Sacred Shield, Deathrattles (Jarrah), and Shiva — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Ganesa", "Ganesa",
+				"Scorch", "Scorch",
+				"Vajra", "Vajra",
+				"Dasa", "Dasa",
+				"Diti", "Diti",
+				"Jarrah", "Jarrah",
+				"Tunda", "Tunda",
+				"Piety Test", "Piety Test",
+				"Jade Sphere", "Jade Sphere",
+				"Raka", "Raka",
+				"Kubera", "Kubera",
+				"Lamastu", "Lamastu",
+				"Alambusa", "Alambusa",
+				"Aghora", "Aghora",
+				"Hariti",
+				"Shiva",
+			],
+		},
+		{
+			"preset_id": PRESET_LP_NORMAL,
+			"display_name": "LP - Curse & Demon (Normal)",
+			"bot_name": "Bot: Patricia (Curse & Demon)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "control",
+			"tier": "normal",
+			"summary": "Upgraded Lost Paradise faction list adding Dice, Forbidden Fruit, Mutating Poison, Grim Reaper, Beelzebub, Lucifer, and Satan — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.BLINDNESS,
+			],
+			"card_ids": [
+				"Fog Raven", "Fog Raven",
+				"Ashmodai", "Ashmodai",
+				"Moloch",
+				"Soul Smasher", "Soul Smasher",
+				"Soul Freeze", "Soul Freeze",
+				"Asmodeus",
+				"Leviathan", "Leviathan",
+				"Fair Trade", "Fair Trade",
+				"Gospel", "Gospel",
+				"Dice", "Dice",
+				"Azrael", "Azrael",
+				"Forbidden Fruit", "Forbidden Fruit",
+				"Mutating Poison",
+				"Erge", "Erge",
+				"Sion",
+				"Grim Reaper",
+				"Beelzebub",
+				"Lucifer",
+				"Satan",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_NORMAL,
+			"display_name": "Veda - Shield & Fury (Normal)",
+			"bot_name": "Bot: Gagan (Shield & Fury)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "fortress",
+			"tier": "normal",
+			"summary": "Upgraded Veda faction list adding Calamity, Mystical Bell, Kaumodaki, Kala, Pani, Erge, Nintu, and Shiva — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Ganesa", "Ganesa",
+				"Vajra", "Vajra",
+				"Dasa", "Dasa",
+				"Diti", "Diti",
+				"Tunda", "Tunda",
+				"Piety Test", "Piety Test",
+				"Calamity", "Calamity",
+				"Jade Sphere", "Jade Sphere",
+				"Mystical Bell",
+				"Raka", "Raka",
+				"Kubera",
+				"Aghora", "Aghora",
+				"Erge", "Erge",
+				"Nintu",
+				"Kaumodaki",
+				"Hariti",
+				"Kala",
+				"Pani",
+				"Shiva",
+			],
+		},
+		{
+			"preset_id": PRESET_LP_INTERMEDIATE,
+			"display_name": "LP - Abyssal Control (Intermediate)",
+			"bot_name": "Bot: Patricia (Abyssal Control)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "meta_control",
+			"tier": "intermediate",
+			"summary": "Stronger Lost Paradise tactical list with Aesma, Sappo Feruso, Vodnik, Befana, Mutating Poison, Heros, Blood Offering, Beelzebub, and Satan.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.SLUMBER,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.PARALYZED,
+			],
+			"card_ids": [
+				"Ashmodai", "Ashmodai",
+				"Aesma", "Aesma",
+				"Soul Smasher", "Soul Smasher",
+				"Leviathan", "Leviathan",
+				"Fair Trade", "Fair Trade",
+				"Gospel", "Gospel",
+				"Sappo Feruso", "Sappo Feruso",
+				"Erge", "Erge",
+				"Nintu", "Nintu",
+				"Vodnik", "Vodnik",
+				"Befana",
+				"Mutating Poison", "Mutating Poison",
+				"Azrael",
+				"Heros",
+				"Grim Reaper",
+				"Nisroch",
+				"Beelzebub",
+				"Blood Offering",
+				"Satan",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_INTERMEDIATE,
+			"display_name": "Veda - Divine Vanguard (Intermediate)",
+			"bot_name": "Bot: Gagan (Divine Vanguard)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "fortress",
+			"tier": "intermediate",
+			"summary": "Stronger Veda tactical list introducing Prickly Robe + Alaksmi + Daitya synergy, Kuvalayapida, Mystical Bell, Heros, Pani/Kala walls, and Shiva.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Vajra",
+				"Tunda", "Tunda",
+				"Diti", "Diti",
+				"Piety Test", "Piety Test",
+				"Calamity", "Calamity",
+				"Jade Sphere", "Jade Sphere",
+				"Mystical Bell",
+				"Prickly Robe",
+				"Alaksmi", "Alaksmi",
+				"Kubera",
+				"Sappo Feruso",
+				"Daitya", "Daitya",
+				"Erge", "Erge",
+				"Nintu", "Nintu",
+				"Vodnik",
+				"Kuvalayapida", "Kuvalayapida",
+				"Heros",
+				"Pani",
+				"Kala",
+				"Shiva",
+			],
+		},
 		{
 			"preset_id": PRESET_LP_CURSE_CONTROL,
 			"display_name": "LP - Curse Control",
@@ -489,6 +722,32 @@ static func get_public_bot_display_name(preset_info: Dictionary) -> String:
 	if emperor_id == "VedaEmperor1":
 		return "Veda"
 	return "Lost Paradise"
+
+
+static func get_random_pool_ids_for_difficulty(difficulty: int) -> Array[String]:
+	match difficulty:
+		0: # BotAI.Difficulty.EASY
+			return EASY_RANDOM_PRESET_IDS
+		1: # BotAI.Difficulty.NORMAL
+			return NORMAL_RANDOM_PRESET_IDS
+		2: # BotAI.Difficulty.INTERMEDIATE
+			return INTERMEDIATE_RANDOM_PRESET_IDS
+		_: # BotAI.Difficulty.EXPERT
+			return TOP_WINRATE_RANDOM_PRESET_IDS
+
+
+static func get_preset_for_difficulty(preset_id: String, difficulty: int) -> Dictionary:
+	var all_presets := get_all_presets()
+	if not preset_id.is_empty() and preset_id != PRESET_RANDOM_ID:
+		return get_preset_by_id(preset_id)
+	var pool_ids: Array[String] = get_random_pool_ids_for_difficulty(difficulty)
+	var pool: Array[Dictionary] = []
+	for candidate in all_presets:
+		if pool_ids.has(str(candidate.get("preset_id", ""))):
+			pool.append(candidate)
+	if not pool.is_empty():
+		return pool[randi() % pool.size()]
+	return get_preset_by_id(PRESET_RANDOM_ID)
 
 
 static func get_preset_by_id(preset_id: String) -> Dictionary:

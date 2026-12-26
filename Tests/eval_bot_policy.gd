@@ -727,22 +727,28 @@ func simulate_match(
 ) -> Dictionary:
 	var host: Node = local_match_host_script.new()
 	root.add_child(host)
+	var p1_script: GDScript = bot_ai_script if p1_is_cand else baseline_ai_script
+	var p2_script: GDScript = bot_ai_script if p2_is_cand else baseline_ai_script
+	var p1_diff_dict: Variant = p1_script.get("Difficulty")
+	var p2_diff_dict: Variant = p2_script.get("Difficulty")
+	var p1_diff: int = int(p1_diff_dict["EXPERT"]) if (p1_diff_dict is Dictionary and p1_diff_dict.has("EXPERT")) else 1
+	var p2_diff: int = int(p2_diff_dict["EXPERT"]) if (p2_diff_dict is Dictionary and p2_diff_dict.has("EXPERT")) else 1
 	var p1_ai: RefCounted = create_bot_instance(
-		bot_ai_script if p1_is_cand else baseline_ai_script,
-		1,
+		p1_script,
+		p1_diff,
 		p1_arch,
 		p1_policy,
 		candidate_accepts_policy_arg if p1_is_cand else false
 	)
 	var p2_ai: RefCounted = create_bot_instance(
-		bot_ai_script if p2_is_cand else baseline_ai_script,
-		1,
+		p2_script,
+		p2_diff,
 		p2_arch,
 		p2_policy,
 		candidate_accepts_policy_arg if p2_is_cand else false
 	)
 
-	host.call("configure_match", p1_deck, "lp_meta_control", 1, true, p2_deck)
+	host.call("configure_match", p1_deck, "lp_meta_control", bot_ai_script.Difficulty.EXPERT, true, p2_deck)
 	host.call("start_new_match")
 
 	var p1: Player = host.call("get_player_by_id", 1)

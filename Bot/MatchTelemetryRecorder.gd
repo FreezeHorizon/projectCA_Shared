@@ -458,9 +458,15 @@ static func format_status_name(status_id: int) -> String:
 
 
 static func format_difficulty_name(difficulty_value: int) -> String:
-	if difficulty_value <= 0:
-		return "normal"
-	return "tactical"
+	match difficulty_value:
+		0:
+			return "easy"
+		1:
+			return "normal"
+		2:
+			return "intermediate"
+		_:
+			return "expert"
 
 
 static func split_json_into_chunks(json_text: String) -> PackedStringArray:

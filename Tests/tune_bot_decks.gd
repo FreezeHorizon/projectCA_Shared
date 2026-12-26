@@ -655,8 +655,8 @@ func record_eval_match(bucket: Dictionary, opp_id: String, match_result: Diction
 func simulate_match(p1_deck: DeckData, p1_archetype: String, p2_deck: DeckData, p2_archetype: String) -> Dictionary:
 	var host: Node = local_match_host_script.new()
 	root.add_child(host)
-	var p1_ai: RefCounted = bot_ai_script.new(1, p1_archetype)
-	var p2_ai: RefCounted = bot_ai_script.new(1, p2_archetype)
+	var p1_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, p1_archetype)
+	var p2_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, p2_archetype)
 	host.call("configure_match", p1_deck, "lp_curse_control", 1, true, p2_deck)
 	host.call("start_new_match")
 	host.call("resolve_bot_mulligan", 1, p1_ai)
