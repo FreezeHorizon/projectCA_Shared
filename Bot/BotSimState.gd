@@ -1012,7 +1012,6 @@ func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
 	var died_owner: int = target.owner_id
 	var died_was_face_down: bool = target.is_face_down
 	var died_is_emperor: bool = target.is_emperor
-	var died_slot: int = target.slot_index
 	target.slot_index = -1
 
 	if died_is_emperor or not trigger_deathrattles or effect_chain_depth > MAX_EFFECT_CHAIN_DEPTH:
