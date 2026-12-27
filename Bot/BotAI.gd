@@ -60,6 +60,11 @@ const ENGINE_THREAT_BONUSES: Dictionary = {
 	"Alaksmi": 4.5,
 	"Jarri": 6.5,
 	"Elel": 8.0,
+	"Dera Buranka": 7.0,
+	"Agas": 6.5,
+	"Lilith": 5.0,
+	"Citipati": 4.5,
+	"Sabina": 3.5,
 }
 
 ## Units that actively benefit from receiving a Curse — avoid cursing enemy copies,
@@ -88,6 +93,9 @@ const BACKLINE_ENGINE_UNITS: Array[String] = [
 	"Nisroch",
 	"Etemmu",
 	"Jarri",
+	"Dera Buranka",
+	"Agas",
+	"Citipati",
 ]
 
 ## Units that serve best as frontline protectors near the allied Emperor.
@@ -157,6 +165,11 @@ const NO_SET_FACE_DOWN_CARDS: Array[String] = [
 	"Tawiskala",
 	"Ljubi",
 	"Lamastu",
+	"Grendel",
+	"Legba",
+	"Drud",
+	"Sta Au",
+	"Drug",
 ]
 
 ## High-cost non-Battlecry bosses that can be Set face-down to dodge targeted removal (Mutating Poison / Grim Reaper / Heros / Wrath of God).
@@ -201,6 +214,11 @@ const VODNIK_DANGEROUS_BATTLECRY_UNITS: Array[String] = [
 	"Sinhika",
 	"Puadotaci",
 	"Jarri",
+	"Grendel",
+	"Legba",
+	"Drud",
+	"Sta Au",
+	"Drug",
 ]
 
 var difficulty: Difficulty = Difficulty.EXPERT
@@ -2327,6 +2345,8 @@ func score_attack_pair(
 				var low_hp_thr: int = int(round(get_policy_weight("emperor_low_hp_threshold", 14.0 if is_aggro else 8.0)))
 				var low_hp_bonus: float = get_policy_weight("emperor_low_hp_bonus", 14.0 if is_aggro else 12.0)
 				score += float(effective_damage) * face_w + (10.0 if is_aggro else 0.0)
+				if attacker.get_database_key() == "Lilith":
+					score += 9.0
 				if defender.current_health <= low_hp_thr:
 					score += low_hp_bonus
 				score += compute_two_turn_pressure_bonus(match_host, attacker.get_owner_player_id(), defender)
@@ -3412,7 +3432,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var otk_burst_unit: Array = current_lethal_plan.get("otk_burst_steps", [])
 			var is_otk_step_now: bool = otk_steps_unit.has(card_id)
 			var is_otk_burst_now: bool = otk_burst_unit.has(card_id)
-			var allow_set_face_down: bool = (not is_otk_step_now) and (not is_otk_burst_now) and (not (card_id in NO_SET_FACE_DOWN_CARDS)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
+			var allow_set_face_down: bool = (not match_host.effect_manager.is_face_down_hero_placement_locked()) and (not is_otk_step_now) and (not is_otk_burst_now) and (not (card_id in NO_SET_FACE_DOWN_CARDS)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
 			var enemy_emp_for_set := get_emperor_on_board(match_host, enemy_id_for_board)
 			var enemy_is_lp: bool = is_instance_valid(enemy_emp_for_set) and enemy_emp_for_set.get_database_key() == "Emperor of Lost Paradise"
 			var enemy_p_for_set: Player = match_host.get_player_by_id(enemy_id_for_board)
@@ -3433,7 +3453,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 					for other_hand_card in bot_player.hand_cards:
 						if other_hand_card == hand_card or not is_instance_valid(other_hand_card):
 							continue
-						if other_hand_card.get_database_key() in ["Evil Murmur", "Pipedream Reverb", "Soul Freeze", "Cursed Mirror"] and other_hand_card.get_effective_ap_cost() <= leftover_ap_after_boss:
+						if other_hand_card.get_database_key() in ["Evil Murmur", "Pipedream Reverb", "Soul Freeze", "Cursed Mirror"] and match_host.effect_manager.get_effective_card_cost(bot_player_id, other_hand_card.card_data, other_hand_card.current_cost) <= leftover_ap_after_boss:
 							has_same_turn_boss_payoff = true
 							break
 			var should_protect_naked_boss: bool = is_non_battlecry_boss and enemy_has_open_boss_removal and not has_same_turn_boss_payoff and not in_lethal_danger
@@ -4251,6 +4271,110 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				if not e.is_face_down:
 					face_up_enemies += 1
 			return {"bonus": 4.0 if face_up_enemies > 0 else 0.0, "targets": [], "hold_face_up": false}
+
+		"Grendel":
+			var my_emp_hp_gr: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
+			var best_gr_target: BaseCard = null
+			var best_gr_score: float = 4.0
+			for cand in valid_candidates:
+				var target_unit := cand as BaseCard
+				if not is_instance_valid(target_unit) or target_unit.get_owner_player_id() != enemy_id:
+					continue
+				if target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
+					continue
+				if target_unit.base_cost >= my_emp_hp_gr:
+					continue
+				var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
+				var gr_score: float = evaluate_unit_value(match_host, target_unit) - float(target_unit.base_cost) * cost_penalty_weight
+				if gr_score > best_gr_score:
+					best_gr_score = gr_score
+					best_gr_target = target_unit
+			if best_gr_target != null:
+				return {"bonus": best_gr_score, "targets": [best_gr_target.name], "hold_face_up": false}
+			return {"bonus": -14.0, "targets": [], "hold_face_up": false}
+
+		"Legba":
+			var my_emp_hp_lg: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
+			var total_taunts: int = 0
+			var legba_score: float = 0.0
+			for enemy_unit in enemy_units:
+				if not enemy_unit.is_face_down and status_sys.has_status(enemy_unit, GameConstantsScript.StatusType.TAUNT):
+					total_taunts += 1
+					legba_score += 14.0
+			for ally_unit in my_units:
+				if not ally_unit.is_face_down and status_sys.has_status(ally_unit, GameConstantsScript.StatusType.TAUNT):
+					total_taunts += 1
+					legba_score += 6.5 if my_emp_hp_lg >= 11 else -8.0
+			return {"bonus": legba_score if total_taunts > 0 else -8.0, "targets": [], "hold_face_up": false}
+
+		"Drud":
+			var best_dr_target: BaseCard = null
+			var best_dr_score: float = -1.0
+			for cand in valid_candidates:
+				var target_unit := cand as BaseCard
+				if not is_instance_valid(target_unit) or target_unit.get_owner_player_id() != enemy_id or not target_unit.is_face_down:
+					continue
+				var dr_score: float = 10.0
+				if known_set_card_costs.has(str(target_unit.name)):
+					dr_score += float(int(known_set_card_costs[str(target_unit.name)])) * 1.5
+				if is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(target_unit.card_is_in_slot):
+					if calculate_grid_distance(target_unit.card_is_in_slot, my_emperor.card_is_in_slot) <= 2:
+						dr_score += 5.0
+				if dr_score > best_dr_score:
+					best_dr_score = dr_score
+					best_dr_target = target_unit
+			if best_dr_target != null:
+				return {"bonus": 11.0, "targets": [best_dr_target.name], "hold_face_up": false}
+			return {"bonus": -2.0, "targets": [], "hold_face_up": false}
+
+		"Sta Au", "Drug":
+			var best_sf_target: BaseCard = null
+			var best_sf_score: float = -1.0
+			for cand in valid_candidates:
+				var target_unit := cand as BaseCard
+				if not is_instance_valid(target_unit) or target_unit.get_owner_player_id() != enemy_id or not target_unit.is_face_down:
+					continue
+				if known_set_card_costs.has(str(target_unit.name)) and target_unit.get_database_key() in ["Pani", "Kala"]:
+					continue
+				var sf_score: float = 10.0
+				if known_set_card_costs.has(str(target_unit.name)):
+					sf_score += float(int(known_set_card_costs[str(target_unit.name)]))
+				if is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(target_unit.card_is_in_slot):
+					if calculate_grid_distance(target_unit.card_is_in_slot, my_emperor.card_is_in_slot) <= 2:
+						sf_score += 4.0
+				if sf_score > best_sf_score:
+					best_sf_score = sf_score
+					best_sf_target = target_unit
+			if best_sf_target != null:
+				return {"bonus": 10.0, "targets": [best_sf_target.name], "hold_face_up": false}
+			return {"bonus": -2.0, "targets": [], "hold_face_up": false}
+
+		"Dera Buranka":
+			var bot_p_db: Player = match_host.get_player_by_id(bot_player_id)
+			var enemy_p_db: Player = match_host.get_player_by_id(enemy_id)
+			var own_playable_spells: int = 0
+			if bot_p_db != null:
+				for own_card in bot_p_db.hand_cards:
+					if is_instance_valid(own_card) and own_card.card_type_enum == GameConstantsScript.CardType.SPELL:
+						if own_card.current_cost <= bot_p_db.max_ap + 1:
+							own_playable_spells += 1
+			var enemy_is_lp_db: bool = is_instance_valid(enemy_emperor) and enemy_emperor.get_database_key() == "Emperor of Lost Paradise"
+			var enemy_hand_db: int = enemy_p_db.hand_cards.size() if enemy_p_db != null else 0
+			if own_playable_spells == 0 and enemy_hand_db >= 2:
+				return {"bonus": 9.5 + (3.0 if enemy_is_lp_db else 0.0), "targets": [], "hold_face_up": false}
+			if own_playable_spells >= 2:
+				return {"bonus": -5.5, "targets": [], "hold_face_up": false}
+			return {"bonus": 2.0, "targets": [], "hold_face_up": false}
+
+		"Agas":
+			var enemy_fd_count_ag: int = 0
+			for enemy_unit in enemy_units:
+				if enemy_unit.is_face_down:
+					enemy_fd_count_ag += 1
+			var enemy_is_lp_ag: bool = is_instance_valid(enemy_emperor) and enemy_emperor.get_database_key() == "Emperor of Lost Paradise"
+			if enemy_is_lp_ag or enemy_fd_count_ag >= 1:
+				return {"bonus": 7.5, "targets": [], "hold_face_up": false}
+			return {"bonus": 2.5, "targets": [], "hold_face_up": false}
 
 		_:
 			# Generic targeted Battlecry support for any remaining cards

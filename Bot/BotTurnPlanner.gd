@@ -51,11 +51,17 @@ const ENGINE_THREAT_BONUSES: Dictionary = {
 	"Alaksmi": 4.5,
 	"Jarri": 6.5,
 	"Elel": 8.0,
+	"Dera Buranka": 7.0,
+	"Agas": 6.5,
+	"Lilith": 5.0,
+	"Citipati": 4.5,
+	"Sabina": 3.5,
 }
 
 const BACKLINE_ENGINE_KEYS: Array[String] = [
 	"Indrajit", "Vala", "Preta", "Kubera", "Leviathan", "Orphidon",
-	"Lucifer", "Satan", "Belphegor", "Astaroth", "Mot", "Nisroch", "Etemmu", "Jarri"
+	"Lucifer", "Satan", "Belphegor", "Astaroth", "Mot", "Nisroch", "Etemmu", "Jarri",
+	"Dera Buranka", "Agas", "Citipati"
 ]
 
 const DEFENDER_KEYS: Array[String] = [
@@ -67,7 +73,8 @@ const NO_SET_KEYS: Array[String] = [
 	"Heros", "Befana", "Dimme", "Daitya", "Belial", "Remmon",
 	"Erge", "Aghora", "Andhaka", "Ereshkigal",
 	"Beelzebub", "Elel", "Jarri", "Puadotaci",
-	"Dice", "Tawiskala", "Ljubi", "Lamastu"
+	"Dice", "Tawiskala", "Ljubi", "Lamastu",
+	"Grendel", "Legba", "Drud", "Sta Au", "Drug"
 ]
 
 const NON_BATTLECRY_BOSS_KEYS: Array[String] = [
@@ -82,7 +89,8 @@ const VODNIK_DANGEROUS_BATTLECRY_KEYS: Array[String] = [
 	"Manibhadra", "Ereshkigal", "Nintu", "Diti", "Heros", "Befana", "Vodnik",
 	"Erge", "Daitya", "Kuvalayapida", "Sappo Feruso", "Ljubi", "Camazotz",
 	"Tawiskala", "Carvaka", "Lamastu", "Dice", "Dimme", "Jall", "Sinhika",
-	"Puadotaci", "Jarri"
+	"Puadotaci", "Jarri",
+	"Grendel", "Legba", "Drud", "Sta Au", "Drug"
 ]
 
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
@@ -609,6 +617,8 @@ func generate_sim_actions_raw(
 			var pre_s: float = 0.0
 			if defender.is_emperor:
 				pre_s = 1000.0 if atk_dmg >= defender.current_health else (18.0 + float(atk_dmg) * (4.0 if is_aggro else 2.2))
+				if attacker.card_key == "Lilith":
+					pre_s += 10.0
 			elif defender.is_face_down:
 				pre_s = 10.0 + (6.0 if attacker.card_key == "Aesma" else 0.0)
 			else:
@@ -855,6 +865,8 @@ func generate_sim_spell_actions(
 	is_aggro: bool,
 	results: Array[Dictionary]
 ) -> void:
+	if sim_state.is_spell_casting_locked():
+		return
 	var key: String = hand_card.card_key
 	var my_emp_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 
@@ -1151,8 +1163,8 @@ func generate_sim_unit_actions(
 			bc_bonus = 14.0
 		else:
 			# No worthwhile Vodnik reset target — don't play face-up just to reset an enemy Battlecry!
-			# Allow Setting Vodnik face-down as a 5/4 ambush blocker instead.
-			if not is_aggro_archetype(archetype):
+			# Allow Setting Vodnik face-down as a 4/4 ambush blocker instead unless Agas locks Set Heroes.
+			if not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
 				results.append({
 					"type": "play_card",
 					"card_key": key,
@@ -1274,6 +1286,107 @@ func generate_sim_unit_actions(
 				bc_bonus = -9.5 # Hold Tawiskala in control mirrors to reset fatigue late!
 			else:
 				bc_bonus = 10.0
+	elif key == "Grendel":
+		var my_emp_hp_gr: int = sim_state.get_emperor_hp(acting_player_id)
+		var best_gr_idx: int = -1
+		var best_gr_score: float = 4.0
+		for e_idx in enemy_indices:
+			var enemy_gr: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not enemy_gr.alive or enemy_gr.is_emperor or enemy_gr.is_face_down or enemy_gr.card_type != int(GameConstantsScript.CardType.HERO):
+				continue
+			if enemy_gr.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or enemy_gr.has_status_bit(BotSimStateScript.STATUS_INVIS):
+				continue
+			if enemy_gr.base_cost >= my_emp_hp_gr:
+				continue
+			var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
+			var gr_score: float = estimate_sim_unit_value(enemy_gr, false) - float(enemy_gr.base_cost) * cost_penalty_weight
+			if gr_score > best_gr_score:
+				best_gr_score = gr_score
+				best_gr_idx = e_idx
+		if best_gr_idx >= 0:
+			target_names = [sim_state.units[best_gr_idx].node_name]
+			bc_bonus = best_gr_score
+		else:
+			bc_bonus = -14.0
+	elif key == "Legba":
+		var my_emp_hp_lg: int = sim_state.get_emperor_hp(acting_player_id)
+		var total_taunts: int = 0
+		var legba_score: float = 0.0
+		for e_idx in enemy_indices:
+			var enemy_lg: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if enemy_lg.alive and not enemy_lg.is_face_down and enemy_lg.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				total_taunts += 1
+				legba_score += 14.0
+		for a_idx in ally_indices:
+			var ally_lg: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if ally_lg.alive and not ally_lg.is_face_down and ally_lg.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				total_taunts += 1
+				legba_score += 6.5 if my_emp_hp_lg >= 11 else -8.0
+		bc_bonus = legba_score if total_taunts > 0 else -8.0
+	elif key == "Drud":
+		var best_dr_idx: int = -1
+		var best_dr_score: float = -1.0
+		for e_idx in enemy_indices:
+			var enemy_dr: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not enemy_dr.alive or not enemy_dr.is_face_down:
+				continue
+			var dr_score: float = 10.0
+			if enemy_dr.known_set_cost >= 0:
+				dr_score += float(enemy_dr.known_set_cost) * 1.5
+			if my_emp_slot >= 0 and sim_state.compute_grid_distance(enemy_dr.slot_index, my_emp_slot) <= 2:
+				dr_score += 5.0
+			if dr_score > best_dr_score:
+				best_dr_score = dr_score
+				best_dr_idx = e_idx
+		if best_dr_idx >= 0:
+			target_names = [sim_state.units[best_dr_idx].node_name]
+			bc_bonus = 11.0
+		else:
+			bc_bonus = -2.0
+	elif key == "Sta Au" or key == "Drug":
+		var best_sf_idx: int = -1
+		var best_sf_score: float = -1.0
+		for e_idx in enemy_indices:
+			var enemy_sf: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not enemy_sf.alive or not enemy_sf.is_face_down:
+				continue
+			if enemy_sf.known_set_cost >= 0 and enemy_sf.card_key in ["Pani", "Kala"]:
+				continue
+			var sf_score: float = 10.0
+			if enemy_sf.known_set_cost >= 0:
+				sf_score += float(enemy_sf.known_set_cost)
+			if my_emp_slot >= 0 and sim_state.compute_grid_distance(enemy_sf.slot_index, my_emp_slot) <= 2:
+				sf_score += 4.0
+			if sf_score > best_sf_score:
+				best_sf_score = sf_score
+				best_sf_idx = e_idx
+		if best_sf_idx >= 0:
+			target_names = [sim_state.units[best_sf_idx].node_name]
+			bc_bonus = 10.0
+		else:
+			bc_bonus = -2.0
+	elif key == "Dera Buranka":
+		var own_playable_spells: int = 0
+		for hc_sp in sim_state.hand_cards:
+			if not hc_sp.used and hc_sp.card_type == int(GameConstantsScript.CardType.SPELL) and hc_sp.effective_cost <= int(sim_state.get_player_dict(acting_player_id)["max_ap"]) + 1:
+				own_playable_spells += 1
+		var enemy_p_db: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+		if own_playable_spells == 0 and int(enemy_p_db["hand_count"]) >= 2:
+			bc_bonus = 9.5 + (3.0 if str(enemy_p_db["emperor_id"]) == "Emperor of Lost Paradise" else 0.0)
+		elif own_playable_spells >= 2:
+			bc_bonus = -5.5
+		else:
+			bc_bonus = 2.0
+	elif key == "Agas":
+		var enemy_p_ag: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+		var enemy_fd_count_ag: int = 0
+		for e_idx in enemy_indices:
+			if sim_state.units[e_idx].is_face_down:
+				enemy_fd_count_ag += 1
+		if str(enemy_p_ag["emperor_id"]) == "Emperor of Lost Paradise" or enemy_fd_count_ag >= 1:
+			bc_bonus = 7.5
+		else:
+			bc_bonus = 2.5
 
 	var is_non_battlecry_boss: bool = key in NON_BATTLECRY_BOSS_KEYS
 	var enemy_player_for_boss: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
@@ -1309,7 +1422,7 @@ func generate_sim_unit_actions(
 		"reason": "Play %s at %s" % [key, str(best_slot_name)],
 	})
 
-	if (not is_aggro_archetype(archetype) or protect_naked_boss) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
+	if (not sim_state.is_face_down_hero_locked()) and (not is_aggro_archetype(archetype) or protect_naked_boss) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
 		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
 		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
 		var enemy_p_set: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))

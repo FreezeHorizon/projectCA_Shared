@@ -443,3 +443,26 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
 - **Full-Art PNGs Added (`Assets/CardFullArt/`):** Added `Jehu.png`, `Sabina.png`, `Dera_Buranka.png`, and `Simbacher.png` and wired `full_art_path` in `Jehu.tres` and `Simbacher.tres`.
 - **LP Starter Deck Upgrade (`DeckValidator.gd` & `BotPresetDecks.gd`, `v0.1.0-dev.34`):** Replaced `Fog Raven ×2`, `Gospel ×2`, `Daagon ×2`, `Soul Smasher ×2` with `Belphegor ×2`, `Mad Nightmare ×2`, `Beelzebub ×2`, 2nd `Sion`, and `Blood Offering ×1` (still 0 Neutral SSRs; gives LP Starter real removal, sustain, and `Shiva` answers to match `Veda Starter`), plus added `Agas.png` and finalized `Agas.tres` atlas regions.
 - **Summoned Token `EnemyHand` Fix (`ClientEventHandler.gd`, `v0.1.0-dev.35`):** Prevented `play_unit_placed_sequence()` from consuming dummy cards from `EnemyHand` when summoning tokens (`Mirror Familiars` from `Cursed Mirror`, `Satan`'s `Demon`) or auto-playing allied cards (`Sabina`).
+
+---
+
+## `v0.1.0-dev.35` Overnight Bot Training, Bugfixes & Sustainable AI Roadmap (`2026-12-27`)
+
+### Bugs Caught & Fixed During Training
+- **`Sabina` Auto-Play Crash (`LocalMatchEntities.gd`, `Server/CardManagerServer.gd`):** `find_auto_play_slot_for_player()` called `card_manager.get_emperor_slot(player_id)`, which did not exist on either `HeadlessCardManager` or `CardManagerServer`. Added `get_emperor_slot(player_id: int) -> Node` to both so `Sabina` auto-places cleanly in headless simulations and live multiplayer.
+- **`BotAI.gd` `Satan` Payoff Evaluation Crash (`Shared/Bot/BotAI.gd:3456`):** Replaced nonexistent `other_hand_card.get_effective_ap_cost()` with `match_host.effect_manager.get_effective_card_cost(...)` so `Satan` evaluates same-turn `Evil Murmur`/`Pipedream Reverb`/`Soul Freeze`/`Cursed Mirror` payoffs cleanly.
+- **Bot Awareness of `v0.1.0-dev.35` Mechanics (`BotSimState.gd`, `BotTurnPlanner.gd`, `BotAI.gd`):** Added full simulation and targeting awareness for `Dera Buranka` (`is_spell_casting_locked`), `Agas` (`is_face_down_hero_locked`), `Grendel` (uncapped hero destroy + self-kill guard), `Legba` (all-Taunt strip + `+2/+2` each), `Lilith` (draw on attacking enemy Emperor), `Drud`, `Sta Au`, `Drug`, `Citipati` (both draw on Set flip/death), `Sabina` (reshuffle to both decks on death), and updated `Elel` end-of-turn sim to require `FACE_UP`.
+
+### Training Summary (1,588+ Validated Mirrored Games, 0 Errors)
+- **Baseline 19-Preset Round-Robin (342m):** `#1 lp_meta_control` (`79.2%` PtsWR), `#2 veda_robe_control` (`77.8%`), `#3 lp_frog_anti_set` (`73.6%`), `#4 lp_anti_meta_control` (`72.2%`), `#5 veda_stall4robe_otk` (`70.8%`), `#6–7 veda_control_jarri_elel` & `veda_control_evo` (`68.1%`). Aggro slipped (`veda_aggro_meta` `44.4%`, `lp_hyper_aggro` `36.1%`).
+- **Deck Evolution Gen 1–3 (992m across 14 → 8 → 6 decks):**
+  - Promoted **`lp_sabina_control`** (`59.4%` PtsWR / `45.8%` WR, `22-13-13`, `35` Emperor finishes in 48g, cut turn-cap draws `25 → 13`) and **`veda_sabina_robe`** (`59.4%` PtsWR / `45.8%` WR, `22-13-13`, `36` Emperor finishes in 48g, cut turn-cap draws `28 → 12`) to `BotPresetDecks.gd` (`21` curated presets total) and `TOP_WINRATE_RANDOM_PRESET_IDS`.
+  - Top non-Sabina `dev.35` card performers (Gen 2 `own_card_stats`): `Vetehinen 3/4` (`41.9%`), `Pipedream Reverb 3 AP` (`41.4%`), `Grendel` (`38.7%`), `Cursed Mirror` (`37.0%`), `Lilith` (`30.6%`), `Dera Buranka` (`29.9%`).
+- **Starter Balance Finding (Flagged for Review):** In 20 mirrored H2H games, the upgraded `v0.1.0-dev.34` `lp_starter` swept `veda_starter` **`20-0-0`** (`100%` WR). Player starter decks were left unchanged pending design review.
+- **Policy Evolution & Mirrored A/B Gate (162m):** `PolicyEvolver` evolved policy scored `49-48-65` (`50.5%` dec WR / `50.3%` PtsWR — statistical tie vs `BotAI_v35_PreTrain.gd`). Kept existing `BotPolicyProfiles.gd` weights unchanged per strict promotion gate.
+
+### Sustainable Bot AI Architecture (Proposal for Onmyodo & Future Factions)
+- Manual per-patch tuning of 20+ decks and 30+ weights does not scale past 2 factions. Proposed 3-pillar workflow:
+  1. **Card-driven generic evaluator** deriving threat/value scores from `CardData` stats + `card_script` tags (reserving hardcoded rules only for unique combo engines like `Prickly Robe` or `Ereshkigal`).
+  2. **Automated major-patch-only gauntlet** (run on new factions / sweeping balance patches, not minor hotfixes).
+  3. **Compact curated roster + human-replay deck harvesting** (2–3 iconic decks per faction per tier, pulling winning human PvP/Bot decks from server telemetry logs).

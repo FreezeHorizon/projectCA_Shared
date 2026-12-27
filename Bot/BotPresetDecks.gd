@@ -26,6 +26,8 @@ const PRESET_VEDA_CONTROL_EVO: String = "veda_control_evo"
 const PRESET_VEDA_CONTROL_JARRI_ELEL: String = "veda_control_jarri_elel"
 const PRESET_LP_ANTI_META_CONTROL: String = "lp_anti_meta_control"
 const PRESET_VEDA_ROBE_CONTROL: String = "veda_robe_control"
+const PRESET_LP_SABINA_CONTROL: String = "lp_sabina_control"
+const PRESET_VEDA_SABINA_ROBE: String = "veda_sabina_robe"
 
 ## Tiered randomized Bot deck pools matching Easy / Normal / Intermediate / Expert difficulties.
 const EASY_RANDOM_PRESET_IDS: Array[String] = [
@@ -45,6 +47,8 @@ const INTERMEDIATE_RANDOM_PRESET_IDS: Array[String] = [
 
 ## Top-winrate evolved & meta decks used when the Expert Bot picks a randomized deck.
 const TOP_WINRATE_RANDOM_PRESET_IDS: Array[String] = [
+	PRESET_LP_SABINA_CONTROL,
+	PRESET_VEDA_SABINA_ROBE,
 	PRESET_LP_ANTI_META_CONTROL,
 	PRESET_VEDA_ROBE_CONTROL,
 	PRESET_VEDA_CONTROL_EVO,
@@ -712,6 +716,75 @@ static func get_all_presets() -> Array[Dictionary]:
 				"Kuvalayapida", "Kuvalayapida",
 				"Pani",
 				"Kala",
+				"Ereshkigal",
+				"Puadotaci",
+			],
+		},
+		{
+			"preset_id": PRESET_LP_SABINA_CONTROL,
+			"display_name": "LP - Sabina Control (v35)",
+			"bot_name": "Bot: Patricia (Sabina Control)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "meta_control",
+			"summary": "v0.1.0-dev.35 champion (59.4% PtsWR, 45.8% WR, 35 Emperor finishes in 48g): LP Value Control upgraded with Sabina, Grendel, and Tawiskala x2 to break turn-cap stalemates.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.SLUMBER,
+				GameConstantsScript.StatusType.PARALYZED,
+			],
+			"card_ids": [
+				"Sabina",
+				"Ashmodai", "Ashmodai",
+				"Fair Trade", "Fair Trade",
+				"Leviathan", "Leviathan",
+				"Sappo Feruso", "Sappo Feruso",
+				"Tawiskala", "Tawiskala",
+				"Befana", "Befana",
+				"Erge", "Erge",
+				"Nintu", "Nintu",
+				"Vodnik", "Vodnik",
+				"Grendel",
+				"Grim Reaper",
+				"Heros", "Heros",
+				"Alardi",
+				"Blood Offering", "Blood Offering",
+				"Ereshkigal",
+				"Puadotaci",
+				"Satan",
+				"Elel",
+			],
+		},
+		{
+			"preset_id": PRESET_VEDA_SABINA_ROBE,
+			"display_name": "Veda - Sabina Robe Control (v35)",
+			"bot_name": "Bot: Gagan (Sabina Robe Control)",
+			"emperor_id": "VedaEmperor1",
+			"archetype": "fortress",
+			"summary": "v0.1.0-dev.35 champion (59.4% PtsWR, 45.8% WR, 36 Emperor finishes in 48g): Veda Robe Control reinforced with Sabina, Lilith x2, and Dera Buranka to close control mirrors.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Sabina",
+				"Calamity", "Calamity",
+				"Diti", "Diti",
+				"Lilith", "Lilith",
+				"Alaksmi", "Alaksmi",
+				"Kubera",
+				"Jade Sphere", "Jade Sphere",
+				"Prickly Robe", "Prickly Robe",
+				"Lamastu", "Lamastu",
+				"Daitya", "Daitya",
+				"Erge", "Erge",
+				"Nintu", "Nintu",
+				"Dera Buranka",
+				"Heros", "Heros",
+				"Kuvalayapida", "Kuvalayapida",
+				"Pani",
 				"Ereshkigal",
 				"Puadotaci",
 			],

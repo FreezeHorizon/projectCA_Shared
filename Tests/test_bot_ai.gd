@@ -110,6 +110,10 @@ func run_all_tests() -> void:
 	test_crowded_board_scales_beam_search_budget()
 	test_befana_never_destroys_own_set_card()
 	test_vodnik_allows_same_turn_ereshkigal_bounce()
+	test_dera_buranka_spell_lock_bot_awareness()
+	test_agas_set_lock_bot_awareness()
+	test_grendel_and_legba_v35_targeting()
+	test_sabina_auto_play_on_draw_and_deathrattle()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -3447,5 +3451,187 @@ func test_vodnik_allows_same_turn_ereshkigal_bounce() -> void:
 		"test_vodnik_allows_same_turn_ereshkigal_bounce",
 		allows_bounce,
 		"hold=%s targets=%s bonus=%.1f" % [str(eval_res.get("hold_face_up", true)), str(targets), float(eval_res.get("bonus", 0.0))]
+	)
+	host.queue_free()
+
+
+func test_dera_buranka_spell_lock_bot_awareness() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 6)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 6
+	p1.current_ap = 6
+	p1.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"A2")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"D3")
+	place_test_unit_direct(host, "Dera Buranka", 2, &"C3")
+
+	var fruit_res: CardData = host.call("load_card_template_clone", "Forbidden Fruit")
+	var fruit_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Fruit_Locked", fruit_res, 1)
+	host.get("card_manager").add_child(fruit_card)
+	p1.hand_cards.append(fruit_card)
+
+	var sim_state_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var sim_state: RefCounted = sim_state_script.call("capture_from_match_host", host, 1)
+	var spell_locked: bool = bool(sim_state.call("is_spell_casting_locked"))
+	var planner: RefCounted = planner_script.new()
+	var sim_actions: Array = planner.call("generate_sim_actions_raw", sim_state, 1, "meta_control", {})
+	var offered_spell: bool = false
+	for act in sim_actions:
+		if str(act.get("type", "")) == "cast_spell":
+			offered_spell = true
+			break
+	var cast_rejected: bool = not bool(sim_state.call("apply_action", {"type": "cast_spell", "card_key": "Forbidden Fruit", "card_name": fruit_card.name, "target_card_names": []}, 1))
+	record_result(
+		"test_dera_buranka_spell_lock_bot_awareness",
+		spell_locked and (not offered_spell) and cast_rejected,
+		"locked=%s offered_spell=%s rejected=%s" % [str(spell_locked), str(offered_spell), str(cast_rejected)]
+	)
+	host.queue_free()
+
+
+func test_agas_set_lock_bot_awareness() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 7)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 8
+	p1.current_ap = 8
+	p1.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"A2")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"D3")
+	place_test_unit_direct(host, "Agas", 2, &"C3")
+
+	var satan_res: CardData = host.call("load_card_template_clone", "Satan")
+	var satan_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Satan_Agas", satan_res, 1)
+	host.get("card_manager").add_child(satan_card)
+	p1.hand_cards.append(satan_card)
+
+	var sim_state_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var sim_state: RefCounted = sim_state_script.call("capture_from_match_host", host, 1)
+	var set_locked: bool = bool(sim_state.call("is_face_down_hero_locked"))
+	var planner: RefCounted = planner_script.new()
+	var sim_actions: Array = planner.call("generate_sim_actions_raw", sim_state, 1, "meta_control", {})
+	var offered_set: bool = false
+	for act in sim_actions:
+		if str(act.get("type", "")) == "play_card" and bool(act.get("is_face_down", false)):
+			offered_set = true
+			break
+	var set_rejected: bool = not bool(sim_state.call("apply_action", {"type": "play_card", "card_key": "Satan", "card_name": satan_card.name, "slot_name": &"B2", "is_face_down": true, "target_card_names": []}, 1))
+	record_result(
+		"test_agas_set_lock_bot_awareness",
+		set_locked and (not offered_set) and set_rejected,
+		"locked=%s offered_set=%s rejected=%s" % [str(set_locked), str(offered_set), str(set_rejected)]
+	)
+	host.queue_free()
+
+
+func test_grendel_and_legba_v35_targeting() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_iron_fortress")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 8
+	p1.current_ap = 8
+	p1.hand_cards.clear()
+
+	var my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"A2")
+	my_emp.current_health = 6
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"D3")
+	var enemy_puadotaci: BaseCard = place_test_unit_direct(host, "Puadotaci", 2, &"C3")
+	var enemy_ganesa: BaseCard = place_test_unit_direct(host, "Ganesa", 2, &"B3")
+	var enemy_kala: BaseCard = place_test_unit_direct(host, "Kala", 2, &"C2")
+
+	var grendel_res: CardData = host.call("load_card_template_clone", "Grendel")
+	var grendel_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Grendel", grendel_res, 1)
+	host.get("card_manager").add_child(grendel_card)
+	p1.hand_cards.append(grendel_card)
+
+	var legba_res: CardData = host.call("load_card_template_clone", "Legba")
+	var legba_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Legba", legba_res, 1)
+	host.get("card_manager").add_child(legba_card)
+	p1.hand_cards.append(legba_card)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	ai.call("refresh_decision_board_cache", host)
+	var gr_low_hp: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 1, grendel_card)
+	var gr_low_targets: Array = gr_low_hp.get("targets", [])
+	my_emp.current_health = 18
+	var gr_high_hp: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 1, grendel_card)
+	var gr_high_targets: Array = gr_high_hp.get("targets", [])
+	var lg_eval: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 1, legba_card)
+	ai.call("clear_decision_board_cache")
+
+	var low_ok: bool = not gr_low_targets.has(enemy_puadotaci.name) and not gr_low_targets.has(str(enemy_puadotaci.name))
+	var high_ok: bool = gr_high_targets.has(enemy_puadotaci.name) or gr_high_targets.has(str(enemy_puadotaci.name))
+	var legba_ok: bool = float(lg_eval.get("bonus", 0.0)) >= 14.0
+	record_result(
+		"test_grendel_and_legba_v35_targeting",
+		low_ok and high_ok and legba_ok,
+		"low_targets=%s high_targets=%s legba_bonus=%.1f (enemies=%s,%s,%s)" % [
+			str(gr_low_targets), str(gr_high_targets), float(lg_eval.get("bonus", 0.0)),
+			enemy_puadotaci.card_name, enemy_ganesa.card_name, enemy_kala.card_name
+		]
+	)
+	host.queue_free()
+
+
+func test_sabina_auto_play_on_draw_and_deathrattle() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 2)
+	var p1: Player = host.call("get_player_by_id", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p1.max_ap = 1
+	p1.current_ap = 1
+	p2.max_ap = 1
+	p2.current_ap = 1
+	p1.hand_cards.clear()
+	p1.deck_cards.clear()
+	p2.deck_cards.clear()
+
+	var p1_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B2")
+	var p2_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"C3")
+
+	var sabina_res: CardData = host.call("load_card_template_clone", "Sabina")
+	var sabina_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Sabina_Deck", sabina_res, 1)
+	var filler_res: CardData = host.call("load_card_template_clone", "Erge")
+	var filler_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Erge_Deck", filler_res, 1)
+	host.get("card_manager").add_child(sabina_card)
+	host.get("card_manager").add_child(filler_card)
+	p1.deck_cards.append(sabina_card)
+	p1.deck_cards.append(filler_card)
+
+	var first_turn_draw: BaseCard = host.call("pop_top_deck_card", 1, false)
+	var skipped_on_t1: bool = first_turn_draw != null and first_turn_draw.get_database_key() == "Erge"
+
+	p1.max_ap = 3
+	p1.current_ap = 3
+	host.call("perform_standard_draw", 1)
+	var auto_placed: bool = is_instance_valid(sabina_card.card_is_in_slot) and not sabina_card.is_face_down
+	var damaged_both_emperors: bool = p1_emp.current_health == 17 and p2_emp.current_health == 17
+
+	var p1_deck_before_death: int = p1.deck_cards.size()
+	var p2_deck_before_death: int = p2.deck_cards.size()
+	sabina_card.current_health = 0
+	host.call("cleanup_lethal_board_units")
+	var added_to_both_decks: bool = p1.deck_cards.size() == p1_deck_before_death + 1 and p2.deck_cards.size() == p2_deck_before_death + 1
+
+	record_result(
+		"test_sabina_auto_play_on_draw_and_deathrattle",
+		skipped_on_t1 and auto_placed and damaged_both_emperors and added_to_both_decks,
+		"t1_skip=%s auto_placed=%s emp_hp=%d/%d deck_gain=%d/%d" % [
+			str(skipped_on_t1), str(auto_placed), p1_emp.current_health, p2_emp.current_health,
+			p1.deck_cards.size() - p1_deck_before_death, p2.deck_cards.size() - p2_deck_before_death
+		]
 	)
 	host.queue_free()

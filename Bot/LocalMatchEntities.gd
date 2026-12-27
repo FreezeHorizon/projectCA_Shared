@@ -123,6 +123,12 @@ class HeadlessCardManager extends Node2D:
 		placement.initialize(self, game_board_reference)
 		board_state.movement_map = {}
 
+	func get_emperor_slot(player_id: int) -> Node:
+		var idx: int = player_id - 1
+		if idx < 0 or idx >= emperor_position.size():
+			return null
+		return emperor_position[idx]
+
 	func find_card_by_name(card_name: String) -> BaseCard:
 		if not card_name.is_empty():
 			var direct := get_node_or_null(NodePath(card_name))

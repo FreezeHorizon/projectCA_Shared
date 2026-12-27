@@ -579,6 +579,34 @@ func has_living_unit_key(owner_id: int, target_key: String) -> bool:
 	return false
 
 
+func is_spell_casting_locked() -> bool:
+	for unit in units:
+		if unit.alive and unit.current_health > 0 and not unit.is_face_down and not unit.has_status_bit(STATUS_SILENCED) and unit.card_key == "Dera Buranka":
+			return true
+	return false
+
+
+func is_face_down_hero_locked() -> bool:
+	for unit in units:
+		if unit.alive and unit.current_health > 0 and not unit.is_face_down and not unit.has_status_bit(STATUS_SILENCED) and unit.card_key == "Agas":
+			return true
+	return false
+
+
+func trigger_citipati_both_draw(excluded_unit_index: int = -1) -> void:
+	for idx in range(units.size()):
+		if idx == excluded_unit_index:
+			continue
+		var watcher: SimUnit = units[idx]
+		if watcher.alive and watcher.current_health > 0 and not watcher.is_face_down and not watcher.has_status_bit(STATUS_SILENCED) and watcher.card_key == "Citipati":
+			for player_idx in range(2):
+				var p_dict: Dictionary = player_states[player_idx]
+				if int(p_dict["deck_count"]) > 0:
+					p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - 1)
+					p_dict["hand_count"] = int(p_dict["hand_count"]) + 1
+					p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + 1
+
+
 func find_living_unit_index_by_name(target_node_name: String) -> int:
 	for idx in range(units.size()):
 		var unit: SimUnit = units[idx]
@@ -1010,6 +1038,15 @@ func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
 			owner_dict["hand_count"] = int(owner_dict["hand_count"]) + 1
 			owner_dict["virtual_cards_drawn"] = int(owner_dict["virtual_cards_drawn"]) + 1
 
+	# Sabina: Deathrattle add a copy of Sabina to both players' decks
+	if died_key == "Sabina" and not died_was_face_down:
+		player_states[0]["deck_count"] = int(player_states[0]["deck_count"]) + 1
+		player_states[1]["deck_count"] = int(player_states[1]["deck_count"]) + 1
+
+	# Citipati: Whenever any Set card is flipped or destroyed, both players draw a card
+	if died_was_face_down:
+		trigger_citipati_both_draw(target_index)
+
 	effect_chain_depth -= 1
 
 
@@ -1137,6 +1174,7 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			var first_flip: bool = not flip_unit.has_flipped_up_this_turn
 			flip_unit.has_flipped_up_this_turn = true
 			var target_names: Array = action.get("target_card_names", [])
+			trigger_citipati_both_draw(flip_idx)
 			apply_unit_enter_or_flip_effect(flip_idx, acting_player_id, target_names, false)
 			if flip_unit.alive:
 				if flip_unit.has_status_bit(STATUS_CHARGE):
@@ -1206,10 +1244,12 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				return true
 			if slot_occupant[dest_slot] != -1:
 				return false
+			var is_face_down_play: bool = bool(action.get("is_face_down", false))
+			if is_face_down_play and card.card_type == int(GameConstantsScript.CardType.HERO) and is_face_down_hero_locked():
+				return false
 			p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
 			p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
 			card.used = true
-			var is_face_down_play: bool = bool(action.get("is_face_down", false))
 			var spawned := SimUnit.new()
 			spawned.node_name = card.node_name
 			spawned.card_key = card.card_key
@@ -1247,6 +1287,8 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			return true
 
 		"cast_spell":
+			if is_spell_casting_locked():
+				return false
 			var p_dict: Dictionary = player_states[acting_player_id - 1]
 			var card_idx: int = find_hand_card_index(str(action.get("card_name", "")), str(action.get("card_key", "")))
 			if card_idx < 0:
@@ -1336,6 +1378,12 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 		apply_damage_to_unit(atk_idx, retal_dmg, def_idx, true, false)
 
 	if attacker.alive:
+		if attacker.card_key == "Lilith" and defender.is_emperor:
+			var lilith_owner_dict: Dictionary = player_states[attacker.owner_id - 1]
+			if int(lilith_owner_dict["deck_count"]) > 0:
+				lilith_owner_dict["deck_count"] = maxi(0, int(lilith_owner_dict["deck_count"]) - 1)
+				lilith_owner_dict["hand_count"] = int(lilith_owner_dict["hand_count"]) + 1
+				lilith_owner_dict["virtual_cards_drawn"] = int(lilith_owner_dict["virtual_cards_drawn"]) + 1
 		consume_unit_all_actions(attacker)
 		if attacker.is_emperor:
 			player_states[acting_player_id - 1]["emperor_skill_used"] = true
@@ -1662,6 +1710,33 @@ func apply_unit_enter_or_flip_effect(
 			advance_curse_queue(owner_id, 1)
 		"Alardi":
 			bonus_value_accum += 3.0
+		"Grendel":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				var target_cost: int = units[target_idx].base_cost
+				destroy_unit(target_idx, true)
+				if my_emp_idx >= 0:
+					apply_damage_to_unit(my_emp_idx, target_cost, unit_idx, false, false)
+		"Legba":
+			var stripped_count: int = 0
+			for candidate in units:
+				if candidate.alive and candidate.current_health > 0 and not candidate.is_face_down and candidate.has_status_bit(STATUS_TAUNT):
+					candidate.clear_status_bit(STATUS_TAUNT)
+					stripped_count += 1
+			if stripped_count > 0:
+				var buff_amount: int = stripped_count * 2
+				unit.current_attack += buff_amount
+				unit.current_health += buff_amount
+				unit.max_health += buff_amount
+		"Drud":
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].is_face_down:
+				apply_status_to_unit(target_idx, STATUS_SEALED, false)
+				bonus_value_accum += 3.5
+		"Sta Au", "Drug":
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].is_face_down:
+				units[target_idx].is_face_down = false
+		"Dera Buranka", "Agas":
+			if int(player_states[enemy_id - 1]["hand_count"]) >= 2:
+				bonus_value_accum += 2.5
 		_:
 			if fallback_bonus > 0.0:
 				bonus_value_accum += fallback_bonus * 0.3
@@ -1675,7 +1750,7 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 			var best_inner_ally_idx: int = -1
 			for ally_idx in range(units.size()):
 				var ally: SimUnit = units[ally_idx]
-				if ally.alive and ally.owner_id == ending_player_id and is_inner_ring_slot(ally.slot_index):
+				if ally.alive and not ally.is_face_down and ally.owner_id == ending_player_id and is_inner_ring_slot(ally.slot_index):
 					if ally.current_health < ally.max_health:
 						best_inner_ally_idx = ally_idx
 						break
@@ -1685,7 +1760,7 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 				heal_unit(best_inner_ally_idx, 4)
 			for enemy_idx in range(units.size()):
 				var enemy: SimUnit = units[enemy_idx]
-				if enemy.alive and enemy.owner_id != ending_player_id and not is_inner_ring_slot(enemy.slot_index):
+				if enemy.alive and not enemy.is_face_down and enemy.owner_id != ending_player_id and not is_inner_ring_slot(enemy.slot_index):
 					apply_damage_to_unit(enemy_idx, 4, idx, false, false)
 					break
 
