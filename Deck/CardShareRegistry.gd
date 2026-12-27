@@ -193,6 +193,10 @@ const CARD_ID_TO_CODE: Dictionary = {
 	"Wrath of God": 185,
 	"Yongkuei": 186,
 	"Zu": 187,
+	# v0.1.0-dev.35 additions (append-only).
+	"Agas": 188,
+	"Dera Buranka": 189,
+	"Sabina": 190,
 }
 
 static var _cached_code_to_id: Dictionary = {}

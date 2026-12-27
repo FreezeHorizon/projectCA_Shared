@@ -32,6 +32,7 @@ All four Autoload singletons (`GameConstants`, `CardDatabase`, `ConnectionManage
 > **Shared Deck System (`Shared/Deck/`):**
 > - `DeckData.gd` (`Resource`): `deck_id`, `deck_name`, `emperor_id`, `card_ids` (30 cards), `curse_queue` (ordered LP 4-Curse Queue with `sanitize_curse_queue()`), JSON serialization (`to_dict()` / `from_dict()`).
 > - `DeckValidator.gd` (`RefCounted`): Authoritative rule validator enforcing 1 valid non-token Emperor, exact 30 non-token/non-Emperor cards from Emperor faction + Neutral, and copy caps (`3× B/N/R`, `2× SR`, `1× SSR`). Also provides `can_add_card_to_deck()`, `create_starter_lp_deck()`, and `create_starter_veda_deck()`.
+> - `CardShareRegistry.gd` (`RefCounted`): **Append-only** permanent `card_id → 1..255` code table used by compact `PCA3:` deck share codes (`UI/DeckEditor.gd`). Any deckable card missing from it makes export silently fall back to the longer `PCA2:` format, so **every new non-token card must be appended** (`v0.1.0-dev.35`: `Agas=188`, `Dera Buranka=189`, `Sabina=190`). Guarded by `test_deck_system.gd::every_deckable_card_has_unique_pca3_share_code`.
 
 ### Constants (`const`)
 

@@ -35,9 +35,26 @@ func run_all_tests() -> void:
 	run_test("deck_serialization_and_lp_curse_queue_sanitization", func() -> void:
 		test_deck_serialization_and_lp_curse_queue_sanitization(card_lookup)
 	)
+	run_test("every_deckable_card_has_unique_pca3_share_code", func() -> void:
+		test_every_deckable_card_has_unique_pca3_share_code(all_cards)
+	)
 
 	print("=== Deck System Tests: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(0 if tests_failed == 0 else 1)
+
+
+func test_every_deckable_card_has_unique_pca3_share_code(all_cards: Array) -> void:
+	var share_registry_script: GDScript = load("res://Shared/Deck/CardShareRegistry.gd") as GDScript
+	var seen_codes: Dictionary = {}
+	for card_item in all_cards:
+		if card_item == null or card_item.id.is_empty() or card_item.is_token:
+			continue
+		var share_code: int = int(share_registry_script.call("get_code_for_card_id", card_item.id))
+		assert_true(share_code > 0 and share_code <= 255, "Card '%s' has no PCA3 share code (append it to CardShareRegistry.gd)." % card_item.id)
+		if share_code > 0:
+			assert_true(not seen_codes.has(share_code), "PCA3 code %d reused by '%s' and '%s'." % [share_code, card_item.id, str(seen_codes.get(share_code, ""))])
+			seen_codes[share_code] = card_item.id
+			assert_true(str(share_registry_script.call("get_card_id_for_code", share_code)) == card_item.id, "PCA3 reverse lookup failed for '%s'." % card_item.id)
 
 
 func run_test(test_name: String, test_fn: Callable) -> void:
