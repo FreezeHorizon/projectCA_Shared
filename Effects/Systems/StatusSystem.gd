@@ -290,6 +290,14 @@ func has_curse(unit: BaseCard) -> bool:
 	return false
 
 
+func get_active_curse_count(unit: BaseCard) -> int:
+	var total: int = 0
+	for curse in CURSE_STATUSES:
+		if has_status(unit, curse):
+			total += 1
+	return total
+
+
 func has_debuff(unit: BaseCard) -> bool:
 	for debuff in DEBUFF_STATUSES:
 		if has_status(unit, debuff):

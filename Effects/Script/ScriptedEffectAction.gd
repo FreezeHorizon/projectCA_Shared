@@ -431,6 +431,14 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return not query_board(raw_args, kwargs, effect_context, scope).is_empty()
 		"count":
 			return query_board(raw_args, kwargs, effect_context, scope).size()
+		"count_curses":
+			if effect_context.status_system == null:
+				return 0
+			var curse_total: int = 0
+			for cursed_unit in query_board(raw_args, kwargs, effect_context, scope):
+				if is_instance_valid(cursed_unit) and cursed_unit is BaseCard:
+					curse_total += effect_context.status_system.get_active_curse_count(cursed_unit as BaseCard)
+			return curse_total
 		"has_status":
 			if effect_context.status_system == null or raw_args.size() < 2:
 				return false

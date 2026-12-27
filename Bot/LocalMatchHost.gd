@@ -700,13 +700,14 @@ func find_auto_play_slot_for_player(player_id: int) -> Variant:
 func handle_on_drawn_card(drawn_card: BaseCard, player_id: int) -> void:
 	if not is_instance_valid(drawn_card) or drawn_card.card_data == null or effect_manager == null:
 		return
-	var has_on_drawn: bool = effect_manager.has_trigger_effects(drawn_card.card_data, GameConstantsScript.EffectTrigger.ON_DRAWN)
-	var auto_play: bool = drawn_card.card_data.auto_play_on_draw
-	if not has_on_drawn and not auto_play:
-		return
 	var player_obj := get_player_by_id(player_id)
 	if player_obj == null:
 		return
+	var has_on_drawn: bool = effect_manager.has_trigger_effects(drawn_card.card_data, GameConstantsScript.EffectTrigger.ON_DRAWN)
+	var auto_play: bool = drawn_card.card_data.auto_play_on_draw and player_obj.max_ap >= drawn_card.card_data.ap_cost
+	if not has_on_drawn and not auto_play:
+		return
+	var entered_board: bool = false
 	if auto_play:
 		var target_slot: Variant = find_auto_play_slot_for_player(player_id)
 		if is_instance_valid(target_slot):
@@ -719,8 +720,12 @@ func handle_on_drawn_card(drawn_card: BaseCard, player_id: int) -> void:
 			effect_manager.register_unit(drawn_card)
 			effect_manager.apply_innate_statuses(drawn_card)
 			emit_unit_placed_to_client(drawn_card)
+			entered_board = true
+			effect_manager.trigger_card_effects(drawn_card, GameConstantsScript.EffectTrigger.ON_ENTER)
 	if has_on_drawn:
 		effect_manager.trigger_card_effects(drawn_card, GameConstantsScript.EffectTrigger.ON_DRAWN)
+	if not entered_board and not has_on_drawn:
+		return
 	cleanup_lethal_board_units()
 	if is_instance_valid(card_manager) and card_manager.board_state != null:
 		card_manager.board_state.precompute_all_movement_maps()

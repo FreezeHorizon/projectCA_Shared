@@ -466,3 +466,25 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
   1. **Card-driven generic evaluator** deriving threat/value scores from `CardData` stats + `card_script` tags (reserving hardcoded rules only for unique combo engines like `Prickly Robe` or `Ereshkigal`).
   2. **Automated major-patch-only gauntlet** (run on new factions / sweeping balance patches, not minor hotfixes).
   3. **Compact curated roster + human-replay deck harvesting** (2–3 iconic decks per faction per tier, pulling winning human PvP/Bot decks from server telemetry logs).
+
+---
+
+## `v0.1.0-dev.36` / Hotfix Updates (`2026-12-27`)
+- **`Veda Starter` Rebalance (`DeckValidator.gd`, `BotPresetDecks.gd`):** Upgraded `veda_starter` (cut `Jarrah x2`, `Kubera x2`, `Lamastu x2`, trimmed `Ganesa`/`Scorch`/`Vajra`/`Alambusa`/`Aghora`; added `Lilith x2`, `Moksha x2`, `Calamity`, `Kaumodaki`, `Kuvalayapida x2`, `Kala x2`, `Legba`) — flipped Starter H2H from `0-20-0` to **`11-9-0` (`55.0%` WR)** against `lp_starter`.
+- **`PCA3` Share Registry Fix (`CardShareRegistry.gd`, `test_deck_system.gd`):** Appended `Agas=188`, `Dera Buranka=189`, `Sabina=190` and added regression test `every_deckable_card_has_unique_pca3_share_code`.
+- **`Grendel` Hotfix (`Grendel.tres`, `BotSimState.gd`, `BotTurnPlanner.gd`, `BotAI.gd`):** Nerfed self-damage from `target.ap_cost` to **`2 + target.ap_cost`** after human `Grendel` decks went `7/7` (`100%` WR) in post-patch matches. Updated bot simulator, lethal-guard, and targeting penalties to match.
+- **Human-Adapted Challenger Bots (`BotPresetDecks.gd`):** Benchmarked 3 human-adapted decks across 72 mirrored games vs the Top 6 Expert bots and promoted the two `70.8%` PtsWR winners to `BotPresetDecks.gd` (`23` curated presets total) and `TOP_WINRATE_RANDOM_PRESET_IDS`:
+  - **`lp_frontline_tempo`** (`13-3-8`, `70.8%` PtsWR / `54.2%` WR) — adapted from `Freeze`'s proactive LP tempo/control list.
+  - **`veda_burst_aggro`** (`17-7-0`, `70.8%` WR, avg `21.9` plies) — adapted from `vedaaa`'s R7 Veda aggro list.
+  - Removed `lp_anti_meta_control` (`0-6` vs humans in live post-patch play) from `TOP_WINRATE_RANDOM_PRESET_IDS` (still selectable manually).
+- **`Sabina` Rework (`Sabina.tres`, `BattleManager.gd`, `LocalMatchHost.gd`):** Trimmed `4/3 → 3/3`, gated `auto_play_on_draw` to `max_ap >= ap_cost` (`>= 3`), and moved `-3/-3` Emperor damage from `on_drawn` → `on_enter` so damage only fires when she actually enters the board.
+- **Curated 6-Deck Expert/Intermediate Pool (`BotPresetDecks.gd`):** Pruned underperforming human-matchup decks (`lp_anti_meta_control`, `veda_sabina_robe`, `lp_sabina_control`, `veda_stall4robe_otk`) from the random pool and aligned `INTERMEDIATE_RANDOM_PRESET_IDS` + `TOP_WINRATE_RANDOM_PRESET_IDS` to 6 strong lists (`lp_frontline_tempo`, `lp_meta_control`, `lp_frog_anti_set`, `veda_burst_aggro`, `veda_grendel_tempo`, `veda_robe_control` — with only `lp_frontline_tempo` running `Sabina` on LP, `Alardi`/`Tawiskala` dropped from `lp_meta_control`, `Nisroch` dropped from `lp_frog_anti_set`, and `veda_grendel_tempo` trimmed to 1x `Grendel` + `Tunda`).
+- **6-Deck Normal Archetype Pool (`BotPresetDecks.gd`):** Expanded `NORMAL_RANDOM_PRESET_IDS` to 3 LP + 3 Veda archetype decks (`Aggro`, `Tempo`, `Control`, no Neutral SSRs): `lp_normal_aggro`, `lp_normal` (Tempo w/ `Orphidon`, `Lucifer`, `Satan`), `lp_normal_control` (`Pipedream Reverb`, `Cursed Mirror`, `Lucifer`, `Satan`), `veda_normal_aggro` (`Jahi x2`, `Eratemu x2`, `Vajra x1`), `veda_normal` (Tempo w/ `Iron Body` + `Legba x2`, `Shiva`), and `veda_normal_control` (`Moksha`, `Prickly Robe`, `Kala`, `Pani`, `Shiva`).
+- **`Jade Sphere` Buff (`Jade_Sphere.tres`):** Added `NEGATIVE_EFFECT_IMMUNE` to `innate_statuses` — equipped Emperor is now immune to negative status effects (including LP Curses) in addition to ignoring counterattacks.
+- **`Diti` Nerf (`CardCatalog.gd`, `Diti.tres`):** Excluded `"Diti"` from `"RANDOM_VEDA_TAUNT_HERO"` so `Diti` can no longer self-chain into additional copies of `Diti`.
+- **Invisibility Tooltip Clarity (`CardKeywordGlossary.gd`):** Clarified that Invisibility prevents targeting by *any* single-target spells or effects, including your own.
+- **New Design Proposals Recorded (Brooding for Future Patches):**
+  - *9-Cost LP Curse Finisher:* Distinct from 8-cost `Satan` (Demon flood + Emperor skill pair) and 7-cost `Lucifer`; needs self-sustain / immediate curse-payoff value so it isn't dead on Turn 9–10.
+  - *Denial Lock Counterplay (`Dera Buranka` / `Agas`):* Consider mutual cancellation or mutual self-destruct when a second copy of the same denial lock enters the board, preventing one-sided lockouts when ahead on board.
+  - *Curse Duration Extension Niche:* Dedicated LP card (or `Mammon` rework) extending Curse duration to 2 turns / carrying active Curses into the next turn.
+  - *Taunt Scaling Watch-list (`Iron Body` 0 AP + `Legba` / `Best Defense`):* Monitor once Onmyodo and Ars Goetia speed up Turns 1–3.

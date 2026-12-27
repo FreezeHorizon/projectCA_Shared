@@ -47,7 +47,7 @@ static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 				if card_item.card_type == GameConstants.CardType.HERO and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT):
 					pool_cards.append(card_item)
 			"RANDOM_VEDA_TAUNT_HERO":
-				if card_item.card_type == GameConstants.CardType.HERO and card_item.faction == GameConstants.Faction.VEDA and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT):
+				if card_item.card_type == GameConstants.CardType.HERO and card_item.faction == GameConstants.Faction.VEDA and card_item.innate_statuses.has(GameConstants.StatusType.TAUNT) and card_item.id != "Diti":
 					pool_cards.append(card_item)
 			"RANDOM_ARTIFACT":
 				if card_item.card_type == GameConstants.CardType.ARTIFACT:

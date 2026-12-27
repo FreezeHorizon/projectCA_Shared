@@ -1296,10 +1296,11 @@ func generate_sim_unit_actions(
 				continue
 			if enemy_gr.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or enemy_gr.has_status_bit(BotSimStateScript.STATUS_INVIS):
 				continue
-			if enemy_gr.base_cost >= my_emp_hp_gr:
+			var self_damage: int = 2 + enemy_gr.base_cost
+			if self_damage >= my_emp_hp_gr:
 				continue
 			var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
-			var gr_score: float = estimate_sim_unit_value(enemy_gr, false) - float(enemy_gr.base_cost) * cost_penalty_weight
+			var gr_score: float = estimate_sim_unit_value(enemy_gr, false) - float(self_damage) * cost_penalty_weight
 			if gr_score > best_gr_score:
 				best_gr_score = gr_score
 				best_gr_idx = e_idx

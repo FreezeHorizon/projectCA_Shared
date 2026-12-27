@@ -3570,14 +3570,26 @@ func test_grendel_and_legba_v35_targeting() -> void:
 	var lg_eval: Dictionary = ai.call("evaluate_unit_battlecry_and_targets", host, 1, legba_card)
 	ai.call("clear_decision_board_cache")
 
-	var low_ok: bool = not gr_low_targets.has(enemy_puadotaci.name) and not gr_low_targets.has(str(enemy_puadotaci.name))
+	var low_ok: bool = (
+		not gr_low_targets.has(enemy_puadotaci.name)
+		and not gr_low_targets.has(str(enemy_puadotaci.name))
+		and not gr_low_targets.has(enemy_kala.name)
+		and not gr_low_targets.has(str(enemy_kala.name))
+	)
 	var high_ok: bool = gr_high_targets.has(enemy_puadotaci.name) or gr_high_targets.has(str(enemy_puadotaci.name))
 	var legba_ok: bool = float(lg_eval.get("bonus", 0.0)) >= 14.0
+
+	# Verify actual Grendel execution deals 2 + target.ap_cost (2 + 5 = 7 for Kala -> 18 - 7 = 11 HP).
+	var p1_hp_before: int = my_emp.current_health
+	var play_ok: bool = bool(host.call("handle_play_card_request", 1, "Grendel", &"B2", false, [enemy_kala.name]))
+	var grendel_dmg_ok: bool = play_ok and my_emp.current_health == (p1_hp_before - (2 + enemy_kala.base_cost))
+
 	record_result(
 		"test_grendel_and_legba_v35_targeting",
-		low_ok and high_ok and legba_ok,
-		"low_targets=%s high_targets=%s legba_bonus=%.1f (enemies=%s,%s,%s)" % [
+		low_ok and high_ok and legba_ok and grendel_dmg_ok,
+		"low_targets=%s high_targets=%s legba_bonus=%.1f grendel_emp_hp=%d/%d (enemies=%s,%s,%s)" % [
 			str(gr_low_targets), str(gr_high_targets), float(lg_eval.get("bonus", 0.0)),
+			my_emp.current_health, p1_hp_before - (2 + enemy_kala.base_cost),
 			enemy_puadotaci.card_name, enemy_ganesa.card_name, enemy_kala.card_name
 		]
 	)
@@ -3603,17 +3615,20 @@ func test_sabina_auto_play_on_draw_and_deathrattle() -> void:
 	var p2_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"C3")
 
 	var sabina_res: CardData = host.call("load_card_template_clone", "Sabina")
+	var sabina_early: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Sabina_Early", sabina_res, 1)
 	var sabina_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Sabina_Deck", sabina_res, 1)
-	var filler_res: CardData = host.call("load_card_template_clone", "Erge")
-	var filler_card: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P1_Erge_Deck", filler_res, 1)
+	host.get("card_manager").add_child(sabina_early)
 	host.get("card_manager").add_child(sabina_card)
-	host.get("card_manager").add_child(filler_card)
+	p1.deck_cards.append(sabina_early)
 	p1.deck_cards.append(sabina_card)
-	p1.deck_cards.append(filler_card)
 
-	var first_turn_draw: BaseCard = host.call("pop_top_deck_card", 1, false)
-	var skipped_on_t1: bool = first_turn_draw != null and first_turn_draw.get_database_key() == "Erge"
+	# Below 3 max AP: drawing Sabina stays in hand and deals 0 damage.
+	p1.max_ap = 2
+	p1.current_ap = 2
+	host.call("perform_standard_draw", 1)
+	var stayed_in_hand_early: bool = (not is_instance_valid(sabina_early.card_is_in_slot)) and p1.hand_cards.has(sabina_early) and p1_emp.current_health == 20 and p2_emp.current_health == 20
 
+	# At 3+ max AP: drawing Sabina auto-plays to board and triggers on_enter (-3/-3 to both emperors).
 	p1.max_ap = 3
 	p1.current_ap = 3
 	host.call("perform_standard_draw", 1)
@@ -3628,9 +3643,9 @@ func test_sabina_auto_play_on_draw_and_deathrattle() -> void:
 
 	record_result(
 		"test_sabina_auto_play_on_draw_and_deathrattle",
-		skipped_on_t1 and auto_placed and damaged_both_emperors and added_to_both_decks,
-		"t1_skip=%s auto_placed=%s emp_hp=%d/%d deck_gain=%d/%d" % [
-			str(skipped_on_t1), str(auto_placed), p1_emp.current_health, p2_emp.current_health,
+		stayed_in_hand_early and auto_placed and damaged_both_emperors and added_to_both_decks,
+		"early_hold=%s auto_placed=%s emp_hp=%d/%d deck_gain=%d/%d" % [
+			str(stayed_in_hand_early), str(auto_placed), p1_emp.current_health, p2_emp.current_health,
 			p1.deck_cards.size() - p1_deck_before_death, p2.deck_cards.size() - p2_deck_before_death
 		]
 	)

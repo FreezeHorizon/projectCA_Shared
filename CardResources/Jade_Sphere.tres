@@ -41,7 +41,7 @@ statements = [{
 "kind": "call"
 }]
 source_script = "innate:
-    keywords = [IGNORE_RETALIATION]
+    keywords = [IGNORE_RETALIATION, NEGATIVE_EFFECT_IMMUNE]
 
 on_equip(self):
     equip_artifact(allied_emperor, \"Jade Sphere\", atk=1, hp=3)
@@ -70,13 +70,13 @@ atlas_region = Rect2i(2, 802, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(286, 2, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Jade_Sphere.png"
-description = "Can only be equipped to the emperor. Gain +1/+3. Not affected by counterattacks."
+description = "Can only be equipped to the emperor. Gain +1/+3. Immune to negative status effects and not affected by counterattacks."
 card_script = "innate:
     keywords = [IGNORE_RETALIATION]
 
 on_equip(self):
     equip_artifact(allied_emperor, \"Jade Sphere\", atk=1, hp=3)
 "
-innate_statuses = Array[int]([10])
+innate_statuses = Array[int]([10, 11])
 effects = Array[ExtResource("1_qi30c")]([SubResource("Resource_nelj3")])
 artifact_data = SubResource("Resource_qi30c")

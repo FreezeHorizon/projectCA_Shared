@@ -55,7 +55,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/VedaSmallAtlas.tres"
 small_atlas_region = Rect2i(2, 1889, 266, 109)
 small_atlas_margin = Rect2i(14, 0, 16, 0)
 full_art_path = "res://Assets/CardFullArt/Diti.png"
-description = "{taunt} Taunt. Battlecry: Add a random Veda's Deities hero with {taunt} Taunt to your hand."
+description = "{taunt} Taunt. Battlecry: Add another random Veda's Deities hero with {taunt} Taunt to your hand."
 card_script = "
 innate:
     keywords = [TAUNT]

@@ -4282,10 +4282,11 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					continue
 				if target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
 					continue
-				if target_unit.base_cost >= my_emp_hp_gr:
+				var self_damage: int = 2 + target_unit.base_cost
+				if self_damage >= my_emp_hp_gr:
 					continue
 				var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
-				var gr_score: float = evaluate_unit_value(match_host, target_unit) - float(target_unit.base_cost) * cost_penalty_weight
+				var gr_score: float = evaluate_unit_value(match_host, target_unit) - float(self_damage) * cost_penalty_weight
 				if gr_score > best_gr_score:
 					best_gr_score = gr_score
 					best_gr_target = target_unit
