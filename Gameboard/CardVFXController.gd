@@ -31,6 +31,35 @@ const SHADER_CURSE_DARK_AURA := "res://Assets/Shaders/Effects/curse_dark_aura.gd
 const SHADER_SEALED_DIAMOND := "res://Assets/Shaders/Effects/sealed_diamond_layers.gdshader"
 const SHADER_BATTLECRY := "res://Assets/Shaders/Card/battlecry_trigger.gdshader"
 const SHADER_AOE_WAVE := "res://Assets/Shaders/Spells/aoe_wave_burst.gdshader"
+const SHADER_BEFANA_GASH := "res://Assets/Shaders/Effects/befana_crimson_gash.gdshader"
+const SHADER_MASTEMA_ROSE := "res://Assets/Shaders/Effects/mastema_golden_rose.gdshader"
+const SHADER_TRANSFORM_VORTEX := "res://Assets/Shaders/Effects/card_transform_vortex.gdshader"
+const SHADER_ERESHKIGAL_HOURGLASS := "res://Assets/Shaders/Effects/ereshkigal_hourglass_time.gdshader"
+const SHADER_HOURGLASS_SAND := "res://Assets/Shaders/Effects/hourglass_inner_sand.gdshader"
+const SHADER_CURSED_MIRROR := "res://Assets/Shaders/Spells/cursed_mirror_summon.gdshader"
+const SHADER_SOUL_FREEZE := "res://Assets/Shaders/Spells/soul_freeze_blizzard.gdshader"
+const SHADER_BLOOD_OFFERING := "res://Assets/Shaders/Spells/blood_offering_eclipse.gdshader"
+const TEX_BEFANA_KNIFE := "res://Assets/VFX/Battlecries/befana_knife.png"
+const TEX_BEFANA_SPLIT := "res://Assets/VFX/Battlecries/befana_split_cut.png"
+const TEX_BEFANA_SHARDS := "res://Assets/VFX/Battlecries/befana_break_shards.png"
+const TEX_CHONCHON_BODY := "res://Assets/VFX/Battlecries/chonchon_syringe_body.png"
+const TEX_CHONCHON_BLOOD := "res://Assets/VFX/Battlecries/chonchon_syringe_blood.png"
+const TEX_CHONCHON_PLUNGER := "res://Assets/VFX/Battlecries/chonchon_syringe_plunger.png"
+const TEX_CHONCHON_TICKS := "res://Assets/VFX/Battlecries/chonchon_syringe_ticks.png"
+const TEX_SABINA_BOMB := "res://Assets/VFX/Battlecries/sabina_bomb.png"
+const TEX_SABINA_BOMB_GLOW := "res://Assets/VFX/Battlecries/sabina_bomb_glow.png"
+const TEX_SABINA_SCRAP := "res://Assets/VFX/Battlecries/sabina_scrap_2x2.png"
+const TEX_SABINA_FEATHER := "res://Assets/VFX/Battlecries/sabina_feather.png"
+const TEX_TAWISKALA_BOARD := "res://Assets/VFX/Battlecries/tawiskala_wood_board.png"
+const TEX_TAWISKALA_AXE := "res://Assets/VFX/Battlecries/tawiskala_axe.png"
+const TEX_ERESHKIGAL_HOURGLASS := "res://Assets/VFX/Battlecries/ereshkigal_hourglass.png"
+const TEX_SF_BURST_3X3 := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_burst_3x3.png"
+const TEX_SF_FLAKES_A := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_snowflakes_a.png"
+const TEX_SF_FLAKES_B := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_snowflakes_b.png"
+const TEX_SF_FROST_OVERLAY := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_frost_overlay.png"
+const TEX_SF_CARD_FRAME := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_card_frame.png"
+const TEX_SF_ICE_BLOCK := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_ice_block.png"
+const TEX_SF_SHARDS_2X2 := "res://Assets/VFX/Spells/SoulFreeze/soul_freeze_shards_2x2.png"
 const MASTER_AUDIO_PRESET_PATH := "res://Assets/Animations/MasterAudioPresets.json"
 const PROJECT_SFX_DIR := "res://Assets/Audio/SFX"
 const ORPHIDON_GUITAR_WAV := "res://Assets/Audio/SFX/orphidon_guitar_chord.wav"
@@ -250,6 +279,13 @@ static func sync_card_vfx(card: BaseCard, active_status_ids: Array) -> void:
 	sync_ap_cost_up_overlay(card)
 
 	if not on_board_face_up:
+		var is_sealed_set_card: bool = is_instance_valid(card.card_is_in_slot) and active_status_ids.has(GameConstants.StatusType.SEALED)
+		if is_sealed_set_card:
+			var set_behind := ensure_vfx_layer(card, "CardVFXBehind", true)
+			var set_over := ensure_vfx_layer(card, "CardVFXOver", false)
+			sync_sdf_aura_layer(set_behind, "SealedAura", true, SHADER_GENERIC_AURA, Color(0.95, 0.36, 0.42, 1.0), Vector2(44.0, 44.0))
+			sync_sealed_diamond_layer(card, set_over, true)
+			return
 		clear_all_card_vfx(card)
 		return
 
@@ -835,6 +871,126 @@ static func play_artifact_equip_vfx(card: BaseCard) -> void:
 	play_spritesheet_burst_on_node(card, TEX_EQUIP_GATHER, 4, 1, false, Color(1.0, 0.96, 0.78, 1.0), Vector2(310.0, 310.0), 0.42, 0.0, true)
 
 
+static func has_battlecry_trigger(card_data: CardData) -> bool:
+	if card_data == null:
+		return false
+	for effect_res in card_data.effects:
+		if effect_res != null and (
+			effect_res.trigger == GameConstants.EffectTrigger.ON_ENTER
+			or effect_res.trigger == GameConstants.EffectTrigger.ON_FACE_UP_ENTRY
+		):
+			return true
+	return false
+
+
+static func has_deathrattle_trigger(card_data: CardData) -> bool:
+	if card_data == null:
+		return false
+	for effect_res in card_data.effects:
+		if effect_res != null and effect_res.trigger == GameConstants.EffectTrigger.ON_DEATH:
+			return true
+	return false
+
+
+static func is_aoe_or_board_battlecry(card_data: CardData) -> bool:
+	if card_data == null:
+		return false
+	var script_lower := card_data.card_script.to_lower()
+	var desc_lower := card_data.description.to_lower()
+	for keyword in [
+		"all_enemies", "all_allies", "all_units", "all_enemy", "all_ally",
+		"adjacent", "summon(", "both emperors", "all face-up", "all set",
+		"all heroes", "all enemy", "all allied", "all units",
+	]:
+		if script_lower.contains(keyword) or desc_lower.contains(keyword):
+			return true
+	return false
+
+
+static func get_faction_battlecry_variant(faction_enum: int) -> int:
+	match faction_enum:
+		GameConstants.Faction.VEDA:
+			return 2
+		GameConstants.Faction.LP:
+			return 3
+		_:
+			return 1
+
+
+static func get_faction_wave_colors(faction_enum: int) -> Array[Color]:
+	match faction_enum:
+		GameConstants.Faction.VEDA:
+			return [Color(1.0, 0.94, 0.72, 1.0), Color(1.0, 0.56, 0.14, 1.0)]
+		GameConstants.Faction.LP:
+			return [Color(0.95, 0.72, 1.0, 1.0), Color(0.58, 0.18, 0.92, 1.0)]
+		_:
+			return [Color(0.84, 0.96, 1.0, 1.0), Color(0.24, 0.74, 1.0, 1.0)]
+
+
+static func play_aoe_wave_burst(card: BaseCard, wave_size: Vector2, inner_color: Color, wave_color: Color, duration: float = 0.44) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var shader := load_shader_safe(SHADER_AOE_WAVE)
+	if shader == null:
+		return
+	var wave_rect := ColorRect.new()
+	wave_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wave_rect.size = wave_size
+	wave_rect.position = -wave_size * 0.5
+	wave_rect.z_index = 25
+	var wave_material := ShaderMaterial.new()
+	wave_material.shader = shader
+	wave_material.set_shader_parameter("inner_color", inner_color)
+	wave_material.set_shader_parameter("wave_color", wave_color)
+	wave_material.set_shader_parameter("progress", 0.0)
+	wave_rect.material = wave_material
+	card.add_child(wave_rect)
+	var wave_tween := wave_rect.create_tween()
+	wave_tween.tween_method(func(progress_value: float) -> void:
+		if is_instance_valid(wave_rect):
+			wave_material.set_shader_parameter("progress", progress_value)
+	, 0.0, 1.0, duration)
+	wave_tween.tween_callback(wave_rect.queue_free)
+
+
+static func play_ssr_entrance_vfx(card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var colors := get_faction_wave_colors(card.faction_enum)
+	play_aoe_wave_burst(card, Vector2(420.0, 420.0), Color(1.0, 0.97, 0.82, 1.0), colors[1], 0.52)
+	if not card.has_meta("dying"):
+		var rest_scale := card.scale
+		card.modulate = Color(1.45, 1.38, 1.15, 1.0)
+		var pulse_tween := card.create_tween()
+		pulse_tween.set_parallel(true)
+		pulse_tween.tween_property(card, "scale", rest_scale * 1.09, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		pulse_tween.tween_property(card, "modulate", Color.WHITE, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pulse_tween.chain().tween_property(card, "scale", rest_scale, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Smart Battlecry cue: picks the faction-matched official ring, adds a crisp card pop/flash,
+## layers an expanding AoE shockwave for board-wide/summon Battlecries, and boosts SSR entrances.
+static func play_battlecry_for_card(card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var variant_idx := get_faction_battlecry_variant(card.faction_enum)
+	play_battlecry_vfx(card, variant_idx)
+	var colors := get_faction_wave_colors(card.faction_enum)
+	var is_ssr := card.card_data != null and card.card_data.rarity >= 3
+	if is_ssr:
+		play_ssr_entrance_vfx(card)
+	elif is_aoe_or_board_battlecry(card.card_data):
+		play_aoe_wave_burst(card, Vector2(360.0, 360.0), colors[0], colors[1], 0.44)
+	if not is_ssr and not card.has_meta("dying"):
+		var rest_scale := card.scale
+		card.modulate = Color(1.32, 1.32, 1.38, 1.0)
+		var pop_tween := card.create_tween()
+		pop_tween.set_parallel(true)
+		pop_tween.tween_property(card, "scale", rest_scale * 1.06, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pop_tween.tween_property(card, "modulate", Color.WHITE, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pop_tween.chain().tween_property(card, "scale", rest_scale, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
 ## Battlecry variations:
 ## 0=Wave Battlecry (original shader), 1=Official Blue Ring (2x3), 2=Official Amber Ring (2x3), 3=Official Purple Ring (2x3).
 static func play_battlecry_vfx(card: BaseCard, variant_idx: int = 0) -> void:
@@ -1256,6 +1412,38 @@ static func play_heal_vfx(card: BaseCard, amount: int, is_max_hp_boost: bool = f
 	ltw.tween_property(lbl, "position:y", lbl.position.y - 34.0, 0.78).set_ease(Tween.EASE_OUT)
 	ltw.tween_property(lbl, "modulate:a", 0.0, 0.30).set_delay(0.48)
 	ltw.chain().tween_callback(lbl.queue_free)
+
+
+## Bold golden "+N" overlay popping directly over the ATK sword when attack is boosted.
+static func play_atk_buff_vfx(card: BaseCard, increase_amount: int) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card) or increase_amount <= 0:
+		return
+	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var buff_label := Label.new()
+	buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_label.text = "+%d" % increase_amount
+	if ca_font != null:
+		buff_label.add_theme_font_override("font", ca_font)
+	buff_label.add_theme_font_size_override("font_size", 68)
+	buff_label.add_theme_color_override("font_color", Color("#ffd24a"))
+	buff_label.add_theme_color_override("font_outline_color", Color(0.14, 0.06, 0.0, 0.96))
+	buff_label.add_theme_constant_override("outline_size", 11)
+	buff_label.position = Vector2(-128.0, 42.0)
+	buff_label.scale = Vector2(1.42, 1.42)
+	buff_label.z_index = 28
+	card.add_child(buff_label)
+
+	var label_tween := buff_label.create_tween()
+	label_tween.set_parallel(true)
+	label_tween.tween_property(buff_label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	label_tween.tween_property(buff_label, "position:y", buff_label.position.y - 34.0, 0.78).set_ease(Tween.EASE_OUT)
+	label_tween.tween_property(buff_label, "modulate:a", 0.0, 0.30).set_delay(0.48)
+	label_tween.chain().tween_callback(buff_label.queue_free)
+
+	if not card.has_meta("dying"):
+		card.modulate = Color(1.38, 1.24, 0.92, 1.0)
+		var glow_tween := card.create_tween()
+		glow_tween.tween_property(card, "modulate", Color.WHITE, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## Bold coral-red "-N" overlay popping directly over the ATK sword when attack is reduced.
@@ -1700,3 +1888,978 @@ static func play_repel_shockwave_vfx(defender: BaseCard, repel_direction: Vector
 		defender.modulate = Color(1.9, 1.75, 1.3, 1.0)
 		var pulse_tween := defender.create_tween()
 		pulse_tween.tween_property(defender, "modulate", Color.WHITE, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Befana's signature knife execute sequence (used ONLY when Befana destroys a revealed target <= 5 AP;
+## high-cost backfire skips this and uses standard Supernova self-destruct).
+## Both the knife blade and the diagonal crimson gash orient naturally away from Befana's side.
+static func play_befana_knife_slash_vfx(target_card: BaseCard, befana_world_pos: Vector2) -> void:
+	if not is_visual_runtime() or not is_instance_valid(target_card):
+		return
+	var host_parent := target_card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+
+	var target_pos: Vector2 = target_card.global_position
+	var befana_is_left: bool = befana_world_pos.x <= target_pos.x
+	# Knife handle sits on Befana's side; the diagonal chop cuts across from the opposite upper corner:
+	# - Befana on RIGHT (cut_sign = +1): handle top-right, blade down-left, cut '\' (top-left -> bottom-right)
+	# - Befana on LEFT  (cut_sign = -1): handle top-left, blade down-right, cut '/' (top-right -> bottom-left)
+	var cut_sign: float = -1.0 if befana_is_left else 1.0
+
+	# 1. High-glare 4-point pink-white blade glint star at the cut entry corner (0.20s)
+	var flare_shader := load_shader_safe(SHADER_EMPEROR_FLARE)
+	if flare_shader != null:
+		var glint_rect := ColorRect.new()
+		glint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glint_rect.size = Vector2(180.0, 180.0)
+		glint_rect.z_index = 29
+		var glint_mat := ShaderMaterial.new()
+		glint_mat.shader = flare_shader
+		glint_mat.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0, 1.0))
+		glint_mat.set_shader_parameter("flare_color", Color(1.0, 0.56, 0.74, 1.0))
+		glint_mat.set_shader_parameter("outer_color", Color(0.92, 0.16, 0.36, 1.0))
+		glint_mat.set_shader_parameter("progress", 0.0)
+		glint_rect.material = glint_mat
+		host_parent.add_child(glint_rect)
+		glint_rect.global_position = target_pos + Vector2(-46.0 * cut_sign, -56.0) - glint_rect.size * 0.5
+		var glint_tween := glint_rect.create_tween()
+		glint_tween.tween_method(func(val: float) -> void:
+			if is_instance_valid(glint_rect):
+				glint_mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, 0.28)
+		glint_tween.tween_callback(glint_rect.queue_free)
+
+	await host_parent.get_tree().create_timer(0.16).timeout
+	if not is_instance_valid(host_parent):
+		return
+
+	# 2. Bloody knife materializes & poises with handle on Befana's side, ready to chop along the diagonal
+	var knife_tex := load_texture_safe(TEX_BEFANA_KNIFE)
+	var knife_sprite: Sprite2D = null
+	var poise_pos: Vector2 = target_pos + Vector2(-10.0 * cut_sign, -62.0)
+	var end_pos: Vector2 = target_pos + Vector2(102.0 * cut_sign, 76.0)
+	var poise_rot: float = -0.34 * cut_sign
+	var end_rot: float = 0.44 * cut_sign
+
+	if knife_tex != null:
+		knife_sprite = Sprite2D.new()
+		knife_sprite.texture = knife_tex
+		# Default PNG has handle on RIGHT, blade pointing LEFT; flip_h = true puts handle on LEFT when Befana is on left.
+		knife_sprite.flip_h = befana_is_left
+		knife_sprite.scale = Vector2(0.62, 0.62)
+		knife_sprite.z_index = 31
+		knife_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		knife_sprite.rotation = poise_rot
+		host_parent.add_child(knife_sprite)
+		knife_sprite.global_position = poise_pos - Vector2(10.0 * cut_sign, 10.0)
+
+		var poise_tween := knife_sprite.create_tween()
+		poise_tween.set_parallel(true)
+		poise_tween.tween_property(knife_sprite, "global_position", poise_pos, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		poise_tween.tween_property(knife_sprite, "modulate:a", 1.0, 0.08)
+
+	await host_parent.get_tree().create_timer(0.20).timeout
+	if not is_instance_valid(host_parent):
+		return
+
+	# 3. Rapid diagonal knife swing + blazing white-crimson slash -> jagged black-crimson gash
+	play_sfx_preset(host_parent, "hit_slash")
+	if is_instance_valid(knife_sprite):
+		var slash_tween := knife_sprite.create_tween()
+		slash_tween.set_parallel(true)
+		slash_tween.tween_property(knife_sprite, "global_position", end_pos, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		slash_tween.tween_property(knife_sprite, "rotation", end_rot, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		slash_tween.tween_property(knife_sprite, "modulate:a", 0.0, 0.10).set_delay(0.11)
+		slash_tween.chain().tween_callback(knife_sprite.queue_free)
+
+	var gash_shader := load_shader_safe(SHADER_BEFANA_GASH)
+	if gash_shader != null:
+		var gash_rect := ColorRect.new()
+		gash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gash_rect.size = Vector2(360.0, 360.0)
+		gash_rect.z_index = 30
+		var gash_mat := ShaderMaterial.new()
+		gash_mat.shader = gash_shader
+		gash_mat.set_shader_parameter("slash_angle", (PI * 0.25) * cut_sign)
+		gash_mat.set_shader_parameter("progress", 0.0)
+		gash_rect.material = gash_mat
+		host_parent.add_child(gash_rect)
+		gash_rect.global_position = target_pos - gash_rect.size * 0.5
+		var gash_tween := gash_rect.create_tween()
+		gash_tween.tween_method(func(val: float) -> void:
+			if is_instance_valid(gash_rect):
+				gash_mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, 0.50)
+		gash_tween.tween_callback(gash_rect.queue_free)
+
+	# 4. Official diagonal split-cut overlay (aligned to Befana's cut direction!)
+	var split_tex := load_texture_safe(TEX_BEFANA_SPLIT)
+	if split_tex != null:
+		var split_mat := CanvasItemMaterial.new()
+		split_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		var split_sprite := Sprite2D.new()
+		split_sprite.texture = split_tex
+		split_sprite.material = split_mat
+		# Default PNG diagonal cut runs '/' (matching Befana on LEFT); flip_h = true makes it '\' (Befana on RIGHT)!
+		split_sprite.flip_h = not befana_is_left
+		split_sprite.z_index = 29
+		split_sprite.scale = Vector2(0.82, 1.02)
+		split_sprite.modulate = Color(1.0, 0.92, 0.94, 0.0)
+		host_parent.add_child(split_sprite)
+		split_sprite.global_position = target_pos
+		var split_tw := split_sprite.create_tween()
+		split_tw.tween_property(split_sprite, "modulate:a", 0.95, 0.08).set_delay(0.06)
+		split_tw.parallel().tween_property(split_sprite, "scale", Vector2(1.08, 1.32), 0.34).set_delay(0.06).set_ease(Tween.EASE_OUT)
+		split_tw.tween_property(split_sprite, "modulate:a", 0.0, 0.22)
+		split_tw.tween_callback(split_sprite.queue_free)
+
+	# Quick crimson impact flash & shudder on the victim card right as the blade cuts through
+	if is_instance_valid(target_card) and not target_card.has_meta("dying"):
+		var rest_pos: Vector2 = target_card.position
+		target_card.modulate = Color(1.85, 0.88, 0.92, 1.0)
+		var hit_tw := target_card.create_tween()
+		hit_tw.tween_property(target_card, "position", rest_pos + Vector2(6.0 * cut_sign, 4.0), 0.04)
+		hit_tw.tween_property(target_card, "position", rest_pos - Vector2(5.0 * cut_sign, 3.0), 0.04)
+		hit_tw.tween_property(target_card, "position", rest_pos, 0.05)
+		hit_tw.parallel().tween_property(target_card, "modulate", Color.WHITE, 0.16)
+
+	# Let the jagged black-crimson gash + split overlay linger for a beat
+	await host_parent.get_tree().create_timer(0.32).timeout
+	if not is_instance_valid(host_parent):
+		return
+
+	# 5. Official 2x2 broken card shards flying outward right into the Supernova pop!
+	var shards_tex := load_texture_safe(TEX_BEFANA_SHARDS)
+	if shards_tex != null:
+		var shard_mat := CanvasItemMaterial.new()
+		shard_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		var cell_w: float = float(shards_tex.get_width()) * 0.5
+		var cell_h: float = float(shards_tex.get_height()) * 0.5
+		var shard_specs: Array[Dictionary] = [
+			{"region": Rect2(0.0, 0.0, cell_w, cell_h), "offset": Vector2(-24.0, -28.0), "vel": Vector2(-88.0, -76.0), "rot": -2.4},
+			{"region": Rect2(cell_w, 0.0, cell_w, cell_h), "offset": Vector2(24.0, -30.0), "vel": Vector2(84.0, -96.0), "rot": 2.9},
+			{"region": Rect2(0.0, cell_h, cell_w, cell_h), "offset": Vector2(-26.0, 26.0), "vel": Vector2(-78.0, 68.0), "rot": -2.0},
+			{"region": Rect2(cell_w, cell_h, cell_w, cell_h), "offset": Vector2(26.0, 28.0), "vel": Vector2(96.0, 74.0), "rot": 2.2},
+		]
+		for spec in shard_specs:
+			var shard := Sprite2D.new()
+			shard.texture = shards_tex
+			shard.region_enabled = true
+			shard.region_rect = spec["region"]
+			shard.material = shard_mat
+			shard.z_index = 30
+			shard.scale = Vector2(0.95, 0.95)
+			shard.modulate = Color(1.0, 0.96, 0.98, 0.95)
+			host_parent.add_child(shard)
+			var start_p: Vector2 = target_pos + (spec["offset"] as Vector2)
+			var end_p: Vector2 = start_p + (spec["vel"] as Vector2) + Vector2(0.0, 28.0)
+			shard.global_position = start_p
+			var stw := shard.create_tween()
+			stw.set_parallel(true)
+			stw.tween_property(shard, "global_position", end_p, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			stw.tween_property(shard, "rotation", float(spec["rot"]), 0.48).set_ease(Tween.EASE_OUT)
+			stw.tween_property(shard, "scale", Vector2(0.55, 0.55), 0.48)
+			stw.tween_property(shard, "modulate:a", 0.0, 0.28).set_delay(0.20)
+			stw.chain().tween_callback(shard.queue_free)
+
+	await host_parent.get_tree().create_timer(0.06).timeout
+
+
+## Reusable Board -> Deck card-arc fly animation (used by Tawiskala, Sabina, and future shuffle-to-deck cards).
+static func play_board_to_deck_fly_vfx(
+	parent_node: Node,
+	origin_pos: Vector2,
+	deck_pos: Vector2,
+	tint_color: Color = Color(1.0, 0.92, 0.55, 1.0),
+	card_texture: Texture2D = null,
+	card_world_size: Vector2 = Vector2(88.0, 108.0)
+) -> void:
+	if not is_visual_runtime() or not is_instance_valid(parent_node):
+		return
+	var ghost_holder := Node2D.new()
+	ghost_holder.z_index = 32
+	parent_node.add_child(ghost_holder)
+	ghost_holder.global_position = origin_pos
+
+	var resolved_tex: Texture2D = card_texture
+	if resolved_tex == null and ResourceLoader.exists("res://Assets/CardAtlas/CardBack.png"):
+		resolved_tex = load_texture_safe("res://Assets/CardAtlas/CardBack.png")
+
+	if resolved_tex != null:
+		var card_spr := Sprite2D.new()
+		card_spr.texture = resolved_tex
+		var tex_sz: Vector2 = resolved_tex.get_size()
+		if tex_sz.x > 0.0 and tex_sz.y > 0.0:
+			card_spr.scale = Vector2(card_world_size.x / tex_sz.x, card_world_size.y / tex_sz.y)
+		card_spr.modulate = Color(1.08, 1.04, 1.0, 0.96)
+		ghost_holder.add_child(card_spr)
+	else:
+		var card_rect := ColorRect.new()
+		card_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_rect.size = card_world_size
+		card_rect.position = -card_rect.size * 0.5
+		card_rect.color = Color(0.18, 0.14, 0.28, 0.92)
+		ghost_holder.add_child(card_rect)
+
+	var rim_rect := ColorRect.new()
+	rim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim_rect.size = card_world_size + Vector2(6.0, 6.0)
+	rim_rect.position = -rim_rect.size * 0.5
+	rim_rect.color = Color(tint_color.r, tint_color.g, tint_color.b, 0.72)
+	rim_rect.z_index = -1
+	ghost_holder.add_child(rim_rect)
+
+	var arc_height: float = -76.0
+	var tw := ghost_holder.create_tween()
+	tw.tween_method(func(progress_val: float) -> void:
+		if not is_instance_valid(ghost_holder):
+			return
+		var eased: float = progress_val * progress_val * (3.0 - 2.0 * progress_val)
+		var pos: Vector2 = origin_pos.lerp(deck_pos, eased)
+		pos.y += sin(eased * PI) * arc_height
+		ghost_holder.global_position = pos
+		ghost_holder.scale = Vector2.ONE * lerpf(1.0, 0.36, eased)
+		ghost_holder.rotation = eased * 0.34
+		ghost_holder.modulate.a = 1.0 - clampf((eased - 0.74) / 0.26, 0.0, 1.0)
+	, 0.0, 1.0, 0.52)
+	tw.tween_callback(ghost_holder.queue_free)
+
+
+## Card Transform VFX: swirling cyan-violet arcane vortex (Frog/Clone) or ominous dark-crimson abyssal vortex (Demon).
+static func play_transform_vfx(card: BaseCard, is_demon: bool = false) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var host_parent := card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+	var vortex_shader := load_shader_safe(SHADER_TRANSFORM_VORTEX)
+	if vortex_shader == null:
+		return
+
+	play_sfx_preset(host_parent, "util_ping_dark_purple" if is_demon else "util_battlecry")
+	var vrect := ColorRect.new()
+	vrect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vrect.size = Vector2(210.0, 210.0)
+	vrect.z_index = 31
+	var vmat := ShaderMaterial.new()
+	vmat.shader = vortex_shader
+	vmat.set_shader_parameter("progress", 0.0)
+	vmat.set_shader_parameter("is_demon", 1.0 if is_demon else 0.0)
+	vrect.material = vmat
+	host_parent.add_child(vrect)
+	vrect.global_position = card.global_position - vrect.size * 0.5
+
+	var tw := vrect.create_tween()
+	tw.tween_method(func(val: float) -> void:
+		if is_instance_valid(vrect):
+			vmat.set_shader_parameter("progress", val)
+	, 0.0, 1.0, 0.78 if is_demon else 0.64)
+	tw.tween_callback(vrect.queue_free)
+
+	if not card.has_meta("dying"):
+		var rest_scale: Vector2 = card.scale
+		card.scale = rest_scale * 1.18
+		card.modulate = Color(1.55, 0.48, 0.65, 1.0) if is_demon else Color(0.85, 1.45, 1.65, 1.0)
+		var ctw := card.create_tween()
+		ctw.set_parallel(true)
+		ctw.tween_property(card, "scale", rest_scale, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ctw.tween_property(card, "modulate", Color.WHITE, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Light-purple cleanse sparkle burst (same rising '+' style as Heal, without any HP stat number).
+static func play_cleanse_vfx(card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var bright_lavender := Color(0.95, 0.80, 1.0, 1.0)
+	var deep_purple_outline := Color(0.26, 0.04, 0.44, 1.0)
+	var sparkle_specs: Array[Dictionary] = [
+		{"pos": Vector2(-58.0, 26.0), "size": 52, "delay": 0.00},
+		{"pos": Vector2(-24.0, -24.0), "size": 62, "delay": 0.05},
+		{"pos": Vector2(0.0, 6.0), "size": 74, "delay": 0.02},
+		{"pos": Vector2(30.0, -28.0), "size": 58, "delay": 0.08},
+		{"pos": Vector2(56.0, 20.0), "size": 50, "delay": 0.11},
+	]
+	for spec in sparkle_specs:
+		var plus_lbl := Label.new()
+		plus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plus_lbl.text = "+"
+		if ca_font != null:
+			plus_lbl.add_theme_font_override("font", ca_font)
+		plus_lbl.add_theme_font_size_override("font_size", int(spec["size"]))
+		plus_lbl.add_theme_color_override("font_color", bright_lavender)
+		plus_lbl.add_theme_color_override("font_outline_color", deep_purple_outline)
+		plus_lbl.add_theme_constant_override("outline_size", 11)
+		plus_lbl.position = spec["pos"] as Vector2
+		plus_lbl.scale = Vector2(1.28, 1.28)
+		plus_lbl.z_index = 30
+		card.add_child(plus_lbl)
+		var delay_s: float = float(spec["delay"])
+		var ptw := plus_lbl.create_tween()
+		ptw.set_parallel(true)
+		ptw.tween_property(plus_lbl, "scale", Vector2.ONE, 0.18).set_delay(delay_s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(plus_lbl, "position:y", plus_lbl.position.y - 68.0, 0.92).set_delay(delay_s).set_ease(Tween.EASE_OUT)
+		ptw.tween_property(plus_lbl, "modulate:a", 0.0, 0.34).set_delay(0.58 + delay_s)
+		ptw.chain().tween_callback(plus_lbl.queue_free)
+
+	if not card.has_meta("dying"):
+		card.modulate = Color(1.38, 1.12, 1.62, 1.0)
+		var glow_tw := card.create_tween()
+		glow_tw.tween_property(card, "modulate", Color.WHITE, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Chonchon's signature syringe blood-extraction VFX (~2.5s total so the full extraction reads cleanly).
+## Layer order: Plunger (bottom) -> Syringe Body -> Red Blood clipped over barrel -> Measurement Ticks (top).
+static func play_chonchon_syringe_vfx(target_card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(target_card):
+		return
+	var host_parent := target_card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+	var body_tex := load_texture_safe(TEX_CHONCHON_BODY)
+	var blood_tex := load_texture_safe(TEX_CHONCHON_BLOOD)
+	var plunger_tex := load_texture_safe(TEX_CHONCHON_PLUNGER)
+	var ticks_tex := load_texture_safe(TEX_CHONCHON_TICKS)
+	if body_tex == null:
+		return
+
+	var target_pos: Vector2 = target_card.global_position
+	var root := Node2D.new()
+	root.z_index = 31
+	root.rotation = -0.42
+	root.scale = Vector2(0.36, 0.36)
+	root.modulate.a = 0.0
+	host_parent.add_child(root)
+	var entry_pos: Vector2 = target_pos + Vector2(18.0, -4.0)
+	var start_pos: Vector2 = entry_pos + Vector2(cos(-0.42), sin(-0.42)) * 38.0
+	root.global_position = start_pos
+
+	var plunger_sprite := Sprite2D.new()
+	if plunger_tex != null:
+		plunger_sprite.texture = plunger_tex
+		plunger_sprite.scale = Vector2(0.62, 0.48)
+		plunger_sprite.position = Vector2(138.0, 0.0)
+		root.add_child(plunger_sprite)
+
+	var body_sprite := Sprite2D.new()
+	body_sprite.texture = body_tex
+	body_sprite.scale = Vector2(0.74, 0.74)
+	body_sprite.position = Vector2(82.0, 0.0)
+	root.add_child(body_sprite)
+
+	var blood_clip := Control.new()
+	blood_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blood_clip.clip_contents = true
+	blood_clip.position = Vector2(62.0, -16.0)
+	blood_clip.size = Vector2(0.0, 32.0)
+	root.add_child(blood_clip)
+	if blood_tex != null:
+		var blood_rect := TextureRect.new()
+		blood_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blood_rect.texture = blood_tex
+		blood_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		blood_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		blood_rect.position = Vector2(0.0, 4.0)
+		blood_rect.size = Vector2(92.0, 24.0)
+		blood_clip.add_child(blood_rect)
+
+	if ticks_tex != null:
+		var ticks_sprite := Sprite2D.new()
+		ticks_sprite.texture = ticks_tex
+		ticks_sprite.scale = Vector2(0.60, 0.56)
+		ticks_sprite.position = Vector2(110.0, 0.0)
+		root.add_child(ticks_sprite)
+
+	var tw := root.create_tween()
+	# 1. Slide in angled and insert into the target card (0.42s)
+	tw.set_parallel(true)
+	tw.tween_property(root, "global_position", entry_pos, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "modulate:a", 1.0, 0.24)
+	tw.chain().tween_callback(func() -> void:
+		if is_instance_valid(target_card) and not target_card.has_meta("dying"):
+			target_card.modulate = Color(1.45, 0.82, 0.90, 1.0)
+			var ftw := target_card.create_tween()
+			ftw.tween_property(target_card, "modulate", Color.WHITE, 0.30)
+	)
+	tw.chain().tween_interval(0.15)
+	# 2. Slowly pull plunger all the way back while crimson blood fills 100% of the barrel (1.35s)
+	tw.chain().set_parallel(true)
+	tw.tween_property(plunger_sprite, "position:x", 204.0, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(blood_clip, "size:x", 92.0, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 3. Hold full barrel briefly, then withdraw syringe cleanly (0.18s + 0.42s -> ~2.52s total)
+	tw.chain().tween_interval(0.18)
+	tw.chain().set_parallel(true)
+	tw.tween_property(root, "global_position", start_pos, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(root, "modulate:a", 0.0, 0.32).set_delay(0.10)
+	tw.chain().tween_callback(root.queue_free)
+
+
+## Sabina's Battlecry: lobs spinning dynamite bombs at both Emperors that flash red and explode!
+static func play_sabina_bomb_battlecry_vfx(caster_card: BaseCard, emperor_cards: Array) -> void:
+	if not is_visual_runtime() or not is_instance_valid(caster_card) or emperor_cards.is_empty():
+		return
+	var host_parent := caster_card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+	var bomb_tex := load_texture_safe(TEX_SABINA_BOMB)
+	var glow_tex := load_texture_safe(TEX_SABINA_BOMB_GLOW)
+	if bomb_tex == null:
+		return
+
+	var origin_pos: Vector2 = caster_card.global_position
+	for emp_entry in emperor_cards:
+		var emp_card := emp_entry as BaseCard
+		if not is_instance_valid(emp_card):
+			continue
+		var dest_pos: Vector2 = emp_card.global_position
+		var bomb := Sprite2D.new()
+		bomb.texture = bomb_tex
+		bomb.scale = Vector2(0.18, 0.18)
+		bomb.z_index = 31
+		host_parent.add_child(bomb)
+		bomb.global_position = origin_pos
+
+		var btw := bomb.create_tween()
+		btw.tween_method(func(progress_val: float) -> void:
+			if not is_instance_valid(bomb):
+				return
+			var p_pos: Vector2 = origin_pos.lerp(dest_pos, progress_val)
+			p_pos.y -= sin(progress_val * PI) * 84.0
+			bomb.global_position = p_pos
+			bomb.rotation = progress_val * TAU * 1.6
+			var sc: float = 0.18 + sin(progress_val * PI) * 0.06
+			bomb.scale = Vector2(sc, sc)
+			if glow_tex != null and progress_val > 0.62:
+				bomb.texture = glow_tex if (int(progress_val * 20.0) % 2 == 0) else bomb_tex
+		, 0.0, 1.0, 0.56)
+		btw.tween_callback(func() -> void:
+			if is_instance_valid(bomb):
+				bomb.queue_free()
+			if is_instance_valid(emp_card):
+				play_sfx_preset(emp_card, "util_ping_orange")
+				play_spritesheet_burst_on_node(emp_card, TEX_EXPL_AMBER, 2, 3, false, Color.WHITE, Vector2(300.0, 300.0), 0.42, 0.0)
+				if not emp_card.has_meta("dying"):
+					emp_card.modulate = Color(1.75, 1.15, 0.85, 1.0)
+					var ftw := emp_card.create_tween()
+					ftw.tween_property(emp_card, "modulate", Color.WHITE, 0.22)
+		)
+
+
+## Sabina's Deathrattle: bursts 2x2 scrap pieces + drifting feathers and zips copies into both decks!
+static func play_sabina_deathrattle_vfx_at(parent_node: Node, world_pos: Vector2, deck_world_positions: Array) -> void:
+	if not is_visual_runtime() or not is_instance_valid(parent_node):
+		return
+	play_deathrattle_vfx_at(parent_node, world_pos)
+
+	var scrap_tex := load_texture_safe(TEX_SABINA_SCRAP)
+	if scrap_tex != null:
+		var cw: float = float(scrap_tex.get_width()) * 0.5
+		var ch: float = float(scrap_tex.get_height()) * 0.5
+		var scrap_specs: Array[Dictionary] = [
+			{"region": Rect2(0.0, 0.0, cw, ch), "vel": Vector2(-128.0, -92.0), "rot": -5.0},
+			{"region": Rect2(cw, 0.0, cw, ch), "vel": Vector2(122.0, -108.0), "rot": 4.6},
+			{"region": Rect2(0.0, ch, cw, ch), "vel": Vector2(-108.0, 74.0), "rot": -4.2},
+			{"region": Rect2(cw, ch, cw, ch), "vel": Vector2(132.0, 82.0), "rot": 5.4},
+		]
+		for spec in scrap_specs:
+			var piece := Sprite2D.new()
+			piece.texture = scrap_tex
+			piece.region_enabled = true
+			piece.region_rect = spec["region"]
+			piece.scale = Vector2(0.28, 0.28)
+			piece.z_index = 30
+			parent_node.add_child(piece)
+			piece.global_position = world_pos
+			var end_p: Vector2 = world_pos + (spec["vel"] as Vector2) + Vector2(0.0, 56.0)
+			var stw := piece.create_tween()
+			stw.set_parallel(true)
+			stw.tween_property(piece, "global_position", end_p, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			stw.tween_property(piece, "rotation", float(spec["rot"]), 0.72)
+			stw.tween_property(piece, "modulate:a", 0.0, 0.34).set_delay(0.38)
+			stw.chain().tween_callback(piece.queue_free)
+
+	var feather_tex := load_texture_safe(TEX_SABINA_FEATHER)
+	if feather_tex != null:
+		var feather_specs: Array[Dictionary] = [
+			{"offset": Vector2(-18.0, -10.0), "vel": Vector2(-78.0, -68.0), "sc": 0.22, "phase": 0.0},
+			{"offset": Vector2(22.0, -16.0), "vel": Vector2(86.0, -58.0), "sc": 0.26, "phase": 2.1},
+			{"offset": Vector2(4.0, 14.0), "vel": Vector2(36.0, 44.0), "sc": 0.20, "phase": 4.0},
+		]
+		for fspec in feather_specs:
+			var feather := Sprite2D.new()
+			feather.texture = feather_tex
+			var fsc: float = float(fspec["sc"])
+			feather.scale = Vector2(fsc, fsc)
+			feather.z_index = 30
+			parent_node.add_child(feather)
+			var start_fp: Vector2 = world_pos + (fspec["offset"] as Vector2)
+			var vel_fp: Vector2 = fspec["vel"] as Vector2
+			var fphase: float = float(fspec["phase"])
+			feather.global_position = start_fp
+			var ftw := feather.create_tween()
+			ftw.tween_method(func(val: float) -> void:
+				if not is_instance_valid(feather):
+					return
+				var eased: float = 1.0 - pow(1.0 - val, 3.0)
+				feather.global_position = start_fp + vel_fp * eased + Vector2(sin(val * 7.0 + fphase) * 20.0, val * 22.0)
+				feather.rotation = sin(val * 6.0 + fphase) * 0.45
+				feather.modulate.a = 1.0 - clampf((val - 0.55) / 0.45, 0.0, 1.0)
+			, 0.0, 1.0, 0.96)
+			ftw.tween_callback(feather.queue_free)
+
+	for deck_pos_entry in deck_world_positions:
+		if deck_pos_entry is Vector2:
+			play_board_to_deck_fly_vfx(parent_node, world_pos, deck_pos_entry, Color(0.96, 0.52, 0.78, 1.0))
+
+
+## Tawiskala's Battlecry: overlays a card-sized wood board on the target hero, chops twice dead-center
+## with the wide sharp front edge of the axe, and arcs a carved 1:1 copy into the player's deck pile!
+static func play_tawiskala_carve_vfx(target_card: BaseCard, deck_world_pos: Vector2) -> void:
+	if not is_visual_runtime() or not is_instance_valid(target_card):
+		return
+	var host_parent := target_card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+	var board_tex := load_texture_safe(TEX_TAWISKALA_BOARD)
+	var axe_tex := load_texture_safe(TEX_TAWISKALA_AXE)
+	var target_pos: Vector2 = target_card.global_position
+	var card_img := target_card.get_node_or_null("CardImage") as Sprite2D
+	var copy_tex: Texture2D = card_img.texture if card_img != null else null
+	# Match exact card dimensions (CardImage is ~207x252 in card-local space), NOT the larger card slot
+	var card_world_size: Vector2 = Vector2(207.0, 252.0) * target_card.global_scale
+
+	var board_sprite: Sprite2D = null
+	if board_tex != null:
+		board_sprite = Sprite2D.new()
+		board_sprite.texture = board_tex
+		var b_sz: Vector2 = board_tex.get_size()
+		if b_sz.x > 0.0 and b_sz.y > 0.0:
+			board_sprite.scale = Vector2(card_world_size.x / b_sz.x, card_world_size.y / b_sz.y)
+		board_sprite.z_index = 29
+		board_sprite.modulate.a = 0.0
+		host_parent.add_child(board_sprite)
+		board_sprite.global_position = target_pos
+		var btw := board_sprite.create_tween()
+		btw.tween_property(board_sprite, "modulate:a", 0.94, 0.16)
+
+	# 2 crisp chops right into the center of the board:
+	# Axe is 2x smaller (0.15), rotated so the wide sharp front blade edge faces straight down into the board center
+	# while the handle extends to the lower-right.
+	if axe_tex != null:
+		var axe_pivot := Node2D.new()
+		axe_pivot.z_index = 31
+		host_parent.add_child(axe_pivot)
+		var axe_sprite := Sprite2D.new()
+		axe_sprite.texture = axe_tex
+		axe_sprite.scale = Vector2(0.15, 0.15)
+		axe_sprite.rotation = 0.78
+		axe_sprite.position = Vector2(-42.0, -10.0)
+		axe_pivot.add_child(axe_sprite)
+
+		for chop_idx in range(2):
+			if not is_instance_valid(axe_pivot) or not is_instance_valid(host_parent):
+				break
+			axe_pivot.global_position = target_pos + Vector2(44.0, 8.0)
+			axe_pivot.rotation = -0.08
+			var ctw := axe_pivot.create_tween()
+			# Cock handle back (raise blade up), then chop wide sharp blade straight down into board center!
+			ctw.tween_property(axe_pivot, "rotation", 0.48, 0.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			ctw.tween_property(axe_pivot, "rotation", -0.18, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			ctw.tween_callback(func() -> void:
+				play_sfx_preset(host_parent, "hit_slam")
+				if is_instance_valid(board_sprite):
+					var rest_bp: Vector2 = board_sprite.global_position
+					var stw := board_sprite.create_tween()
+					stw.tween_property(board_sprite, "global_position", rest_bp + Vector2(-4.0, 3.0), 0.03)
+					stw.tween_property(board_sprite, "global_position", rest_bp + Vector2(3.0, -2.0), 0.03)
+					stw.tween_property(board_sprite, "global_position", rest_bp, 0.04)
+			)
+			ctw.tween_property(axe_pivot, "rotation", 0.06, 0.11).set_ease(Tween.EASE_OUT)
+			await ctw.finished
+		if is_instance_valid(axe_pivot):
+			axe_pivot.queue_free()
+
+	if is_instance_valid(board_sprite):
+		var ftw := board_sprite.create_tween()
+		ftw.tween_property(board_sprite, "modulate:a", 0.0, 0.18)
+		ftw.tween_callback(board_sprite.queue_free)
+
+	if is_instance_valid(host_parent) and deck_world_pos != Vector2.ZERO:
+		play_board_to_deck_fly_vfx(host_parent, target_pos, deck_world_pos, Color(1.0, 0.88, 0.36, 1.0), copy_tex, card_world_size)
+
+
+## Mastema's Battlecry execute: radiant golden rose blooms over the <=2 ATK target before Void Spiral death!
+static func play_mastema_golden_rose_vfx(target_card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(target_card):
+		return
+	var host_parent := target_card.get_parent()
+	if not is_instance_valid(host_parent):
+		return
+	var rose_shader := load_shader_safe(SHADER_MASTEMA_ROSE)
+	if rose_shader == null:
+		return
+
+	play_sfx_preset(host_parent, "util_ping_gold")
+	var rose_rect := ColorRect.new()
+	rose_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rose_rect.size = Vector2(280.0, 280.0)
+	rose_rect.z_index = 31
+	var rose_mat := ShaderMaterial.new()
+	rose_mat.shader = rose_shader
+	rose_mat.set_shader_parameter("progress", 0.0)
+	rose_rect.material = rose_mat
+	host_parent.add_child(rose_rect)
+	rose_rect.global_position = target_card.global_position - rose_rect.size * 0.5
+
+	var rtw := rose_rect.create_tween()
+	rtw.tween_method(func(val: float) -> void:
+		if is_instance_valid(rose_rect):
+			rose_mat.set_shader_parameter("progress", val)
+	, 0.0, 1.0, 0.72)
+	rtw.tween_callback(rose_rect.queue_free)
+
+	if not target_card.has_meta("dying"):
+		target_card.modulate = Color(1.65, 1.48, 0.95, 1.0)
+		var ftw := target_card.create_tween()
+		ftw.tween_property(target_card, "modulate", Color.WHITE, 0.42)
+
+	await host_parent.get_tree().create_timer(0.56).timeout
+
+
+## Cursed Mirror spell: crimson-black shadow tendrils condense into 4 dark orbs on orthogonal tiles,
+## then detonate in synchronized cyan cross-bursts as Mirror Familiars appear!
+static func play_cursed_mirror_summon_vfx(host_parent: Node, neighbor_positions: Array) -> void:
+	if not is_visual_runtime() or not is_instance_valid(host_parent) or neighbor_positions.is_empty():
+		return
+	var mirror_shader := load_shader_safe(SHADER_CURSED_MIRROR)
+	if mirror_shader == null:
+		return
+
+	play_sfx_preset(host_parent, "util_ping_dark_purple")
+	for pos_entry in neighbor_positions:
+		if not (pos_entry is Vector2):
+			continue
+		var tile_rect := ColorRect.new()
+		tile_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile_rect.size = Vector2(260.0, 260.0)
+		tile_rect.z_index = 30
+		var tile_mat := ShaderMaterial.new()
+		tile_mat.shader = mirror_shader
+		tile_mat.set_shader_parameter("progress", 0.0)
+		tile_rect.material = tile_mat
+		host_parent.add_child(tile_rect)
+		tile_rect.global_position = (pos_entry as Vector2) - tile_rect.size * 0.5
+		var mtw := tile_rect.create_tween()
+		mtw.tween_method(func(val: float) -> void:
+			if is_instance_valid(tile_rect):
+				tile_mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, 0.95)
+		mtw.tween_callback(tile_rect.queue_free)
+
+	await host_parent.get_tree().create_timer(0.54).timeout
+
+
+## Soul Freeze spell (Hybrid):
+## Keeps the original full-board blizzard shader & duration (1.15s) + layers the official per-hero ice encasement & 2x2 ice-shard shatter!
+static func play_soul_freeze_vfx(host_parent: Node, board_rect: Rect2, hero_positions: Array = []) -> void:
+	if not is_visual_runtime() or not is_instance_valid(host_parent):
+		return
+
+	play_sfx_preset(host_parent, "util_battlecry")
+
+	# 1. Original full-board blizzard shader (icy starburst -> drifting blizzard & snowflakes -> crisp frost flash)
+	var freeze_shader := load_shader_safe(SHADER_SOUL_FREEZE)
+	if freeze_shader != null:
+		var pad := Vector2(120.0, 120.0)
+		var rect := ColorRect.new()
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rect.size = board_rect.size + pad * 2.0
+		rect.z_index = 32
+		var mat := ShaderMaterial.new()
+		mat.shader = freeze_shader
+		mat.set_shader_parameter("progress", 0.0)
+		rect.material = mat
+		host_parent.add_child(rect)
+		rect.global_position = board_rect.position - pad
+		var tw := rect.create_tween()
+		tw.tween_method(func(val: float) -> void:
+			if is_instance_valid(rect):
+				mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, 1.15)
+		tw.tween_callback(rect.queue_free)
+
+	# 2. Official per-hero ice encasement (frost frame + crystal ice block) -> 2x2 blue ice shard shatter!
+	var frame_tex := load_texture_safe(TEX_SF_CARD_FRAME)
+	var block_tex := load_texture_safe(TEX_SF_ICE_BLOCK)
+	var shards_tex := load_texture_safe(TEX_SF_SHARDS_2X2)
+
+	await host_parent.get_tree().create_timer(0.18).timeout
+	if not is_instance_valid(host_parent):
+		return
+
+	var ice_nodes: Array[Node2D] = []
+	for hpos_entry in hero_positions:
+		if not (hpos_entry is Vector2):
+			continue
+		var hpos: Vector2 = hpos_entry as Vector2
+		var holder := Node2D.new()
+		holder.z_index = 34
+		host_parent.add_child(holder)
+		holder.global_position = hpos
+		holder.scale = Vector2(1.22, 1.22)
+		holder.modulate.a = 0.0
+		if frame_tex != null:
+			var f_spr := Sprite2D.new()
+			f_spr.texture = frame_tex
+			f_spr.scale = Vector2(0.46, 0.54)
+			holder.add_child(f_spr)
+		if block_tex != null:
+			var b_spr := Sprite2D.new()
+			b_spr.texture = block_tex
+			b_spr.scale = Vector2(0.42, 0.48)
+			b_spr.modulate = Color(0.88, 0.96, 1.0, 0.78)
+			holder.add_child(b_spr)
+		var itw := holder.create_tween()
+		itw.set_parallel(true)
+		itw.tween_property(holder, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		itw.tween_property(holder, "modulate:a", 1.0, 0.14)
+		ice_nodes.append(holder)
+
+	await host_parent.get_tree().create_timer(0.46).timeout
+	if not is_instance_valid(host_parent):
+		return
+
+	if not ice_nodes.is_empty():
+		play_sfx_preset(host_parent, "hit_slash")
+	for holder in ice_nodes:
+		if not is_instance_valid(holder):
+			continue
+		var shatter_pos: Vector2 = holder.global_position
+		holder.queue_free()
+		if shards_tex != null:
+			var sw: float = shards_tex.get_size().x * 0.5
+			var sh: float = shards_tex.get_size().y * 0.5
+			var dirs: Array[Vector2] = [
+				Vector2(-68.0, -54.0),
+				Vector2(72.0, -48.0),
+				Vector2(-62.0, 56.0),
+				Vector2(66.0, 62.0),
+			]
+			for si in range(4):
+				var sat := AtlasTexture.new()
+				sat.atlas = shards_tex
+				sat.region = Rect2(float(si % 2) * sw, float(si / 2) * sh, sw, sh)
+				var sh_spr := Sprite2D.new()
+				sh_spr.texture = sat
+				sh_spr.scale = Vector2(0.16, 0.16)
+				sh_spr.z_index = 35
+				host_parent.add_child(sh_spr)
+				sh_spr.global_position = shatter_pos
+				var vel: Vector2 = dirs[si]
+				var rot_t: float = (-1.0 if si % 2 == 0 else 1.0) * randf_range(1.4, 2.8)
+				var shtw := sh_spr.create_tween()
+				shtw.tween_method(func(val: float) -> void:
+					if not is_instance_valid(sh_spr):
+						return
+					var e: float = 1.0 - pow(1.0 - val, 2.6)
+					sh_spr.global_position = shatter_pos + vel * e + Vector2(0.0, val * val * 44.0)
+					sh_spr.rotation = rot_t * val
+					sh_spr.modulate.a = 1.0 - clampf((val - 0.52) / 0.48, 0.0, 1.0)
+				, 0.0, 1.0, 0.46)
+				shtw.tween_callback(sh_spr.queue_free)
+
+	await host_parent.get_tree().create_timer(0.24).timeout
+
+
+## Blood Offering spell: ominous top gather -> VIOLENT fast torrent crash + board shake -> 1.86s full-board blood flood
+## + blood-crimson hit flares on face-up uncursed Heroes!
+static func play_blood_offering_vfx(host_parent: Node, board_rect: Rect2, hero_positions: Array = []) -> void:
+	if not is_visual_runtime() or not is_instance_valid(host_parent):
+		return
+	var blood_shader := load_shader_safe(SHADER_BLOOD_OFFERING)
+	if blood_shader == null:
+		return
+
+	play_sfx_preset(host_parent, "util_ping_red")
+	var pad := Vector2(130.0, 130.0)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size = board_rect.size + pad * 2.0
+	rect.z_index = 32
+	var mat := ShaderMaterial.new()
+	mat.shader = blood_shader
+	mat.set_shader_parameter("progress", 0.0)
+	rect.material = mat
+	host_parent.add_child(rect)
+	var base_rect_pos: Vector2 = board_rect.position - pad
+	rect.global_position = base_rect_pos
+
+	var tw := rect.create_tween()
+	tw.tween_method(func(val: float) -> void:
+		if is_instance_valid(rect):
+			mat.set_shader_parameter("progress", val)
+	, 0.0, 1.0, 1.86)
+	tw.tween_callback(rect.queue_free)
+
+	# Violent slam impact right at ~0.27s (progress ~0.145): heavy slam SFX + punchy board shake + blood-crimson hero flares!
+	await host_parent.get_tree().create_timer(0.27).timeout
+	if not is_instance_valid(host_parent):
+		return
+	play_sfx_preset(host_parent, "hit_slam")
+	if is_instance_valid(rect):
+		var shake_tw := rect.create_tween()
+		shake_tw.tween_property(rect, "global_position", base_rect_pos + Vector2(-11.0, 13.0), 0.04)
+		shake_tw.tween_property(rect, "global_position", base_rect_pos + Vector2(10.0, -10.0), 0.04)
+		shake_tw.tween_property(rect, "global_position", base_rect_pos + Vector2(-7.0, 7.0), 0.04)
+		shake_tw.tween_property(rect, "global_position", base_rect_pos, 0.05)
+
+	var flare_shader := load_shader_safe(SHADER_EMPEROR_FLARE)
+	if flare_shader != null:
+		for hpos_entry in hero_positions:
+			if not (hpos_entry is Vector2):
+				continue
+			var burst := ColorRect.new()
+			burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			burst.size = Vector2(196.0, 196.0)
+			burst.z_index = 33
+			var bmat := ShaderMaterial.new()
+			bmat.shader = flare_shader
+			bmat.set_shader_parameter("core_color", Color(1.0, 0.38, 0.32, 1.0))
+			bmat.set_shader_parameter("flare_color", Color(0.92, 0.06, 0.08, 1.0))
+			bmat.set_shader_parameter("outer_color", Color(0.42, 0.01, 0.03, 1.0))
+			bmat.set_shader_parameter("progress", 0.0)
+			burst.material = bmat
+			host_parent.add_child(burst)
+			burst.global_position = (hpos_entry as Vector2) - burst.size * 0.5
+			var btw := burst.create_tween()
+			btw.tween_method(func(val: float) -> void:
+				if is_instance_valid(burst):
+					bmat.set_shader_parameter("progress", val)
+			, 0.0, 1.0, 0.48)
+			btw.tween_callback(burst.queue_free)
+
+	# Let the blood torrent flood the board deeply before triggering unit deaths mid-deluge
+	await host_parent.get_tree().create_timer(0.95).timeout
+
+
+## Ereshkigal's signature SSR Hourglass Battlecry:
+## Converging golden rays -> golden twilight clock dial -> official hourglass spins upside-down
+## -> luminous white-gold sand pours out -> blinding golden-white flash sweeps across the board!
+static func play_ereshkigal_hourglass_vfx(host_parent: Node, board_rect: Rect2) -> void:
+	if not is_visual_runtime() or not is_instance_valid(host_parent):
+		return
+	var time_shader := load_shader_safe(SHADER_ERESHKIGAL_HOURGLASS)
+	var hg_tex := load_texture_safe(TEX_ERESHKIGAL_HOURGLASS)
+	if time_shader == null and hg_tex == null:
+		return
+
+	play_sfx_preset(host_parent, "util_battlecry")
+	var total_dur: float = 2.25
+	var pad := Vector2(110.0, 110.0)
+	var board_center: Vector2 = board_rect.get_center()
+
+	# 1. Golden sunset sky, clockwork dial, pouring luminous sand torrent & diagonal flash climax
+	if time_shader != null:
+		var rect := ColorRect.new()
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rect.size = board_rect.size + pad * 2.0
+		rect.z_index = 34
+		var mat := ShaderMaterial.new()
+		mat.shader = time_shader
+		mat.set_shader_parameter("progress", 0.0)
+		rect.material = mat
+		host_parent.add_child(rect)
+		rect.global_position = board_rect.position - pad
+		var tw := rect.create_tween()
+		tw.tween_method(func(val: float) -> void:
+			if is_instance_valid(rect):
+				mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, total_dur)
+		tw.tween_callback(rect.queue_free)
+
+	# 2. Official Hourglass sprite + shimmering inner golden sand:
+	# Pops in upright -> tilts COUNTER-CLOCKWISE (-2.18 rad / -125 deg, mouth down-left) -> stays visible while pouring sand -> fades in climax!
+	if hg_tex != null:
+		var hg_root := Node2D.new()
+		hg_root.z_index = 35
+		hg_root.rotation = 0.0
+		hg_root.modulate = Color(1.15, 1.08, 0.92, 0.0)
+		host_parent.add_child(hg_root)
+		hg_root.global_position = board_center + Vector2(0.0, -board_rect.size.y * 0.04)
+
+		var target_h: float = clampf(board_rect.size.y * 0.36, 120.0, 220.0)
+		var base_sc: float = target_h / maxf(hg_tex.get_size().y, 1.0)
+		hg_root.scale = Vector2(base_sc * 0.55, base_sc * 0.55)
+
+		# Inner glowing golden sand layer (behind the glass highlights)
+		var sand_shader := load_shader_safe(SHADER_HOURGLASS_SAND)
+		if sand_shader != null:
+			var sand_rect := ColorRect.new()
+			sand_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var hg_sz: Vector2 = hg_tex.get_size()
+			sand_rect.size = hg_sz
+			sand_rect.position = -hg_sz * 0.5
+			sand_rect.z_index = -1
+			var smat := ShaderMaterial.new()
+			smat.shader = sand_shader
+			smat.set_shader_parameter("drain", 0.0)
+			sand_rect.material = smat
+			hg_root.add_child(sand_rect)
+			var stw := sand_rect.create_tween()
+			stw.tween_interval(0.44)
+			stw.tween_method(func(val: float) -> void:
+				if is_instance_valid(sand_rect):
+					smat.set_shader_parameter("drain", val)
+			, 0.0, 1.0, 1.26)
+
+		var hg_spr := Sprite2D.new()
+		hg_spr.texture = hg_tex
+		hg_root.add_child(hg_spr)
+
+		var htw := hg_root.create_tween()
+		# Pop in upright during golden flash (0.14s -> 0.42s)
+		htw.tween_interval(0.14)
+		htw.tween_property(hg_root, "modulate:a", 1.0, 0.22).set_ease(Tween.EASE_OUT)
+		htw.parallel().tween_property(hg_root, "scale", Vector2(base_sc, base_sc), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# Tilt COUNTER-CLOCKWISE to -2.18 rad (-125 deg) so open mouth points down-left into the pouring sand river!
+		htw.tween_property(hg_root, "rotation", -2.18, 0.58).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		# Stay clearly visible while the golden sand river pours out (1.00s -> 1.74s)
+		htw.tween_interval(0.74)
+		# Fade cleanly right as the blinding white-gold flash peaks (1.74s -> 2.12s)
+		htw.tween_property(hg_root, "modulate:a", 0.0, 0.38).set_ease(Tween.EASE_IN)
+		htw.parallel().tween_property(hg_root, "scale", Vector2(base_sc * 1.16, base_sc * 1.16), 0.38).set_ease(Tween.EASE_OUT)
+		htw.tween_callback(hg_root.queue_free)
+
+	# 3. Spiraling golden bokeh orbs orbiting the hourglass
+	var orb_shader := load_shader_safe(SHADER_EMPEROR_FLARE)
+	if orb_shader != null:
+		for oi in range(7):
+			var orb := ColorRect.new()
+			orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var osz: float = randf_range(36.0, 68.0)
+			orb.size = Vector2(osz, osz)
+			orb.z_index = 35
+			var omat := ShaderMaterial.new()
+			omat.shader = orb_shader
+			omat.set_shader_parameter("core_color", Color(1.0, 0.99, 0.92, 1.0))
+			omat.set_shader_parameter("flare_color", Color(1.0, 0.86, 0.44, 1.0))
+			omat.set_shader_parameter("outer_color", Color(0.95, 0.62, 0.18, 1.0))
+			omat.set_shader_parameter("progress", 0.35)
+			orb.material = omat
+			host_parent.add_child(orb)
+			var base_ang: float = float(oi) * (TAU / 7.0)
+			var rad_start: float = randf_range(55.0, 125.0)
+			var rad_end: float = rad_start + randf_range(40.0, 95.0)
+			var otw := orb.create_tween()
+			otw.tween_method(func(val: float) -> void:
+				if not is_instance_valid(orb):
+					return
+				var a: float = base_ang + val * 2.8
+				var r_cur: float = lerpf(rad_start, rad_end, val)
+				var pos: Vector2 = board_center + Vector2(cos(a), sin(a)) * r_cur
+				orb.global_position = pos - orb.size * 0.5
+				var vis: float = smoothstep(0.12, 0.32, val) * (1.0 - smoothstep(0.72, 0.96, val))
+				orb.modulate.a = vis * 0.92
+			, 0.0, 1.0, total_dur * 0.92)
+			otw.tween_callback(orb.queue_free)

@@ -57,6 +57,7 @@ script = ExtResource("5_u1xbf")
 id = "Lilith"
 display_name = "Lilith"
 character_name = "Michelle"
+rarity = 2
 ap_cost = 2
 attack = 2
 health = 3

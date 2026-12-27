@@ -13,6 +13,8 @@ var combat_queue: Array = []
 var processing_paused: bool = false
 var game_over_queued: bool = false
 var game_over_started: bool = false
+var pending_befana_caster: BaseCard = null
+var pending_mastema_caster: BaseCard = null
 
 # --- PUBLIC API (Called by ClientEventHandler) ---
 
@@ -913,8 +915,15 @@ static func run_defender_hit_reaction(
 	hit_tween.tween_property(defender, "global_position", rest_pos, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	hit_tween.parallel().tween_property(defender, "scale", base_scale, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func _kill_unit(card: BaseCard):
+func _kill_unit(card: BaseCard, death_style_idx: int = -1):
 	print("CombatUtil: Killing ", card.name)
+	var death_world_pos: Vector2 = card.global_position
+	var death_host_node: Node = card.get_parent() if is_instance_valid(card.get_parent()) else card_manager
+	var should_play_deathrattle: bool = (
+		card.card_data != null
+		and CardVFXController.has_deathrattle_trigger(card.card_data)
+		and not card.synced_status_ids.has(GameConstants.StatusType.SILENCED)
+	)
 
 	# 1. Clear Slot Logic Immediately (prevents further interaction)
 	if is_instance_valid(card.card_is_in_slot):
@@ -933,12 +942,25 @@ func _kill_unit(card: BaseCard):
 	
 	# 2. Play Finalized Death VFX (falls back to AnimationPlayer if shader unavailable)
 	if CardVFXController.is_visual_runtime():
-		await CardVFXController.play_death_vfx(card)
+		await CardVFXController.play_death_vfx(card, death_style_idx)
 	elif card.has_node("AnimationPlayer"):
 		var anim = card.get_node("AnimationPlayer")
 		if anim.has_animation("Actions/Death"):
 			anim.play("Actions/Death")
 			await anim.animation_finished
+	if should_play_deathrattle and CardVFXController.is_visual_runtime() and is_instance_valid(death_host_node):
+		if card.db_key == "Sabina":
+			var deck_positions: Array = []
+			if is_instance_valid(client_event_handler) and client_event_handler.has_method("get_deck_world_position"):
+				var my_deck_pos: Vector2 = client_event_handler.get_deck_world_position(true)
+				var enemy_deck_pos: Vector2 = client_event_handler.get_deck_world_position(false)
+				if my_deck_pos != Vector2.ZERO:
+					deck_positions.append(my_deck_pos)
+				if enemy_deck_pos != Vector2.ZERO:
+					deck_positions.append(enemy_deck_pos)
+			CardVFXController.play_sabina_deathrattle_vfx_at(death_host_node, death_world_pos, deck_positions)
+		else:
+			CardVFXController.play_deathrattle_vfx_at(death_host_node, death_world_pos)
 	if is_instance_valid(card):
 		card.queue_free()
 
@@ -997,6 +1019,8 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 			anim.stop()
 
 	var rest_pos: Vector2 = card.card_is_in_slot.global_position if is_instance_valid(card.card_is_in_slot) else card.global_position
+	# Golden reveal border when flipping face-up; purple-pink set border when flipping face-down (e.g. Vodnik).
+	spawn_flip_border_vfx(rest_pos, not target_is_face_down, 0.50)
 	var lifted_pos: Vector2 = rest_pos + Vector2(0.0, -14.0)
 	var base_scale := Vector2(0.50, 0.50)
 	var pop_scale := Vector2(0.58, 0.58)
@@ -1037,6 +1061,15 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 		card.z_index = 1
 		card.skew = 0.0
 		card.modulate = Color.WHITE
+		if not target_is_face_down and card.card_data != null:
+			if card.db_key == "Befana":
+				pending_befana_caster = card
+			elif card.db_key == "Mastema":
+				pending_mastema_caster = card
+			if CardVFXController.has_battlecry_trigger(card.card_data):
+				CardVFXController.play_battlecry_for_card(card)
+			elif card.card_data.rarity >= 3:
+				CardVFXController.play_ssr_entrance_vfx(card)
 
 	card_manager.board_state.precompute_all_movement_maps()
 	if card_manager.has_node("CardSelectionManager"):
@@ -1074,7 +1107,7 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 		if unit_entry is Dictionary and unit_entry.has("name"):
 			live_snapshot_by_name[str(unit_entry["name"])] = unit_entry
 
-	var units_to_remove: Array[BaseCard] = []
+	var units_to_remove: Array[Dictionary] = []
 	var deferred_unit_updates: Array[Dictionary] = []
 	var had_damage_removal: bool = false
 	for child_node in card_manager.get_children():
@@ -1094,22 +1127,38 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 				if lethal_damage > 0:
 					spawn_floating_damage_text(board_unit, lethal_damage)
 					had_damage_removal = true
-				units_to_remove.append(board_unit)
+				units_to_remove.append({"unit": board_unit, "death_style_idx": -1})
 			else:
 				deferred_unit_updates.append({"unit": board_unit, "data": snapshot_data, "previous_hp": previous_hp})
 		else:
-			# Unit disappeared from snapshot due to non-damage effect removal (e.g. Mastema destroy).
-			# Dissolve immediately without spawning a fake "-HP" floating damage number.
+			# Unit disappeared from snapshot due to non-damage effect removal.
+			# Dissolve via normal Supernova unless a signature Battlecry execute (Befana / Mastema) applies.
 			board_unit.update_health_display(0, true)
-			units_to_remove.append(board_unit)
+			var removal_data: Dictionary = {"unit": board_unit, "death_style_idx": -1}
+			if is_instance_valid(pending_befana_caster) and board_unit != pending_befana_caster:
+				removal_data["befana_knife_origin"] = pending_befana_caster.global_position
+			elif is_instance_valid(pending_mastema_caster) and board_unit != pending_mastema_caster:
+				removal_data["mastema_rose"] = true
+				removal_data["death_style_idx"] = 2
+			units_to_remove.append(removal_data)
 
 	if had_damage_removal:
 		# Show 0 HP / lethal damage for a brief beat before dissolving damage-killed units.
 		await get_tree().create_timer(0.35).timeout
 
-	for dead_unit in units_to_remove:
+	for removal_entry in units_to_remove:
+		var dead_unit: BaseCard = removal_entry["unit"]
+		var style_idx: int = int(removal_entry["death_style_idx"])
 		if is_instance_valid(dead_unit):
-			await _kill_unit(dead_unit)
+			if removal_entry.has("befana_knife_origin"):
+				await CardVFXController.play_befana_knife_slash_vfx(dead_unit, removal_entry["befana_knife_origin"])
+			elif bool(removal_entry.get("mastema_rose", false)):
+				await CardVFXController.play_mastema_golden_rose_vfx(dead_unit)
+			if is_instance_valid(dead_unit):
+				await _kill_unit(dead_unit, style_idx)
+
+	pending_befana_caster = null
+	pending_mastema_caster = null
 
 	var pending_slot_moves: Array[Dictionary] = []
 	for pending in deferred_unit_updates:

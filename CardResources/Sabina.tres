@@ -105,7 +105,7 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1666, 446, 269, 109)
 full_art_path = "res://Assets/CardFullArt/Sabina.png"
 description = "If your max AP is 3 or higher when drawn, immediately play this card from your hand. Battlecry: Deal 3 damage to both emperors. Deathrattle: Add a copy of Sabina to both players' decks."
-card_script = "on_drawn(self):
+card_script = "on_enter(self):
     damage(allied_emperor, 3)
     damage(enemy_emperor, 3)
 

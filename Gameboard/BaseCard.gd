@@ -460,7 +460,9 @@ func sync_state_from_data(data: Dictionary):
 		if current_health > previous_health_val:
 			var is_max_hp_boost: bool = current_health > base_health and previous_health_val >= base_health
 			CardVFXController.play_heal_vfx(self, current_health - previous_health_val, is_max_hp_boost)
-		if current_attack < previous_attack_val:
+		if current_attack > previous_attack_val:
+			CardVFXController.play_atk_buff_vfx(self, current_attack - previous_attack_val)
+		elif current_attack < previous_attack_val:
 			CardVFXController.play_atk_debuff_vfx(self, previous_attack_val - current_attack)
 	var had_board_action := has_move_action_available or has_attack_action_available or has_flip_action_available
 	if data.has("can_move"): self.has_move_action_available = bool(data.can_move)

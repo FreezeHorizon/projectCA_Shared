@@ -89,8 +89,11 @@ const VODNIK_DANGEROUS_BATTLECRY_KEYS: Array[String] = [
 	"Manibhadra", "Ereshkigal", "Nintu", "Diti", "Heros", "Befana", "Vodnik",
 	"Erge", "Daitya", "Kuvalayapida", "Sappo Feruso", "Ljubi", "Camazotz",
 	"Tawiskala", "Carvaka", "Lamastu", "Dice", "Dimme", "Jall", "Sinhika",
-	"Puadotaci", "Jarri",
+	"Puadotaci", "Jarri", "Shiva", "Satan",
 	"Grendel", "Legba", "Drud", "Sta Au", "Drug"
+]
+const VODNIK_NEVER_FLIP_ENEMY_KEYS: Array[String] = [
+	"Ereshkigal", "Shiva", "Carvaka", "Nintu", "Satan", "Puadotaci", "Heros"
 ]
 
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
@@ -842,9 +845,12 @@ func generate_sim_actions_raw(
 						"reason": "Equip Katar via Veda Emperor Skill",
 					})
 
-	# 6. Extra Draw
+	# 6. Extra Draw (guard against low-HP self-burn when Sabina may be seeded in deck!)
 	var extra_draw_floor: int = int(active_matchup_profile.get("extra_draw_deck_floor", 6 if not is_aggro else 3))
-	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= int(p_dict["extra_draw_cost"]) and int(p_dict["deck_count"]) > extra_draw_floor:
+	var my_emp_hp_ed: int = sim_state.get_emperor_hp(acting_player_id)
+	var extra_draw_cost_cur: int = int(p_dict["extra_draw_cost"])
+	var sabina_burn_risk: bool = (my_emp_hp_ed <= 6) or (my_emp_hp_ed <= 9 and extra_draw_cost_cur >= 4)
+	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= extra_draw_cost_cur and int(p_dict["deck_count"]) > extra_draw_floor and not sabina_burn_risk:
 		if int(p_dict["hand_count"]) <= 3:
 			results.append({
 				"type": "extra_draw",
@@ -1286,15 +1292,43 @@ func generate_sim_unit_actions(
 				bc_bonus = -9.5 # Hold Tawiskala in control mirrors to reset fatigue late!
 			else:
 				bc_bonus = 10.0
+	elif key == "Erzulie Dantor":
+		var best_erz_idx: int = -1
+		var best_erz_score: float = 3.5
+		for idx_list in [ally_indices, enemy_indices]:
+			for u_idx in idx_list:
+				var cand_u: BotSimStateScript.SimUnit = sim_state.units[u_idx]
+				if not cand_u.alive or cand_u.is_emperor or cand_u.is_face_down or cand_u.card_type != int(GameConstantsScript.CardType.HERO):
+					continue
+				if cand_u.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or cand_u.has_status_bit(BotSimStateScript.STATUS_INVIS):
+					continue
+				var clone_score: float = estimate_sim_unit_value(cand_u, true) - 5.0
+				if cand_u.card_key == "Sabina":
+					clone_score += 11.0 # Volatile Sabina fodder + double-seeding both decks!
+				elif cand_u.card_key in ["Ereshkigal", "Nintu", "Satan", "Shiva", "Puadotaci", "Lamastu"]:
+					clone_score += 9.5
+				elif cand_u.base_cost >= 5:
+					clone_score += 5.5
+				if clone_score > best_erz_score:
+					best_erz_score = clone_score
+					best_erz_idx = u_idx
+		if best_erz_idx >= 0:
+			target_names = [sim_state.units[best_erz_idx].node_name]
+			bc_bonus = best_erz_score
+		else:
+			bc_bonus = -7.0
 	elif key == "Grendel":
 		var my_emp_hp_gr: int = sim_state.get_emperor_hp(acting_player_id)
 		var best_gr_idx: int = -1
-		var best_gr_score: float = 4.0
+		var best_gr_score: float = 5.5
 		for e_idx in enemy_indices:
 			var enemy_gr: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 			if not enemy_gr.alive or enemy_gr.is_emperor or enemy_gr.is_face_down or enemy_gr.card_type != int(GameConstantsScript.CardType.HERO):
 				continue
 			if enemy_gr.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or enemy_gr.has_status_bit(BotSimStateScript.STATUS_INVIS):
+				continue
+			# Never waste 5 AP + self-damage on cheap <=2 AP fodder like Lilith/Diti unless heavily buffed
+			if enemy_gr.base_cost <= 2 and enemy_gr.current_attack < 4:
 				continue
 			var self_damage: int = 2 + enemy_gr.base_cost
 			if self_damage >= my_emp_hp_gr:
@@ -1506,6 +1540,8 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var has_artifact: bool = (unit.artifact_name != "")
 		var has_taunt_or_shield: bool = unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) or unit.has_status_bit(BotSimStateScript.STATUS_SHIELD)
 		var is_befana_kill: bool = has_befana_combo and unit.base_cost <= 4
+		if (unit.card_key in VODNIK_NEVER_FLIP_ENEMY_KEYS) and not is_befana_kill:
+			continue
 		var is_dangerous_bc: bool = unit.card_key in VODNIK_DANGEROUS_BATTLECRY_KEYS
 		if is_dangerous_bc and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
 			continue

@@ -33,6 +33,9 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		unit._update_visual_state()
 		if effect_context.effect_manager != null:
 			effect_context.effect_manager.apply_innate_statuses(unit)
+		if CardVFXController.is_visual_runtime():
+			var is_demon_transform: bool = new_name.to_lower().contains("demon") or (template != null and template.id.to_lower().contains("demon"))
+			CardVFXController.play_transform_vfx(unit, is_demon_transform)
 
 
 func build_template() -> CardData:
