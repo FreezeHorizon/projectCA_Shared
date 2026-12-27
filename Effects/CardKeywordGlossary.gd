@@ -178,7 +178,7 @@ const KEYWORD_ENTRIES: Array[Dictionary] = [
 		"accent": "#a8d8ff",
 		"icon": "res://Assets/StatusIcons/invisibility.png",
 		"pattern": "\\bInvisibility\\b",
-		"summary": "Cannot be targeted by enemy attacks or by any single-target spells or effects (including your own) until this unit attacks or loses Invisibility.",
+		"summary": "Cannot be targeted by enemy attacks or by any single-target spells or effects (including your own), and does not counterattack. Area and random effects can still hit it.",
 	},
 	{
 		"id": "untargetable",
