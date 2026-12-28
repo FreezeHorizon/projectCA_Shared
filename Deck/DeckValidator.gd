@@ -11,6 +11,7 @@ const REQUIRED_DECK_SIZE: int = 30
 const VALID_EMPEROR_IDS: Array[String] = [
 	"Emperor of Lost Paradise",
 	"VedaEmperor1",
+	"Emperor of Onmyodo",
 ]
 
 

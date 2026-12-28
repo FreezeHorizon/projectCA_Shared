@@ -113,8 +113,15 @@ func apply_combat_damage(
 	return resolve_damage(attacker, defender, amount, true, false, effect_context, is_retaliation)
 
 
-func apply_effect_damage(source: BaseCard, target: BaseCard, amount: int, effect_context: EffectContext = null, is_reflected: bool = false) -> DamageEvent:
-	return resolve_damage(source, target, amount, false, is_reflected, effect_context, false)
+func apply_effect_damage(
+	source: BaseCard,
+	target: BaseCard,
+	amount: int,
+	effect_context: EffectContext = null,
+	is_reflected: bool = false,
+	revealed_from_face_down: bool = false
+) -> DamageEvent:
+	return resolve_damage(source, target, amount, false, is_reflected, effect_context, false, revealed_from_face_down)
 
 
 func resolve_damage(
@@ -124,7 +131,8 @@ func resolve_damage(
 	is_combat: bool,
 	is_reflected: bool,
 	effect_context: EffectContext,
-	is_retaliation: bool = false
+	is_retaliation: bool = false,
+	revealed_from_face_down: bool = false
 ) -> DamageEvent:
 	var damage_event := DamageEvent.new()
 	damage_event.source_card = source
@@ -133,10 +141,13 @@ func resolve_damage(
 	damage_event.amount = max(0, amount)
 	damage_event.is_combat = is_combat
 	damage_event.is_reflected = is_reflected
+	damage_event.revealed_from_face_down = revealed_from_face_down
 
 	if not is_instance_valid(target) or damage_event.amount <= 0 or target.current_health <= 0:
 		damage_event.prevented = true
 		damage_event.prevent_reason = "INVALID_OR_ZERO"
+		if revealed_from_face_down and not is_combat and is_instance_valid(target) and effect_manager != null and effect_manager.has_method("notify_split_damage_step"):
+			effect_manager.notify_split_damage_step(target, damage_event)
 		return damage_event
 
 	if is_instance_valid(source) and status_system != null and status_system.has_status(source, GameConstants.StatusType.CRIPPLED):

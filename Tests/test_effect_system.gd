@@ -116,6 +116,7 @@ func run_all() -> void:
 	run_test("emperor_skill_ap_cost_and_active_flag", test_emperor_skill_ap_cost_and_active_flag)
 	run_test("enter_battlecry_targeting_and_artifact_snapshot", test_enter_battlecry_targeting_and_artifact_snapshot)
 	run_test("danava_reflect_damage_non_artifact_and_duration", test_danava_reflect_damage_non_artifact_and_duration)
+	run_test("cleave_reveals_face_down_targets_before_damage", test_cleave_reveals_face_down_targets_before_damage)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -2044,3 +2045,81 @@ func test_danava_reflect_damage_non_artifact_and_duration() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, enemy_attacker, danava_unit])
+
+
+func test_cleave_reveals_face_down_targets_before_damage() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	effect_manager.active_turn_player_id = 1
+
+	var recorded_steps: Array[Dictionary] = []
+	effect_manager.split_damage_step_handler = func(target_unit: BaseCard, damage_event: DamageEvent) -> void:
+		recorded_steps.append({
+			"target": str(target_unit.name),
+			"was_face_down_at_damage": target_unit.is_face_down,
+			"revealed_from_face_down": damage_event.revealed_from_face_down,
+			"damage": damage_event.hp_damage_dealt,
+		})
+
+	var p1_emperor := MockCard.new("EmpCleave", true, 1, 20, GameConstants.CardType.EMPEROR)
+	var primary_enemy := MockCard.new("PrimaryTarget", false, 2, 6)
+	var face_down_neighbor := MockCard.new("FaceDownNeighbor", false, 2, 6)
+	var neighbor_data := CardData.new()
+	neighbor_data.id = "FaceDownNeighbor"
+	neighbor_data.attack = 2
+	neighbor_data.health = 6
+	face_down_neighbor.initialize_from_card_data(neighbor_data)
+	face_down_neighbor.is_face_down = true
+	var face_down_behind := MockCard.new("FaceDownBehind", false, 2, 6)
+	var behind_data := CardData.new()
+	behind_data.id = "FaceDownBehind"
+	behind_data.attack = 2
+	behind_data.health = 6
+	face_down_behind.initialize_from_card_data(behind_data)
+	face_down_behind.is_face_down = true
+
+	var otso_data := CardCatalog.find_card_template("Otso")
+	var otso_unit := MockCard.new("OtsoAttacker", true, otso_data.attack, otso_data.health)
+	otso_unit.initialize_from_card_data(otso_data.clone_for_match())
+
+	# Layout:
+	# p1_emperor at (0, 1); primary_enemy at (1, 1); face_down_neighbor at (1, 2) (adjacent to primary)
+	# otso_unit at (0, 0); primary_enemy2 at (1, 0); face_down_behind at (2, 0) (directly behind primary_enemy2)
+	var primary_enemy2 := MockCard.new("PrimaryTarget2", false, 2, 6)
+	test_board.place(p1_emperor, 0, 1)
+	test_board.place(primary_enemy, 1, 1)
+	test_board.place(face_down_neighbor, 1, 2)
+	test_board.place(otso_unit, 0, 0)
+	test_board.place(primary_enemy2, 1, 0)
+	test_board.place(face_down_behind, 2, 0)
+	for unit in [p1_emperor, primary_enemy, face_down_neighbor, otso_unit, primary_enemy2, face_down_behind]:
+		effect_manager.register_unit(unit)
+
+	# 1. Kaumodaki cleave on face-down adjacent enemy
+	var kaumodaki := CardCatalog.find_card_template("Kaumodaki")
+	effect_manager.equip_artifact(p1_emperor, kaumodaki.artifact_data)
+	effect_manager.trigger_card_effects(p1_emperor, GameConstants.EffectTrigger.ON_ATTACK, primary_enemy)
+
+	assert_true(not face_down_neighbor.is_face_down, "Kaumodaki cleave must reveal face-down adjacent target")
+	assert_true(face_down_neighbor.current_health == 3, "Kaumodaki cleave must deal 3 damage after reveal (6->3), got %d" % face_down_neighbor.current_health)
+
+	# 2. Otso cleave on face-down enemy behind primary target
+	effect_manager.trigger_card_effects(otso_unit, GameConstants.EffectTrigger.ON_ATTACK, primary_enemy2)
+	assert_true(not face_down_behind.is_face_down, "Otso cleave must reveal face-down target behind defender")
+	assert_true(face_down_behind.current_health == 1, "Otso cleave must deal 5 damage after reveal (6->1), got %d" % face_down_behind.current_health)
+
+	# Verify both split-damage steps saw target already face-up and flagged revealed_from_face_down
+	var saw_kaumodaki_reveal := false
+	var saw_otso_reveal := false
+	for step in recorded_steps:
+		if step["target"] == str(face_down_neighbor.name):
+			saw_kaumodaki_reveal = (not bool(step["was_face_down_at_damage"])) and bool(step["revealed_from_face_down"]) and int(step["damage"]) == 3
+		elif step["target"] == str(face_down_behind.name):
+			saw_otso_reveal = (not bool(step["was_face_down_at_damage"])) and bool(step["revealed_from_face_down"]) and int(step["damage"]) == 5
+	assert_true(saw_kaumodaki_reveal, "Kaumodaki cleave must reveal face-down neighbor BEFORE damage lands")
+	assert_true(saw_otso_reveal, "Otso cleave must reveal face-down behind target BEFORE damage lands")
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, primary_enemy, face_down_neighbor, otso_unit, primary_enemy2, face_down_behind])

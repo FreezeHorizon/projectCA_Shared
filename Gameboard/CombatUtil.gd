@@ -331,6 +331,31 @@ func _play_combat_sequence(data: Dictionary):
 	if not cleave_hits.is_empty():
 		if not has_face_down_reveal:
 			await get_tree().create_timer(0.08).timeout
+		# Reveal any face-down cleave targets BEFORE cleave damage lands
+		var cleave_reveal_targets: Array[BaseCard] = []
+		for hit_entry in cleave_hits:
+			if not (hit_entry is Dictionary):
+				continue
+			var cleave_target := _find_card(str(hit_entry.get("target_name", ""))) as BaseCard
+			if not is_instance_valid(cleave_target):
+				continue
+			var cleave_reveal_data: Variant = hit_entry.get("reveal_data", null)
+			if cleave_reveal_data is Dictionary and not (cleave_reveal_data as Dictionary).is_empty():
+				cleave_target.sync_state_from_data(cleave_reveal_data as Dictionary)
+				cleave_target._update_health_visual()
+				if not cleave_reveal_targets.has(cleave_target):
+					cleave_reveal_targets.append(cleave_target)
+			elif cleave_target.is_face_down and not cleave_reveal_targets.has(cleave_target):
+				cleave_reveal_targets.append(cleave_target)
+		if cleave_reveal_targets.size() == 1:
+			await _play_flip_animation(cleave_reveal_targets[0].name, false)
+			await get_tree().create_timer(0.14).timeout
+		elif cleave_reveal_targets.size() > 1:
+			for idx_r in range(cleave_reveal_targets.size() - 1):
+				_play_flip_animation(cleave_reveal_targets[idx_r].name, false)
+			await _play_flip_animation(cleave_reveal_targets[cleave_reveal_targets.size() - 1].name, false)
+			await get_tree().create_timer(0.14).timeout
+
 		var impact_origin: Vector2 = defender.global_position if is_instance_valid(defender) else (attacker.global_position if is_instance_valid(attacker) else Vector2.ZERO)
 		for hit_entry in cleave_hits:
 			if not (hit_entry is Dictionary):
@@ -1068,7 +1093,7 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 				pending_mastema_caster = card
 			if CardVFXController.has_battlecry_trigger(card.card_data):
 				CardVFXController.play_battlecry_for_card(card)
-			elif card.card_data.rarity >= 3:
+			elif card.card_data.rarity == GameConstants.Rarity.SSR:
 				CardVFXController.play_ssr_entrance_vfx(card)
 
 	card_manager.board_state.precompute_all_movement_maps()

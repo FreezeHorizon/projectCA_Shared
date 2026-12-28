@@ -776,9 +776,21 @@ func exec_damage(raw_args: Array, effect_context: EffectContext, scope: Dictiona
 		return 0
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
 	var dmg_amount: int = int(eval_expr(raw_args[1], effect_context, scope))
+	var is_attack_cleave: bool = (effect_context.trigger == GameConstants.EffectTrigger.ON_ATTACK)
 	var dealt_total := 0
 	for unit in targets:
-		var evt: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, unit, dmg_amount, effect_context)
+		var revealed_now := false
+		if is_attack_cleave and is_instance_valid(unit) and unit.is_face_down and effect_context.effect_manager != null:
+			revealed_now = true
+			effect_context.effect_manager.resolve_card_entry_or_flip(unit, false, GameConstants.TriggerSource.COMBAT_REVEAL)
+		var evt: DamageEvent = effect_context.damage_system.apply_effect_damage(
+			effect_context.source_card,
+			unit,
+			dmg_amount,
+			effect_context,
+			false,
+			revealed_now
+		)
 		dealt_total += evt.hp_damage_dealt
 	scope["total_damage_dealt"] = int(scope.get("total_damage_dealt", 0)) + dealt_total
 	return dealt_total

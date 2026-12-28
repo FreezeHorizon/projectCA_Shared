@@ -976,7 +976,7 @@ static func play_battlecry_for_card(card: BaseCard) -> void:
 	var variant_idx := get_faction_battlecry_variant(card.faction_enum)
 	play_battlecry_vfx(card, variant_idx)
 	var colors := get_faction_wave_colors(card.faction_enum)
-	var is_ssr := card.card_data != null and card.card_data.rarity >= 3
+	var is_ssr := card.card_data != null and card.card_data.rarity == GameConstants.Rarity.SSR
 	if is_ssr:
 		play_ssr_entrance_vfx(card)
 	elif is_aoe_or_board_battlecry(card.card_data):
