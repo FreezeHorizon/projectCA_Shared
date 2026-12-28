@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dj17u8p8gf4yr"
+
+[deps]
+
+files=["res://Shared/Localization/ui_core.en.translation", "res://Shared/Localization/ui_core.ko.translation"]
+
+source_file="res://Shared/Localization/ui_core.csv"
+dest_files=["res://Shared/Localization/ui_core.en.translation", "res://Shared/Localization/ui_core.ko.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

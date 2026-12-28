@@ -5,6 +5,7 @@ extends RefCounted
 ## Every card in these lists is chosen for strong archetype synergy, smooth AP curve, and complete art.
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+const LocalizationManagerScript := preload("res://Shared/Localization/LocalizationManager.gd")
 
 const PRESET_RANDOM_ID: String = "random"
 const PRESET_LP_STARTER: String = "lp_starter"
@@ -1049,11 +1050,27 @@ static func get_all_presets() -> Array[Dictionary]:
 	]
 
 
+static func get_localized_preset_display_name(preset: Dictionary) -> String:
+	var pid: String = str(preset.get("preset_id", ""))
+	var fallback: String = str(preset.get("display_name", pid))
+	if pid.is_empty():
+		return fallback
+	return LocalizationManagerScript.tr_text("BOT_PRESET_%s_NAME" % pid.to_upper(), fallback)
+
+
+static func get_localized_preset_summary(preset: Dictionary) -> String:
+	var pid: String = str(preset.get("preset_id", ""))
+	var fallback: String = str(preset.get("summary", ""))
+	if pid.is_empty():
+		return fallback
+	return LocalizationManagerScript.tr_text("BOT_PRESET_%s_SUMMARY" % pid.to_upper(), fallback)
+
+
 static func get_public_bot_display_name(preset_info: Dictionary) -> String:
 	var emperor_id: String = str(preset_info.get("emperor_id", ""))
 	if emperor_id == "VedaEmperor1":
-		return "Veda"
-	return "Lost Paradise"
+		return LocalizationManagerScript.tr_text("UI_FACTION_VEDA", "Veda's Deities")
+	return LocalizationManagerScript.tr_text("UI_FACTION_LP", "Lost Paradise")
 
 
 static func get_random_pool_ids_for_difficulty(difficulty: int) -> Array[String]:

@@ -6,6 +6,7 @@ extends RefCounted
 ## Emperor's faction or Neutral; copy limits: 2x Basic/Normal/Rare/Special Rare, 1x Super Special Rare.
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+const LocalizationManagerScript := preload("res://Shared/Localization/LocalizationManager.gd")
 const REQUIRED_DECK_SIZE: int = 30
 const VALID_EMPEROR_IDS: Array[String] = [
 	"Emperor of Lost Paradise",
@@ -16,36 +17,37 @@ const VALID_EMPEROR_IDS: Array[String] = [
 static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dictionary:
 	var errors: Array[String] = []
 	if deck == null:
-		return {"valid": false, "errors": ["Deck is null."]}
+		return {"valid": false, "errors": [LocalizationManagerScript.tr_text("UI_VAL_DECK_NULL", "Deck is null.")]}
 
 	var emperor_res := resolve_card(deck.emperor_id, card_lookup)
 	if emperor_res == null:
-		errors.append("Unknown Emperor '%s'." % deck.emperor_id)
+		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_UNKNOWN_EMPEROR", {"emperor": deck.emperor_id}, "Unknown Emperor '%s'." % deck.emperor_id))
 		return {"valid": false, "errors": errors}
 	if emperor_res.card_type != GameConstantsScript.CardType.EMPEROR:
-		errors.append("'%s' is not an Emperor card." % deck.emperor_id)
+		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_NOT_EMPEROR", {"emperor": LocalizationManagerScript.card_name(emperor_res)}, "'%s' is not an Emperor card." % deck.emperor_id))
 		return {"valid": false, "errors": errors}
 	if emperor_res.is_token:
-		errors.append("Token Emperor '%s' cannot be chosen as a deck Emperor." % deck.emperor_id)
+		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_TOKEN_EMPEROR", {"emperor": LocalizationManagerScript.card_name(emperor_res)}, "Token Emperor '%s' cannot be chosen as a deck Emperor." % deck.emperor_id))
 		return {"valid": false, "errors": errors}
 
 	if deck.card_ids.size() != REQUIRED_DECK_SIZE:
-		errors.append("Deck must contain exactly %d cards (currently %d)." % [REQUIRED_DECK_SIZE, deck.card_ids.size()])
+		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_DECK_SIZE", {"required": REQUIRED_DECK_SIZE, "current": deck.card_ids.size()}, "Deck must contain exactly %d cards (currently %d)." % [REQUIRED_DECK_SIZE, deck.card_ids.size()]))
 
 	var counts: Dictionary = {}
 	for card_id in deck.card_ids:
 		var card_res := resolve_card(card_id, card_lookup)
 		if card_res == null:
-			errors.append("Unknown card '%s'." % card_id)
+			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_UNKNOWN_CARD", {"card": card_id}, "Unknown card '%s'." % card_id))
 			continue
+		var loc_card_name := LocalizationManagerScript.card_name(card_res)
 		if card_res.is_token:
-			errors.append("Token '%s' cannot be placed in a deck." % card_id)
+			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_TOKEN_IN_DECK", {"card": loc_card_name}, "Token '%s' cannot be placed in a deck." % card_id))
 			continue
 		if card_res.card_type == GameConstantsScript.CardType.EMPEROR:
-			errors.append("Emperor '%s' cannot be placed in the 30-card deck." % card_id)
+			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_EMPEROR_IN_DECK", {"card": loc_card_name}, "Emperor '%s' cannot be placed in the 30-card deck." % card_id))
 			continue
 		if card_res.faction != emperor_res.faction and card_res.faction != GameConstantsScript.Faction.NEUTRAL:
-			errors.append("Card '%s' does not match Emperor faction." % card_id)
+			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_WRONG_FACTION", {"card": loc_card_name}, "Card '%s' does not match Emperor faction." % card_id))
 			continue
 		counts[card_id] = int(counts.get(card_id, 0)) + 1
 
@@ -56,7 +58,7 @@ static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dicti
 		var max_allowed := GameConstantsScript.get_max_copies_for_card(card_res.card_type, card_res.rarity)
 		var actual_count := int(counts[card_id])
 		if actual_count > max_allowed:
-			errors.append("Too many copies of '%s' (%d/%d max)." % [card_id, actual_count, max_allowed])
+			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_TOO_MANY_COPIES", {"card": LocalizationManagerScript.card_name(card_res), "actual": actual_count, "max": max_allowed}, "Too many copies of '%s' (%d/%d max)." % [card_id, actual_count, max_allowed]))
 
 	return {
 		"valid": errors.is_empty(),
@@ -66,20 +68,20 @@ static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dicti
 
 static func can_add_card_to_deck(deck: DeckData, card_data: CardData) -> Dictionary:
 	if deck == null or card_data == null:
-		return {"allowed": false, "reason": "Invalid deck or card."}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_text("UI_VAL_INVALID_CARD", "Invalid deck or card.")}
 	if card_data.is_token:
-		return {"allowed": false, "reason": "Token cards cannot be added to decks."}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_text("UI_VAL_NO_TOKENS", "Token cards cannot be added to decks.")}
 	if card_data.card_type == GameConstantsScript.CardType.EMPEROR:
-		return {"allowed": false, "reason": "Emperors are chosen in the Emperor slot."}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_text("UI_VAL_EMPEROR_SLOT", "Emperors are chosen in the Emperor slot.")}
 	var deck_faction := deck.get_faction()
 	if card_data.faction != deck_faction and card_data.faction != GameConstantsScript.Faction.NEUTRAL:
-		return {"allowed": false, "reason": "Card belongs to a different faction."}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_text("UI_VAL_DIFF_FACTION", "Card belongs to a different faction.")}
 	if deck.card_ids.size() >= REQUIRED_DECK_SIZE:
-		return {"allowed": false, "reason": "Deck is already full (30/30)."}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_text("UI_VAL_DECK_FULL", "Deck is already full (30/30).")}
 	var current_copies := deck.get_copy_count(card_data.id)
 	var max_copies := GameConstantsScript.get_max_copies_for_card(card_data.card_type, card_data.rarity)
 	if current_copies >= max_copies:
-		return {"allowed": false, "reason": "Copy limit reached (%d/%d)." % [current_copies, max_copies]}
+		return {"allowed": false, "reason": LocalizationManagerScript.tr_fmt("UI_VAL_COPY_LIMIT", {"current": current_copies, "max": max_copies}, "Copy limit reached (%d/%d)." % [current_copies, max_copies])}
 	return {"allowed": true, "reason": ""}
 
 

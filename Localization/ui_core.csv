@@ -1,0 +1,309 @@
+keys,en,ko
+UI_MENU_NAME_LABEL,Name:,이름:
+UI_MENU_NAME_PLACEHOLDER,Enter player name...,플레이어 이름 입력...
+UI_MENU_LOCAL,Local,로컬
+UI_MENU_VOLUME,Volume,음량
+UI_MENU_LANGUAGE,Language,언어
+UI_MENU_REPORT_BUG,Report Bug,버그 제보
+UI_MENU_EXIT,Exit,종료
+UI_MENU_PLAY,Play,플레이
+UI_MENU_PLAY_VS_BOT,Play vs Bot,봇 대전
+UI_MENU_DECK,Deck,덱 편집
+UI_MENU_TUTORIAL,Tutorial,튜토리얼
+UI_MENU_ERR_ENTER_NAME,Enter your player name at the top first.,먼저 상단에 플레이어 이름을 입력하세요.
+UI_MENU_CONNECTING,Connecting to server...,서버에 연결 중...
+UI_MENU_ERR_CONNECT_START,Failed to start connection.,연결을 시작할 수 없습니다.
+UI_MENU_ERR_CONNECT_FAILED,Could not connect to server ({reason}).,서버에 연결할 수 없습니다 ({reason}).
+UI_MENU_MODE_LOCAL,Mode: Local (ws://127.0.0.1:7777),모드: 로컬 (ws://127.0.0.1:7777)
+UI_MENU_MODE_ONLINE,Mode: Online (WebSocket),모드: 온라인 (WebSocket)
+UI_COMMON_CANCEL,Cancel,취소
+UI_COMMON_CLOSE,Close,닫기
+UI_COMMON_CONFIRM,Confirm,확인
+UI_COMMON_BACK,Back,뒤로
+UI_COMMON_SAVE,Save,저장
+UI_COMMON_RESET,Reset,초기화
+UI_COMMON_PREV,< Previous,< 이전
+UI_COMMON_NEXT,Next >,다음 >
+UI_COMMON_REPLAY,Replay,다시 보기
+UI_COMMON_MENU,Menu,메뉴
+UI_COMMON_MAIN_MENU,Main Menu,메인 메뉴
+UI_COMMON_YES,Yes,예
+UI_COMMON_NO,No,아니오
+UI_COMMON_OK,OK,확인
+UI_COMMON_COPY,Copy,복사
+UI_COMMON_DELETE,Delete,삭제
+UI_COMMON_NEW,New,새로 만들기
+UI_COMMON_IMPORT,Import,가져오기
+UI_COMMON_EXPORT,Export,내보내기
+UI_COMMON_HELP,? Help,? 도움말
+UI_COMMON_REFRESH,Refresh,새로고침
+UI_COMMON_PLAYER,Player,플레이어
+UI_COMMON_YOU,You,나
+UI_COMMON_ALL,All,전체
+UI_VOLUME_TITLE,Audio Volume,오디오 음량
+UI_VOLUME_MASTER,Master,마스터
+UI_VOLUME_MUSIC,Music,배경음
+UI_VOLUME_SFX,SFX,효과음
+UI_MATCH_MENU_TITLE,Match Menu,대전 메뉴
+UI_MATCH_MENU_RESUME,Resume Match,대전 계속
+UI_MATCH_MENU_FORFEIT,Forfeit Match,기권하기
+UI_MATCH_MENU_FORFEIT_CONFIRM,Forfeit this match?,이 대전을 기권하시겠습니까?
+UI_MATCH_MENU_FORFEIT_YES,"Yes, Forfeit","예, 기권"
+UI_MATCH_MENU_EXIT_ROOMS,Exit to Room List,방 목록으로 나가기
+UI_MATCH_MENU_RETURN_ROOMS,Return to Room List,방 목록으로 돌아가기
+UI_MATCH_RESULT_VICTORY,VICTORY!,승리!
+UI_MATCH_RESULT_DEFEAT,DEFEAT!,패배!
+UI_MATCH_RESULT_DRAW,DRAW!,무승부!
+UI_MATCH_REASON_ENEMY_EMPEROR,Enemy Emperor defeated!,상대 군주를 처치했습니다!
+UI_MATCH_REASON_YOUR_EMPEROR,Your Emperor was defeated.,아군 군주가 처치되었습니다.
+UI_MATCH_REASON_DECK_OUT_WIN,Enemy ran out of cards!,상대 덱이 고갈되었습니다!
+UI_MATCH_REASON_DECK_OUT_LOSE,You ran out of cards.,덱이 고갈되었습니다.
+UI_MATCH_REASON_OPPONENT_FORFEIT,Opponent forfeited the match.,상대가 기권했습니다.
+UI_MATCH_REASON_YOU_FORFEIT,You forfeited the match.,기권했습니다.
+UI_MATCH_REASON_OPPONENT_LEFT,Opponent disconnected.,상대와의 연결이 끊겼습니다.
+UI_HUD_TURN_END,Turn End,턴 종료
+UI_HUD_WAITING_OPPONENT,Waiting for opponent,상대를 기다리는 중
+UI_HUD_WAITING_SHORT,Waiting...,대기 중...
+UI_HUD_SETTING_UP,Setting up...,준비 중...
+UI_HUD_YOU_TAG,(YOU),(나)
+UI_HUD_YOU_TURN,YOU,내 턴
+UI_HUD_VS,vs,vs
+UI_HUD_TURN_NUM,TURN : {turn},턴 : {turn}
+UI_HUD_CURRENT_TURN,Current Turn: {player},현재 턴: {player}
+UI_HUD_AP_LABEL,AP: {ap},AP: {ap}
+UI_HUD_HISTORY,History,기록
+UI_HUD_SELECT_TARGET,Select a target,대상을 선택하세요
+UI_HUD_SELECT_TARGETS_PROGRESS,Select targets ({current} / {max}),대상 선택 ({current} / {max})
+UI_HUD_EMPEROR_SKILL,EMPEROR SKILL,군주 스킬
+UI_HUD_PLACE_EMPEROR,PLACE EMPEROR,군주 배치
+UI_HUD_DRAG_SKILL,DRAG SKILL ->,스킬 드래그 ->
+UI_HUD_CURSE_QUEUE,Curse Queue,저주 대기열
+UI_HUD_CURSE,Curse,저주
+UI_HUD_DESCRIPTION,Description,설명
+UI_HUD_PLACEMENT_FLIPPED,Flipped,앞면
+UI_HUD_PLACEMENT_SET,Set,세트
+UI_MULLIGAN_TITLE,Replace,교체
+UI_MULLIGAN_SUBTITLE,Select the cards you would like to replace,교체할 카드를 선택하세요
+UI_MULLIGAN_FIRST_BADGE,1ST,선공
+UI_MULLIGAN_SECOND_BADGE,2ND,후공
+UI_MULLIGAN_YOU_FIRST,YOU GO FIRST!,선공입니다!
+UI_MULLIGAN_YOU_SECOND,YOU GO SECOND!,후공입니다!
+UI_MULLIGAN_FIRST_SUB,You take the first turn,첫 번째 턴을 진행합니다
+UI_MULLIGAN_SECOND_SUB,Opponent takes the first turn,상대가 첫 번째 턴을 진행합니다
+UI_MULLIGAN_WAITING,Waiting for opponent to finish mulligan...,상대의 멀리건을 기다리는 중...
+UI_CARD_NO_EFFECT,No additional effect.,추가 효과 없음.
+UI_CARD_ARTIFACT_PREFIX,Artifact: {name},아티팩트: {name}
+UI_CARD_ARTIFACT_TURNS,{turns}T,{turns}턴
+UI_CARD_BUFF_EFFECT,Buff effect:,버프 효과:
+UI_CARD_AP_COST_INLINE,{name} ({cost} AP),{name} ({cost} AP)
+UI_CARD_TOGGLE_LORE,Toggle Card Info / Lore,카드 정보 / 배경 전환
+UI_CARD_FULL_ART,Full Art,전체 일러스트
+UI_TYPE_EMPEROR,Emperor,군주
+UI_TYPE_HERO,Hero,영웅
+UI_TYPE_PLOY,Ploy,책략
+UI_TYPE_ARTIFACT,Artifact,아티팩트
+UI_TYPE_SPELL,Spell,주문
+UI_SUBTYPE_PLOY,Ploy,책략
+UI_SUBTYPE_TRAP,Trap,함정
+UI_SUBTYPE_SWITCH,Switch,스위치
+UI_SUBTYPE_SNARE,Snare,덫
+UI_RARITY_BASIC,Basic,기본
+UI_RARITY_NORMAL,Normal,일반
+UI_RARITY_RARE,Rare,레어
+UI_RARITY_SR,Special Rare,스페셜 레어
+UI_RARITY_SSR,Super Special Rare,슈퍼 스페셜 레어
+UI_FACTION_NEUTRAL,Neutral,중립
+UI_FACTION_LP,Lost Paradise,실낙원
+UI_FACTION_ARS,Ars Goetia,아르스 게티아
+UI_FACTION_ONMYODO,Onmyodo,음양도
+UI_FACTION_VEDA,Veda's Deities,베다의 신들
+UI_FACTION_CTHULHU,Cthulhu's Call,크툴루의 부름
+UI_FACTION_PHARAOH,Pharaoh's Curse,파라오의 저주
+UI_FACTION_OLYMPUS,Olympus,올림포스
+UI_FACTION_YGGDRASIL,Yggdrasil,위그드라실
+UI_FACTION_SHENZHOU,Shenzhou,신주
+UI_ROOMS_TITLE,Room List,방 목록
+UI_ROOMS_HOST,Host Room,방 만들기
+UI_ROOMS_CODE_LABEL,Room Code:,방 코드:
+UI_ROOMS_CODE_PLACEHOLDER,e.g. K7M2P,예: K7M2P
+UI_ROOMS_PASSWORD_PLACEHOLDER,Password (if required),비밀번호 (필요 시)
+UI_ROOMS_JOIN_CODE,Join Code,코드로 입장
+UI_ROOMS_COUNT,{count} Rooms,{count}개의 방
+UI_ROOMS_EMPTY,No open rooms right now. Click 'Host Room' to create one.,현재 열린 방이 없습니다. '방 만들기'를 눌러 생성하세요.
+UI_ROOMS_HOST_NAME_PLACEHOLDER,Room Name (optional),방 이름 (선택)
+UI_ROOMS_HOST_PW_PLACEHOLDER,Password (leave blank for public),비밀번호 (공개 방은 비워두세요)
+UI_ROOMS_JOIN,Join,입장
+UI_ROOMS_CREATE,Create,생성
+UI_LOBBY_TITLE,Match Room,대전 방
+UI_LOBBY_NOT_READY,Not Ready,준비 안 됨
+UI_LOBBY_READY,Ready,준비 완료
+UI_LOBBY_DECK_LABEL,Deck:,덱:
+UI_LOBBY_CODE_LABEL,Code: {code},코드: {code}
+UI_LOBBY_COPY_CODE,Copy Code,코드 복사
+UI_LOBBY_COPIED,Copied!,복사됨!
+UI_LOBBY_CONNECTED_COUNT,Connected! {count}/2 Players,연결됨! {count}/2 플레이어
+UI_LOBBY_STARTING_IN,Starting in {sec}...,{sec}초 후 시작...
+UI_LOBBY_BOT_DIFFICULTY,BOT DIFFICULTY,봇 난이도
+UI_LOBBY_BOT_DECK,Bot Deck:,봇 덱:
+UI_LOBBY_READY_UP,Ready Up,준비
+UI_LOBBY_UNREADY,Cancel Ready,준비 취소
+UI_LOBBY_LEAVE_ROOM,Leave Room,방 나가기
+UI_LOBBY_WAITING_OPPONENT,Waiting for opponent...,상대를 기다리는 중...
+UI_BOT_TITLE,Practice vs Bot,봇 연습 대전
+UI_BOT_SUBTITLE,"Plays 100% offline with full card rules, tactical AI, and curated faction decks.","완전한 카드 규칙, 전술 AI, 엄선된 팩션 덱으로 100% 오프라인 플레이."
+UI_BOT_YOUR_DECK,Your Deck:,내 덱:
+UI_BOT_VALID_DECK,Valid 30-card deck ready.,유효한 30장 덱 준비 완료.
+UI_BOT_PRESET_LABEL,Bot Deck Preset:,봇 덱 프리셋:
+UI_BOT_DIFFICULTY_LABEL,Bot Difficulty:,봇 난이도:
+UI_BOT_DIFF_EASY,Easy,쉬움
+UI_BOT_DIFF_NORMAL,Normal,보통
+UI_BOT_DIFF_INTERMEDIATE,Intermediate,중급
+UI_BOT_DIFF_EXPERT,Expert,전문가
+UI_BOT_DIFF_EASY_DESC,Easy — Starter deck bot for new players.,쉬움 — 신규 플레이어를 위한 스타터 덱 봇.
+UI_BOT_DIFF_NORMAL_DESC,Normal — Balanced faction decks with solid tactics.,보통 — 탄탄한 전술의 균형 잡힌 팩션 덱.
+UI_BOT_DIFF_INTERMEDIATE_DESC,Intermediate — Stronger synergy decks and tactical play.,중급 — 강력한 시너지 덱과 전술 플레이.
+UI_BOT_DIFF_EXPERT_DESC,Expert — Top meta decks with full lookahead AI.,전문가 — 최상위 메타 덱과 고수준 탐색 AI.
+UI_BOT_START_MATCH,Start Match,대전 시작
+UI_BOT_PRESET_RANDOM,Random (Matches Difficulty),무작위 (난이도에 맞춤)
+UI_BUG_TITLE,Report a Bug,버그 제보
+UI_BUG_SUBTITLE,Describe what happened. Your recent client log and screenshot will be attached.,발생한 문제를 설명해 주세요. 최근 클라이언트 로그와 스크린샷이 첨부됩니다.
+UI_BUG_ATTACH_SCREENSHOT,Attach Screenshot,스크린샷 첨부
+UI_BUG_DESC_LABEL,Bug Description:,버그 설명:
+UI_BUG_DESC_PLACEHOLDER,"What happened? Which card, action, or screen caused the issue?","무슨 일이 있었나요? 어떤 카드, 행동, 화면에서 문제가 발생했나요?"
+UI_BUG_SUBMIT,Submit Bug Report,버그 제보 제출
+UI_DECK_GUIDE_TOOLTIP,Deck Editor Guide,덱 편집기 가이드
+UI_DECK_SELECT_FACTION,Select Faction:,팩션 선택:
+UI_DECK_CURSES_DRAG,Curses (drag):,저주 (드래그):
+UI_DECK_CARD_SMALL_TOOLTIP,Left-click to remove 1 copy · Right-click to inspect,좌클릭: 1장 제거 · 우클릭: 상세 보기
+UI_DECK_SEARCH_PLACEHOLDER,Search cards...,카드 검색...
+UI_DECK_EXPORT_HEADER,{faction} - {count} / 30 Cards,{faction} - {count} / 30 장
+UI_DECK_STARTER_LP,Lost Paradise Starter,실낙원 스타터
+UI_DECK_STARTER_VEDA,Veda Starter,베다 스타터
+UI_VAL_DECK_NULL,Deck is null.,덱이 비어 있습니다.
+UI_VAL_UNKNOWN_EMPEROR,Unknown Emperor '{emperor}'.,알 수 없는 군주 '{emperor}'.
+UI_VAL_NOT_EMPEROR,'{emperor}' is not an Emperor card.,'{emperor}'은(는) 군주 카드가 아닙니다.
+UI_VAL_TOKEN_EMPEROR,Token Emperor '{emperor}' cannot be chosen as a deck Emperor.,토큰 군주 '{emperor}'은(는) 덱 군주로 선택할 수 없습니다.
+UI_VAL_DECK_SIZE,Deck must contain exactly {required} cards (currently {current}).,덱은 정확히 {required}장이어야 합니다 (현재 {current}장).
+UI_VAL_UNKNOWN_CARD,Unknown card '{card}'.,알 수 없는 카드 '{card}'.
+UI_VAL_TOKEN_IN_DECK,Token '{card}' cannot be placed in a deck.,토큰 '{card}'은(는) 덱에 넣을 수 없습니다.
+UI_VAL_EMPEROR_IN_DECK,Emperor '{card}' cannot be placed in the 30-card deck.,군주 '{card}'은(는) 30장 덱에 넣을 수 없습니다.
+UI_VAL_WRONG_FACTION,Card '{card}' does not match Emperor faction.,'{card}' 카드는 군주 팩션과 일치하지 않습니다.
+UI_VAL_TOO_MANY_COPIES,Too many copies of '{card}' ({actual}/{max} max).,'{card}' 카드가 너무 많습니다 (최대 {actual}/{max}장).
+UI_VAL_INVALID_CARD,Invalid deck or card.,유효하지 않은 덱 또는 카드입니다.
+UI_VAL_NO_TOKENS,Token cards cannot be added to decks.,토큰 카드는 덱에 추가할 수 없습니다.
+UI_VAL_EMPEROR_SLOT,Emperors are chosen in the Emperor slot.,군주는 군주 슬롯에서 선택합니다.
+UI_VAL_DIFF_FACTION,Card belongs to a different faction.,다른 팩션의 카드입니다.
+UI_VAL_DECK_FULL,Deck is already full (30/30).,덱이 가득 찼습니다 (30/30).
+UI_VAL_COPY_LIMIT,Copy limit reached ({current}/{max}).,최대 매수에 도달했습니다 ({current}/{max}).
+UI_ERR_NOT_YOUR_TURN,It is not your turn!,당신의 턴이 아닙니다!
+UI_ERR_PLACE_EMPEROR_FIRST,Place your Emperor first!,먼저 군주를 배치하세요!
+UI_ERR_NOT_ENOUGH_AP,Not enough AP!,AP가 부족합니다!
+UI_ERR_NOT_ENOUGH_AP_NEED,Not enough AP! (Need {cost} AP),AP가 부족합니다! ({cost} AP 필요)
+UI_ERR_SLOT_OCCUPIED,Slot is already occupied.,이미 카드가 있는 칸입니다.
+UI_ERR_INVALID_POSITION,Invalid placement position.,배치할 수 없는 위치입니다.
+UI_ERR_CARD_NOT_FOUND,Card not found.,카드를 찾을 수 없습니다.
+UI_ERR_DECK_EMPTY,Your deck is empty!,덱이 비었습니다!
+UI_ERR_EXTRA_DRAW_USED,Extra draw already used this turn!,이번 턴에 이미 추가 드로우를 사용했습니다!
+UI_ERR_HAND_FULL,Hand is full! (Max 10 cards),패가 가득 찼습니다! (최대 10장)
+UI_ERR_FLIP_NOT_ENOUGH_AP,Not enough AP to flip! (Need 1 AP),뒤집기에 AP가 부족합니다! (1 AP 필요)
+UI_ERR_SPELL_NOT_YOUR_TURN,Cannot cast spell: It is not your turn.,주문을 사용할 수 없습니다: 당신의 턴이 아닙니다.
+UI_ERR_SPELL_PLACE_EMPEROR,Cannot cast spell: You must place Emperor first.,주문을 사용할 수 없습니다: 먼저 군주를 배치하세요.
+UI_ERR_SPELL_SELECT_TARGET,Select a valid target unit to cast this spell.,주문을 사용할 유효한 대상 유닛을 선택하세요.
+UI_ERR_ROOM_NOT_FOUND,Room not found.,방을 찾을 수 없습니다.
+UI_ERR_INCORRECT_PASSWORD,Incorrect password.,비밀번호가 올바르지 않습니다.
+UI_ERR_ROOM_FULL,Room is full.,방이 가득 찼습니다.
+UI_ERR_MATCH_IN_PROGRESS,Match already in progress.,이미 진행 중인 대전입니다.
+UI_ERR_DISCONNECTED,Disconnected from server.,서버와의 연결이 끊겼습니다.
+UI_ERR_CONNECTION_TIMEOUT,Connection timed out.,연결 시간이 초과되었습니다.
+KW_CAT_TRIGGER,Trigger,발동
+KW_CAT_CARD_TYPE,Card Type,카드 유형
+KW_CAT_RESTRICTION,Restriction,제약
+KW_CAT_KEYWORD,Keyword,키워드
+KW_CAT_BOARD_STATE,Board State,전장 상태
+KW_CAT_BOARD_ACTION,Board Action,전장 행동
+KW_CAT_CURSE_STATUS,Curse Status,저주 상태
+KW_CAT_DEBUFF,Debuff,약화
+KW_BATTLECRY_TITLE,Battlecry,전투의 함성
+KW_BATTLECRY_DESC,Activates immediately when this card is played Face Up from your hand onto the board.,이 카드를 손에서 전장에 앞면으로 낼 때 즉시 발동합니다.
+KW_BATTLECRY_ALIASES,Battlecry,전투의 함성|출격
+KW_DEATHRATTLE_TITLE,Deathrattle,죽음의 메아리
+KW_DEATHRATTLE_DESC,Activates when this unit is destroyed and removed from the board.,이 유닛이 파괴되어 전장에서 제거될 때 발동합니다.
+KW_DEATHRATTLE_ALIASES,Deathrattle,죽음의 메아리|유언
+KW_AMBUSH_TITLE,Ambush,매복
+KW_AMBUSH_DESC,Activates when you actively Flip this Face-Down card Face Up (1 AP). Does not activate if revealed by an enemy attack.,뒷면 상태인 이 카드를 직접 앞면으로 뒤집을 때(1 AP) 발동합니다. 적의 공격으로 공개될 때는 발동하지 않습니다.
+KW_AMBUSH_ALIASES,Ambush,매복
+KW_ON_MOVE_TITLE,On Move,이동 시
+KW_ON_MOVE_DESC,Activates after this unit moves or swaps to another board tile.,이 유닛이 다른 칸으로 이동하거나 위치를 교환한 뒤 발동합니다.
+KW_ON_MOVE_ALIASES,On Move|After moving,이동 시|이동한 후
+KW_START_OF_TURN_TITLE,Start of Turn,턴 시작
+KW_START_OF_TURN_DESC,Activates at the beginning of your turn while this unit is Face Up on the board.,이 유닛이 전장에 앞면으로 있을 때 내 턴 시작 시 발동합니다.
+KW_START_OF_TURN_ALIASES,Start of Turn|At the start of your turn,턴 시작|턴 시작 시
+KW_END_OF_TURN_TITLE,End of Turn,턴 종료
+KW_END_OF_TURN_DESC,Activates at the end of your turn while this unit is Face Up on the board.,이 유닛이 전장에 앞면으로 있을 때 내 턴 종료 시 발동합니다.
+KW_END_OF_TURN_ALIASES,End of Turn|At the end of your turn,턴 종료|턴 종료 시
+KW_EQUIP_TITLE,Equip (Artifact),장착 (아티팩트)
+KW_EQUIP_DESC,Attaches to a friendly Face Up unit. Artifacts absorb incoming damage before the host's HP and grant bonus stats or skills.,아군 앞면 유닛에 장착합니다. 아티팩트는 장착 유닛의 체력보다 먼저 피해를 흡수하고 추가 능력치나 스킬을 부여합니다.
+KW_EQUIP_ALIASES,Equip,장착
+KW_CANT_ACTIVELY_ATTACK_TITLE,Can't Actively Attack,선제 공격 불가
+KW_CANT_ACTIVELY_ATTACK_DESC,"This unit cannot initiate attacks on its own, though it can still retaliate when attacked.",이 유닛은 직접 공격할 수 없지만 공격받았을 때 반격은 가능합니다.
+KW_CANT_ACTIVELY_ATTACK_ALIASES,Can't Actively Attack,선제 공격 불가|직접 공격 불가
+KW_IGNORE_RETALIATION_TITLE,Ignore Retaliation,반격 무시
+KW_IGNORE_RETALIATION_DESC,Does not take counter-attack damage when initiating an attack against an enemy unit.,적 유닛을 공격할 때 반격 피해를 받지 않습니다.
+KW_IGNORE_RETALIATION_ALIASES,Ignore Retaliation,반격 무시
+KW_SACRED_SHIELD_TITLE,Sacred Shield,신성한 방패
+KW_SACRED_SHIELD_DESC,"Blocks and negates the next instance of damage this unit would receive, then breaks.",이 유닛이 다음에 받는 피해를 1회 무효화한 뒤 사라집니다.
+KW_SACRED_SHIELD_ALIASES,Sacred Shield,신성한 방패|천상의 보호막
+KW_DEBUFF_IMMUNE_TITLE,Debuff Immune,약화 면역
+KW_DEBUFF_IMMUNE_DESC,"Cannot be affected by Curses, Silence, Crippled, or other negative status effects.","저주, 침묵, 약화 등 부정적 상태 효과에 걸리지 않습니다."
+KW_DEBUFF_IMMUNE_ALIASES,Debuff Immune,약화 면역|디버프 면역
+KW_CURSE_IMMUNE_TITLE,Curse Immune,저주 면역
+KW_CURSE_IMMUNE_DESC,"Cannot be affected by the 4 Curse effects (Blindness, Grounded, Paralysis, Slumber).","4가지 저주 효과(실명, 족쇄, 마비, 수면)에 걸리지 않습니다."
+KW_CURSE_IMMUNE_ALIASES,Curse Immune,저주 면역
+KW_DAMAGE_IMMUNE_TITLE,Damage Immune,피해 면역
+KW_DAMAGE_IMMUNE_DESC,Takes 0 damage from attacks and card effects while active.,활성화된 동안 공격과 카드 효과로 피해를 받지 않습니다.
+KW_DAMAGE_IMMUNE_ALIASES,Damage Immune,피해 면역
+KW_FACE_UP_TITLE,Face Up,앞면
+KW_FACE_UP_DESC,"A revealed unit on the board. Can attack, activate skills, and be targeted by attribute-specific effects.","전장에 공개된 유닛입니다. 공격, 스킬 발동, 속성 지정 효과의 대상이 될 수 있습니다."
+KW_FACE_UP_ALIASES,Face-Up|Face Up|FaceUp,앞면
+KW_FACE_DOWN_TITLE,Face Down / Set,뒷면 / 세트
+KW_FACE_DOWN_DESC,Hidden on the board. Cannot attack or be targeted by attribute-specific spells until Flipped (1 AP) or revealed by combat. Flipping Face Down resets temporary buffs.,전장에 숨겨진 상태입니다. 뒤집기(1 AP)나 전투로 공개되기 전까지 공격하거나 단일 지정 주문의 대상이 되지 않습니다. 뒷면으로 뒤집히면 임시 버프가 초기화됩니다.
+KW_FACE_DOWN_ALIASES,Face-Down|Face Down|FaceDown|Set,뒷면|세트
+KW_FLIPPED_TITLE,Flip / Flipped,뒤집기
+KW_FLIPPED_DESC,"Pay 1 AP (double-click) to reveal a Set card Face Up, activating Ambush/Flip skills and allowing it to attack on its first flip this turn.",1 AP를 지불(더블클릭)해 세트 카드를 앞면으로 공개합니다. 매복/뒤집기 효과가 발동하며 이번 턴 첫 뒤집기 시 공격할 수 있습니다.
+KW_FLIPPED_ALIASES,Flipped,뒤집기|뒤집힘
+KW_CHARGE_TITLE,Charge,돌진
+KW_CHARGE_DESC,Can move and attack on the same turn it enters the board.,전장에 나온 턴에 바로 이동하고 공격할 수 있습니다.
+KW_CHARGE_ALIASES,Charge,돌진
+KW_TAUNT_TITLE,Taunt,도발
+KW_TAUNT_DESC,Forces adjacent enemies to attack this unit before other nearby targets.,인접한 적들이 다른 대상보다 이 유닛을 먼저 공격하도록 강제합니다.
+KW_TAUNT_ALIASES,Taunt,도발
+KW_INVISIBILITY_TITLE,Invisibility,은신
+KW_INVISIBILITY_DESC,"Cannot be targeted by enemy attacks or by any single-target spells or effects (including your own), and does not counterattack. Area and random effects can still hit it.",적의 공격이나 모든 단일 지정 주문/효과의 대상이 되지 않으며 반격하지 않습니다. 광역 및 무작위 효과에는 적중합니다.
+KW_INVISIBILITY_ALIASES,Invisibility,은신
+KW_UNTARGETABLE_TITLE,Untargetable,대상 지정 불가
+KW_UNTARGETABLE_DESC,Cannot be chosen as a single target by spells or card skills. Area and random effects can still hit it.,주문이나 카드 스킬의 단일 대상으로 선택할 수 없습니다. 광역 및 무작위 효과에는 적중합니다.
+KW_UNTARGETABLE_ALIASES,Untargetable,대상 지정 불가
+KW_BLINDNESS_TITLE,Blind / Blindness,실명
+KW_BLINDNESS_DESC,"Curse (Lasts 1 turn) — This unit can still move, but cannot attack.",저주 (1턴 지속) — 이동은 가능하지만 공격할 수 없습니다.
+KW_BLINDNESS_ALIASES,Blindness|Blinded|Blind,실명
+KW_GROUNDED_TITLE,Grounded,족쇄
+KW_GROUNDED_DESC,"Curse (Lasts 1 turn) — This unit cannot move or swap tiles, but can still attack.",저주 (1턴 지속) — 이동하거나 위치를 교환할 수 없지만 공격은 가능합니다.
+KW_GROUNDED_ALIASES,Grounded,족쇄|속박
+KW_PARALYSIS_TITLE,Paralysis,마비
+KW_PARALYSIS_DESC,"Curse (Lasts 1 turn) — This unit cannot move, attack, or use its Emperor Skill.","저주 (1턴 지속) — 이동, 공격, 군주 스킬을 모두 사용할 수 없습니다."
+KW_PARALYSIS_ALIASES,Paralysis|Paralyzed,마비
+KW_SLUMBER_TITLE,Slumber,수면
+KW_SLUMBER_DESC,"Curse (Lasts 1 turn) — This unit cannot move, attack, or use its Emperor Skill. Immediately wakes up when damaged.","저주 (1턴 지속) — 이동, 공격, 군주 스킬을 사용할 수 없습니다. 피해를 받으면 즉시 깨어납니다."
+KW_SLUMBER_ALIASES,Slumber|Sleeping,수면
+KW_SEALED_TITLE,Seal / Sealed,봉인
+KW_SEALED_DESC,Debuff — Prevents a Set card from being actively flipped Face Up until the Seal expires.,약화 — 봉인이 풀릴 때까지 세트 카드를 직접 앞면으로 뒤집을 수 없습니다.
+KW_SEALED_ALIASES,Sealed|Seal,봉인
+KW_SILENCE_TITLE,Silence,침묵
+KW_SILENCE_DESC,"Strips all card text, keywords, buffs, and passive abilities, turning the unit into a plain statstick.","모든 카드 텍스트, 키워드, 버프, 지속 능력을 제거합니다."
+KW_SILENCE_ALIASES,Silenced|Silence,침묵
+KW_CRIPPLED_TITLE,Crippled,무력화
+KW_CRIPPLED_DESC,Debuff — Weakens this unit's combat or movement effectiveness while active.,"약화 — 활성화된 동안 공격, 반격, 효과로 주는 피해가 0이 됩니다."
+KW_CRIPPLED_ALIASES,Crippled,무력화
+KW_REFLECT_DAMAGE_TITLE,Reflect Damage,피해 반사
+KW_REFLECT_DAMAGE_DESC,Deals damage back to any unit that damages this unit.,이 유닛에게 피해를 준 유닛에게 피해를 반사합니다.
+KW_REFLECT_DAMAGE_ALIASES,Reflect Damage,피해 반사

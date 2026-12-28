@@ -1,9 +1,12 @@
 class_name CardTextFormatter
 extends RefCounted
 
-## Formats card description text into RichTextLabel BBCode with inline keyword/status icons.
-## Supports both explicit tokens (e.g. `{face_up}`, `{set}`, `{taunt}`) and automatic
-## keyword decoration (e.g. "Face-Up", "Sacred Shield", "Paralysis").
+## Formats card description text into RichTextLabel BBCode with inline keyword/status icons
+## and optional highlight coloring. Uses CardKeywordGlossary + LocalizationManager so both
+## explicit {tokens} and plain-text keyword decoration work across space-separated and CJK locales.
+
+const LocalizationManagerScript := preload("res://Shared/Localization/LocalizationManager.gd")
+const CardKeywordGlossaryScript := preload("res://Shared/Effects/CardKeywordGlossary.gd")
 
 const ICON_TOKENS: Dictionary = {
 	"face_up": "res://Assets/StatusIcons/face_up.png",
@@ -38,31 +41,13 @@ const ICON_TOKENS: Dictionary = {
 	"cant_actively_attack": "res://Assets/StatusIcons/cant_actively_attack.png",
 }
 
-## Ordered longest-phrase-first so multi-word keywords match before single words.
-const AUTO_KEYWORDS: Array[Dictionary] = [
-	{"pattern": "\\bCan't Actively Attack\\b", "token": "cant_actively_attack"},
-	{"pattern": "\\bIgnore Retaliation\\b", "token": "ignore_retaliation"},
-	{"pattern": "\\bSacred Shield\\b", "token": "sacred_shield"},
-	{"pattern": "\\bDebuff Immune\\b", "token": "debuff_immune"},
-	{"pattern": "\\bCurse Immune\\b", "token": "curse_immune"},
-	{"pattern": "\\bDamage Immune\\b", "token": "damage_immune"},
-	{"pattern": "\\bFace-Up\\b|\\bFace Up\\b|\\bFaceUp\\b", "token": "face_up"},
-	{"pattern": "\\bFace-Down\\b|\\bFace Down\\b|\\bFaceDown\\b", "token": "set"},
-	{"pattern": "\\bUntargetable\\b", "token": "untargetable"},
-	{"pattern": "\\bInvisibility\\b", "token": "invisibility"},
-	{"pattern": "\\bParalysis\\b|\\bParalyzed\\b", "token": "paralysis"},
-	{"pattern": "\\bBlindness\\b|\\bBlinded\\b|\\bBlind\\b", "token": "blindness"},
-	{"pattern": "\\bGrounded\\b", "token": "grounded"},
-	{"pattern": "\\bSlumber\\b|\\bSleeping\\b", "token": "slumber"},
-	{"pattern": "\\bSilenced\\b|\\bSilence\\b", "token": "silence"},
-	{"pattern": "\\bCrippled\\b", "token": "crippled"},
-	{"pattern": "\\bFlipped\\b", "token": "flipped"},
-	{"pattern": "\\bCharge\\b", "token": "charge"},
-	{"pattern": "\\bTaunt\\b", "token": "taunt"},
-]
 
-
-static func format_description(raw_text: String, icon_size: int = 16, auto_decorate_keywords: bool = true) -> String:
+static func format_description(
+	raw_text: String,
+	icon_size: int = 16,
+	auto_decorate_keywords: bool = true,
+	highlight_color: String = ""
+) -> String:
 	if raw_text.is_empty():
 		return ""
 	var text := raw_text
@@ -72,50 +57,72 @@ static func format_description(raw_text: String, icon_size: int = 16, auto_decor
 	var token_regex := RegEx.new()
 	token_regex.compile("\\{([A-Za-z0-9_]+)\\}")
 	var token_matches := token_regex.search_all(text)
+	var face_up_entry := CardKeywordGlossaryScript.get_entry_by_id("face_up")
+	var face_up_aliases := CardKeywordGlossaryScript.get_localized_aliases(face_up_entry)
+	var face_up_label: String = str(face_up_entry.get("title", "Face Up"))
+
 	for i in range(token_matches.size() - 1, -1, -1):
 		var m := token_matches[i]
 		var key := m.get_string(1).to_lower()
 		if ICON_TOKENS.has(key):
 			var img_tag := make_img_tag(str(ICON_TOKENS[key]), icon_size)
 			var after_text := text.substr(m.get_end()).lstrip(" ")
-			if (key == "face_up" or key == "faceup") and not (
-				after_text.to_lower().begins_with("face up")
-				or after_text.to_lower().begins_with("face-up")
-				or after_text.to_lower().begins_with("faceup")
-			):
-				img_tag = "%s [b]Face Up[/b]" % img_tag
+			if (key == "face_up" or key == "faceup") and not starts_with_any_alias(after_text, face_up_aliases):
+				var decorated_label: String = wrap_keyword_text(face_up_label, highlight_color)
+				img_tag = "%s %s" % [img_tag, decorated_label]
 			var ph_idx := placeholders.size()
 			placeholders.append(img_tag)
 			text = text.substr(0, m.get_start()) + ("\uE000%d\uE001" % ph_idx) + text.substr(m.get_end())
 
-	# 2. Auto-decorate plain-text keyword mentions (skipping any word immediately preceded by an explicit icon token).
+	# 2. Auto-decorate plain-text keyword mentions using locale-aware glossary patterns.
 	if auto_decorate_keywords:
-		for entry in AUTO_KEYWORDS:
-			var kw_regex := RegEx.new()
-			kw_regex.compile("(?i)" + str(entry["pattern"]))
+		for entry in CardKeywordGlossaryScript.KEYWORD_ENTRIES:
+			var icon_path: String = str(entry.get("icon", ""))
+			# Without highlight_color, only auto-decorate entries that have an icon (preserving existing styling).
+			if highlight_color.is_empty() and icon_path.is_empty():
+				continue
+			# Skip generic "Set" / "face_down" plain-text icon injection when no highlight color is requested
+			# to avoid decorating the English verb "set" in sentences.
+			var kw_id: String = str(entry.get("id", ""))
+			if kw_id == "face_down" and highlight_color.is_empty():
+				continue
+			var kw_regex := CardKeywordGlossaryScript.get_entry_regex(entry)
+			if kw_regex == null:
+				continue
 			var kw_matches := kw_regex.search_all(text)
 			if kw_matches.is_empty():
 				continue
-			var icon_path: String = str(ICON_TOKENS[str(entry["token"])])
 			for i in range(kw_matches.size() - 1, -1, -1):
 				var m := kw_matches[i]
-				var prefix := text.substr(maxi(0, m.get_start() - 6), mini(6, m.get_start()))
-				if prefix.contains("\uE001"):
-					# Explicit icon already sits right before this keyword — just bold the keyword.
-					var bold_only := "[b]%s[/b]" % m.get_string(0)
-					var ph_b := placeholders.size()
-					placeholders.append(bold_only)
-					text = text.substr(0, m.get_start()) + ("\uE000%d\uE001" % ph_b) + text.substr(m.get_end())
-				else:
-					var replacement := "%s [b]%s[/b]" % [make_img_tag(icon_path, icon_size), m.get_string(0)]
-					var ph_idx := placeholders.size()
-					placeholders.append(replacement)
-					text = text.substr(0, m.get_start()) + ("\uE000%d\uE001" % ph_idx) + text.substr(m.get_end())
+				var start_pos := m.get_start()
+				var matched_word := m.get_string(0)
+				var prefix := text.substr(maxi(0, start_pos - 6), mini(6, start_pos))
+				var styled_word := wrap_keyword_text(matched_word, highlight_color)
+				var replacement := styled_word
+				if not icon_path.is_empty() and not prefix.contains("\uE001"):
+					replacement = "%s %s" % [make_img_tag(icon_path, icon_size), styled_word]
+				var ph_idx := placeholders.size()
+				placeholders.append(replacement)
+				text = text.substr(0, start_pos) + ("\uE000%d\uE001" % ph_idx) + text.substr(m.get_end())
 
 	# 3. Restore all placeholders back to BBCode.
 	for idx in range(placeholders.size()):
 		text = text.replace("\uE000%d\uE001" % idx, placeholders[idx])
 	return text
+
+
+static func starts_with_any_alias(text: String, aliases: Array[String]) -> bool:
+	var lower_text: String = text.to_lower()
+	for alias in aliases:
+		if not alias.is_empty() and lower_text.begins_with(alias.to_lower()):
+			return true
+	return false
+
+
+static func wrap_keyword_text(word: String, highlight_color: String) -> String:
+	if highlight_color.is_empty():
+		return "[b]%s[/b]" % word
+	return "[color=%s]%s[/color]" % [highlight_color, word]
 
 
 static func make_img_tag(icon_path: String, icon_size: int) -> String:

@@ -226,13 +226,14 @@ static func get_rarity_short_code(rarity: Rarity, is_token: bool = false) -> Str
 		_: return "N"
 
 static func get_rarity_display_name(rarity: Rarity) -> String:
+	var loc_script := preload("res://Shared/Localization/LocalizationManager.gd")
 	match rarity:
-		Rarity.BASIC: return "Basic"
-		Rarity.NORMAL: return "Normal"
-		Rarity.R: return "Rare"
-		Rarity.SR: return "Special Rare"
-		Rarity.SSR: return "Super Special Rare"
-		_: return "Normal"
+		Rarity.BASIC: return loc_script.tr_text("UI_RARITY_BASIC", "Basic")
+		Rarity.NORMAL: return loc_script.tr_text("UI_RARITY_NORMAL", "Normal")
+		Rarity.R: return loc_script.tr_text("UI_RARITY_RARE", "Rare")
+		Rarity.SR: return loc_script.tr_text("UI_RARITY_SR", "Special Rare")
+		Rarity.SSR: return loc_script.tr_text("UI_RARITY_SSR", "Super Special Rare")
+		_: return loc_script.tr_text("UI_RARITY_NORMAL", "Normal")
 
 static func get_max_copies_for_card(card_type: CardType, rarity: Rarity) -> int:
 	if card_type == CardType.EMPEROR:

@@ -1,0 +1,149 @@
+keys,en,ko
+TUTORIAL_SLIDE_1_TITLE,1 / 6 - Match Goal & AP Economy,
+TUTORIAL_SLIDE_1_BODY,"- Win by reducing the Enemy Emperor's HP to 0, OR keeping their deck at 0 for 3 of their turns (Deck-Out).
+
+- AP starts at 0, increases by +1 Max AP every turn (up to 10), and refills at the start of your turn.
+
+- Hold and drag cards from your hand onto glowing tiles to deploy, and drag your units onto enemies to Attack!",
+TUTORIAL_SLIDE_2_TITLE,2 / 6 - Emperor & Hero Placement Range,
+TUTORIAL_SLIDE_2_BODY,"- Hold and drag your Emperor onto any tile first (0 AP, face-up) before playing any other card.
+
+- Non-Emperor cards can be dragged onto any tile within 2 tiles of your Emperor.
+
+- A Face-Up allied Hero unlocks the adjacent tiles next to it (up, down, left, or right)! Face-down Set cards do NOT extend placement range.",
+TUTORIAL_SLIDE_3_TITLE,"3 / 6 - Move, Swap & Action Chains",
+TUTORIAL_SLIDE_3_BODY,"- Units have separate Move and Attack actions. Entering the board uses them (unless the unit has Charge); they refresh each turn.
+
+- Hold and drag a unit to an empty blue tile to Move, or onto an adjacent allied Hero to Swap places, then drag to Attack!
+
+- Your Emperor can also Move first and THEN drag the Emperor Skill in the same turn (Emperor Skill uses Attack, not Move)!",
+TUTORIAL_SLIDE_4_TITLE,"4 / 6 - Set (Face-Down), Protection & Flip -> Attack",
+TUTORIAL_SLIDE_4_BODY,"- Drag a Hero onto a tile and pick Set in the placement overlay to hide it face-down. Face-down Set cards CANNOT be targeted by spells, curses, or single-target effects (AoE and attacks still hit).
+
+- Double-click (1 AP) on your turn to Flip face-up: triggers Battlecry AND grants Attack on your first Flip that turn, so you can Flip -> Attack!
+
+- Being attacked reveals a Set card without triggering its Battlecry. Deathrattles still trigger when destroyed face-down.",
+TUTORIAL_SLIDE_5_TITLE,5 / 6 - Lost Paradise: Emperor Skill & Curse Queue,
+TUTORIAL_SLIDE_5_BODY,"- Hold and drag the Emperor Portrait (bottom-left, 2 AP) onto any Face-Up unit to apply the highlighted [NEXT] Curse from your 4-Curse Queue.
+
+- Each cast cycles the queue forward: Blindness (no Attack) -> Grounded (no Move) -> Paralysis (no Move/Attack/Skill) -> Slumber (asleep until damaged).
+
+- You can customize your Curse Queue order in the Deck Editor, and hover or tap icons in-match to inspect each Curse!",
+TUTORIAL_SLIDE_6_TITLE,6 / 6 - Veda's Deities: Emperor Skill (Katar) & Counter-Kills,
+TUTORIAL_SLIDE_6_BODY,"- Hold and drag the Veda Emperor Portrait (bottom-left, 2 AP) onto your Emperor to equip a Katar (+1 ATK for 3 turns).
+
+- Equipped ATK lets your Emperor deal counter-damage when attacked! Fragile 1-HP attackers die immediately trading into your Katar.
+
+- On your next turn, swing with your Katar-armed Emperor (or stack Artifacts & buffs) to finish off the Enemy Emperor!",
+HELP_SLIDE_1_TITLE,1 / 3 - Building & Editing Your Deck,
+HELP_SLIDE_1_BODY,"- Click or drag any card from the Collection on the left into your Deck list on the right to add it.
+
+- Click or drag a card out of the right sidebar to remove it.
+
+- Decks need exactly 30 cards + 1 Emperor (max 2 copies of Basic/Normal/Rare/SR cards, max 1 copy of each SSR).
+
+- Use the top Search bar, Faction, Type, and AP filters to find cards fast, then click Save.",
+HELP_SLIDE_2_TITLE,2 / 3 - Full Card Preview & Keyword Popups,
+HELP_SLIDE_2_BODY,"- Hover any card in the Collection or Deck list for a quick stats & effect tooltip.
+
+- Right-click (or press and hold) any card to open the Full Card View carousel.
+
+- Inside Full Card View, HOVER over highlighted keywords (like Taunt, Sacred Shield, or Curse) and related card links to open instant popups - click related cards to jump straight to them!",
+HELP_SLIDE_3_TITLE,"3 / 3 - Curse Queue, Curve & Import/Export",
+HELP_SLIDE_3_BODY,"- For Lost Paradise decks, drag or click the 4 Curse Queue icons to reorder your Emperor Skill cycle, and hover any icon to read what each Curse does.
+
+- Click Curve to inspect your AP curve and rarity breakdown, or Expand for the full deck overview.
+
+- Click Export to copy a shareable PCA1 deck code OR download a stitched full-decklist PNG image. Click Import to load any code!",
+HELP_DEMO_DECK_29,Your Deck (29/30),
+HELP_DEMO_DECK_30,Your Deck (30/30)!,
+HELP_DEMO_CAP_1A,Drag (or click) a card from the Collection into your Deck sidebar...,
+HELP_DEMO_CAP_1B,Added! Drag or click a card out of the Deck sidebar to remove it.,
+HELP_DEMO_CAP_2A,Hover any underlined keyword in Full Card View...,
+HELP_DEMO_CAP_2B,Keyword tooltip pops up instantly! Hovering related cards works too.,
+HELP_DEMO_CAP_3A,Hover any of the 4 Curse Queue icons to inspect its effect...,
+HELP_DEMO_CAP_3B,Drag slots to reorder! Use Export for a full stitched PNG or PCA1 code.,
+BOT_PRESET_LP_STARTER_NAME,LP - Starter (Easy),
+BOT_PRESET_LP_STARTER_BOT_NAME,Bot: Patricia (Starter),
+BOT_PRESET_LP_STARTER_SUMMARY,"Beginner Lost Paradise starter showcasing Curses, Battlecries, Deathrattles (Mammon, Inguma), Taunt walls, and Lucifer — no Neutral SSRs.",
+BOT_PRESET_VEDA_STARTER_NAME,Veda - Starter (Easy),
+BOT_PRESET_VEDA_STARTER_BOT_NAME,Bot: Gagan (Starter),
+BOT_PRESET_VEDA_STARTER_SUMMARY,"Beginner Veda starter showcasing Injured synergies, Emperor Artifacts (Vajra, Jade Sphere, Kaumodaki), Taunt/Sacred Shield (Diti, Kala, Legba), Moksha/Calamity removal, Lilith draw, Kuvalayapida, and Shiva — no Neutral SSRs.",
+BOT_PRESET_LP_NORMAL_AGGRO_NAME,LP - Abyssal Aggro (Normal),
+BOT_PRESET_LP_NORMAL_AGGRO_BOT_NAME,Bot: Patricia (Normal Aggro),
+BOT_PRESET_LP_NORMAL_AGGRO_SUMMARY,"Fast face-hitting Lost Paradise Normal Aggro with Ashmodai, Aesma, Fog Raven, Soul Smasher, Insane Contract, Lilith, Leviathan, Dimme, and Eratemu — no Neutral SSRs.",
+BOT_PRESET_LP_NORMAL_NAME,LP - Demon Tempo (Normal),
+BOT_PRESET_LP_NORMAL_BOT_NAME,Bot: Patricia (Normal Tempo),
+BOT_PRESET_LP_NORMAL_SUMMARY,"Lost Paradise Normal Tempo featuring Dice, Asmodeus, Abadon, Azrael, Orphidon, Sion, Beelzebub, Lucifer, and Satan — no Neutral SSRs.",
+BOT_PRESET_LP_NORMAL_CONTROL_NAME,LP - Pipedream Control (Normal),
+BOT_PRESET_LP_NORMAL_CONTROL_BOT_NAME,Bot: Patricia (Normal Control),
+BOT_PRESET_LP_NORMAL_CONTROL_SUMMARY,"Lost Paradise Normal Control teaching Cursed Mirror, Pipedream Reverb, Mad Nightmare, Grim Reaper, Mutating Poison, Blood Offering, Lucifer, and Satan — no Neutral SSRs.",
+BOT_PRESET_VEDA_NORMAL_AGGRO_NAME,Veda - Fierce Aggro (Normal),
+BOT_PRESET_VEDA_NORMAL_AGGRO_BOT_NAME,Bot: Gagan (Normal Aggro),
+BOT_PRESET_VEDA_NORMAL_AGGRO_SUMMARY,"Threatening Veda Normal Aggro with Vajra, Aesma, Lilith, Jahi, Raka, Dimme, Erge, Heart Devourer, Kaumodaki, Sinhika, and Eratemu — no Neutral SSRs.",
+BOT_PRESET_VEDA_NORMAL_NAME,Veda - Taunt Tempo (Normal),
+BOT_PRESET_VEDA_NORMAL_BOT_NAME,Bot: Gagan (Normal Tempo),
+BOT_PRESET_VEDA_NORMAL_SUMMARY,"Veda Normal Tempo showcasing Diti, Alaksmi, Jade Sphere, Iron Body + Legba x2 Taunt-strip bursts, Daitya, Kuvalayapida, Carvaka, and Shiva — no Neutral SSRs.",
+BOT_PRESET_VEDA_NORMAL_CONTROL_NAME,Veda - Sacred Control (Normal),
+BOT_PRESET_VEDA_NORMAL_CONTROL_BOT_NAME,Bot: Gagan (Normal Control),
+BOT_PRESET_VEDA_NORMAL_CONTROL_SUMMARY,"Veda Normal Control teaching Ganesa/Scorch/Moksha injured removal, Jade Sphere, Prickly Robe, Kala, Pani, and Shiva — no Neutral SSRs.",
+BOT_PRESET_LP_INTERMEDIATE_NAME,LP - Abyssal Control (Intermediate),
+BOT_PRESET_LP_INTERMEDIATE_BOT_NAME,Bot: Patricia (Abyssal Control),
+BOT_PRESET_LP_INTERMEDIATE_SUMMARY,"Stronger Lost Paradise tactical list with Aesma, Sappo Feruso, Vodnik, Befana, Mutating Poison, Heros, Blood Offering, Beelzebub, and Satan.",
+BOT_PRESET_VEDA_INTERMEDIATE_NAME,Veda - Divine Vanguard (Intermediate),
+BOT_PRESET_VEDA_INTERMEDIATE_BOT_NAME,Bot: Gagan (Divine Vanguard),
+BOT_PRESET_VEDA_INTERMEDIATE_SUMMARY,"Stronger Veda tactical list introducing Prickly Robe + Alaksmi + Daitya synergy, Kuvalayapida, Mystical Bell, Heros, Pani/Kala walls, and Shiva.",
+BOT_PRESET_LP_CURSE_CONTROL_NAME,LP - Curse Control,
+BOT_PRESET_LP_CURSE_CONTROL_BOT_NAME,Bot: Patricia (Curse Control),
+BOT_PRESET_LP_CURSE_CONTROL_SUMMARY,"Locks down threats with Curses, punishes cursed heroes with Soul Smasher & Beelzebub, and closes with Lucifer.",
+BOT_PRESET_LP_DEMON_TEMPO_NAME,LP - Demon Tempo,
+BOT_PRESET_LP_DEMON_TEMPO_BOT_NAME,Bot: Patricia (Demon Tempo),
+BOT_PRESET_LP_DEMON_TEMPO_SUMMARY,"Fast board pressure with Fog Raven, Ashmodai, and Aesma into Belial, Degenerate, Samael, and Satan Demons.",
+BOT_PRESET_VEDA_INJURED_FURY_NAME,Veda - Injured Fury,
+BOT_PRESET_VEDA_INJURED_FURY_BOT_NAME,Bot: Gagan (Injured Fury),
+BOT_PRESET_VEDA_INJURED_FURY_SUMMARY,"Self-damage engine using Ganesa, Dasa, and Scorch to supercharge Raka, Aghora, Andhaka, Hariti, Moksha, and Shiva.",
+BOT_PRESET_VEDA_IRON_FORTRESS_NAME,Veda - Iron Fortress,
+BOT_PRESET_VEDA_IRON_FORTRESS_BOT_NAME,Bot: Gagan (Iron Fortress),
+BOT_PRESET_VEDA_IRON_FORTRESS_SUMMARY,"Protects the Emperor with Sacred Shield, Taunt walls (Kala, Pani, Puadotaci), Vala/Indrajit, and Emperor Artifacts.",
+BOT_PRESET_VEDA_AGGRO_META_NAME,Veda - AGRO!Veda,
+BOT_PRESET_VEDA_AGGRO_META_BOT_NAME,Bot: Gagan (AGRO!Veda),
+BOT_PRESET_VEDA_AGGRO_META_SUMMARY,"Gen 245 champion (81.2% WR): hyper-aggro Veda with Charge (Aesma/Beng/Eratemu), Emperor weapons (Vajra/Mystical Bell/Jade Sphere), Heart Devourer/Sinhika/Dimme burst, Mot, and Asura.",
+BOT_PRESET_VEDA_STALL4ROBE_OTK_NAME,Veda - Stall4Robe OTK,
+BOT_PRESET_VEDA_STALL4ROBE_OTK_BOT_NAME,Bot: Gagan (Stall4Robe OTK),
+BOT_PRESET_VEDA_STALL4ROBE_OTK_SUMMARY,"Stalls with heals, Taunts, and removal to assemble the Prickly Robe + Daitya + Alaksmi/Kubera OTK combo.",
+BOT_PRESET_LP_META_CONTROL_NAME,LP - Value Control,
+BOT_PRESET_LP_META_CONTROL_BOT_NAME,Bot: Patricia (Value Control),
+BOT_PRESET_LP_META_CONTROL_SUMMARY,"v0.1.0-dev.37 LP Value Control (no Sabina): dropped Alardi and Tawiskala for Lamastu x2, Mad Nightmare, Jarri, Grendel, Blood Offering x2, Ereshkigal, Puadotaci, Satan, and Elel.",
+BOT_PRESET_LP_FROG_ANTI_SET_NAME,LP - Frog Anti-Set,
+BOT_PRESET_LP_FROG_ANTI_SET_BOT_NAME,Bot: Patricia (Frog Anti-Set),
+BOT_PRESET_LP_FROG_ANTI_SET_SUMMARY,"v0.1.0-dev.37 LP Frog Anti-Set (no Sabina): disrupts Set cards with Aesma and Befana x2, controls board with Dice, Mutating Poison, Mad Nightmare, Vodnik, and Blood Offering, finishing with Satan and Elel.",
+BOT_PRESET_LP_HYPER_AGGRO_NAME,LP - Hyper Aggro,
+BOT_PRESET_LP_HYPER_AGGRO_BOT_NAME,Bot: Patricia (Hyper Aggro),
+BOT_PRESET_LP_HYPER_AGGRO_SUMMARY,"Fast low-curve LP aggro with Charge (Beng/Aesma/Eratemu x2), Inguma draw cycling, Insane Contract bursts, Camazotz board buffs, Vodnik/Befana/Heros disruption, and Dimme/Erge/Forbidden Fruit/Sacrificial Heal reach.",
+BOT_PRESET_VEDA_CONTROL_EVO_NAME,Veda - Evolved Control,
+BOT_PRESET_VEDA_CONTROL_EVO_BOT_NAME,Bot: Gagan (Evolved Control),
+BOT_PRESET_VEDA_CONTROL_EVO_SUMMARY,"Co-evolution champion (87.5% WR, 42-3-3) blending Neutral stall staples (Pulgasari, Yongkuei, Ljubi, Lamastu, Nintu, Heros) with Veda's Calamity/Kuvalayapida/Prickly Robe core.",
+BOT_PRESET_VEDA_CONTROL_JARRI_ELEL_NAME,Veda - Jarri & Elel Control,
+BOT_PRESET_VEDA_CONTROL_JARRI_ELEL_BOT_NAME,Bot: Gagan (Jarri & Elel Control),
+BOT_PRESET_VEDA_CONTROL_JARRI_ELEL_SUMMARY,"Gen 245 champion (87.5% WR): evolved Veda control shell with Tawiskala x2 deck insurance, Jarri death-ping synergy, Daitya/Kuvalayapida/Ljubi value, and Elel finisher.",
+BOT_PRESET_LP_ANTI_META_CONTROL_NAME,LP - Anti-Meta Control,
+BOT_PRESET_LP_ANTI_META_CONTROL_BOT_NAME,Bot: Patricia (Anti-Meta Control),
+BOT_PRESET_LP_ANTI_META_CONTROL_SUMMARY,"v27 trained champion (70.0% dec WR, 14-6-22): patient LP shell inspired by Panta_rhei with Beelzebub x2, Kunda x2, Befana x2, Vodnik x2, Heros x2, Tawiskala, Jarri, Blood Offering, Puadotaci, and Ereshkigal.",
+BOT_PRESET_VEDA_ROBE_CONTROL_NAME,Veda - Robe Control,
+BOT_PRESET_VEDA_ROBE_CONTROL_BOT_NAME,Bot: Gagan (Robe Control),
+BOT_PRESET_VEDA_ROBE_CONTROL_SUMMARY,"v27 trained Veda champion (60.0% dec WR, 9-6-13): tightened Prickly Robe x2 + Alaksmi x2 + Daitya x2 + Kubera package paired with Jade Sphere x2, Kuvalayapida x2, Pani/Kala Taunt wall, Befana, Heros x2, Ereshkigal, and Puadotaci.",
+BOT_PRESET_LP_SABINA_CONTROL_NAME,LP - Sabina Heal Spam (v39),
+BOT_PRESET_LP_SABINA_CONTROL_BOT_NAME,Bot: Patricia (Sabina Heal Spam),
+BOT_PRESET_LP_SABINA_CONTROL_SUMMARY,Upgraded from Freeze's winning Heal Spam + Sabina list: floods both decks with Sabina while out-healing burn with Nintu/Lamastu/Fair Trade/Vetehinen/Sion and cloning Ereshkigal or Sabina via Erzulie Dantor + Vodnik.,
+BOT_PRESET_VEDA_SABINA_ROBE_NAME,Veda - Sabina Robe Control (v35),
+BOT_PRESET_VEDA_SABINA_ROBE_BOT_NAME,Bot: Gagan (Sabina Robe Control),
+BOT_PRESET_VEDA_SABINA_ROBE_SUMMARY,"v0.1.0-dev.35 champion (59.4% PtsWR, 45.8% WR, 36 Emperor finishes in 48g): Veda Robe Control reinforced with Sabina, Lilith x2, and Dera Buranka to close control mirrors.",
+BOT_PRESET_LP_FRONTLINE_TEMPO_NAME,LP - Frontline Tempo (Challenger),
+BOT_PRESET_LP_FRONTLINE_TEMPO_BOT_NAME,Bot: Patricia (Frontline Tempo),
+BOT_PRESET_LP_FRONTLINE_TEMPO_SUMMARY,"v0.1.0-dev.36 Challenger (70.8% PtsWR, 13-3-8 vs Top 6 Expert Bots): Human-adapted proactive LP tempo/control with Aesma, Lilith, Sabina, Dera Buranka, Agas, Grendel, and Blood Offering x2.",
+BOT_PRESET_VEDA_BURST_AGGRO_NAME,Veda - Burst Aggro (Challenger),
+BOT_PRESET_VEDA_BURST_AGGRO_BOT_NAME,Bot: Gagan (Burst Aggro),
+BOT_PRESET_VEDA_BURST_AGGRO_SUMMARY,"v0.1.0-dev.36 Challenger (70.8% WR, 17-7-0, avg 21.9 plies vs Top 6 Expert Bots): Human-adapted high-tempo Veda aggro with Aesma, Lilith, Heart Devourer, Dimme, Kaumodaki, Sinhika, and Eratemu.",
+BOT_PRESET_VEDA_GRENDEL_TEMPO_NAME,Veda - Grendel Tempo (Challenger),
+BOT_PRESET_VEDA_GRENDEL_TEMPO_BOT_NAME,Bot: Gagan (Grendel Tempo),
+BOT_PRESET_VEDA_GRENDEL_TEMPO_SUMMARY,"v0.1.0-dev.37 Challenger (75.0% WR in Grendel 4/5 2+cost meta): Human-adapted proactive Veda tempo with Grendel x2, Heros x2, Vetehinen x2, Kuvalayapida x2, Legba, Dera Buranka, Sabina, and Elel.",

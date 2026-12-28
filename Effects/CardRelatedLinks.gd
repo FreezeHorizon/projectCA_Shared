@@ -6,6 +6,8 @@ extends RefCounted
 ## Broad pools (e.g. "random LP hero", "random artifact", "random spell") are intentionally
 ## skipped so descriptions stay clean and uncluttered.
 
+const LocalizationManagerScript := preload("res://Shared/Localization/LocalizationManager.gd")
+
 const MAX_NARROW_POOL_SIZE: int = 6
 
 const CURSE_TOKEN_IDS: Array[String] = [
@@ -82,14 +84,19 @@ static func resolve_related_groups_for_card(card_data: CardData, card_by_id: Dic
 			var g_key := "card_%s" % matched_card.id.to_lower().replace(" ", "_")
 			if not seen_keys.has(g_key):
 				seen_keys[g_key] = true
+				var loc_name := LocalizationManagerScript.card_name(matched_card)
+				var phrases: Array[String] = ["\"%s\"" % quoted_name, quoted_name]
+				if not loc_name.is_empty() and not phrases.has(loc_name):
+					phrases.append("\"%s\"" % loc_name)
+					phrases.append(loc_name)
 				groups.append({
 					"key": g_key,
-					"label": matched_card.display_name if not matched_card.display_name.is_empty() else matched_card.id,
+					"label": loc_name,
 					"cards": [matched_card],
-					"phrases": ["\"%s\"" % quoted_name, quoted_name],
+					"phrases": phrases,
 				})
 
-	# 2. Known specific token references (whole-word match)
+	# 2. Known specific token references (whole-word match on canonical English description)
 	for entry in TOKEN_PHRASE_MAP:
 		var phrase: String = str(entry["phrase"])
 		var word_regex := RegEx.new()
@@ -106,11 +113,16 @@ static func resolve_related_groups_for_card(card_data: CardData, card_by_id: Dic
 		var g_key := "card_%s" % resolved_cards[0].id.to_lower().replace(" ", "_")
 		if not seen_keys.has(g_key):
 			seen_keys[g_key] = true
+			var primary_loc := LocalizationManagerScript.card_name(resolved_cards[0])
+			var token_phrases: Array[String] = ["\"%s\"" % phrase, phrase]
+			if not primary_loc.is_empty() and not token_phrases.has(primary_loc):
+				token_phrases.append("\"%s\"" % primary_loc)
+				token_phrases.append(primary_loc)
 			groups.append({
 				"key": g_key,
-				"label": phrase,
+				"label": primary_loc if not primary_loc.is_empty() else phrase,
 				"cards": resolved_cards,
-				"phrases": ["\"%s\"" % phrase, phrase],
+				"phrases": token_phrases,
 			})
 
 	# 3. Narrow Curse / Status Effect queue tokens (4 Curse cards)
@@ -130,9 +142,12 @@ static func resolve_related_groups_for_card(card_data: CardData, card_by_id: Dic
 				var curse_key := "pool_curses"
 				if not seen_keys.has(curse_key):
 					seen_keys[curse_key] = true
+					var curse_word := LocalizationManagerScript.tr_text("UI_HUD_CURSE", "Curse")
+					if not curse_word.is_empty() and not matched_curse_phrases.has(curse_word):
+						matched_curse_phrases.append(curse_word)
 					groups.append({
 						"key": curse_key,
-						"label": "Curse Effects (4)",
+						"label": "%s (4)" % LocalizationManagerScript.tr_text("UI_HUD_CURSE", "Curse"),
 						"cards": curse_cards,
 						"phrases": matched_curse_phrases,
 					})
@@ -151,6 +166,7 @@ static func decorate_bbcode_with_links(bbcode: String, card_data: CardData, card
 	var result := bbcode
 	var placeholders: Array[String] = []
 
+	var use_boundaries := LocalizationManagerScript.uses_word_boundaries()
 	for group in groups:
 		var g_key: String = str(group["key"])
 		groups_by_key[g_key] = group
@@ -161,7 +177,7 @@ static func decorate_bbcode_with_links(bbcode: String, card_data: CardData, card
 				continue
 			var display_clean := phrase.trim_prefix("\"").trim_suffix("\"")
 			var pattern := "(?i)" + escape_regex_literal(phrase)
-			if not phrase.begins_with("\""):
+			if use_boundaries and not phrase.begins_with("\""):
 				pattern = "(?i)\\b" + escape_regex_literal(phrase) + "\\b"
 			var rgx := RegEx.new()
 			if rgx.compile(pattern) != OK:
