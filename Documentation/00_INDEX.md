@@ -11,11 +11,13 @@ This `Shared/Documentation/` folder documents the full ProjectCA codebase (`proj
 3. **[03_Server_Implementation.md](03_Server_Implementation.md)** — `project.godot`, `Server.tscn`, `ServerMain`, `BattleManager`, `TurnManager`, `CardManagerServer`, `GameBoardServer`, `ServerCard`, `ServerCardSlot`, and legacy/unused server scripts.
 4. **[04_Client_Implementation.md](04_Client_Implementation.md)** — `project.godot`, `MainMenu.tscn`, `Main.tscn`, `GameBoard.tscn`, `Card.tscn`, `ClientEventHandler`, `GameBoardClient`, `CardSlot`, `ClientDeck`, `ClientEnemyDeck`, `CardPreview`, `InputManager`, `PlayerHand`, `EnemyHand`, `MulliganManager`, `PlacementChoice`, `TurnInfoDisplay`, `UI/`, and `Tools/`.
 5. **[05_EndToEnd_Gameplay_Loops.md](05_EndToEnd_Gameplay_Loops.md)** — Complete step-by-step call & RPC traces from boot to victory/defeat.
-6. **[06_Ideas_And_Roadmap.md](06_Ideas_And_Roadmap.md)** — Living document for architecture ideas, Phase 1 Effect System design notes, scaling plans, and backlog improvements.
+6. **[06_Ideas_And_Roadmap.md](06_Ideas_And_Roadmap.md)** — Active roadmap goals, architecture notes, and open design backlog.
 7. **[07_Effect_System.md](07_Effect_System.md)** — Phase 1 Resource-Based Effect System (`CardData`, `ArtifactData`, `@abstract` Lego bricks, `StatusSystem`, `DamageSystem`, `EffectManager`, and headless tests).
-8. **[08_Card_Script_Language.md](08_Card_Script_Language.md)** — Python/GDScript-like Card Script Language spec, compiler validation rules, and examples.
-9. **[09_Card_Sandbox_Guide.md](09_Card_Sandbox_Guide.md)** — User guide for the Live Card Editor & Sandbox UI (Visual Blocks, Script Code, board controls, keywords, and guardrails).
-10. **[10_Future_Olympus_And_Yggdrasill_Expansion.md](10_Future_Olympus_And_Yggdrasill_Expansion.md)** — Asset audit, faction blueprints, hero/artifact/spell/ploy notes, and balance guardrails for Olympus (Critia + 12 Zodiacs), Yggdrasill, and cross-faction additions.
+8. **[07_Spell_And_VFX_Catalog.md](07_Spell_And_VFX_Catalog.md)** — Authoritative combat, status, aura, and spell VFX/audio catalog (`CardSandbox/CardSandbox.tscn` preview).
+9. **[08_Card_Script_Language.md](08_Card_Script_Language.md)** — Python/GDScript-like Card Script Language spec, compiler validation rules, and examples.
+10. **[09_Card_Sandbox_Guide.md](09_Card_Sandbox_Guide.md)** — User guide for the Live Card Editor & Sandbox UI (Visual Blocks, Script Code, board controls, keywords, and guardrails).
+11. **[10_Future_Olympus_And_Yggdrasill_Expansion.md](10_Future_Olympus_And_Yggdrasill_Expansion.md)** — Asset audit, faction blueprints, hero/artifact/spell/ploy notes, and balance guardrails for Olympus (Critia + 12 Zodiacs), Yggdrasill, and cross-faction additions.
+12. **[ARCHIVE_CHANGELOG.md](ARCHIVE_CHANGELOG.md)** — Historical patch logs (`v0.1.0-dev.23`–`dev.36`), old playtest fix logs, and past bot-training telemetry. *Archive only — never read unless the user asks.*
 
 ---
 

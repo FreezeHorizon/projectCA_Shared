@@ -4,7 +4,7 @@ Authoritative visual & audio direction for core combat VFX (Death, Battlecry, Mu
 
 ---
 
-## 1. Core Combat & Trigger VFX (Showcase: `Scenes/VFX/CardDeathPreview.tscn`)
+## 1. Core Combat & Trigger VFX (Preview: `CardSandbox/CardSandbox.tscn`)
 
 - **Death Styles (Crisp Spark/Poof Family — No Soft Powder):**
   1. **Spark Poof (Cyan — User Favorite Baseline):** Tight tremble → core implosion + white flash → crisp cyan shockwave ring + asymmetric sharp spark streaks (`Assets/Shaders/Card/death_spark_poof.gdshader`, `Assets/Audio/SFX/FX_0_07_CardBroken02.wav`).
@@ -71,7 +71,7 @@ Authoritative visual & audio direction for core combat VFX (Death, Battlecry, Mu
 | **Smelting Oven** | Veda | A spinning vajra appears, then you draw 2 Artifacts. |
 | **Heart Devourer** | Veda | Full card art pops in with a transparent background; its heart pulses with empowerment while the allied Emperor's eyes glow during the animation. |
 
-### Status, Aura & Keyword Overlays (Unified Studio: `Scenes/VFX/MasterVFXStudio.tscn`)
+### Status, Aura & Keyword Overlays (Live Preview: `CardSandbox/CardSandbox.tscn`)
 - **Curse Application (1-to-1 Sequence — Emperor Skill & Curse Spells):** 50%-larger official `curse_hex_seal.png` + swirling dark-violet aura (`curse_dark_aura.gdshader`) appear first → 5 solid black pentagon orbs (`curse_black_orb.gdshader`) spawn sequentially and converge simultaneously into the center → `curse_dark_burst.png` detonates → lighter glowing additive hex lingers (`0.58s`) and fades away before the specific Curse visual (Grounded / Blindness / Paralysis / Sleeping) plays.
 - **Orphidon Placement Guitar Chord:** Placing Orphidon face-up plays `Assets/Audio/SFX/orphidon_guitar_chord.wav` at `-15 dB` alongside the standard placement sound.
 - **Runtime Tuned SFX:** `CardVFXController.play_sfx_preset()` reads `Assets/Animations/MasterAudioPresets.json` (trim start/end, pitch, volume, and fade-in/out ramps) directly in live matches & `CardSandbox` using WAVs imported under `Assets/Audio/SFX/`.
