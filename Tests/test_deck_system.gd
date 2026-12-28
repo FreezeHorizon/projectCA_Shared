@@ -6,6 +6,7 @@ extends SceneTree
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const DeckDataScript := preload("res://Shared/Deck/DeckData.gd")
 const DeckValidatorScript := preload("res://Shared/Deck/DeckValidator.gd")
+const DeckShareCodecScript := preload("res://Shared/Deck/DeckShareCodec.gd")
 
 var tests_run: int = 0
 var tests_failed: int = 0
@@ -35,26 +36,167 @@ func run_all_tests() -> void:
 	run_test("deck_serialization_and_lp_curse_queue_sanitization", func() -> void:
 		test_deck_serialization_and_lp_curse_queue_sanitization(card_lookup)
 	)
-	run_test("every_deckable_card_has_unique_pca3_share_code", func() -> void:
-		test_every_deckable_card_has_unique_pca3_share_code(all_cards)
+	run_test("every_deckable_card_has_unique_pca4_share_code", func() -> void:
+		test_every_deckable_card_has_unique_pca4_share_code(all_cards)
+	)
+	run_test("pca4_roundtrip_lp_veda_onmyodo_and_flags", func() -> void:
+		test_pca4_roundtrip_lp_veda_onmyodo_and_flags(card_lookup)
+	)
+	run_test("pca4_supports_varint_card_ids_above_255", func() -> void:
+		test_pca4_supports_varint_card_ids_above_255(card_lookup)
+	)
+	run_test("pca3_and_pca2_backward_compatible_decode", func() -> void:
+		test_pca3_and_pca2_backward_compatible_decode(card_lookup)
 	)
 
 	print("=== Deck System Tests: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(0 if tests_failed == 0 else 1)
 
 
-func test_every_deckable_card_has_unique_pca3_share_code(all_cards: Array) -> void:
+func test_every_deckable_card_has_unique_pca4_share_code(all_cards: Array) -> void:
 	var share_registry_script: GDScript = load("res://Shared/Deck/CardShareRegistry.gd") as GDScript
 	var seen_codes: Dictionary = {}
 	for card_item in all_cards:
 		if card_item == null or card_item.id.is_empty() or card_item.is_token:
 			continue
 		var share_code: int = int(share_registry_script.call("get_code_for_card_id", card_item.id))
-		assert_true(share_code > 0 and share_code <= 255, "Card '%s' has no PCA3 share code (append it to CardShareRegistry.gd)." % card_item.id)
+		assert_true(share_code > 0, "Card '%s' has no PCA4 share code (append it to CardShareRegistry.gd)." % card_item.id)
 		if share_code > 0:
-			assert_true(not seen_codes.has(share_code), "PCA3 code %d reused by '%s' and '%s'." % [share_code, card_item.id, str(seen_codes.get(share_code, ""))])
+			assert_true(not seen_codes.has(share_code), "Share code %d reused by '%s' and '%s'." % [share_code, card_item.id, str(seen_codes.get(share_code, ""))])
 			seen_codes[share_code] = card_item.id
-			assert_true(str(share_registry_script.call("get_card_id_for_code", share_code)) == card_item.id, "PCA3 reverse lookup failed for '%s'." % card_item.id)
+			assert_true(str(share_registry_script.call("get_card_id_for_code", share_code)) == card_item.id, "Reverse lookup failed for '%s'." % card_item.id)
+
+
+func test_pca4_roundtrip_lp_veda_onmyodo_and_flags(card_lookup: Dictionary) -> void:
+	# 1. Lost Paradise deck (must set FLAG_HAS_CURSE_QUEUE and preserve custom curse queue)
+	var lp_deck: DeckData = DeckValidatorScript.create_starter_lp_deck()
+	lp_deck.deck_name = "LP Curse Control"
+	lp_deck.curse_queue = [
+		GameConstants.StatusType.SLUMBER,
+		GameConstants.StatusType.PARALYZED,
+		GameConstants.StatusType.BLINDNESS,
+		GameConstants.StatusType.GROUNDED,
+	]
+	var lp_code: String = DeckShareCodecScript.encode_deck_share_v4(lp_deck)
+	assert_true(lp_code.begins_with("PCA4:"), "LP code must use PCA4: prefix, got: %s" % lp_code)
+	var lp_raw_packet: PackedByteArray = DeckShareCodecScript.base64url_decode(lp_code.substr(5))
+	assert_true((int(lp_raw_packet[0]) & DeckShareCodecScript.FLAG_HAS_CURSE_QUEUE) != 0, "LP PCA4 must set FLAG_HAS_CURSE_QUEUE")
+	assert_true((int(lp_raw_packet[0]) & DeckShareCodecScript.FLAG_HAS_NAME) != 0, "LP PCA4 must set FLAG_HAS_NAME")
+	var lp_parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(lp_code, card_lookup)
+	assert_true(bool(lp_parsed.get("ok", false)), "LP PCA4 decode failed: %s" % str(lp_parsed.get("error", "")))
+	if bool(lp_parsed.get("ok", false)):
+		var lp_out: DeckData = lp_parsed["deck"]
+		assert_true(lp_out.emperor_id == lp_deck.emperor_id, "LP emperor mismatch")
+		assert_true(lp_out.deck_name == lp_deck.deck_name, "LP deck name mismatch")
+		assert_true(lp_out.curse_queue == lp_deck.curse_queue, "LP curse queue order mismatch")
+		assert_true(lp_out.get_card_counts() == lp_deck.get_card_counts(), "LP card counts mismatch")
+
+	# 2. Veda deck (must NOT set FLAG_HAS_CURSE_QUEUE)
+	var veda_deck: DeckData = DeckValidatorScript.create_starter_veda_deck()
+	veda_deck.deck_name = "Veda Artifacts"
+	var veda_code: String = DeckShareCodecScript.encode_deck_share_v4(veda_deck)
+	assert_true(veda_code.begins_with("PCA4:"), "Veda code must use PCA4: prefix")
+	var veda_raw_packet: PackedByteArray = DeckShareCodecScript.base64url_decode(veda_code.substr(5))
+	assert_true((int(veda_raw_packet[0]) & DeckShareCodecScript.FLAG_HAS_CURSE_QUEUE) == 0, "Veda PCA4 must NOT set FLAG_HAS_CURSE_QUEUE")
+	var veda_parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(veda_code, card_lookup)
+	assert_true(bool(veda_parsed.get("ok", false)), "Veda PCA4 decode failed: %s" % str(veda_parsed.get("error", "")))
+	if bool(veda_parsed.get("ok", false)):
+		var veda_out: DeckData = veda_parsed["deck"]
+		assert_true(veda_out.emperor_id == "VedaEmperor1", "Veda emperor mismatch")
+		assert_true(veda_out.deck_name == "Veda Artifacts", "Veda deck name mismatch")
+		assert_true(veda_out.get_card_counts() == veda_deck.get_card_counts(), "Veda card counts mismatch")
+
+	# 3. Onmyodo deck with optional future faction_meta bytes (FLAG_HAS_FACTION_META roundtrip)
+	var onmyodo_deck := DeckDataScript.new()
+	onmyodo_deck.deck_name = "Onmyodo Swarm"
+	onmyodo_deck.emperor_id = "Emperor of Onmyodo"
+	onmyodo_deck.card_ids = ["Naruto", "Naruto", "Murder Ritual", "Psychic Bind", "Enenra", "Hinoenma"]
+	var meta_payload := PackedByteArray([0xAA, 0x55, 0x07])
+	var onmyodo_code: String = DeckShareCodecScript.encode_deck_share_v4(onmyodo_deck, [], {}, meta_payload)
+	assert_true(onmyodo_code.begins_with("PCA4:"), "Onmyodo code must use PCA4: prefix")
+	var onmyodo_raw_packet: PackedByteArray = DeckShareCodecScript.base64url_decode(onmyodo_code.substr(5))
+	assert_true((int(onmyodo_raw_packet[0]) & DeckShareCodecScript.FLAG_HAS_CURSE_QUEUE) == 0, "Onmyodo PCA4 must NOT set FLAG_HAS_CURSE_QUEUE")
+	assert_true((int(onmyodo_raw_packet[0]) & DeckShareCodecScript.FLAG_HAS_FACTION_META) != 0, "Onmyodo PCA4 must set FLAG_HAS_FACTION_META when meta provided")
+	var onmyodo_parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(onmyodo_code, card_lookup)
+	assert_true(bool(onmyodo_parsed.get("ok", false)), "Onmyodo PCA4 decode failed: %s" % str(onmyodo_parsed.get("error", "")))
+	if bool(onmyodo_parsed.get("ok", false)):
+		var onmyodo_out: DeckData = onmyodo_parsed["deck"]
+		assert_true(onmyodo_out.emperor_id == "Emperor of Onmyodo", "Onmyodo emperor mismatch")
+		assert_true(onmyodo_out.get_card_counts() == onmyodo_deck.get_card_counts(), "Onmyodo card counts mismatch")
+		assert_true(onmyodo_parsed.get("faction_meta", PackedByteArray()) == meta_payload, "PCA4 faction_meta payload mismatch")
+
+
+func test_pca4_supports_varint_card_ids_above_255(card_lookup: Dictionary) -> void:
+	var synthetic_lookup: Dictionary = card_lookup.duplicate()
+	var code_overrides: Dictionary = {
+		"FutureEmperor": 300,
+		"ArsGoetiaCard": 256,
+		"PharaohSnareCard": 700,
+		"CthulhuPortalCard": 16384,
+	}
+	var reverse_overrides: Dictionary = {}
+	for cid in code_overrides.keys():
+		reverse_overrides[int(code_overrides[cid])] = cid
+		synthetic_lookup[cid] = make_temp_card(cid, GameConstants.Faction.NEUTRAL, GameConstants.Rarity.R)
+
+	var future_deck := DeckDataScript.new()
+	future_deck.deck_name = "Future 700+ Deck"
+	future_deck.emperor_id = "FutureEmperor"
+	future_deck.card_ids = [
+		"ArsGoetiaCard", "ArsGoetiaCard",
+		"PharaohSnareCard",
+		"CthulhuPortalCard", "CthulhuPortalCard",
+		"Naruto",
+	]
+	var extended_emperors: Array[String] = DeckValidatorScript.VALID_EMPEROR_IDS.duplicate()
+	extended_emperors.append("FutureEmperor")
+
+	var share_code: String = DeckShareCodecScript.encode_deck_share_v4(future_deck, extended_emperors, code_overrides)
+	assert_true(share_code.begins_with("PCA4:"), "High-ID deck must stay PCA4 (no PCA2 fallback), got: %s" % share_code)
+
+	var parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(share_code, synthetic_lookup, extended_emperors, reverse_overrides)
+	assert_true(bool(parsed.get("ok", false)), "High-ID PCA4 decode failed: %s" % str(parsed.get("error", "")))
+	if bool(parsed.get("ok", false)):
+		var out_deck: DeckData = parsed["deck"]
+		assert_true(out_deck.emperor_id == "FutureEmperor", "High-ID emperor (>255) roundtrip mismatch")
+		assert_true(out_deck.deck_name == "Future 700+ Deck", "High-ID deck name mismatch")
+		assert_true(out_deck.get_card_counts() == future_deck.get_card_counts(), "High-ID (>255 / >16383) card counts mismatch")
+
+
+func test_pca3_and_pca2_backward_compatible_decode(card_lookup: Dictionary) -> void:
+	var lp_deck: DeckData = DeckValidatorScript.create_starter_lp_deck()
+	lp_deck.deck_name = "Legacy LP"
+	lp_deck.curse_queue = [
+		GameConstants.StatusType.GROUNDED,
+		GameConstants.StatusType.SLUMBER,
+		GameConstants.StatusType.BLINDNESS,
+		GameConstants.StatusType.PARALYZED,
+	]
+
+	# PCA3 backward compatibility
+	var pca3_code: String = DeckShareCodecScript.encode_deck_share_v3(lp_deck)
+	assert_true(pca3_code.begins_with("PCA3:"), "Legacy PCA3 encoder must emit PCA3: prefix")
+	var pca3_parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(pca3_code, card_lookup)
+	assert_true(bool(pca3_parsed.get("ok", false)), "PCA3 backward-compatible decode failed: %s" % str(pca3_parsed.get("error", "")))
+	if bool(pca3_parsed.get("ok", false)):
+		var pca3_out: DeckData = pca3_parsed["deck"]
+		assert_true(pca3_out.emperor_id == lp_deck.emperor_id, "PCA3 emperor mismatch")
+		assert_true(pca3_out.deck_name == "Legacy LP", "PCA3 deck name mismatch")
+		assert_true(pca3_out.curse_queue == lp_deck.curse_queue, "PCA3 curse queue mismatch")
+		assert_true(pca3_out.get_card_counts() == lp_deck.get_card_counts(), "PCA3 card counts mismatch")
+
+	# PCA2 backward compatibility
+	var veda_deck: DeckData = DeckValidatorScript.create_starter_veda_deck()
+	veda_deck.deck_name = "Legacy Veda"
+	var pca2_code: String = DeckShareCodecScript.encode_deck_share_v2(veda_deck)
+	assert_true(pca2_code.begins_with("PCA2:"), "Legacy PCA2 encoder must emit PCA2: prefix")
+	var pca2_parsed: Dictionary = DeckShareCodecScript.parse_deck_share_text(pca2_code, card_lookup)
+	assert_true(bool(pca2_parsed.get("ok", false)), "PCA2 backward-compatible decode failed: %s" % str(pca2_parsed.get("error", "")))
+	if bool(pca2_parsed.get("ok", false)):
+		var pca2_out: DeckData = pca2_parsed["deck"]
+		assert_true(pca2_out.emperor_id == veda_deck.emperor_id, "PCA2 emperor mismatch")
+		assert_true(pca2_out.deck_name == "Legacy Veda", "PCA2 deck name mismatch")
+		assert_true(pca2_out.get_card_counts() == veda_deck.get_card_counts(), "PCA2 card counts mismatch")
 
 
 func run_test(test_name: String, test_fn: Callable) -> void:

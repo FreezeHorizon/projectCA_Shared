@@ -1,9 +1,9 @@
 class_name CardShareRegistry
 extends RefCounted
 
-## Append-only permanent numeric IDs for compact PCA3: deck share codes.
-## NEVER renumber or delete existing entries, or previously shared PCA3 codes will break.
-## When adding new cards in future patches, append them at the end with the next integer ID.
+## Append-only permanent numeric IDs for compact PCA4 (LEB128 varint) & legacy PCA3 deck share codes.
+## NEVER renumber or delete existing entries, or previously shared PCA3/PCA4 codes will break.
+## When adding new cards in future patches, append them at the end with the next integer ID (IDs > 255 supported via PCA4).
 
 const CARD_ID_TO_CODE: Dictionary = {
 	"Abadon": 1,

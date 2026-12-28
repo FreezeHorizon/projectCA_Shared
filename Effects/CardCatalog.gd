@@ -18,14 +18,18 @@ const RANDOM_POOL_KEYS: Array[String] = [
 	"RANDOM_PLOY",
 ]
 
+static var _all_cards_cache: Array[CardData] = []
 static var _silent_all_cards_cache: Array[CardData] = []
+static var _cache_invalidated: bool = false
 static var _pool_cache: Dictionary = {}
 static var _template_cache: Dictionary = {}
 static var _starter_presets_cache: Array[CardData] = []
 
 
 static func invalidate_cache() -> void:
+	_all_cards_cache.clear()
 	_silent_all_cards_cache.clear()
+	_cache_invalidated = true
 	_pool_cache.clear()
 	_template_cache.clear()
 	_starter_presets_cache.clear()
@@ -125,15 +129,22 @@ static func ensure_starter_cards() -> Array[CardData]:
 	return results
 
 
-static func load_all_cards() -> Array[CardData]:
-	if GameConstantsScript.silent_simulation and not _silent_all_cards_cache.is_empty():
-		return _silent_all_cards_cache
+static func load_all_cards(force_reload: bool = false) -> Array[CardData]:
+	var is_silent: bool = GameConstantsScript.silent_simulation
+	var must_reload_from_disk: bool = force_reload or _cache_invalidated
+	if not must_reload_from_disk:
+		if is_silent and not _silent_all_cards_cache.is_empty():
+			return _silent_all_cards_cache
+		if not is_silent and not _all_cards_cache.is_empty():
+			return _all_cards_cache
+
 	var cards: Array[CardData] = []
 	var dir := DirAccess.open(CARD_RESOURCES_DIR)
 	if dir == null:
 		return ensure_starter_cards()
 
 	var seen_files: Dictionary = {}
+	var cache_mode := ResourceLoader.CACHE_MODE_IGNORE if must_reload_from_disk else ResourceLoader.CACHE_MODE_REUSE
 	dir.list_dir_begin()
 	var file_name := dir.get_next()
 	while file_name != "":
@@ -141,7 +152,6 @@ static func load_all_cards() -> Array[CardData]:
 			var normalized_name := file_name.trim_suffix(".remap")
 			if normalized_name.ends_with(".tres") and not seen_files.has(normalized_name):
 				seen_files[normalized_name] = true
-				var cache_mode := ResourceLoader.CACHE_MODE_REUSE if GameConstantsScript.silent_simulation else ResourceLoader.CACHE_MODE_IGNORE
 				var loaded := ResourceLoader.load(CARD_RESOURCES_DIR + normalized_name, "", cache_mode) as CardData
 				if loaded != null:
 					cards.append(loaded)
@@ -151,8 +161,11 @@ static func load_all_cards() -> Array[CardData]:
 	if cards.is_empty():
 		return ensure_starter_cards()
 	cards.sort_custom(compare_cards_by_faction)
-	if GameConstantsScript.silent_simulation:
+	if is_silent:
 		_silent_all_cards_cache = cards
+	else:
+		_all_cards_cache = cards
+	_cache_invalidated = false
 	return cards
 
 
@@ -189,7 +202,10 @@ static func save_card(card_data: CardData) -> String:
 	var safe_name := card_data.id.strip_edges().replace(" ", "_").replace(":", "").replace("'", "")
 	var file_path := CARD_RESOURCES_DIR + safe_name + ".tres"
 	var error_code := ResourceSaver.save(card_data, file_path)
-	return file_path if error_code == OK else ""
+	if error_code == OK:
+		invalidate_cache()
+		return file_path
+	return ""
 
 
 static func find_card_template(card_id: String) -> CardData:
