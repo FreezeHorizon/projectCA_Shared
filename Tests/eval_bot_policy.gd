@@ -23,6 +23,17 @@ const LOCKED_DECK_SPECS: Array[Dictionary] = [
 	{"preset_id": "lp_hyper_aggro", "archetype": "tempo"},
 ]
 
+const HORIZON_DECK_SPECS: Array[Dictionary] = [
+	{"preset_id": "lp_meta_control", "archetype": "meta_control"},
+	{"preset_id": "lp_hyper_aggro", "archetype": "tempo"},
+	{"preset_id": "veda_robe_control", "archetype": "fortress"},
+	{"preset_id": "veda_aggro_meta", "archetype": "aggro_meta"},
+	{"preset_id": "veda_grendel_tempo", "archetype": "fortress"},
+	{"preset_id": "onmyodo_charge_tempo", "archetype": "tempo"},
+	{"preset_id": "onmyodo_charge_jarri", "archetype": "aggro_meta"},
+	{"preset_id": "onmyodo_yokotsu_midrange", "archetype": "token_swarm"},
+]
+
 var bot_presets_script: GDScript = null
 var bot_ai_script: GDScript = null
 var baseline_ai_script: GDScript = null
@@ -50,6 +61,7 @@ func parse_user_args() -> Dictionary:
 		"daemon_dir": "",
 		"dump_replays": "",
 		"max_replays": 12,
+		"deck_set": "locked",
 	}
 	for raw_arg in OS.get_cmdline_user_args():
 		var arg := str(raw_arg)
@@ -75,6 +87,8 @@ func parse_user_args() -> Dictionary:
 			config["dump_replays"] = arg.substr(15).strip_edges()
 		elif arg.begins_with("--max_replays="):
 			config["max_replays"] = maxi(0, int(arg.substr(14)))
+		elif arg.begins_with("--deck_set="):
+			config["deck_set"] = arg.substr(11).strip_edges().to_lower()
 	return config
 
 
@@ -164,7 +178,8 @@ func run_from_args() -> void:
 	var deck_map: Dictionary = {}
 	var archetype_map: Dictionary = {}
 	var preset_ids: Array[String] = []
-	for spec in LOCKED_DECK_SPECS:
+	var active_specs: Array[Dictionary] = HORIZON_DECK_SPECS if str(cfg["deck_set"]) == "horizon" else LOCKED_DECK_SPECS
+	for spec in active_specs:
 		var pid: String = str(spec["preset_id"])
 		preset_ids.append(pid)
 		deck_map[pid] = bot_presets_script.call("build_deck_data", pid)
@@ -298,6 +313,7 @@ func make_empty_stats_bucket() -> Dictionary:
 		"set_plays": 0,
 		"flip_plays": 0,
 		"face_damage_dealt": 0,
+		"turn_times_ms": [],
 		"by_opponent": {},
 	}
 
@@ -341,6 +357,9 @@ func merge_match_into_bucket(bucket: Dictionary, opp_id: String, match_res: Dict
 	bucket["set_plays"] = int(bucket["set_plays"]) + int(diag.get("set_plays", 0))
 	bucket["flip_plays"] = int(bucket["flip_plays"]) + int(diag.get("flip_plays", 0))
 	bucket["face_damage_dealt"] = int(bucket["face_damage_dealt"]) + int(diag.get("face_damage_dealt", 0))
+	var diag_times: Array = diag.get("turn_times_ms", [])
+	if not diag_times.is_empty():
+		(bucket["turn_times_ms"] as Array).append_array(diag_times)
 
 	var by_opp: Dictionary = bucket["by_opponent"]
 	if not by_opp.has(opp_id):
@@ -713,6 +732,7 @@ func make_empty_diag() -> Dictionary:
 		"set_plays": 0,
 		"flip_plays": 0,
 		"face_damage_dealt": 0,
+		"turn_times_ms": [],
 	}
 
 
@@ -742,7 +762,7 @@ func simulate_match(
 		p1_policy,
 		candidate_accepts_policy_arg if p1_is_cand else false
 	)
-	if p1_is_cand and p1_ai.has_method("configure_from_deck_data") and p1_deck != null:
+	if p1_ai.has_method("configure_from_deck_data") and p1_deck != null:
 		p1_ai.call("configure_from_deck_data", p1_deck, p1_policy, p1_arch)
 	var p2_ai: RefCounted = create_bot_instance(
 		p2_script,
@@ -751,7 +771,7 @@ func simulate_match(
 		p2_policy,
 		candidate_accepts_policy_arg if p2_is_cand else false
 	)
-	if p2_is_cand and p2_ai.has_method("configure_from_deck_data") and p2_deck != null:
+	if p2_ai.has_method("configure_from_deck_data") and p2_deck != null:
 		p2_ai.call("configure_from_deck_data", p2_deck, p2_policy, p2_arch)
 
 	host.call("configure_match", p1_deck, "lp_meta_control", bot_ai_script.Difficulty.EXPERT, true, p2_deck)
@@ -797,11 +817,14 @@ func simulate_match(
 		var moved_units_this_turn: Dictionary = {}
 		var moved_risky_this_turn: Dictionary = {}
 		var action_count: int = 0
+		var turn_decision_usec: int = 0
 		var cm: Node = host.get("card_manager")
 		while action_count < MAX_ACTIONS_PER_TURN:
 			if int(host.get("current_game_phase")) == 4 or int(host.get("current_player_id")) != active_id:
 				break
+			var t_decide_start: int = Time.get_ticks_usec()
 			var chosen: Dictionary = active_ai.call("choose_next_action", host, active_id)
+			turn_decision_usec += (Time.get_ticks_usec() - t_decide_start)
 			var a_type: String = str(chosen.get("type", "end_turn"))
 			if a_type == "end_turn":
 				break
@@ -887,6 +910,7 @@ func simulate_match(
 		if round_num >= 2 and round_num <= 10:
 			active_diag["unspent_ap_sum_t2_10"] = float(active_diag["unspent_ap_sum_t2_10"]) + float(active_player.current_ap)
 			active_diag["unspent_ap_turns_t2_10"] = int(active_diag["unspent_ap_turns_t2_10"]) + 1
+		(active_diag["turn_times_ms"] as Array).append(snappedf(float(turn_decision_usec) / 1000.0, 0.01))
 
 		if record_replay:
 			replay_lines.append("  END P%d turn (unspent AP=%d/%d)" % [active_id, active_player.current_ap, active_player.max_ap])

@@ -41,6 +41,8 @@ const PARAM_BOUNDS: Dictionary = {
 	"otk_piece_hold_priority": {"min": 0.0, "max": 24.0},
 	"robe_proactive_equip_bonus": {"min": 0.0, "max": 22.0},
 	"alaksmi_self_ping_bonus": {"min": 0.0, "max": 16.0},
+	# Search Horizon (1.5 = T1->Opp R1, 2.0 = +My T2, 2.5 = +Opp R2, 3.0 = +My T3, ...)
+	"lookahead_plies": {"min": 1.0, "max": 5.0},
 }
 
 const DEFAULT_PROFILE: Dictionary = {
@@ -80,6 +82,8 @@ const DEFAULT_PROFILE: Dictionary = {
 	"otk_piece_hold_priority": 10.0,
 	"robe_proactive_equip_bonus": 10.0,
 	"alaksmi_self_ping_bonus": 6.0,
+	# Search Horizon
+	"lookahead_plies": 1.5,
 }
 
 const ARCHETYPE_PROFILES: Dictionary = {

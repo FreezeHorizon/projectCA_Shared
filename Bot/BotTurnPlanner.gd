@@ -23,6 +23,12 @@ const CROWDED_TIME_BUDGET_MSEC: int = 65
 const VERY_CROWDED_BOARD_UNIT_THRESHOLD: int = 13
 const VERY_CROWDED_TIME_BUDGET_MSEC: int = 85
 const MAX_OPPONENT_REPLY_ACTIONS: int = 6
+const LOOKAHEAD_TOP_CANDIDATES: int = 4
+const LOOKAHEAD_FUTURE_BEAM_WIDTH: int = 2
+const LOOKAHEAD_FUTURE_BRANCH_CAP: int = 4
+const LOOKAHEAD_FUTURE_DEPTH: int = 4
+const LOOKAHEAD_TURN_DISCOUNT: float = 0.55
+const LOOKAHEAD_TIME_BUDGET_MSEC: int = 240
 
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
 	"Fair Trade": 3,
@@ -264,6 +270,7 @@ func plan_turn(
 				reply_candidates.append(candidate)
 				break
 
+	var lookahead_plies: float = get_policy_val(policy, "lookahead_plies", 1.5)
 	var evaluated_plans: Array[Dictionary] = []
 	for terminal_node in reply_candidates:
 		var pre_state: BotSimStateScript = terminal_node["state"]
@@ -303,6 +310,7 @@ func plan_turn(
 			"post_eval": post_eval,
 			"hidden_risk": hidden_risk,
 			"opp_lethal": opp_found_lethal,
+			"reply_state": reply_state if lookahead_plies > 1.5 else null,
 		})
 
 	evaluated_plans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -312,6 +320,42 @@ func plan_turn(
 			return ((a["node"]["actions"]) as Array).size() < ((b["node"]["actions"]) as Array).size()
 		return score_a > score_b
 	)
+
+	# Optional multi-turn lookahead (2.0 = +My T2, 2.5 = +Opp R2, 3.0 = +My T3, etc.)
+	# Applied only to top LOOKAHEAD_TOP_CANDIDATES post-reply states with per-turn discounting.
+	if lookahead_plies > 1.5 and evaluated_plans.size() > 1:
+		var lookahead_deadline: int = start_msec + effective_time_budget_msec + LOOKAHEAD_TIME_BUDGET_MSEC
+		var extra_half_turns: int = int(round((lookahead_plies - 1.5) * 2.0))
+		var top_n: int = mini(LOOKAHEAD_TOP_CANDIDATES, evaluated_plans.size())
+		for cand_idx in range(top_n):
+			if Time.get_ticks_msec() >= lookahead_deadline:
+				timed_out = true
+				break
+			var entry: Dictionary = evaluated_plans[cand_idx]
+			if bool(entry.get("opp_lethal", false)):
+				continue
+			var r_state: BotSimStateScript = entry.get("reply_state")
+			if r_state == null:
+				continue
+			var future_bonus: float = evaluate_future_lookahead(
+				r_state,
+				bot_player_id,
+				enemy_player_id,
+				archetype,
+				policy,
+				float(entry["post_eval"]),
+				extra_half_turns,
+				lookahead_deadline
+			)
+			entry["final_score"] = float(entry["final_score"]) + future_bonus
+
+		evaluated_plans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var score_a: float = float(a["final_score"])
+			var score_b: float = float(b["final_score"])
+			if absf(score_a - score_b) < 0.05:
+				return ((a["node"]["actions"]) as Array).size() < ((b["node"]["actions"]) as Array).size()
+			return score_a > score_b
+		)
 
 	var best_entry: Dictionary = evaluated_plans[0]
 	var best_node: Dictionary = best_entry["node"]
@@ -330,6 +374,115 @@ func plan_turn(
 		"timed_out": timed_out,
 		"top_plans": top_summaries,
 	}
+
+
+func evaluate_future_lookahead(
+	post_r1_state: BotSimStateScript,
+	bot_player_id: int,
+	enemy_player_id: int,
+	archetype: String,
+	policy: Dictionary,
+	baseline_post_eval: float,
+	extra_half_turns: int,
+	deadline_msec: int
+) -> float:
+	var future_state: BotSimStateScript = post_r1_state.clone_state()
+	var total_bonus: float = 0.0
+
+	for half_step in range(extra_half_turns):
+		if Time.get_ticks_msec() >= deadline_msec:
+			break
+		var is_my_turn: bool = (half_step % 2) == 0
+		var future_turn_index: int = int(half_step >> 1) + 1 # 1 = T2/R2, 2 = T3/R3, 3 = T4/R4
+		var discount: float = pow(LOOKAHEAD_TURN_DISCOUNT, float(future_turn_index))
+
+		if is_my_turn:
+			future_state.advance_to_opponent_turn(enemy_player_id)
+			var rollout_res: Dictionary = simulate_my_future_turn_rollout(
+				future_state,
+				bot_player_id,
+				enemy_player_id,
+				archetype,
+				policy,
+				deadline_msec
+			)
+			future_state = rollout_res["state"]
+			if bool(rollout_res["is_lethal"]) or future_state.get_emperor_hp(enemy_player_id) <= 0:
+				# Discounted lethal bonus: T1 (100k) > T2 (+13.75k) > T3 (+7.56k) > non-lethal
+				total_bonus += 25000.0 * discount
+				break
+			var my_eval: float = float(rollout_res["score"])
+			total_bonus += (my_eval - baseline_post_eval) * discount * 0.40
+		else:
+			future_state.advance_to_opponent_turn(bot_player_id)
+			var opp_lethal: bool = simulate_opponent_greedy_reply(future_state, enemy_player_id)
+			if opp_lethal or future_state.get_emperor_hp(bot_player_id) <= 0:
+				total_bonus -= 18000.0 * discount
+				break
+			var after_opp_eval: float = evaluate_state_static(future_state, bot_player_id, archetype, policy)
+			total_bonus += (after_opp_eval - baseline_post_eval) * discount * 0.35
+
+	return total_bonus
+
+
+func simulate_my_future_turn_rollout(
+	start_state: BotSimStateScript,
+	bot_player_id: int,
+	enemy_player_id: int,
+	archetype: String,
+	policy: Dictionary,
+	deadline_msec: int
+) -> Dictionary:
+	var best_state: BotSimStateScript = start_state
+	var best_score: float = evaluate_state_static(start_state, bot_player_id, archetype, policy)
+	var current_beam: Array[Dictionary] = [{"state": start_state, "score": best_score}]
+	var empty_root_cands: Array[Dictionary] = []
+	var empty_validator := Callable()
+
+	for _depth in range(LOOKAHEAD_FUTURE_DEPTH):
+		if Time.get_ticks_msec() >= deadline_msec:
+			break
+		var next_map: Dictionary = {}
+		for node in current_beam:
+			if Time.get_ticks_msec() >= deadline_msec:
+				break
+			var sim_s: BotSimStateScript = node["state"]
+			var actions: Array[Dictionary] = generate_pruned_sim_actions(
+				sim_s,
+				bot_player_id,
+				archetype,
+				policy,
+				false,
+				empty_root_cands,
+				empty_validator,
+				LOOKAHEAD_FUTURE_BRANCH_CAP
+			)
+			for act in actions:
+				var next_s: BotSimStateScript = sim_s.clone_state()
+				if not next_s.apply_action(act, bot_player_id):
+					continue
+				if next_s.get_emperor_hp(enemy_player_id) <= 0:
+					return {"state": next_s, "score": 100000.0, "is_lethal": true}
+				var sc: float = evaluate_state_static(next_s, bot_player_id, archetype, policy)
+				if sc > best_score:
+					best_score = sc
+					best_state = next_s
+				var tk: String = next_s.compute_transposition_key()
+				if (not next_map.has(tk)) or sc > float(next_map[tk]["score"]):
+					next_map[tk] = {"state": next_s, "score": sc}
+		if next_map.is_empty():
+			break
+		var next_beam: Array[Dictionary] = []
+		for v in next_map.values():
+			next_beam.append(v)
+		next_beam.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["score"]) > float(b["score"])
+		)
+		if next_beam.size() > LOOKAHEAD_FUTURE_BEAM_WIDTH:
+			next_beam.resize(LOOKAHEAD_FUTURE_BEAM_WIDTH)
+		current_beam = next_beam
+
+	return {"state": best_state, "score": best_score, "is_lethal": false}
 
 
 func summarize_plan_node(plan_node: Dictionary, score_value: float) -> Dictionary:
