@@ -460,6 +460,36 @@ static func run_attack_lunge(
 		await host_node.get_tree().create_timer(0.18).timeout
 		return
 
+	const YOKOTSU_STICK_VFX_PATH := "res://Scenes/VFX/OnmyodoYoKotsuStickVFX.tscn"
+	if attacker.db_key == "Yo Kotsu" and ResourceLoader.exists(YOKOTSU_STICK_VFX_PATH):
+		var stick_scene := load(YOKOTSU_STICK_VFX_PATH) as PackedScene
+		if stick_scene != null:
+			var stick_vfx := stick_scene.instantiate() as Node2D
+			if stick_vfx != null:
+				var attacker_pos: Vector2 = attacker.card_is_in_slot.global_position if is_instance_valid(attacker.card_is_in_slot) else attacker.global_position
+				var defender_pos: Vector2 = defender.card_is_in_slot.global_position if is_instance_valid(defender.card_is_in_slot) else defender.global_position
+				var strike_dir: Vector2 = (defender_pos - attacker_pos).normalized() if defender_pos.distance_to(attacker_pos) > 1.0 else Vector2.RIGHT
+				var stick_defender_scale: Vector2 = override_base_scale if override_base_scale != Vector2.ZERO else defender.scale
+				var vfx_parent: Node = attacker.get_parent() if is_instance_valid(attacker.get_parent()) else host_node
+				stick_vfx.z_index = 42
+				vfx_parent.add_child(stick_vfx)
+				var swing_dur: float = float(stick_vfx.get("swing_duration")) if stick_vfx.get("swing_duration") != null else 0.48
+				var impact_delay: float = maxf(0.05, swing_dur * 0.48)
+				var attacker_hop_pos: Vector2 = attacker_pos + strike_dir * minf(26.0, attacker_pos.distance_to(defender_pos) * 0.35)
+				var hop_tween := host_node.create_tween()
+				hop_tween.tween_property(attacker, "global_position", attacker_hop_pos, impact_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				hop_tween.tween_callback(func() -> void:
+					if is_instance_valid(defender):
+						run_defender_hit_reaction(defender, strike_dir, config, stick_defender_scale)
+					if on_impact.is_valid():
+						on_impact.call()
+				)
+				hop_tween.tween_property(attacker, "global_position", attacker_pos, maxf(0.14, swing_dur - impact_delay)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				await stick_vfx.call("play_stick_swing", defender_pos, strike_dir.angle(), false, null)
+				if is_instance_valid(stick_vfx):
+					stick_vfx.queue_free()
+				return
+
 	if override_config == null and ResourceLoader.exists(ATTACK_LUNGE_TIMELINE_PATH):
 		var timeline_anim := load(ATTACK_LUNGE_TIMELINE_PATH) as Animation
 		if timeline_anim != null and timeline_anim.length > 0.0:
@@ -940,12 +970,22 @@ static func run_defender_hit_reaction(
 	hit_tween.tween_property(defender, "global_position", rest_pos, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	hit_tween.parallel().tween_property(defender, "scale", base_scale, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func _kill_unit(card: BaseCard, death_style_idx: int = -1):
+static func should_play_katakirauwa_deathrattle_pop(card_db_key: String, already_popped_in_batch: bool) -> bool:
+	if card_db_key == "Katakirauwa":
+		return not already_popped_in_batch
+	return true
+
+
+func _kill_unit(card: BaseCard, death_style_idx: int = -1, play_deathrattle_pop: bool = true):
+	if not is_instance_valid(card) or card.is_queued_for_deletion() or card.has_meta("death_vfx_started"):
+		return
+	card.set_meta("death_vfx_started", true)
 	print("CombatUtil: Killing ", card.name)
 	var death_world_pos: Vector2 = card.global_position
 	var death_host_node: Node = card.get_parent() if is_instance_valid(card.get_parent()) else card_manager
 	var should_play_deathrattle: bool = (
-		card.card_data != null
+		play_deathrattle_pop
+		and card.card_data != null
 		and CardVFXController.has_deathrattle_trigger(card.card_data)
 		and not card.synced_status_ids.has(GameConstants.StatusType.SILENCED)
 	)
@@ -958,6 +998,13 @@ func _kill_unit(card: BaseCard, death_style_idx: int = -1):
 	
 	if card.has_node("Area2D/CollisionShape2D"):
 		card.get_node("Area2D/CollisionShape2D").set_deferred("disabled", true)
+
+	if card.has_meta("skip_death_vfx"):
+		var sel_mgr_skip = card_manager.get_node("CardSelectionManager")
+		if sel_mgr_skip.get_selected_card() == card:
+			sel_mgr_skip.deselect_all_cards()
+		card.queue_free()
+		return
 	
 	_toggle_shader_inheritance(card, true)
 	
@@ -1171,7 +1218,31 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 		# Show 0 HP / lethal damage for a brief beat before dissolving damage-killed units.
 		await get_tree().create_timer(0.35).timeout
 
+	var katakirauwa_batch: Array[Dictionary] = []
+	var regular_removals: Array[Dictionary] = []
 	for removal_entry in units_to_remove:
+		var candidate_unit: BaseCard = removal_entry["unit"]
+		if is_instance_valid(candidate_unit) and candidate_unit.db_key == "Katakirauwa" and not removal_entry.has("befana_knife_origin") and not bool(removal_entry.get("mastema_rose", false)):
+			katakirauwa_batch.append(removal_entry)
+		else:
+			regular_removals.append(removal_entry)
+
+	if not katakirauwa_batch.is_empty():
+		var katakirauwa_popped: bool = false
+		var lead_entry: Dictionary = katakirauwa_batch[0]
+		for batch_idx in range(1, katakirauwa_batch.size()):
+			var extra_unit: BaseCard = katakirauwa_batch[batch_idx]["unit"]
+			var extra_style: int = int(katakirauwa_batch[batch_idx]["death_style_idx"])
+			if is_instance_valid(extra_unit):
+				_kill_unit(extra_unit, extra_style, false)
+		var lead_unit: BaseCard = lead_entry["unit"]
+		var lead_style: int = int(lead_entry["death_style_idx"])
+		if is_instance_valid(lead_unit):
+			var allow_pop: bool = should_play_katakirauwa_deathrattle_pop(lead_unit.db_key, katakirauwa_popped)
+			katakirauwa_popped = katakirauwa_popped or allow_pop
+			await _kill_unit(lead_unit, lead_style, allow_pop)
+
+	for removal_entry in regular_removals:
 		var dead_unit: BaseCard = removal_entry["unit"]
 		var style_idx: int = int(removal_entry["death_style_idx"])
 		if is_instance_valid(dead_unit):

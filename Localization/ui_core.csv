@@ -165,6 +165,12 @@ UI_BOT_DIFF_INTERMEDIATE_DESC,Intermediate — Stronger synergy decks and tactic
 UI_BOT_DIFF_EXPERT_DESC,Expert — Top meta decks with full lookahead AI.,전문가 — 최상위 메타 덱과 고수준 탐색 AI.
 UI_BOT_START_MATCH,Start Match,대전 시작
 UI_BOT_PRESET_RANDOM,Random (Matches Difficulty),무작위 (난이도에 맞춤)
+BOT_PRESET_ONMYODO_STARTER_NAME,Onmyodo - Starter (Easy),음양도 - 스타터 (쉬움)
+BOT_PRESET_ONMYODO_STARTER_SUMMARY,"Beginner Onmyodo starter showcasing Yo Kotsu summons, Timed Ploys (Barren Bones, Soul Chariot), Deathrattle chains (Aka-Oni/Ao-Oni, Futakuchi-onna), Hinoenma buffs, and Shuten Douji — no Neutral SSRs.","요코츠 소환, 시간제 책략(메마른 뼈, 영혼 전차), 죽음의 메아리 연쇄(아카오니/아오오니, 후타쿠치온나), 히노엔마 버프, 슈텐도지를 다루는 초보자용 음양도 스타터 — 중립 SSR 없음."
+BOT_PRESET_ONMYODO_TOKEN_SWARM_NAME,Onmyodo - Yo Kotsu Swarm (Normal),음양도 - 요코츠 물량 (보통)
+BOT_PRESET_ONMYODO_TOKEN_SWARM_SUMMARY,"Proactive Onmyodo swarm flooding the board via Emperor Skill, Barren Bones, Ceremony Ploy, Ghost Curse, and Summoned Wrath, then closing with 100 Evils, Zashiki Warashi, Nurarihyon, and Hinoenma — no Neutral SSRs.","군주 스킬, 메마른 뼈, 의식 책략, 유령의 저주, 소환된 분노로 전장을 채운 뒤 백귀야행, 자시키와라시, 누라리횬, 히노엔마로 마무리하는 공격적인 음양도 물량 덱 — 중립 SSR 없음."
+BOT_PRESET_ONMYODO_SOUL_CONTROL_NAME,Onmyodo - Soul Ritual Control (Intermediate),음양도 - 영혼 의식 컨트롤 (중급)
+BOT_PRESET_ONMYODO_SOUL_CONTROL_SUMMARY,"Midrange-control Onmyodo list combining Naruto, Heavenly Pass, Trinity of Souls, Enma, Kiyohime, Onihitokuchi, and Kurozuka with Nure Onna, Enenra, and Murder Ritual.","나루토, 천계 통행증, 삼혼의 결속, 염라, 키요히메, 오니히토쿠치, 쿠로즈카를 누레온나, 엔엔라, 살육 의식과 조합한 미드레인지 컨트롤 음양도 덱."
 UI_BUG_TITLE,Report a Bug,버그 제보
 UI_BUG_SUBTITLE,Describe what happened. Your recent client log and screenshot will be attached.,발생한 문제를 설명해 주세요. 최근 클라이언트 로그와 스크린샷이 첨부됩니다.
 UI_BUG_ATTACH_SCREENSHOT,Attach Screenshot,스크린샷 첨부

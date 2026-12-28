@@ -37,6 +37,9 @@ func run_all() -> void:
 	run_test("hinoenma_persistent_buff_and_yo_kotsu_offering", test_hinoenma_persistent_buff_and_yo_kotsu_offering)
 	run_test("onmyodo_ploys_ceremony_barren_soul_chariot", test_onmyodo_ploys_ceremony_barren_soul_chariot)
 	run_test("onmyodo_deck_validation", test_onmyodo_deck_validation)
+	run_test("naruto_sequential_hops_with_jarri", test_naruto_sequential_hops_with_jarri)
+	run_test("nurarihyon_per_hit_force_attack_steps", test_nurarihyon_per_hit_force_attack_steps)
+	run_test("katakirauwa_self_destruct_deathrattle_dedup", test_katakirauwa_self_destruct_deathrattle_dedup)
 
 	print("=== Onmyodo Faction Test Suite: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(1 if tests_failed > 0 else 0)
@@ -572,3 +575,90 @@ func test_onmyodo_deck_validation() -> void:
 	deck.card_ids[0] = "Asmodeus"
 	var bad_res := DeckValidator.validate_deck(deck)
 	assert_true(not bool(bad_res.get("valid", false)), "LP card in Onmyodo deck must fail validation")
+
+
+func test_naruto_sequential_hops_with_jarri() -> void:
+	var env := create_test_env()
+	var jarri = spawn_unit(env, "Jarri", true, 0, 0)
+	var enemy_a = spawn_unit(env, "Enenra", false, 1, 1)
+	enemy_a.current_health = 3
+	enemy_a.max_health = 3
+	var enemy_b = spawn_unit(env, "Kappa", false, 1, 2)
+	enemy_b.current_health = 1
+	enemy_b.max_health = 1
+	var enemy_c = spawn_unit(env, "Enenra", false, 2, 1)
+	enemy_c.current_health = 3
+	enemy_c.max_health = 3
+
+	var damage_log: Array[Dictionary] = []
+	env["em"].split_damage_step_handler = func(target_unit: BaseCard, damage_event: DamageEvent) -> void:
+		damage_log.append({
+			"target": target_unit,
+			"amount": damage_event.amount,
+			"hp_dealt": damage_event.hp_damage_dealt,
+			"died": damage_event.target_died,
+		})
+
+	var naruto := CardCatalog.find_card_template("Naruto")
+	env["em"].trigger_spell_activation(naruto, 1, enemy_a, [enemy_a])
+
+	assert_true(enemy_a.current_health <= 0, "Naruto hop 0 must kill Enemy A")
+	assert_true(enemy_b.current_health <= 0, "Jarri death trigger after hop 0 must kill 1-HP Enemy B")
+	assert_true(enemy_c.current_health <= 0, "Naruto hop 1 must recast onto surviving Enemy C and kill it")
+	assert_true(jarri.current_health > 0, "Jarri must survive its own exclude(self) triggers")
+
+	# Verify exact causal ordering: Hop 0 on enemy_a MUST be followed by Jarri 1-dmg ping BEFORE Hop 1 (3-dmg) hits enemy_c!
+	var hop0_idx: int = -1
+	var first_jarri_idx: int = -1
+	var hop1_idx: int = -1
+	for log_idx in range(damage_log.size()):
+		var entry: Dictionary = damage_log[log_idx]
+		if hop0_idx == -1 and entry["target"] == enemy_a and int(entry["amount"]) == 3:
+			hop0_idx = log_idx
+		elif hop0_idx != -1 and first_jarri_idx == -1 and int(entry["amount"]) == 1:
+			first_jarri_idx = log_idx
+		elif hop0_idx != -1 and hop1_idx == -1 and entry["target"] == enemy_c and int(entry["amount"]) == 3:
+			hop1_idx = log_idx
+
+	assert_true(hop0_idx == 0, "First damage event must be Naruto Hop 0 on Enemy A (got idx %d)" % hop0_idx)
+	assert_true(first_jarri_idx > hop0_idx and first_jarri_idx < hop1_idx, "Jarri trigger (idx %d) must resolve sequentially AFTER Hop 0 (%d) and BEFORE Naruto Hop 1 (%d)" % [first_jarri_idx, hop0_idx, hop1_idx])
+
+
+func test_nurarihyon_per_hit_force_attack_steps() -> void:
+	var env := create_test_env()
+	var yoko_1 = spawn_unit(env, "Yo Kotsu", true, 0, 0)
+	var yoko_2 = spawn_unit(env, "Yo Kotsu", true, 0, 1)
+	var yoko_3 = spawn_unit(env, "Yo Kotsu", true, 0, 2)
+	var target_enemy = spawn_unit(env, "Enenra", false, 2, 1)
+	target_enemy.current_attack = 0
+	target_enemy.current_health = 5
+	target_enemy.max_health = 5
+
+	var step_def_hps: Array[int] = []
+	var step_attackers: Array[BaseCard] = []
+	env["em"].force_attack_step_handler = func(attacker: BaseCard, _defender: BaseCard, _atk_hp: int, def_hp: int, _atk_dead: bool, _def_dead: bool) -> void:
+		step_attackers.append(attacker)
+		step_def_hps.append(def_hp)
+
+	var nurarihyon = spawn_unit(env, "Nurarihyon", true, 1, 0)
+	env["em"].trigger_card_effects(nurarihyon, GameConstants.EffectTrigger.ON_ENTER, target_enemy)
+
+	assert_equal(step_def_hps.size(), 3, "Nurarihyon must emit 3 per-hit force_attack steps for 3 Yo Kotsu")
+	assert_equal(step_def_hps, [4, 3, 2], "Nurarihyon must sync defender HP per strike (5 -> 4 -> 3 -> 2), not all up-front")
+	assert_true(step_attackers.has(yoko_1) and step_attackers.has(yoko_2) and step_attackers.has(yoko_3), "All 3 Yo Kotsu must report individual attack steps")
+
+
+func test_katakirauwa_self_destruct_deathrattle_dedup() -> void:
+	var env := create_test_env()
+	var enemy_emp = spawn_unit(env, "Emperor of Onmyodo", false, 1, 1)
+	var kata = spawn_unit(env, "Katakirauwa", true, 1, 0)
+	env["em"].on_turn_end(1)
+	assert_equal(enemy_emp.current_health, 19, "Katakirauwa self-destruct must deal 1 damage (20 -> 19)")
+	# Calling handle_unit_lethal a second time on the already self-destructed Katakirauwa must be a no-op
+	env["em"].handle_unit_lethal(kata, env["em"].build_context(kata, GameConstants.EffectTrigger.ON_DEATH))
+	assert_equal(enemy_emp.current_health, 19, "Duplicate lethal call on Katakirauwa must not trigger Deathrattle twice")
+
+	# CombatUtil batch visual dedup helper: only first Katakirauwa in a simultaneous batch triggers the pop
+	assert_true(CombatUtil.should_play_katakirauwa_deathrattle_pop("Katakirauwa", false), "First Katakirauwa in batch must allow deathrattle pop")
+	assert_true(not CombatUtil.should_play_katakirauwa_deathrattle_pop("Katakirauwa", true), "Subsequent Katakirauwa in same batch must deduplicate deathrattle pop")
+	assert_true(CombatUtil.should_play_katakirauwa_deathrattle_pop("Sabina", true), "Non-Katakirauwa deathrattles must remain unaffected")

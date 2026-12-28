@@ -138,6 +138,10 @@ func execute_block(block: Array, effect_context: EffectContext, scope: Dictionar
 				for _idx in range(maxi(0, mini(count_val, 32))):
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
 			"while":
+				if effect_context != null and effect_context.effect_manager != null:
+					effect_context.effect_manager.flush_pending_triggers()
+					if effect_context.effect_manager.has_lethal_emperor():
+						continue
 				var guard: int = 0
 				while guard < 32 and to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope)):
 					guard += 1
