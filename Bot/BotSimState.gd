@@ -5,6 +5,8 @@ extends RefCounted
 ## used by BotTurnPlanner for 1-turn Beam Search and 1-ply opponent reply lookahead.
 
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
+const BotCardTaggerScript := preload("res://Shared/Bot/BotCardTagger.gd")
+const CardCatalogScript := preload("res://Shared/Effects/CardCatalog.gd")
 
 const MAX_EFFECT_CHAIN_DEPTH: int = 32
 const OVERALL_MAX_AP: int = 10
@@ -1196,13 +1198,51 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			if not can_sim_unit_attack_flag(emp_unit):
 				return false
 			var emp_key: String = emp_unit.card_key
+			var emp_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(emp_key)
+			var emp_skill_kind: String = str(emp_profile.get("emperor_skill_kind", "none"))
 			var skill_cost: int = 2
 			if int(p_dict["current_ap"]) < skill_cost:
 				return false
+			if emp_skill_kind == "summon_slot":
+				var slot_targets: Array = action.get("target_card_names", [])
+				if slot_targets.is_empty():
+					return false
+				var summon_slot_idx: int = get_slot_index_by_name(StringName(str(slot_targets[0])))
+				if summon_slot_idx < 0 or slot_occupant[summon_slot_idx] != -1:
+					return false
+				p_dict["current_ap"] = int(p_dict["current_ap"]) - skill_cost
+				p_dict["emperor_skill_used"] = true
+				consume_unit_all_actions(emp_unit)
+				var token_id: String = str(emp_profile.get("emperor_skill_summon_id", "Yo Kotsu"))
+				var token_data: CardData = CardCatalogScript.find_card_template(token_id)
+				var token_unit := SimUnit.new()
+				token_unit.node_name = "SIM_TOKEN_%d_%s_%d" % [acting_player_id, token_id.replace(" ", "_"), units.size()]
+				token_unit.card_key = token_id
+				token_unit.owner_id = acting_player_id
+				token_unit.card_type = int(GameConstantsScript.CardType.HERO)
+				token_unit.base_cost = token_data.ap_cost if token_data != null else 1
+				token_unit.base_attack = token_data.attack if token_data != null else 1
+				token_unit.current_attack = token_unit.base_attack
+				token_unit.base_health = token_data.health if token_data != null else 1
+				token_unit.max_health = token_unit.base_health
+				token_unit.current_health = token_unit.base_health
+				token_unit.move_range = token_data.move_range if token_data != null else 1
+				token_unit.attack_range = token_data.attack_range if token_data != null else 1
+				token_unit.can_retaliate = token_data.can_retaliate if token_data != null else true
+				token_unit.slot_index = summon_slot_idx
+				token_unit.summoned_this_turn = true
+				token_unit.can_move = false
+				token_unit.can_attack = false
+				token_unit.can_flip = false
+				token_unit.attacks_remaining = 0
+				var token_idx: int = units.size()
+				units.append(token_unit)
+				slot_occupant[summon_slot_idx] = token_idx
+				return true
 			p_dict["current_ap"] = int(p_dict["current_ap"]) - skill_cost
 			p_dict["emperor_skill_used"] = true
 			consume_unit_all_actions(emp_unit)
-			if emp_key == "Emperor of Lost Paradise":
+			if emp_key == "Emperor of Lost Paradise" or emp_skill_kind == "curse":
 				var target_names: Array = action.get("target_card_names", [])
 				if not target_names.is_empty():
 					var target_idx: int = find_living_unit_index_by_name(str(target_names[0]))
@@ -1212,7 +1252,7 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 						advance_curse_queue(acting_player_id, 1)
 						if units[target_idx].owner_id != acting_player_id:
 							cursed_by_skill_this_turn.append(units[target_idx].node_name)
-			else:
+			elif emp_skill_kind == "equip_artifact" or emp_key == "VedaEmperor1":
 				equip_artifact_on_unit(emp_idx, "Katar", 1, 0, 0)
 			return true
 

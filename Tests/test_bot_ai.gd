@@ -114,6 +114,11 @@ func run_all_tests() -> void:
 	test_agas_set_lock_bot_awareness()
 	test_grendel_and_legba_v35_targeting()
 	test_sabina_auto_play_on_draw_and_deathrattle()
+	test_bot_card_tagger_extracts_lp_veda_onmyodo_and_custom_cards()
+	test_bot_deck_profiler_classifies_archetypes_and_onmyodo_swarm()
+	test_bot_onmyodo_empty_slot_emperor_skill_execution()
+	test_bot_generic_charge_and_buff_lethal_groundwork()
+	test_local_match_host_cleave_reveal_data_payload()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 
@@ -1412,12 +1417,15 @@ func test_diti_generates_only_veda_taunt_heroes() -> void:
 
 
 func test_bot_public_display_names_hide_deck_names() -> void:
+	var loc_script: GDScript = load("res://Shared/Localization/LocalizationManager.gd") as GDScript
+	var expected_veda: String = str(loc_script.call("tr_text", "UI_FACTION_VEDA", "Veda's Deities"))
+	var expected_lp: String = str(loc_script.call("tr_text", "UI_FACTION_LP", "Lost Paradise"))
 	var all_presets: Array[Dictionary] = bot_presets_script.call("get_all_presets")
 	var all_valid: bool = not all_presets.is_empty()
 	var bad_names: Array[String] = []
 	for preset_dict in all_presets:
 		var public_name: String = str(bot_presets_script.call("get_public_bot_display_name", preset_dict))
-		if public_name != "Veda" and public_name != "Lost Paradise":
+		if public_name != expected_veda and public_name != expected_lp:
 			all_valid = false
 			bad_names.append("%s->%s" % [str(preset_dict.get("preset_id", "")), public_name])
 	record_result(
@@ -3647,6 +3655,280 @@ func test_sabina_auto_play_on_draw_and_deathrattle() -> void:
 		"early_hold=%s auto_placed=%s emp_hp=%d/%d deck_gain=%d/%d" % [
 			str(stayed_in_hand_early), str(auto_placed), p1_emp.current_health, p2_emp.current_health,
 			p1.deck_cards.size() - p1_deck_before_death, p2.deck_cards.size() - p2_deck_before_death
+		]
+	)
+	host.queue_free()
+
+
+func test_bot_card_tagger_extracts_lp_veda_onmyodo_and_custom_cards() -> void:
+	var tagger_script: GDScript = load("res://Shared/Bot/BotCardTagger.gd") as GDScript
+	tagger_script.call("clear_cache")
+
+	var onmyodo_emp: Dictionary = tagger_script.call("get_profile_by_id", "Emperor of Onmyodo")
+	var lp_emp: Dictionary = tagger_script.call("get_profile_by_id", "Emperor of Lost Paradise")
+	var veda_emp: Dictionary = tagger_script.call("get_profile_by_id", "VedaEmperor1")
+	var hinoenma: Dictionary = tagger_script.call("get_profile_by_id", "Hinoenma")
+	var eratemu: Dictionary = tagger_script.call("get_profile_by_id", "Eratemu")
+	var robe: Dictionary = tagger_script.call("get_profile_by_id", "Prickly Robe")
+
+	var emp_ok: bool = (
+		str(onmyodo_emp.get("emperor_skill_kind", "")) == "summon_slot"
+		and str(onmyodo_emp.get("emperor_skill_summon_id", "")) == "Yo Kotsu"
+		and bool(tagger_script.call("has_tag", onmyodo_emp, tagger_script.TAG_EMPEROR_SKILL_SLOT_SUMMON))
+		and str(lp_emp.get("emperor_skill_kind", "")) == "curse"
+		and str(veda_emp.get("emperor_skill_kind", "")) == "equip_artifact"
+	)
+	var cards_ok: bool = (
+		bool(tagger_script.call("has_tag", hinoenma, tagger_script.TAG_TOKEN_BUFF))
+		and bool(tagger_script.call("has_tag", hinoenma, tagger_script.TAG_BATTLECRY))
+		and int(hinoenma.get("buff_attack", 0)) >= 1
+		and bool(tagger_script.call("has_tag", eratemu, tagger_script.TAG_CHARGE))
+		and int(eratemu.get("burst_damage", 0)) >= 4
+		and bool(tagger_script.call("has_tag", robe, tagger_script.TAG_ARTIFACT))
+		and bool(tagger_script.call("has_tag", robe, tagger_script.TAG_REFLECT_OTK))
+	)
+
+	# Verify zero per-card hardcoding on synthetic future-faction cards (Ars Goetia / Shenzhou)
+	var custom_charger := CardData.new()
+	custom_charger.id = "Synthetic_Goetia_Lancer"
+	custom_charger.card_type = game_constants_script.CardType.HERO
+	custom_charger.ap_cost = 3
+	custom_charger.attack = 3
+	custom_charger.health = 2
+	custom_charger.attacks_per_turn = 2
+	custom_charger.innate_statuses = [game_constants_script.StatusType.CHARGE]
+	var charger_profile: Dictionary = tagger_script.call("get_profile", custom_charger)
+
+	var custom_buff_spell := CardData.new()
+	custom_buff_spell.id = "Synthetic_Shenzhou_Banner"
+	custom_buff_spell.card_type = game_constants_script.CardType.SPELL
+	custom_buff_spell.ap_cost = 1
+	custom_buff_spell.card_script = "on_activate():\n    target = select_one(ALLY, HERO, FACE_UP)\n    buff(target, atk=3, hp=1)\n"
+	var buff_profile: Dictionary = tagger_script.call("get_profile", custom_buff_spell)
+
+	var synthetic_ok: bool = (
+		bool(tagger_script.call("has_tag", charger_profile, tagger_script.TAG_CHARGE))
+		and bool(tagger_script.call("has_tag", charger_profile, tagger_script.TAG_MULTI_ATTACK))
+		and int(charger_profile.get("burst_damage", 0)) == 6
+		and bool(tagger_script.call("has_tag", buff_profile, tagger_script.TAG_BUFF_ATTACK))
+		and int(buff_profile.get("buff_attack", 0)) == 3
+	)
+
+	record_result(
+		"test_bot_card_tagger_extracts_lp_veda_onmyodo_and_custom_cards",
+		emp_ok and cards_ok and synthetic_ok,
+		"emp=%s cards=%s synthetic=%s onmyodo_kind=%s" % [
+			str(emp_ok), str(cards_ok), str(synthetic_ok), str(onmyodo_emp.get("emperor_skill_kind", ""))
+		]
+	)
+
+
+func test_bot_deck_profiler_classifies_archetypes_and_onmyodo_swarm() -> void:
+	var profiler_script: GDScript = load("res://Shared/Bot/BotDeckProfiler.gd") as GDScript
+	var robe_deck: DeckData = bot_presets_script.call("build_deck_data", "veda_stall4robe_otk")
+	var aggro_deck: DeckData = bot_presets_script.call("build_deck_data", "veda_aggro_meta")
+	var control_deck: DeckData = bot_presets_script.call("build_deck_data", "lp_curse_control")
+
+	var robe_prof: Dictionary = profiler_script.call("profile_deck_data", robe_deck)
+	var aggro_prof: Dictionary = profiler_script.call("profile_deck_data", aggro_deck)
+	var control_prof: Dictionary = profiler_script.call("profile_deck_data", control_deck)
+
+	var onmyodo_deck := DeckData.new()
+	onmyodo_deck.emperor_id = "Emperor of Onmyodo"
+	onmyodo_deck.card_ids = [
+		"Hinoenma", "Hinoenma",
+		"Ceremony Ploy", "Ceremony Ploy",
+		"Barren Bones", "Barren Bones",
+		"Enenra", "Enenra",
+		"Kitsunebi", "Kitsunebi",
+		"Aka-Oni", "Aka-Oni",
+		"Ao-Oni", "Ao-Oni",
+		"Kappa", "Kappa",
+		"Hone Onna", "Hone Onna",
+		"Kasha", "Kasha",
+		"Ameonna", "Ameonna",
+		"Hiyo", "Hiyo",
+		"Goriki Oni", "Goriki Oni",
+		"Ghost Curse", "Ghost Curse",
+		"100 Evils", "100 Evils",
+	]
+	var onmyodo_prof: Dictionary = profiler_script.call("profile_deck_data", onmyodo_deck)
+	var bot_instance = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	var applied_prof: Dictionary = bot_instance.call("configure_from_deck_data", onmyodo_deck)
+
+	var robe_ok: bool = str(robe_prof.get("archetype", "")) == "otk_combo" and str(robe_prof.get("win_condition", "")) == "reflect_otk"
+	var aggro_ok: bool = bool((aggro_prof.get("flags", {}) as Dictionary).get("is_aggro", false)) and float(aggro_prof.get("avg_ap_cost", 9.0)) < float(control_prof.get("avg_ap_cost", 9.0))
+	var control_ok: bool = bool((control_prof.get("flags", {}) as Dictionary).get("is_control", false))
+	var onmyodo_ok: bool = (
+		str(onmyodo_prof.get("emperor_skill_kind", "")) == "summon_slot"
+		and bool((onmyodo_prof.get("flags", {}) as Dictionary).get("has_token_synergy", false))
+		and str(onmyodo_prof.get("win_condition", "")) == "token_swarm"
+		and float(bot_instance.call("get_policy_weight", "emperor_skill_priority", 0.0)) >= 8.0
+		and str(applied_prof.get("win_condition", "")) == "token_swarm"
+	)
+
+	record_result(
+		"test_bot_deck_profiler_classifies_archetypes_and_onmyodo_swarm",
+		robe_ok and aggro_ok and control_ok and onmyodo_ok,
+		"robe=%s(%s) aggro=%s(%s) ctrl=%s(%s) onmyodo=%s(%s)" % [
+			str(robe_ok), str(robe_prof.get("win_condition", "")),
+			str(aggro_ok), str(aggro_prof.get("archetype", "")),
+			str(control_ok), str(control_prof.get("archetype", "")),
+			str(onmyodo_ok), str(onmyodo_prof.get("win_condition", "")),
+		]
+	)
+
+
+func test_bot_onmyodo_empty_slot_emperor_skill_execution() -> void:
+	var host: Node = create_headless_host("lp_curse_control", "lp_curse_control")
+	host.call("clear_board_and_cards")
+	host.call("configure_effect_manager")
+	host.set("current_game_phase", 2)
+	host.set("current_player_id", 2)
+	host.set("game_round", 2)
+	host.set("emperor_skill_used", {1: false, 2: false})
+	var p1: Player = host.get("player1")
+	var p2: Player = host.get("player2")
+	p1.emperor_on_board = true
+	p2.emperor_on_board = true
+	p1.max_ap = 2
+	p1.current_ap = 2
+	p2.max_ap = 2
+	p2.current_ap = 2
+	p1.hand_cards.clear()
+	p2.hand_cards.clear()
+	p1.deck_cards.clear()
+	p2.deck_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D4")
+	var onmyodo_emp: BaseCard = place_test_unit_direct(host, "Emperor of Onmyodo", 2, &"A1")
+	onmyodo_emp.reset_action()
+
+	var bot = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var action: Dictionary = bot.call("choose_next_action", host, 2)
+	var chose_skill: bool = str(action.get("type", "")) == "emperor_skill"
+	var targets: Array = action.get("target_card_names", [])
+	var slot_target_name: String = str(targets[0]) if not targets.is_empty() else ""
+	var plan_valid: bool = bool(bot.call("is_planned_action_legal", host, 2, action)) if chose_skill else false
+	var exec_ok: bool = false
+	var summoned_yo_kotsu: bool = false
+	if chose_skill and plan_valid:
+		exec_ok = bool(host.call("handle_emperor_skill_request", 2, targets))
+		var target_slot: Node2D = host.get("game_board").call("get_slot_by_name", StringName(slot_target_name))
+		if is_instance_valid(target_slot) and target_slot.get("is_occupied"):
+			var spawned_unit: BaseCard = target_slot.get("card_in_slot") as BaseCard
+			summoned_yo_kotsu = is_instance_valid(spawned_unit) and spawned_unit.get_database_key() == "Yo Kotsu" and spawned_unit.get_owner_player_id() == 2
+
+	record_result(
+		"test_bot_onmyodo_empty_slot_emperor_skill_execution",
+		chose_skill and plan_valid and exec_ok and summoned_yo_kotsu,
+		"action=%s slot=%s valid=%s exec=%s token=%s" % [
+			str(action.get("type", "")), slot_target_name, str(plan_valid), str(exec_ok), str(summoned_yo_kotsu)
+		]
+	)
+	host.queue_free()
+
+
+func test_bot_generic_charge_and_buff_lethal_groundwork() -> void:
+	var host: Node = create_headless_host("lp_curse_control", "veda_aggro_meta")
+	host.call("clear_board_and_cards")
+	host.call("configure_effect_manager")
+	host.set("current_game_phase", 2)
+	host.set("current_player_id", 2)
+	host.set("game_round", 4)
+	host.set("emperor_skill_used", {1: false, 2: false})
+	var p1: Player = host.get("player1")
+	var p2: Player = host.get("player2")
+	p1.emperor_on_board = true
+	p2.emperor_on_board = true
+	p1.max_ap = 4
+	p1.current_ap = 4
+	p2.max_ap = 4
+	p2.current_ap = 4
+	p1.hand_cards.clear()
+	p2.hand_cards.clear()
+	p1.deck_cards.clear()
+	p2.deck_cards.clear()
+
+	var p1_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"C3")
+	p1_emp.current_health = 5
+	var p2_emp: BaseCard = place_test_unit_direct(host, "Emperor of Onmyodo", 2, &"B2")
+	p2_emp.reset_action()
+	var ready_ally: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 2, &"B3")
+	ready_ally.reset_action()
+	ready_ally.current_attack = 1
+
+	# Synthetic unhardcoded Charge Hero (2 AP, 2 ATK -> 2 damage) + Synthetic +2 ATK Hero Buff Spell (1 AP)
+	# Ready ally (1) + Charge hero (2) + Buff (+2) = 5 == exact lethal!
+	var synth_charge := CardData.new()
+	synth_charge.id = "Synthetic_Future_Charger"
+	synth_charge.card_type = game_constants_script.CardType.HERO
+	synth_charge.ap_cost = 2
+	synth_charge.attack = 2
+	synth_charge.health = 2
+	synth_charge.innate_statuses = [game_constants_script.StatusType.CHARGE]
+	var hand_charge: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_SynthCharge", synth_charge, 2)
+	host.get("card_manager").add_child(hand_charge)
+	p2.hand_cards.append(hand_charge)
+
+	var synth_buff := CardData.new()
+	synth_buff.id = "Synthetic_Future_WarCry"
+	synth_buff.card_type = game_constants_script.CardType.SPELL
+	synth_buff.ap_cost = 1
+	synth_buff.card_script = "on_activate():\n    target = select_one(ALLY, HERO, FACE_UP)\n    buff(target, atk=2, hp=0)\n"
+	var hand_buff: BaseCard = local_match_entities_script.call("create_headless_card", "TEST_P2_SynthBuff", synth_buff, 2)
+	host.get("card_manager").add_child(hand_buff)
+	p2.hand_cards.append(hand_buff)
+
+	var bot = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
+	var lethal_plan: Dictionary = bot.call("compute_combined_lethal_plan", host, 2)
+	var is_lethal: bool = bool(lethal_plan.get("is_lethal", false))
+	var burn_cards: Array = lethal_plan.get("burn_cards", [])
+	var buff_cards: Array = lethal_plan.get("needs_emperor_buff_cards", [])
+
+	record_result(
+		"test_bot_generic_charge_and_buff_lethal_groundwork",
+		is_lethal and burn_cards.has("Synthetic_Future_Charger") and buff_cards.has("Synthetic_Future_WarCry"),
+		"is_lethal=%s burn=%s buffs=%s" % [str(is_lethal), str(burn_cards), str(buff_cards)]
+	)
+	host.queue_free()
+
+
+func test_local_match_host_cleave_reveal_data_payload() -> void:
+	var host: Node = create_headless_host("lp_curse_control", "veda_aggro_meta")
+	host.call("clear_board_and_cards")
+	host.call("configure_effect_manager")
+	host.set("emit_to_network_interface", true)
+	host.set("attack_damage_buffer_mode", "cleave")
+	host.set("active_attack_primary_defender_name", "TEST_P1_Primary")
+	host.set("buffered_attack_cleave_steps", [] as Array[Dictionary])
+
+	var cleave_target: BaseCard = place_test_unit_direct(host, "Moloch", 1, &"C2")
+	cleave_target.current_health = 2
+	var dmg_event := DamageEvent.new()
+	dmg_event.hp_damage_dealt = 2
+	dmg_event.absorbed_by_artifact = 0
+	dmg_event.target_died = false
+	dmg_event.revealed_from_face_down = true
+
+	host.call("on_effect_split_damage_step", cleave_target, dmg_event)
+	var buffered_steps: Array = host.get("buffered_attack_cleave_steps")
+	var has_step: bool = buffered_steps.size() == 1
+	var reveal_dict: Dictionary = (buffered_steps[0] as Dictionary).get("reveal_data", {}) if has_step else {}
+	var reveal_ok: bool = (
+		not reveal_dict.is_empty()
+		and str(reveal_dict.get("db_key", "")) == "Moloch"
+		and str(reveal_dict.get("name", "")) == str(cleave_target.name)
+		and int(reveal_dict.get("current_hp", -1)) == 4
+		and reveal_dict.has("atlasPath")
+		and reveal_dict.has("atlasRegion")
+	)
+
+	record_result(
+		"test_local_match_host_cleave_reveal_data_payload",
+		has_step and reveal_ok,
+		"steps=%d db_key=%s pre_dmg_hp=%d" % [
+			buffered_steps.size(), str(reveal_dict.get("db_key", "")), int(reveal_dict.get("current_hp", -1))
 		]
 	)
 	host.queue_free()

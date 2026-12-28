@@ -1404,7 +1404,7 @@ func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEven
 		return
 	var shield_popped: bool = damage_event.prevented and damage_event.prevent_reason == "SACRED_SHIELD"
 	var actual_damage: int = damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact
-	if actual_damage <= 0 and not shield_popped:
+	if actual_damage <= 0 and not shield_popped and not damage_event.revealed_from_face_down:
 		return
 	var target_name_str: String = str(target_unit.name)
 	var step_payload: Dictionary = {
@@ -1414,6 +1414,17 @@ func on_effect_split_damage_step(target_unit: BaseCard, damage_event: DamageEven
 		"is_dead": damage_event.target_died or target_unit.current_health <= 0,
 		"shield_popped": shield_popped,
 	}
+	if damage_event.revealed_from_face_down:
+		step_payload["reveal_data"] = {
+			"db_key": target_unit.db_key,
+			"name": target_unit.name,
+			"current_attack": target_unit.current_attack,
+			"base_health": target_unit.base_health,
+			"max_health": target_unit.max_health,
+			"current_hp": maxi(0, target_unit.current_health + damage_event.hp_damage_dealt),
+			"atlasPath": target_unit.atlas_path_info,
+			"atlasRegion": target_unit.atlas_region_info,
+		}
 	if attack_damage_buffer_mode == "pre_combat":
 		buffered_pre_combat_steps.append(step_payload)
 		return

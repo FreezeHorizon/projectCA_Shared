@@ -30,6 +30,8 @@ const BotPolicyProfilesScript := preload("res://Shared/Bot/BotPolicyProfiles.gd"
 const BotSimStateScript := preload("res://Shared/Bot/BotSimState.gd")
 const BotTurnPlannerScript := preload("res://Shared/Bot/BotTurnPlanner.gd")
 const BotMatchupAdvisorScript := preload("res://Shared/Bot/BotMatchupAdvisor.gd")
+const BotCardTaggerScript := preload("res://Shared/Bot/BotCardTagger.gd")
+const BotDeckProfilerScript := preload("res://Shared/Bot/BotDeckProfiler.gd")
 
 ## Cards whose passive effects make them top-priority threats on the board.
 const ENGINE_THREAT_BONUSES: Dictionary = {
@@ -223,6 +225,7 @@ const VODNIK_DANGEROUS_BATTLECRY_UNITS: Array[String] = [
 
 var difficulty: Difficulty = Difficulty.EXPERT
 var deck_archetype: String = "control"
+var deck_profile: Dictionary = {}
 var policy: Dictionary = {}
 var enable_turn_beam_search: bool = true
 var enable_matchup_advisor: bool = true
@@ -261,6 +264,16 @@ func _init(bot_difficulty: Difficulty = Difficulty.EXPERT, archetype: String = "
 	deck_archetype = archetype
 	policy = BotPolicyProfilesScript.get_profile(deck_archetype, policy_overrides)
 	turn_planner = BotTurnPlannerScript.new()
+
+
+func configure_from_deck_data(deck_data: DeckData, policy_overrides: Dictionary = {}) -> Dictionary:
+	deck_profile = BotDeckProfilerScript.profile_deck_data(deck_data)
+	deck_archetype = str(deck_profile.get("archetype", "control"))
+	var merged_overrides: Dictionary = (deck_profile.get("policy_nudges", {}) as Dictionary).duplicate()
+	for override_key in policy_overrides.keys():
+		merged_overrides[override_key] = policy_overrides[override_key]
+	policy = BotPolicyProfilesScript.get_profile(deck_archetype, merged_overrides)
+	return deck_profile
 
 
 func get_policy_weight(param_name: String, fallback: float = 0.0) -> float:
@@ -722,11 +735,16 @@ func is_planned_action_legal(match_host: Node, bot_player_id: int, action: Dicti
 				return false
 			var targets: Array = action.get("target_card_names", [])
 			var info: Dictionary = match_host.effect_manager.get_emperor_skill_targeting_info(my_emp, bot_player_id)
-			if str(info.get("mode", "none")) != "none":
+			var skill_mode: String = str(info.get("mode", "none"))
+			if skill_mode != "none":
 				if targets.is_empty():
 					return false
+				var info_candidates: Array = info.get("candidates", [])
+				if skill_mode == "slot":
+					var slot_target: Variant = match_host.game_board.get_slot_by_name(StringName(str(targets[0])))
+					return is_instance_valid(slot_target) and info_candidates.has(slot_target)
 				var tgt_node: BaseCard = find_card_node_safe(match_host, str(targets[0]))
-				return is_instance_valid(tgt_node) and (info.get("candidates", []) as Array).has(tgt_node)
+				return is_instance_valid(tgt_node) and info_candidates.has(tgt_node)
 			return true
 		"play_card":
 			var card_key: String = str(action.get("card_key", ""))
@@ -1609,7 +1627,14 @@ func compute_combined_lethal_plan(match_host: Node, bot_player_id: int) -> Dicti
 	if any_charge_face_slot and not any_unreserved_charge_face_slot:
 		var has_high_charge_hand: bool = false
 		for h_chk in bot_player.hand_cards:
-			if is_instance_valid(h_chk) and h_chk.get_database_key() in ["Eratemu", "Aesma"]:
+			if not is_instance_valid(h_chk):
+				continue
+			var h_tag_profile: Dictionary = BotCardTaggerScript.get_profile(h_chk.card_data)
+			var is_high_charge: bool = (
+				h_chk.get_database_key() in ["Eratemu", "Aesma"]
+				or (BotCardTaggerScript.has_tag(h_tag_profile, BotCardTaggerScript.TAG_CHARGE) and h_chk.base_attack >= 2)
+			)
+			if is_high_charge:
 				var hc_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, h_chk.card_data, h_chk.current_cost)
 				if hc_cost <= bot_player.current_ap:
 					has_high_charge_hand = true
@@ -1688,6 +1713,31 @@ func compute_combined_lethal_plan(match_host: Node, bot_player_id: int) -> Dicti
 			"Eratemu":
 				if any_charge_face_slot:
 					burst_options.append({"id": cid, "kind": "charge", "dmg": 4, "cost": cost, "needs_slot": true})
+			_:
+				# Data-driven fallback for Charge + buff-stacking + direct burn across Onmyodo & future factions.
+				var card_tag_profile: Dictionary = BotCardTaggerScript.get_profile(hand_card.card_data)
+				if hand_card.card_type_enum == GameConstantsScript.CardType.HERO and BotCardTaggerScript.has_tag(card_tag_profile, BotCardTaggerScript.TAG_CHARGE):
+					if any_charge_face_slot and hand_card.base_attack > 0:
+						var charge_dmg: int = hand_card.base_attack * maxi(1, hand_card.card_data.attacks_per_turn if hand_card.card_data != null else 1)
+						burst_options.append({"id": cid, "kind": "charge", "dmg": charge_dmg, "cost": cost, "needs_slot": true})
+				elif BotCardTaggerScript.has_tag(card_tag_profile, BotCardTaggerScript.TAG_BUFF_ATTACK):
+					var buff_atk: int = int(card_tag_profile.get("buff_attack", 0))
+					if buff_atk > 0:
+						var needs_slot_for_buff: bool = hand_card.card_type_enum == GameConstantsScript.CardType.HERO
+						var is_emp_only_buff: bool = BotCardTaggerScript.has_tag(card_tag_profile, BotCardTaggerScript.TAG_EMPEROR_BUFF)
+						var spell_ok: bool = hand_card.card_type_enum != GameConstantsScript.CardType.SPELL or match_host.action_validator.validate_cast_spell(bot_player, hand_card) == GameConstantsScript.PlacementReply.SUCCESS
+						if is_emp_only_buff and my_emp_can_reach_face and spell_ok and (not needs_slot_for_buff or any_valid_unit_slot):
+							if hand_card.card_type_enum != GameConstantsScript.CardType.ARTIFACT or get_unit_artifact_name(match_host, my_emperor) != cid:
+								burst_options.append({"id": cid, "kind": "emp_buff", "dmg": buff_atk, "cost": cost, "needs_slot": needs_slot_for_buff})
+						elif not is_emp_only_buff and any_ready_hero_faces and spell_ok and (not needs_slot_for_buff or any_valid_unit_slot):
+							burst_options.append({"id": cid, "kind": "hero_buff", "dmg": buff_atk, "cost": cost, "needs_slot": needs_slot_for_buff})
+				elif BotCardTaggerScript.has_tag(card_tag_profile, BotCardTaggerScript.TAG_FACE_BURN):
+					var burn_dmg: int = int(card_tag_profile.get("burst_damage", 0))
+					if burn_dmg > 0 and emp_spell_targetable:
+						var needs_slot_for_burn: bool = hand_card.card_type_enum == GameConstantsScript.CardType.HERO
+						var burn_spell_ok: bool = hand_card.card_type_enum != GameConstantsScript.CardType.SPELL or match_host.action_validator.validate_cast_spell(bot_player, hand_card) == GameConstantsScript.PlacementReply.SUCCESS
+						if burn_spell_ok and (not needs_slot_for_burn or any_valid_unit_slot):
+							burst_options.append({"id": cid, "kind": "burn", "dmg": burn_dmg, "cost": cost, "needs_slot": needs_slot_for_burn})
 
 	burst_options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var eff_a: float = float(a["dmg"]) / maxf(0.5, float(a["cost"]))
@@ -3092,8 +3142,62 @@ func collect_emperor_skill_candidates(match_host: Node, bot_player_id: int, cand
 	var targeting_info: Dictionary = match_host.effect_manager.get_emperor_skill_targeting_info(my_emperor, bot_player_id)
 	var mode: String = str(targeting_info.get("mode", "none"))
 	var valid_candidates: Array = targeting_info.get("candidates", [])
+	var emp_profile: Dictionary = BotCardTaggerScript.get_profile(my_emperor.card_data)
+	var skill_kind: String = str(emp_profile.get("emperor_skill_kind", "none"))
 
-	if my_emperor.get_database_key() == "Emperor of Lost Paradise":
+	if mode == "slot" or skill_kind == "summon_slot":
+		if valid_candidates.is_empty():
+			return
+		var enemy_id_slot: int = 2 if bot_player_id == 1 else 1
+		var enemy_emp_slot := get_emperor_on_board(match_host, enemy_id_slot)
+		var my_units_slot := get_board_units(match_host, bot_player_id)
+		var enemy_units_slot := get_board_units(match_host, enemy_id_slot)
+		var best_slot: Variant = null
+		var best_slot_score: float = -999.0
+		for raw_slot in valid_candidates:
+			if not is_instance_valid(raw_slot) or raw_slot.data == null:
+				continue
+			var slot_name_str: String = str(raw_slot.data.slot_name)
+			var slot_score: float = 0.0
+			# Prefer contesting enemy Emperor or pressuring enemy units while guarding our Emperor.
+			if is_instance_valid(enemy_emp_slot) and is_instance_valid(enemy_emp_slot.card_is_in_slot):
+				var dist_enemy_emp: int = calculate_grid_distance(raw_slot, enemy_emp_slot.card_is_in_slot)
+				if dist_enemy_emp == 1:
+					slot_score += 4.0
+				elif dist_enemy_emp == 2:
+					slot_score += 2.2
+			if is_instance_valid(my_emperor.card_is_in_slot):
+				var dist_my_emp: int = calculate_grid_distance(raw_slot, my_emperor.card_is_in_slot)
+				if dist_my_emp == 1:
+					slot_score += 1.6 if bool(current_enemy_threat_info.get("is_in_danger", false)) else 0.8
+			# Center control & adjacency to enemy units
+			var grid_pos: Vector2i = raw_slot.data.grid_position
+			if grid_pos.x >= 1 and grid_pos.x <= 2 and grid_pos.y >= 1 and grid_pos.y <= 2:
+				slot_score += 1.2
+			for enemy_unit in enemy_units_slot:
+				if is_instance_valid(enemy_unit.card_is_in_slot) and calculate_grid_distance(raw_slot, enemy_unit.card_is_in_slot) == 1:
+					slot_score += 1.0
+					break
+			if reserved_attack_move_slots.has(raw_slot.data.slot_name) or reserved_attack_move_slots.has(slot_name_str):
+				slot_score -= 10.0
+			if slot_score > best_slot_score:
+				best_slot_score = slot_score
+				best_slot = raw_slot
+		if is_instance_valid(best_slot):
+			var base_summon_priority: float = get_policy_weight("emperor_skill_priority", 8.0)
+			var non_emp_allies: int = 0
+			for ally_u in my_units_slot:
+				if not ally_u.is_emperor_card:
+					non_emp_allies += 1
+			var flood_adjust: float = -2.0 if non_emp_allies >= 4 else 1.5
+			var summon_id: String = str(emp_profile.get("emperor_skill_summon_id", "Token"))
+			candidates.append({
+				"type": "emperor_skill",
+				"target_card_names": [str(best_slot.data.slot_name)],
+				"score": base_summon_priority + flood_adjust + best_slot_score * 0.45,
+				"reason": "Summon %s via %s Emperor Skill to %s" % [summon_id, my_emperor.get_database_key(), str(best_slot.data.slot_name)],
+			})
+	elif my_emperor.get_database_key() == "Emperor of Lost Paradise" or skill_kind == "curse":
 		if mode != "none" and valid_candidates.is_empty():
 			return
 		var my_faceup_heroes_sk: int = 0

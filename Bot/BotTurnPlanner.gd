@@ -8,6 +8,7 @@ extends RefCounted
 const BotSimStateScript := preload("res://Shared/Bot/BotSimState.gd")
 const GameConstantsScript := preload("res://Shared/CardManager/GameConstants.gd")
 const BotMatchupAdvisorScript := preload("res://Shared/Bot/BotMatchupAdvisor.gd")
+const BotCardTaggerScript := preload("res://Shared/Bot/BotCardTagger.gd")
 
 var active_matchup_profile: Dictionary = {}
 
@@ -469,8 +470,10 @@ func generate_pruned_sim_actions(
 				continue
 			if has_better_emp_artifact and str(cand.get("type", "")) == "emperor_skill":
 				var my_e_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
-				if my_e_idx >= 0 and sim_state.units[my_e_idx].card_key != "Emperor of Lost Paradise":
-					continue # Never waste 2 AP on Katar only to overwrite it with a real Emperor artifact!
+				if my_e_idx >= 0:
+					var my_e_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(sim_state.units[my_e_idx].card_key)
+					if str(my_e_profile.get("emperor_skill_kind", "")) == "equip_artifact":
+						continue # Never waste 2 AP on Katar only to overwrite it with a real Emperor artifact!
 			if str(cand.get("type", "")) == "play_card":
 				var cand_slot_idx: int = sim_state.get_slot_index_by_name(StringName(str(cand.get("slot_name", ""))))
 				if cand_slot_idx >= 0 and sim_state.slot_occupant[cand_slot_idx] >= 0:
@@ -788,7 +791,40 @@ func generate_sim_actions_raw(
 	if not bool(p_dict["emperor_skill_used"]) and my_emp_idx >= 0 and current_ap >= 2:
 		var my_emp: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
 		if sim_state.can_sim_unit_attack_flag(my_emp):
-			if my_emp.card_key == "Emperor of Lost Paradise":
+			var my_emp_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(my_emp.card_key)
+			var my_emp_skill_kind: String = str(my_emp_profile.get("emperor_skill_kind", "none"))
+			if my_emp_skill_kind == "summon_slot":
+				var best_slot_idx: int = -1
+				var best_slot_val: float = -999.0
+				var enemy_emp_slot_idx: int = sim_state.units[enemy_emp_idx].slot_index if enemy_emp_idx >= 0 else -1
+				var rows_count: int = maxi(1, sim_state.grid_rows)
+				for s_idx in range(sim_state.slot_occupant.size()):
+					if sim_state.slot_occupant[s_idx] != -1:
+						continue
+					var s_col: int = int(s_idx / rows_count)
+					var s_row: int = s_idx % rows_count
+					var s_val: float = 0.0
+					if enemy_emp_slot_idx >= 0:
+						var dist_e: int = sim_state.compute_grid_distance(s_idx, enemy_emp_slot_idx)
+						if dist_e == 1:
+							s_val += 3.5
+						elif dist_e == 2:
+							s_val += 1.8
+					if s_col >= 1 and s_col <= 2 and s_row >= 1 and s_row <= 2:
+						s_val += 1.0
+					if s_val > best_slot_val:
+						best_slot_val = s_val
+						best_slot_idx = s_idx
+				if best_slot_idx >= 0:
+					var slot_str: String = str(sim_state.slot_names[best_slot_idx])
+					results.append({
+						"type": "emperor_skill",
+						"target_card_names": [slot_str],
+						"pre_score": 9.0 + best_slot_val * 0.4,
+						"score": 9.0 + best_slot_val * 0.4,
+						"reason": "Summon Token via %s Emperor Skill to %s" % [my_emp.card_key, slot_str],
+					})
+			elif my_emp.card_key == "Emperor of Lost Paradise" or my_emp_skill_kind == "curse":
 				var holding_bo_sk: bool = false
 				for h_bo in sim_state.hand_cards:
 					if not h_bo.used and h_bo.card_key == "Blood Offering":
@@ -1716,7 +1752,9 @@ func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player
 		if not bool(opp_p["emperor_skill_used"]) and opp_emp_idx >= 0 and int(opp_p["current_ap"]) >= 2:
 			var opp_emp: BotSimStateScript.SimUnit = reply_state.units[opp_emp_idx]
 			if reply_state.can_sim_unit_attack_flag(opp_emp):
-				if opp_emp.card_key == "Emperor of Lost Paradise":
+				var opp_emp_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(opp_emp.card_key)
+				var opp_skill_kind: String = str(opp_emp_profile.get("emperor_skill_kind", "none"))
+				if opp_emp.card_key == "Emperor of Lost Paradise" or opp_skill_kind == "curse":
 					var best_tgt_idx: int = -1
 					var best_tgt_val: float = 4.0
 					for idx in range(reply_state.units.size()):
@@ -1735,6 +1773,15 @@ func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player
 					if best_tgt_idx >= 0 and 8.0 > best_score:
 						best_score = 8.0
 						best_action = {"type": "emperor_skill", "target_card_names": [reply_state.units[best_tgt_idx].node_name]}
+				elif opp_skill_kind == "summon_slot":
+					var opp_empty_slot_idx: int = -1
+					for s_idx in range(reply_state.slot_occupant.size()):
+						if reply_state.slot_occupant[s_idx] == -1:
+							opp_empty_slot_idx = s_idx
+							break
+					if opp_empty_slot_idx >= 0 and 5.5 > best_score:
+						best_score = 5.5
+						best_action = {"type": "emperor_skill", "target_card_names": [str(reply_state.slot_names[opp_empty_slot_idx])]}
 				elif opp_emp.artifact_name.is_empty() and 6.0 > best_score:
 					best_score = 6.0
 					best_action = {"type": "emperor_skill", "target_card_names": []}
