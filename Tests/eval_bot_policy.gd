@@ -180,7 +180,7 @@ func run_from_args() -> void:
 	var start_ms: int = Time.get_ticks_msec()
 	var payload: Dictionary = {}
 	if mode == "onmyodo_validate":
-		payload = await run_onmyodo_validate_mode(pairs_per_matchup, policy_overrides)
+		payload = await run_onmyodo_validate_mode(pairs_per_matchup, policy_overrides, worker_idx, total_workers, replay_dir, max_replays)
 	elif mode == "roundrobin":
 		payload = await run_roundrobin_mode(preset_ids, deck_map, archetype_map, pairs_per_matchup, policy_overrides, worker_idx, total_workers, replay_dir, max_replays)
 	else:
@@ -916,77 +916,211 @@ func simulate_match(
 	}
 
 
-func run_onmyodo_validate_mode(pairs_per_matchup: int, policy_overrides: Dictionary) -> Dictionary:
-	var onmyodo_presets: Array[Dictionary] = [
-		{"preset_id": "onmyodo_starter", "archetype": "aggro_meta"},
-		{"preset_id": "onmyodo_normal_aggro", "archetype": "aggro_meta"},
-		{"preset_id": "onmyodo_token_swarm", "archetype": "token_swarm"},
-		{"preset_id": "onmyodo_charge_burn", "archetype": "aggro_meta"},
-		{"preset_id": "onmyodo_charge_jarri", "archetype": "aggro_meta"},
-		{"preset_id": "onmyodo_charge_tempo", "archetype": "tempo"},
-		{"preset_id": "onmyodo_yokotsu_midrange", "archetype": "token_swarm"},
-		{"preset_id": "onmyodo_swarm_tempo", "archetype": "token_swarm"},
-		{"preset_id": "onmyodo_soul_control", "archetype": "control"},
+func run_onmyodo_validate_mode(
+	pairs_per_matchup: int,
+	policy_overrides: Dictionary,
+	worker_idx: int = 0,
+	total_workers: int = 1,
+	replay_dir: String = "",
+	max_replays: int = 12
+) -> Dictionary:
+	var tier_specs: Array[Dictionary] = [
+		{
+			"tier": "easy",
+			"onmyodo_ids": ["onmyodo_starter"],
+			"opponent_ids": ["lp_starter", "veda_starter"],
+		},
+		{
+			"tier": "normal",
+			"onmyodo_ids": ["onmyodo_normal_aggro", "onmyodo_token_swarm", "onmyodo_soul_control"],
+			"opponent_ids": [
+				"lp_normal_aggro", "lp_normal", "lp_normal_control",
+				"veda_normal_aggro", "veda_normal", "veda_normal_control",
+			],
+		},
+		{
+			"tier": "int_exp",
+			"onmyodo_ids": [
+				"onmyodo_charge_burn", "onmyodo_charge_jarri", "onmyodo_charge_tempo",
+				"onmyodo_yokotsu_midrange", "onmyodo_swarm_tempo", "onmyodo_soul_control",
+			],
+			"opponent_ids": [
+				"lp_meta_control", "lp_frontline_tempo", "lp_hyper_aggro",
+				"veda_aggro_meta", "veda_grendel_tempo", "veda_robe_control",
+			],
+		},
 	]
-	var opponent_presets: Array[Dictionary] = [
-		{"preset_id": "lp_starter", "archetype": "control"},
-		{"preset_id": "veda_starter", "archetype": "control"},
-		{"preset_id": "lp_meta_control", "archetype": "meta_control"},
-		{"preset_id": "veda_aggro_meta", "archetype": "aggro_meta"},
-	]
+
+	var preset_deck_cache: Dictionary = {}
+	var preset_arch_cache: Dictionary = {}
 	var total_matches: int = 0
+	var work_index: int = 0
+	var capture_replays: bool = (not replay_dir.is_empty()) and max_replays > 0
+	var replay_candidates: Array[Dictionary] = []
+	var tier_summaries: Dictionary = {}
 	var summary_rows: Array[Dictionary] = []
-	for onm in onmyodo_presets:
-		var onm_id: String = str(onm["preset_id"])
-		var onm_arch: String = str(onm["archetype"])
-		var onm_deck: DeckData = bot_presets_script.call("build_deck_data", onm_id)
-		var wins: int = 0
-		var losses: int = 0
-		var draws: int = 0
-		var total_emp_skills: int = 0
-		var total_free_deaths: int = 0
-		var total_turns: int = 0
-		for opp in opponent_presets:
-			var opp_id: String = str(opp["preset_id"])
-			var opp_arch: String = str(opp["archetype"])
-			var opp_deck: DeckData = bot_presets_script.call("build_deck_data", opp_id)
-			for _p in range(pairs_per_matchup):
-				var m1: Dictionary = simulate_match(onm_deck, onm_arch, true, policy_overrides, opp_deck, opp_arch, true, policy_overrides, false)
-				total_matches += 1
-				total_turns += int(m1["turns"])
-				total_emp_skills += int((m1["p1_diag"] as Dictionary).get("emperor_skill_uses", 0))
-				total_free_deaths += int((m1["p1_diag"] as Dictionary).get("walked_into_free_death", 0))
-				if int(m1["winner"]) == 1:
-					wins += 1
-				elif int(m1["winner"]) == 2:
-					losses += 1
-				else:
-					draws += 1
-				var m2: Dictionary = simulate_match(opp_deck, opp_arch, true, policy_overrides, onm_deck, onm_arch, true, policy_overrides, false)
-				total_matches += 1
-				total_turns += int(m2["turns"])
-				total_emp_skills += int((m2["p2_diag"] as Dictionary).get("emperor_skill_uses", 0))
-				total_free_deaths += int((m2["p2_diag"] as Dictionary).get("walked_into_free_death", 0))
-				if int(m2["winner"]) == 2:
-					wins += 1
-				elif int(m2["winner"]) == 1:
-					losses += 1
-				else:
-					draws += 1
-		var games: int = wins + losses + draws
-		var avg_turns: float = float(total_turns) / float(maxi(1, games))
-		var avg_skills: float = float(total_emp_skills) / float(maxi(1, games))
-		print("[ONMYODO VALIDATE] %s (%s): W=%d L=%d D=%d | avg_turns=%.1f | avg_emp_skills=%.1f | free_deaths=%d" % [
-			onm_id, onm_arch, wins, losses, draws, avg_turns, avg_skills, total_free_deaths
-		])
-		summary_rows.append({
-			"preset_id": onm_id,
-			"archetype": onm_arch,
-			"wins": wins,
-			"losses": losses,
-			"draws": draws,
-			"avg_turns": snappedf(avg_turns, 0.1),
-			"avg_emp_skills": snappedf(avg_skills, 0.1),
-			"free_deaths": total_free_deaths,
-		})
-	return {"total_matches": total_matches, "onmyodo_summary": summary_rows}
+
+	for tier_spec in tier_specs:
+		var tier_name: String = str(tier_spec["tier"])
+		var tier_wins: int = 0
+		var tier_losses: int = 0
+		var tier_draws: int = 0
+		var tier_win_turns: int = 0
+		var tier_total_turns: int = 0
+		var tier_free_deaths: int = 0
+
+		for raw_onm_id in tier_spec["onmyodo_ids"]:
+			var onm_id: String = str(raw_onm_id)
+			if not preset_deck_cache.has(onm_id):
+				var onm_meta: Dictionary = bot_presets_script.call("get_preset_by_id", onm_id)
+				preset_deck_cache[onm_id] = bot_presets_script.call("build_deck_data", onm_id)
+				preset_arch_cache[onm_id] = str(onm_meta.get("archetype", "control"))
+			var onm_deck: DeckData = preset_deck_cache[onm_id]
+			var onm_arch: String = str(preset_arch_cache[onm_id])
+
+			var wins: int = 0
+			var losses: int = 0
+			var draws: int = 0
+			var win_turns: int = 0
+			var total_turns: int = 0
+			var total_emp_skills: int = 0
+			var total_free_deaths: int = 0
+			var by_opponent: Dictionary = {}
+
+			for raw_opp_id in tier_spec["opponent_ids"]:
+				var opp_id: String = str(raw_opp_id)
+				if not preset_deck_cache.has(opp_id):
+					var opp_meta: Dictionary = bot_presets_script.call("get_preset_by_id", opp_id)
+					preset_deck_cache[opp_id] = bot_presets_script.call("build_deck_data", opp_id)
+					preset_arch_cache[opp_id] = str(opp_meta.get("archetype", "control"))
+				var opp_deck: DeckData = preset_deck_cache[opp_id]
+				var opp_arch: String = str(preset_arch_cache[opp_id])
+
+				var opp_w: int = 0
+				var opp_l: int = 0
+				var opp_d: int = 0
+				var opp_win_turns: int = 0
+
+				for _p in range(pairs_per_matchup):
+					var run_now: bool = (work_index % total_workers) == worker_idx
+					work_index += 1
+					if not run_now:
+						continue
+
+					var m1: Dictionary = simulate_match(onm_deck, onm_arch, true, policy_overrides, opp_deck, opp_arch, true, policy_overrides, capture_replays)
+					total_matches += 1
+					var t1: int = int(m1["turns"])
+					total_turns += t1
+					total_emp_skills += int((m1["p1_diag"] as Dictionary).get("emperor_skill_uses", 0))
+					total_free_deaths += int((m1["p1_diag"] as Dictionary).get("walked_into_free_death", 0))
+					if int(m1["winner"]) == 1:
+						wins += 1
+						opp_w += 1
+						win_turns += t1
+						opp_win_turns += t1
+					elif int(m1["winner"]) == 2:
+						losses += 1
+						opp_l += 1
+					else:
+						draws += 1
+						opp_d += 1
+					if capture_replays:
+						maybe_keep_replay(replay_candidates, m1, onm_id, onm_arch, opp_id, 1, max_replays)
+
+					var m2: Dictionary = simulate_match(opp_deck, opp_arch, true, policy_overrides, onm_deck, onm_arch, true, policy_overrides, capture_replays)
+					total_matches += 1
+					var t2: int = int(m2["turns"])
+					total_turns += t2
+					total_emp_skills += int((m2["p2_diag"] as Dictionary).get("emperor_skill_uses", 0))
+					total_free_deaths += int((m2["p2_diag"] as Dictionary).get("walked_into_free_death", 0))
+					if int(m2["winner"]) == 2:
+						wins += 1
+						opp_w += 1
+						win_turns += t2
+						opp_win_turns += t2
+					elif int(m2["winner"]) == 1:
+						losses += 1
+						opp_l += 1
+					else:
+						draws += 1
+						opp_d += 1
+					if capture_replays:
+						maybe_keep_replay(replay_candidates, m2, onm_id, onm_arch, opp_id, 2, max_replays)
+
+					await process_frame
+
+				by_opponent[opp_id] = {
+					"wins": opp_w,
+					"losses": opp_l,
+					"draws": opp_d,
+					"win_turns": opp_win_turns,
+				}
+
+			var games: int = wins + losses + draws
+			var avg_turns: float = float(total_turns) / float(maxi(1, games))
+			var avg_lethal_turn: float = (float(win_turns) / float(wins)) if wins > 0 else 0.0
+			var avg_skills: float = float(total_emp_skills) / float(maxi(1, games))
+			var wr_pct: float = (100.0 * (float(wins) + 0.5 * float(draws)) / float(maxi(1, games)))
+
+			tier_wins += wins
+			tier_losses += losses
+			tier_draws += draws
+			tier_win_turns += win_turns
+			tier_total_turns += total_turns
+			tier_free_deaths += total_free_deaths
+
+			var opp_parts: Array[String] = []
+			for raw_opp_id in tier_spec["opponent_ids"]:
+				var oid: String = str(raw_opp_id)
+				var ob: Dictionary = by_opponent.get(oid, {})
+				opp_parts.append("%s:%d-%d-%d" % [oid, int(ob.get("wins", 0)), int(ob.get("losses", 0)), int(ob.get("draws", 0))])
+
+			if total_workers == 1:
+				print("[ONMYODO VALIDATE][%s] %s (%s): W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | avg_turns=%.1f | avg_emp_skills=%.1f | free_deaths=%d" % [
+					tier_name.to_upper(), onm_id, onm_arch, wins, losses, draws, wr_pct, avg_lethal_turn, avg_turns, avg_skills, total_free_deaths
+				])
+				print("    vs: %s" % ", ".join(opp_parts))
+
+			summary_rows.append({
+				"tier": tier_name,
+				"preset_id": onm_id,
+				"archetype": onm_arch,
+				"wins": wins,
+				"losses": losses,
+				"draws": draws,
+				"win_turns": win_turns,
+				"total_turns": total_turns,
+				"total_emp_skills": total_emp_skills,
+				"avg_lethal_turn": snappedf(avg_lethal_turn, 0.1),
+				"avg_turns": snappedf(avg_turns, 0.1),
+				"avg_emp_skills": snappedf(avg_skills, 0.1),
+				"free_deaths": total_free_deaths,
+				"by_opponent": by_opponent,
+			})
+
+		var tier_games: int = tier_wins + tier_losses + tier_draws
+		var tier_wr: float = 100.0 * (float(tier_wins) + 0.5 * float(tier_draws)) / float(maxi(1, tier_games))
+		var tier_avg_lethal: float = (float(tier_win_turns) / float(tier_wins)) if tier_wins > 0 else 0.0
+		tier_summaries[tier_name] = {
+			"wins": tier_wins,
+			"losses": tier_losses,
+			"draws": tier_draws,
+			"win_turns": tier_win_turns,
+			"total_turns": tier_total_turns,
+			"avg_lethal_turn": snappedf(tier_avg_lethal, 0.1),
+			"wr_pct": snappedf(tier_wr, 0.1),
+			"free_deaths": tier_free_deaths,
+		}
+		if total_workers == 1:
+			print("[ONMYODO TIER TOTAL][%s]: W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | free_deaths=%d" % [
+				tier_name.to_upper(), tier_wins, tier_losses, tier_draws, tier_wr, tier_avg_lethal, tier_free_deaths
+			])
+
+	if capture_replays and not replay_candidates.is_empty():
+		write_replays_to_dir(replay_dir, worker_idx, replay_candidates)
+
+	return {
+		"total_matches": total_matches,
+		"tier_summaries": tier_summaries,
+		"onmyodo_summary": summary_rows,
+	}

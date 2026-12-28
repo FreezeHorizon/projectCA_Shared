@@ -184,7 +184,7 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 		if card.is_emperor_card:
 			continue
 		if is_aggro:
-			if card_id in ["Heart Devourer", "Moksha", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror"]:
+			if card_id in ["Heart Devourer", "Moksha", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse", "Summoned Wrath"]:
 				returned_names.append(card.name)
 				continue
 			if cost >= 4:
@@ -213,8 +213,8 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 			else:
 				kept_mid_cost_count += 1
 			continue
-		# 0-2 AP proactive cards are kept (except situational reactions handled above).
-		if card_id in ["Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror"]:
+		# 0-2 AP proactive cards are kept (except situational reactions & combo-dependent spells handled above).
+		if card_id in ["Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse"]:
 			returned_names.append(card.name)
 
 	return returned_names
@@ -2807,6 +2807,8 @@ func evaluate_generic_tagged_spell(
 
 		var best_ally: BaseCard = null
 		var best_score: float = -10.0
+		var pending_lethal_buffs: Array = current_lethal_plan.get("needs_emperor_buff_cards", []) if bool(current_lethal_plan.get("is_lethal", false)) else []
+		var is_needed_for_lethal: bool = pending_lethal_buffs.has(card_id)
 		for cand in valid_candidates:
 			var ally := cand as BaseCard
 			if not is_instance_valid(ally) or ally.get_owner_player_id() != bot_player_id:
@@ -2817,9 +2819,11 @@ func evaluate_generic_tagged_spell(
 				if is_temp_buff and not can_atk:
 					continue # Never waste temporary attack buff (e.g. Spirit Liberation) on an exhausted ally!
 				var buffed_atk: int = get_effective_attack_damage(match_host, ally) + maxi(1, b_atk)
-				# Check immediate Emperor lethal with this buff!
+				# Check immediate or combined Emperor lethal with this buff (must cast BEFORE attacking!)
 				if can_atk and is_instance_valid(enemy_emperor) and not emp_protected and not status_sys.has_status(enemy_emperor, GameConstantsScript.StatusType.SACRED_SHIELD):
 					var reach_info := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, b_atk))
+					if bool(reach_info.get("hits_emperor", false)) and is_needed_for_lethal:
+						return {"score": 2425.0, "targets": [ally.name]}
 					if bool(reach_info.get("hits_emperor", false)) and buffed_atk >= enemy_emperor.current_health:
 						return {"score": 2380.0, "targets": [ally.name]}
 					if bool(reach_info.get("hits_emperor", false)):
@@ -3346,7 +3350,7 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 					cand_score = 9.0 + gain
 					if card_id == "Prickly Robe" and otk_steps.has("Prickly Robe") and ally.is_emperor_card:
 						cand_score = 2600.0
-					elif pending_emp_buffs.has(card_id) and ally.is_emperor_card:
+					elif pending_emp_buffs.has(card_id) and (ally.is_emperor_card or (not ally.is_face_down and status_sys.can_unit_attack(ally))):
 						cand_score = 2415.0
 					elif ally.is_emperor_card and card_id in ["Kaumodaki", "Mystical Bell", "Vajra", "Jade Sphere"]:
 						# Don't let Jade Sphere steal the Emperor weapon slot away from Prickly Robe in OTK decks!

@@ -260,7 +260,7 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 			has_passive_engine_trigger = true
 			tags |= TAG_ENGINE
 
-		# Buffs
+		# Buffs (including dynamic-variable buffs like `buff(t, atk=n, hp=n)` on 100 Evils)
 		var script_buff_stats: Vector2i = extract_max_buff_values(script_text)
 		if script_buff_stats.x > 0:
 			buff_attack = maxi(buff_attack, script_buff_stats.x)
@@ -268,6 +268,11 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		if script_buff_stats.y > 0:
 			buff_health = maxi(buff_health, script_buff_stats.y)
 			tags |= TAG_BUFF_HEALTH
+		if contains_call(script_lower, "buff("):
+			if script_lower.contains("atk="):
+				tags |= TAG_BUFF_ATTACK
+			if script_lower.contains("hp="):
+				tags |= TAG_BUFF_HEALTH
 		if script_lower.contains("buff_card_permanent("):
 			tags |= TAG_TOKEN_BUFF | TAG_BUFF_ATTACK | TAG_BUFF_HEALTH
 			var perm_stats: Vector2i = extract_named_atk_hp(script_text, "buff_card_permanent(")

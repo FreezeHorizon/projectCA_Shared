@@ -122,6 +122,7 @@ func run_all_tests() -> void:
 	test_bot_card_tagger_replaces_legacy_role_and_matchup_tables()
 	test_onmyodo_presets_legal_and_public_display_name()
 	test_sprint4_pool_counts_legality_and_onmyodo_cores()
+	test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan()
 	test_phase5_generic_tagged_spell_evaluation_and_sim()
 	test_phase5_generic_tagged_battlecry_evaluation_and_sim()
 	test_phase6_deck_profiler_weight_integration_across_archetypes()
@@ -4168,6 +4169,73 @@ func test_sprint4_pool_counts_legality_and_onmyodo_cores() -> void:
 		"test_sprint4_pool_counts_legality_and_onmyodo_cores",
 		all_ok,
 		"Easy=3 (1/1/1), Normal=9 (3/3/3), Intermediate=18 (6/6/6), Expert=18 (6/6/6), all legal + Onmyodo cores verified" if all_ok else "; ".join(details)
+	)
+
+
+func test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan() -> void:
+	var tagger_script: GDScript = load("res://Shared/Bot/BotCardTagger.gd") as GDScript
+	var p_evils: Dictionary = tagger_script.call("get_profile_by_id", "100 Evils")
+	var evils_tags: int = int(p_evils.get("tags", 0))
+	var evils_tagged_ok: bool = (
+		(evils_tags & int(tagger_script.get("TAG_AP_RAMP"))) != 0
+		and (evils_tags & int(tagger_script.get("TAG_BUFF_ATTACK"))) != 0
+	)
+
+	# 1. Bot must NOT cast 100 Evils with 0 Yo Kotsu on board
+	var host := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	setup_minimal_board(host, "Emperor of Onmyodo", "C2", "Emperor of Lost Paradise", "B1")
+	place_test_unit_direct(host, "Lilith", 1, &"C1")
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 2
+	p1.max_ap = 2
+	add_test_card_to_hand(host, "100 Evils", 1)
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
+	var action_no_tokens: Dictionary = ai.call("choose_next_action", host, 1)
+	var skipped_empty_evils: bool = not (str(action_no_tokens.get("type", "")) == "cast_spell" and str(action_no_tokens.get("card_key", "")) == "100 Evils")
+	cleanup_host(host)
+
+	# 2. Combined lethal: Lilith (2 ATK) + Spirit Liberation (+3 ATK, 0 AP) + Erge (2 burn, 4 AP) vs 7 HP Emperor
+	# Bot MUST cast Spirit Liberation BEFORE attacking with Lilith!
+	var host2 := create_headless_host("onmyodo_charge_jarri", "lp_frontline_tempo")
+	setup_minimal_board(host2, "Emperor of Onmyodo", "C3", "Emperor of Lost Paradise", "B1")
+	var enemy_emp2: BaseCard = host2.get("card_manager").get_node("TEST_P2_Emperor_of_Lost_Paradise_B1")
+	enemy_emp2.current_health = 7
+	var lilith2: BaseCard = place_test_unit_direct(host2, "Lilith", 1, &"C1")
+	lilith2.reset_action()
+	var p1_2: Player = host2.call("get_player_by_id", 1)
+	p1_2.current_ap = 5
+	p1_2.max_ap = 5
+	add_test_card_to_hand(host2, "Spirit Liberation", 1)
+	add_test_card_to_hand(host2, "Erge", 1)
+	var ai2: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
+	var first_lethal_action: Dictionary = ai2.call("choose_next_action", host2, 1)
+	var buffed_before_attack: bool = (
+		str(first_lethal_action.get("type", "")) == "cast_spell"
+		and str(first_lethal_action.get("card_key", "")) == "Spirit Liberation"
+	)
+	cleanup_host(host2)
+
+	# 3. Mulligan must return 0-AP combo spells (100 Evils, Spirit Liberation) while keeping 2-AP bodies (Oitekebori)
+	var host3 := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	var evils_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_100Evils", host3.call("load_card_template_clone", "100 Evils"), 1)
+	var lib_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_SpiritLib", host3.call("load_card_template_clone", "Spirit Liberation"), 1)
+	var oite_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_Oitekebori", host3.call("load_card_template_clone", "Oitekebori"), 1)
+	host3.get("card_manager").add_child(evils_m)
+	host3.get("card_manager").add_child(lib_m)
+	host3.get("card_manager").add_child(oite_m)
+	var returns: Array = ai.call("choose_mulligan_returns", [evils_m, lib_m, oite_m])
+	var mulligan_ok: bool = returns.has(evils_m.name) and returns.has(lib_m.name) and (not returns.has(oite_m.name))
+	cleanup_host(host3)
+
+	var ok: bool = evils_tagged_ok and skipped_empty_evils and buffed_before_attack and mulligan_ok
+	record_result(
+		"test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan",
+		ok,
+		"evils_tagged=%s skipped_empty=%s buffed_before_atk=%s(%s:%s) mulligan=%s" % [
+			str(evils_tagged_ok), str(skipped_empty_evils), str(buffed_before_attack),
+			str(first_lethal_action.get("type", "")), str(first_lethal_action.get("card_key", first_lethal_action.get("reason", ""))),
+			str(mulligan_ok)
+		]
 	)
 
 
