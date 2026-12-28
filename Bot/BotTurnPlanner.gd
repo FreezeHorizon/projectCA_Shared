@@ -343,7 +343,6 @@ func plan_turn(
 				enemy_player_id,
 				archetype,
 				policy,
-				float(entry["post_eval"]),
 				extra_half_turns,
 				lookahead_deadline
 			)
@@ -382,18 +381,22 @@ func evaluate_future_lookahead(
 	enemy_player_id: int,
 	archetype: String,
 	policy: Dictionary,
-	baseline_post_eval: float,
 	extra_half_turns: int,
 	deadline_msec: int
 ) -> float:
 	var future_state: BotSimStateScript = post_r1_state.clone_state()
-	var total_bonus: float = 0.0
+	var is_aggro: bool = is_aggro_archetype(archetype)
+	var last_my_turn_eval: float = 0.0
+	var has_my_turn_eval: bool = false
+	var terminal_eval: float = 0.0
+	var terminal_discount: float = 0.0
+	var completed_any_step: bool = false
 
 	for half_step in range(extra_half_turns):
 		if Time.get_ticks_msec() >= deadline_msec:
 			break
 		var is_my_turn: bool = (half_step % 2) == 0
-		var future_turn_index: int = int(half_step >> 1) + 1 # 1 = T2/R2, 2 = T3/R3, 3 = T4/R4
+		var future_turn_index: int = int(half_step >> 1) + 1 # 1 = T2/R2, 2 = T3/R3, 3 = T4/R4, 4 = T5
 		var discount: float = pow(LOOKAHEAD_TURN_DISCOUNT, float(future_turn_index))
 
 		if is_my_turn:
@@ -408,21 +411,38 @@ func evaluate_future_lookahead(
 			)
 			future_state = rollout_res["state"]
 			if bool(rollout_res["is_lethal"]) or future_state.get_emperor_hp(enemy_player_id) <= 0:
-				# Discounted lethal bonus: T1 (100k) > T2 (+13.75k) > T3 (+7.56k) > non-lethal
-				total_bonus += 25000.0 * discount
-				break
-			var my_eval: float = float(rollout_res["score"])
-			total_bonus += (my_eval - baseline_post_eval) * discount * 0.40
+				# Discounted lethal bonus: T1 (100k) > T2 > T3 > T4 > T5
+				var lethal_base: float = 28000.0 if is_aggro else 25000.0
+				return lethal_base * discount
+			last_my_turn_eval = float(rollout_res["score"])
+			has_my_turn_eval = true
+			terminal_eval = last_my_turn_eval
+			terminal_discount = discount
+			completed_any_step = true
 		else:
 			future_state.advance_to_opponent_turn(bot_player_id)
 			var opp_lethal: bool = simulate_opponent_greedy_reply(future_state, enemy_player_id)
 			if opp_lethal or future_state.get_emperor_hp(bot_player_id) <= 0:
-				total_bonus -= 18000.0 * discount
-				break
+				var enemy_hp_left: int = maxi(0, future_state.get_emperor_hp(enemy_player_id))
+				if is_aggro:
+					return (-9000.0 - float(enemy_hp_left) * 25.0) * discount
+				return -18000.0 * discount
 			var after_opp_eval: float = evaluate_state_static(future_state, bot_player_id, archetype, policy)
-			total_bonus += (after_opp_eval - baseline_post_eval) * discount * 0.35
+			# For Aggro on opponent-ending horizons (2.5/3.5/4.5), blend with our preceding turn's pressure
+			# just like 1.5 blends pre_eval/post_eval, preventing odd-horizon defensive paralysis.
+			if is_aggro and has_my_turn_eval:
+				terminal_eval = 0.50 * last_my_turn_eval + 0.50 * after_opp_eval
+			else:
+				terminal_eval = after_opp_eval
+			terminal_discount = discount
+			completed_any_step = true
 
-	return total_bonus
+	if not completed_any_step:
+		return 0.0
+	# Blend only the terminal future state with a modest weight (never subtracting baseline_post_eval)
+	# so Turn-1 board quality always stays strongly positive and sandbagging never beats curving out.
+	var terminal_weight: float = 0.15 if is_aggro else 0.22
+	return terminal_eval * terminal_discount * terminal_weight
 
 
 func simulate_my_future_turn_rollout(
