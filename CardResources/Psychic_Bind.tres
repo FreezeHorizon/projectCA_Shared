@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_cw1tx"]
 [ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_xa1le"]
 
-[sub_resource type="Resource" id="Resource_l1aad"]
+[sub_resource type="Resource" id="Resource_lxk10"]
 script = ExtResource("3_vpmly")
 statements = [{
 "expr": {
@@ -29,11 +29,11 @@ source_script = "on_activate():
     summon(\"Katakirauwa\", count=16)
 "
 
-[sub_resource type="Resource" id="Resource_g3w4h"]
+[sub_resource type="Resource" id="Resource_7dgh8"]
 script = ExtResource("1_lxk10")
 effect_name = "on_activate"
 trigger = 11
-actions = Array[ExtResource("2_7dgh8")]([SubResource("Resource_l1aad")])
+actions = Array[ExtResource("2_7dgh8")]([SubResource("Resource_lxk10")])
 
 [resource]
 script = ExtResource("5_xa1le")
@@ -45,9 +45,8 @@ rarity = 1
 ap_cost = 4
 health = 0
 move_range = 0
-attack_range = 0
-atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
-atlas_region = Rect2i(2, 1564, 207, 252)
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 1272, 207, 252)
 small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
 small_atlas_region = Rect2i(1422, 2, 282, 109)
 full_art_path = "res://Assets/CardFullArt/Psychic_Bind.png"
@@ -55,4 +54,4 @@ description = "Summon a 0/1 Katakirauwa to every empty space on the board. Katak
 card_script = "on_activate():
     summon(\"Katakirauwa\", count=16)
 "
-effects = Array[ExtResource("1_lxk10")]([SubResource("Resource_g3w4h")])
+effects = Array[ExtResource("1_lxk10")]([SubResource("Resource_7dgh8")])
