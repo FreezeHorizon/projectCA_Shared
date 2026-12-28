@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ntiey"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_vc0wx"]
+
+[resource]
+script = ExtResource("2_vc0wx")
+id = "Umi-Yurei"
+display_name = "Umi-Yurei"
+character_name = "Koi"
+faction = 3
+is_token = true
+ap_cost = 1
+attack = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(1140, 2, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Umi-Yurei.png"

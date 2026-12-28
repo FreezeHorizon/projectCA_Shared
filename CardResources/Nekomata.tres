@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_uuqwn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_gq2lt"]
+
+[resource]
+script = ExtResource("2_gq2lt")
+id = "Nekomata"
+display_name = "Nekomata"
+character_name = "Tama"
+faction = 3
+rarity = 4
+ap_cost = 2
+attack = 2
+move_range = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(420, 1438, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1422, 224, 281, 109)
+small_atlas_margin = Rect2i(0, 0, 1, 0)
+full_art_path = "res://Assets/CardFullArt/Nekomata.png"
+description = "Movement distance of 2 spaces."
+card_script = "innate:
+    move_range = 2
+"

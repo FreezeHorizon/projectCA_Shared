@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_s0vvu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_7f5g7"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_1rvro"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_qdk1k"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_l0bu6"]
+
+[sub_resource type="Resource" id="Resource_4vbte"]
+script = ExtResource("3_1rvro")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Kitsunebi"
+}],
+"kind": "call",
+"kwargs": {
+"around": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    summon(\"Kitsunebi\", around=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_6toxr"]
+script = ExtResource("1_s0vvu")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_7f5g7")]([SubResource("Resource_4vbte")])
+
+[resource]
+script = ExtResource("5_l0bu6")
+id = "Yao-Hu"
+display_name = "Yao-Hu"
+character_name = "You-Zhen"
+faction = 3
+rarity = 2
+ap_cost = 4
+attack = 4
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(2, 1684, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(825, 557, 257, 109)
+small_atlas_margin = Rect2i(24, 0, 25, 0)
+full_art_path = "res://Assets/CardFullArt/Yao-Hu.png"
+description = "Deathrattle: Summon 1 Kitsunebi to a surrounding space."
+card_script = "on_death(self):
+    summon(\"Kitsunebi\", around=true)
+"
+effects = Array[ExtResource("1_s0vvu")]([SubResource("Resource_6toxr")])

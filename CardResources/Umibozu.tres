@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_eh72d"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_4oehf"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gpjd0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_1sbq0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_f7uwv"]
+
+[sub_resource type="Resource" id="Resource_t4ur2"]
+script = ExtResource("3_gpjd0")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Umi-Yurei"
+}],
+"kind": "call",
+"kwargs": {
+"adjacent": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    summon(\"Umi-Yurei\", adjacent=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_e005g"]
+script = ExtResource("1_eh72d")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_4oehf")]([SubResource("Resource_t4ur2")])
+
+[resource]
+script = ExtResource("5_f7uwv")
+id = "Umibozu"
+display_name = "Umibōzu"
+character_name = "Ayumu"
+faction = 3
+ap_cost = 3
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(1349, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 1001, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Umibozu.png"
+description = "Battlecry: Summon a 2/1 Umi-Yurei to an adjacent space."
+card_script = "on_enter(self):
+    summon(\"Umi-Yurei\", adjacent=true)
+"
+effects = Array[ExtResource("1_eh72d")]([SubResource("Resource_e005g")])

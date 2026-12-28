@@ -1,0 +1,109 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_n0h3k"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3r4dv"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_7u3g1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_tlkys"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_e4lp0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_w5dig"]
+
+[sub_resource type="Resource" id="Resource_n7xs3"]
+script = ExtResource("3_7u3g1")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "all"
+}, {
+"kind": "ident",
+"name": "t"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "force_attack"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    t = select_one(ENEMY, UNIT, FACE_UP)
+    if t:
+        force_attack(all(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\"), t)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ubp83"]
+script = ExtResource("5_e4lp0")
+team = 2
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_g1xdd"]
+script = ExtResource("1_n0h3k")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_ubp83")
+actions = Array[ExtResource("2_3r4dv")]([SubResource("Resource_n7xs3")])
+
+[resource]
+script = ExtResource("6_w5dig")
+id = "Nurarihyon"
+display_name = "Nurarihyon"
+character_name = "Sasara"
+faction = 3
+rarity = 2
+ap_cost = 5
+attack = 5
+health = 5
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(420, 1736, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 557, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Nurarihyon.png"
+description = "Battlecry: All allied Yō Kotsu attack a selected enemy unit."
+card_script = "on_enter(self):
+    t = select_one(ENEMY, UNIT, FACE_UP)
+    if t:
+        force_attack(all(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\"), t)
+"
+effects = Array[ExtResource("1_n0h3k")]([SubResource("Resource_g1xdd")])

@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_141um"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_g84ip"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mewag"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_nhug1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_805l3"]
+
+[sub_resource type="Resource" id="Resource_o6rlx"]
+script = ExtResource("3_mewag")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Kouyouki"
+}],
+"kind": "call",
+"kwargs": {
+"on_death_slot": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    summon(\"Kouyouki\", on_death_slot=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_e5rct"]
+script = ExtResource("1_141um")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_g84ip")]([SubResource("Resource_o6rlx")])
+
+[resource]
+script = ExtResource("5_805l3")
+id = "Momijigari"
+display_name = "Momijigari"
+character_name = "Kureha"
+faction = 3
+rarity = 1
+ap_cost = 3
+attack = 1
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(722, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 1112, 253, 109)
+small_atlas_margin = Rect2i(20, 0, 29, 0)
+full_art_path = "res://Assets/CardFullArt/Momijigari.png"
+description = "Deathrattle: Summon a 3/1 Kouyouki."
+card_script = "on_death(self):
+    summon(\"Kouyouki\", on_death_slot=true)
+"
+effects = Array[ExtResource("1_141um")]([SubResource("Resource_e5rct")])

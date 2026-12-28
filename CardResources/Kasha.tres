@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_6805m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_gdv7q"]
+
+[resource]
+script = ExtResource("2_gdv7q")
+id = "Kasha"
+display_name = "Kasha"
+character_name = "Mizuki"
+faction = 3
+rarity = 4
+ap_cost = 3
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(420, 1692, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 1223, 250, 109)
+small_atlas_margin = Rect2i(2, 0, 32, 0)
+full_art_path = "res://Assets/CardFullArt/Kasha.png"
+description = "Charge."
+card_script = "innate:
+    keywords = [CHARGE]
+"
+innate_statuses = Array[int]([17])

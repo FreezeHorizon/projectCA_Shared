@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_0i4rj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_a5720"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_yuean"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_rcyef"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_kyq8j"]
+
+[sub_resource type="Resource" id="Resource_1tav1"]
+script = ExtResource("3_yuean")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {
+"count": {
+"kind": "literal",
+"value": 2
+}
+},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    add_to_hand(\"Yo Kotsu\", count=2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_u07w7"]
+script = ExtResource("1_0i4rj")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_a5720")]([SubResource("Resource_1tav1")])
+
+[resource]
+script = ExtResource("5_kyq8j")
+id = "Oitekebori"
+display_name = "Oitekebori"
+character_name = "Izumi"
+faction = 3
+rarity = 4
+ap_cost = 2
+attack = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(2, 1176, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(287, 890, 253, 109)
+small_atlas_margin = Rect2i(11, 0, 29, 0)
+full_art_path = "res://Assets/CardFullArt/Oitekebori.png"
+description = "Battlecry: Add 2 Yō Kotsu to your hand."
+card_script = "on_enter(self):
+    add_to_hand(\"Yo Kotsu\", count=2)
+"
+effects = Array[ExtResource("1_0i4rj")]([SubResource("Resource_u07w7")])

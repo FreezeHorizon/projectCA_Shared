@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_amv7j"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_xa33k"]
+
+[resource]
+script = ExtResource("2_xa33k")
+id = "Yo Kotsu"
+display_name = "Yō Kotsu"
+character_name = "Banmu"
+faction = 3
+rarity = 4
+is_token = true
+ap_cost = 1
+attack = 1
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(211, 922, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Yo_Kotsu.png"

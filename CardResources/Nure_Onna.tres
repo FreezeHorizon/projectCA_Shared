@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_kwn20"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_4ek4w"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_df4f4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_71opp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_cx3ux"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_ioubp"]
+
+[sub_resource type="Resource" id="Resource_hh47a"]
+script = ExtResource("3_df4f4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}, {
+"kind": "literal",
+"value": "Goriki Oni"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "transform"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    t = select_one(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\")
+    if t:
+        transform(t, \"Goriki Oni\")
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_sxui6"]
+script = ExtResource("5_cx3ux")
+team = 1
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_nliss"]
+script = ExtResource("1_kwn20")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_sxui6")
+actions = Array[ExtResource("2_4ek4w")]([SubResource("Resource_hh47a")])
+
+[resource]
+script = ExtResource("6_ioubp")
+id = "Nure Onna"
+display_name = "Nure Onna"
+character_name = "Mizuho"
+faction = 3
+rarity = 4
+ap_cost = 5
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(420, 720, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 224, 265, 109)
+small_atlas_margin = Rect2i(0, 0, 17, 0)
+full_art_path = "res://Assets/CardFullArt/Nure_Onna.png"
+description = "Battlecry: Transform 1 allied Yō Kotsu into a 5/5 Goriki Oni."
+card_script = "on_enter(self):
+    t = select_one(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\")
+    if t:
+        transform(t, \"Goriki Oni\")
+"
+effects = Array[ExtResource("1_kwn20")]([SubResource("Resource_nliss")])

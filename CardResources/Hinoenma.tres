@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_jkhxk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_10872"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_nti17"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gwols"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_vd276"]
+
+[sub_resource type="Resource" id="Resource_8sq2x"]
+script = ExtResource("3_nti17")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff_card_permanent"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    buff_card_permanent(\"Yo Kotsu\", atk=1, hp=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_c3k6y"]
+script = ExtResource("1_jkhxk")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_10872")]([SubResource("Resource_8sq2x")])
+
+[resource]
+script = ExtResource("5_vd276")
+id = "Hinoenma"
+display_name = "Hinoenma"
+character_name = "Karin"
+faction = 3
+rarity = 1
+ap_cost = 6
+attack = 4
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(926, 256, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 1334, 240, 109)
+small_atlas_margin = Rect2i(2, 0, 42, 0)
+full_art_path = "res://Assets/CardFullArt/Hinoenma.png"
+description = "Battlecry: Yō Kotsus permanently gain +1/+1."
+card_script = "on_enter(self):
+    buff_card_permanent(\"Yo Kotsu\", atk=1, hp=1)
+"
+effects = Array[ExtResource("1_jkhxk")]([SubResource("Resource_c3k6y")])

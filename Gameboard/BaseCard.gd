@@ -812,6 +812,8 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 	var badge_root := card_image_node.get_node_or_null("BoardArtifactBadges") as Node2D
 	var has_artifact: bool = bool(artifact_info.get("has_artifact", false))
 	var incoming_turns: int = int(artifact_info.get("artifact_turns", 0))
+	var ploy_turns: int = int(artifact_info.get("ploy_turns", 0))
+	var show_ploy_timer: bool = card_type_enum == GameConstants.CardType.PLOY and ploy_turns > 0
 	var destroyed_by_effect: bool = bool(artifact_info.get("destroyed_by_effect", false))
 	var was_artifact := had_synced_artifact
 	had_synced_artifact = has_artifact and is_instance_valid(card_is_in_slot) and not is_face_down
@@ -824,7 +826,7 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 			# only play the crisp shatter VFX when an artifact is actively destroyed by a card effect!
 			if destroyed_by_effect:
 				CardVFXController.play_artifact_break_vfx(self)
-	if not has_artifact or not is_instance_valid(card_is_in_slot) or is_face_down:
+	if (not has_artifact and not show_ploy_timer) or not is_instance_valid(card_is_in_slot) or is_face_down:
 		if is_instance_valid(badge_root):
 			badge_root.visible = false
 		return
@@ -839,9 +841,9 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 	for child in badge_root.get_children():
 		child.queue_free()
 
-	var turns_left: int = int(artifact_info.get("artifact_turns", 0))
-	var bonus_atk: int = int(artifact_info.get("artifact_attack", 0))
-	var bonus_hp: int = int(artifact_info.get("artifact_health", 0))
+	var turns_left: int = incoming_turns if has_artifact else ploy_turns
+	var bonus_atk: int = int(artifact_info.get("artifact_attack", 0)) if has_artifact else 0
+	var bonus_hp: int = int(artifact_info.get("artifact_health", 0)) if has_artifact else 0
 	var badge_font: Font = load(ARTIFACT_BADGE_FONT_PATH) as Font if ResourceLoader.exists(ARTIFACT_BADGE_FONT_PATH) else null
 
 	# 1. Top-left duration pill using real battle_btn_time.png sprite (leaves top-right Type badge uncovered)

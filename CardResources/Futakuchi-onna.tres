@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_iorqn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ebo2x"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_425b1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_de3re"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_wxsla"]
+
+[sub_resource type="Resource" id="Resource_t3ujt"]
+script = ExtResource("3_425b1")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    damage(enemy_emperor, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_bbfgp"]
+script = ExtResource("1_iorqn")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_ebo2x")]([SubResource("Resource_t3ujt")])
+
+[resource]
+script = ExtResource("5_wxsla")
+id = "Futakuchi-onna"
+display_name = "Futakuchi-onna"
+character_name = "Yuka"
+faction = 3
+rarity = 1
+ap_cost = 2
+attack = 2
+health = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(1135, 256, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1614, 557, 260, 109)
+small_atlas_margin = Rect2i(1, 0, 22, 0)
+full_art_path = "res://Assets/CardFullArt/Futakuchi-onna.png"
+description = "Deathrattle: Deal 2 damage to the enemy emperor."
+card_script = "on_death(self):
+    damage(enemy_emperor, 2)
+"
+effects = Array[ExtResource("1_iorqn")]([SubResource("Resource_bbfgp")])

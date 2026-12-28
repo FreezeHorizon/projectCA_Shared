@@ -1,0 +1,184 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_2upuj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_leofa"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_poe2m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_g6u80"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_m2wik"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_4rnjo"]
+
+[sub_resource type="Resource" id="Resource_tklex"]
+script = ExtResource("3_poe2m")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}, {
+"body": [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {
+"from": {
+"kind": "ident",
+"name": "t"
+}
+},
+"name": "around"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "next_t"
+}, {
+"expr": {
+"kind": "ident",
+"name": "next_t"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}, {
+"kind": "literal",
+"value": 3
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}],
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "t"
+},
+"op": "and",
+"right": {
+"kind": "unary",
+"op": "not",
+"operand": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "t"
+},
+"property": "is_alive"
+}
+}
+},
+"kind": "while"
+}]
+}]
+source_script = "on_activate():
+    t = select_one(ENEMY, UNIT, FACE_UP)
+    if t:
+        damage(t, 3)
+        while t and not t.is_alive:
+            next_t = random_one(around(1, ENEMY, UNIT, from=t))
+            t = next_t
+            if t:
+                damage(t, 3)
+"
+
+[sub_resource type="Resource" id="Resource_mpf6i"]
+script = ExtResource("5_m2wik")
+team = 2
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_wifbc"]
+script = ExtResource("1_2upuj")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_mpf6i")
+actions = Array[ExtResource("2_leofa")]([SubResource("Resource_tklex")])
+
+[resource]
+script = ExtResource("6_4rnjo")
+id = "Naruto"
+display_name = "Naruto"
+card_type = 4
+faction = 3
+rarity = 2
+ap_cost = 4
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(420, 1018, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(854, 224, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Naruto.png"
+description = "Deal 3 damage to an enemy unit. If the unit is destroyed, recast this spell to a random enemy unit in a surrounding space."
+card_script = "on_activate():
+    t = select_one(ENEMY, UNIT, FACE_UP)
+    if t:
+        damage(t, 3)
+        while t and not t.is_alive:
+            next_t = random_one(around(1, ENEMY, UNIT, from=t))
+            t = next_t
+            if t:
+                damage(t, 3)
+"
+effects = Array[ExtResource("1_2upuj")]([SubResource("Resource_wifbc")])

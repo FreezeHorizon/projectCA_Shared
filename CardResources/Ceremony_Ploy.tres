@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_u0sji"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_fn7lv"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_lus06"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_x8cey"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_21cwa"]
+
+[sub_resource type="Resource" id="Resource_w8kg4"]
+script = ExtResource("3_lus06")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    can_retaliate = false
+
+on_enter(ALLY, HERO, exclude(self)):
+    damage(self, 1)
+    damage(random_one(ENEMY, UNIT), 1)
+"
+watch_filters = Array[String](["ALLY", "HERO", "exclude(self)"])
+
+[sub_resource type="Resource" id="Resource_s6de0"]
+script = ExtResource("1_u0sji")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_fn7lv")]([SubResource("Resource_w8kg4")])
+
+[resource]
+script = ExtResource("5_21cwa")
+id = "Ceremony Ploy"
+display_name = "Ceremony Ploy"
+card_type = 2
+ploy_subtype = 1
+faction = 3
+rarity = 1
+ap_cost = 2
+health = 8
+move_range = 0
+attack_range = 0
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/PloyAtlas.tres"
+atlas_region = Rect2i(629, 256, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1706, 335, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Ceremony_Ploy.png"
+description = "Each time an allied Hero enters play, deal 1 damage to Ceremony Ploy and a random enemy unit. Lasts 3 turns."
+card_script = "innate:
+    can_retaliate = false
+
+on_enter(ALLY, HERO, exclude(self)):
+    damage(self, 1)
+    damage(random_one(ENEMY, UNIT), 1)
+"
+effects = Array[ExtResource("1_u0sji")]([SubResource("Resource_s6de0")])

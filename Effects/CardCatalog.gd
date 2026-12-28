@@ -13,6 +13,7 @@ const RANDOM_POOL_KEYS: Array[String] = [
 	"LP_SPELL",
 	"VEDA_SPELL",
 	"RANDOM_HERO",
+	"RANDOM_ONMYODO_HERO",
 	"RANDOM_SPELL",
 	"RANDOM_PLOY",
 ]
@@ -64,6 +65,9 @@ static func get_cards_for_pool(pool_key: String) -> Array[CardData]:
 			"RANDOM_HERO":
 				if card_item.card_type == GameConstants.CardType.HERO:
 					pool_cards.append(card_item)
+			"RANDOM_ONMYODO_HERO":
+				if card_item.card_type == GameConstants.CardType.HERO and card_item.faction == GameConstants.Faction.ONMYODO:
+					pool_cards.append(card_item)
 			"RANDOM_SPELL":
 				if card_item.card_type == GameConstants.CardType.SPELL:
 					pool_cards.append(card_item)
@@ -79,6 +83,29 @@ static func pick_random_card_for_pool(pool_key: String) -> CardData:
 	if pool_cards.is_empty():
 		return null
 	return pool_cards[randi() % pool_cards.size()]
+
+
+static func pick_random_hero_by_cost(target_cost: int) -> CardData:
+	var exact_matches: Array[CardData] = []
+	var fallback_heroes: Array[CardData] = []
+	var closest_delta: int = 999
+	for card_item in load_all_cards():
+		if card_item == null or card_item.is_token or card_item.card_type != GameConstants.CardType.HERO:
+			continue
+		if card_item.ap_cost == target_cost:
+			exact_matches.append(card_item)
+		else:
+			var delta: int = absi(card_item.ap_cost - target_cost)
+			if delta < closest_delta:
+				closest_delta = delta
+				fallback_heroes = [card_item]
+			elif delta == closest_delta:
+				fallback_heroes.append(card_item)
+	if not exact_matches.is_empty():
+		return exact_matches[randi() % exact_matches.size()]
+	if not fallback_heroes.is_empty():
+		return fallback_heroes[randi() % fallback_heroes.size()]
+	return null
 
 
 static func ensure_starter_cards() -> Array[CardData]:
@@ -135,6 +162,8 @@ static func get_faction_sort_rank(faction: GameConstants.Faction) -> int:
 			return 0
 		GameConstants.Faction.VEDA:
 			return 1
+		GameConstants.Faction.ONMYODO:
+			return 2
 		GameConstants.Faction.NEUTRAL:
 			return 99
 		_:

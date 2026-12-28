@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_2pj3w"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_r8qkx"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gb5ca"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_4hyej"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_etjy6"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_rmv40"]
+
+[sub_resource type="Resource" id="Resource_8n3op"]
+script = ExtResource("3_gb5ca")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ANY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_deathrattle"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "t"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "copy_deathrattle"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    t = select_one(ANY, HERO, FACE_UP, exclude(self), where=has_deathrattle)
+    if t:
+        copy_deathrattle(self, t)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_h0mun"]
+script = ExtResource("5_etjy6")
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_l3tgl"]
+script = ExtResource("1_2pj3w")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_h0mun")
+actions = Array[ExtResource("2_r8qkx")]([SubResource("Resource_8n3op")])
+
+[resource]
+script = ExtResource("6_rmv40")
+id = "Kurozuka"
+display_name = "Kurozuka"
+character_name = "Kagura"
+faction = 3
+rarity = 2
+ap_cost = 3
+attack = 2
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(629, 1438, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1350, 557, 261, 109)
+small_atlas_margin = Rect2i(1, 0, 21, 0)
+full_art_path = "res://Assets/CardFullArt/Kurozuka.png"
+description = "Battlecry: Copy a Hero's Deathrattle."
+card_script = "on_enter(self):
+    t = select_one(ANY, HERO, FACE_UP, exclude(self), where=has_deathrattle)
+    if t:
+        copy_deathrattle(self, t)
+"
+effects = Array[ExtResource("1_2pj3w")]([SubResource("Resource_l3tgl")])

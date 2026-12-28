@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_oafne"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_06nrk"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_gw5xy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_t8qc8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_wll38"]
+
+[sub_resource type="Resource" id="Resource_oxhha"]
+script = ExtResource("3_gw5xy")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "unit"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+},
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    can_retaliate = false
+
+on_enter(ALLY, HERO, exclude(self)) as (unit):
+    buff(unit, atk=1, hp=1)
+"
+watch_filters = Array[String](["ALLY", "HERO", "exclude(self)"])
+event_bindings = Array[String](["unit"])
+
+[sub_resource type="Resource" id="Resource_d2aol"]
+script = ExtResource("1_oafne")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_06nrk")]([SubResource("Resource_oxhha")])
+
+[resource]
+script = ExtResource("5_wll38")
+id = "Soul Chariot"
+display_name = "Soul Chariot"
+card_type = 2
+ploy_subtype = 1
+faction = 3
+rarity = 1
+ap_cost = 3
+health = 3
+move_range = 0
+attack_range = 0
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/PloyAtlas.tres"
+atlas_region = Rect2i(2, 510, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 2, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Soul_Chariot.png"
+description = "When summoning or playing a Hero, give them +1/+1. Lasts for 3 turns."
+card_script = "innate:
+    can_retaliate = false
+
+on_enter(ALLY, HERO, exclude(self)) as (unit):
+    buff(unit, atk=1, hp=1)
+"
+effects = Array[ExtResource("1_oafne")]([SubResource("Resource_d2aol")])

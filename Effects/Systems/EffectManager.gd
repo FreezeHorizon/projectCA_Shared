@@ -31,6 +31,7 @@ var _delayed_turn_effects: Array = []
 var _temporary_stat_buffs: Array = []
 var _timed_ploys: Array = []
 var _artifact_durations: Dictionary = {}
+var _persistent_card_buffs: Dictionary = {1: {}, 2: {}}
 var active_turn_player_id: int = 1
 var _active_auras: Dictionary = {}
 var _cost_auras: Dictionary = {}
@@ -49,7 +50,108 @@ func _init() -> void:
 func register_unit(unit: BaseCard) -> void:
 	if is_instance_valid(unit) and not _registered_units.has(unit):
 		_registered_units.append(unit)
+		apply_persistent_card_buffs(unit)
 		refresh_continuous_auras()
+
+
+func add_persistent_card_buff(owner_player_id: int, card_id: String, atk_delta: int, hp_delta: int) -> void:
+	if card_id.is_empty() or (atk_delta == 0 and hp_delta == 0):
+		return
+	if not _persistent_card_buffs.has(owner_player_id):
+		_persistent_card_buffs[owner_player_id] = {}
+	var per_player: Dictionary = _persistent_card_buffs[owner_player_id]
+	var existing: Dictionary = per_player.get(card_id, {"atk": 0, "hp": 0})
+	existing["atk"] = int(existing.get("atk", 0)) + atk_delta
+	existing["hp"] = int(existing.get("hp", 0)) + hp_delta
+	per_player[card_id] = existing
+	for unit in _registered_units.duplicate():
+		if is_instance_valid(unit) and unit.current_health > 0 and unit.get_owner_player_id() == owner_player_id:
+			apply_persistent_card_buffs(unit)
+	refresh_continuous_auras()
+
+
+func apply_persistent_card_buffs(unit: BaseCard) -> void:
+	if not is_instance_valid(unit) or unit.card_data == null:
+		return
+	var owner_pid: int = unit.get_owner_player_id()
+	var card_id: String = unit.card_data.id
+	var per_player: Dictionary = _persistent_card_buffs.get(owner_pid, {})
+	if not per_player.has(card_id):
+		return
+	var total_buff: Dictionary = per_player[card_id]
+	var applied: Dictionary = unit.get_meta("persistent_card_buffs_applied", {"atk": 0, "hp": 0})
+	var delta_atk: int = int(total_buff.get("atk", 0)) - int(applied.get("atk", 0))
+	var delta_hp: int = int(total_buff.get("hp", 0)) - int(applied.get("hp", 0))
+	if delta_atk == 0 and delta_hp == 0:
+		return
+	unit.current_attack = maxi(0, unit.current_attack + delta_atk)
+	if delta_hp != 0:
+		var effective_max: int = maxi(unit.base_health, unit.max_health)
+		unit.max_health = maxi(1, effective_max + delta_hp)
+		unit.current_health = maxi(1, unit.current_health + delta_hp)
+	unit.set_meta("persistent_card_buffs_applied", {"atk": int(total_buff.get("atk", 0)), "hp": int(total_buff.get("hp", 0))})
+	unit._update_attack_visual()
+	unit._update_health_visual()
+
+
+func grant_summon_deathrattle(unit: BaseCard, summon_card_id: String) -> bool:
+	if not is_instance_valid(unit) or unit.card_data == null or summon_card_id.is_empty():
+		return false
+	var runtime_data: CardData = unit.card_data.clone_for_match()
+	var compiler := CardScriptCompiler.new()
+	var res := compiler.compile("on_death(self):\n    summon(\"%s\", on_death_slot=true)\n" % summon_card_id)
+	if not res.success or res.effects.is_empty():
+		return false
+	for eff in res.effects:
+		runtime_data.effects.append(eff)
+	unit.card_data = runtime_data
+	return true
+
+
+func copy_deathrattle(dest_unit: BaseCard, src_unit: BaseCard) -> bool:
+	if not is_instance_valid(dest_unit) or not is_instance_valid(src_unit) or dest_unit.card_data == null or src_unit.card_data == null:
+		return false
+	var copied_effects: Array[CardEffect] = []
+	for eff in src_unit.card_data.effects:
+		if eff != null and eff.trigger == GameConstants.EffectTrigger.ON_DEATH:
+			copied_effects.append(eff.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardEffect)
+	if src_unit.equipped_artifact != null:
+		for art_eff in src_unit.equipped_artifact.effects:
+			if art_eff != null and art_eff.trigger == GameConstants.EffectTrigger.ON_DEATH:
+				copied_effects.append(art_eff.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as CardEffect)
+	if copied_effects.is_empty():
+		return false
+	var runtime_data: CardData = dest_unit.card_data.clone_for_match()
+	for copied in copied_effects:
+		runtime_data.effects.append(copied)
+	dest_unit.card_data = runtime_data
+	return true
+
+
+func move_unit_to_grid_pos(unit: BaseCard, target_pos: Vector2i) -> bool:
+	if not is_instance_valid(unit) or game_board == null or not ("board_slots" in game_board):
+		return false
+	var dest_slot: Variant = null
+	for col in game_board.board_slots:
+		for slot in col:
+			if slot != null and slot.data != null and slot.data.grid_position == target_pos:
+				dest_slot = slot
+				break
+	if dest_slot == null or dest_slot.is_occupied:
+		return false
+	var old_slot: Variant = unit.card_is_in_slot
+	if is_instance_valid(old_slot):
+		old_slot.is_occupied = false
+		old_slot.card_in_slot = null
+	dest_slot.is_occupied = true
+	dest_slot.card_in_slot = unit
+	unit.card_is_in_slot = dest_slot
+	if "position" in unit and "position" in dest_slot:
+		unit.position = dest_slot.position
+	if is_instance_valid(card_manager) and "board_state" in card_manager and is_instance_valid(card_manager.board_state):
+		card_manager.board_state.precompute_all_movement_maps()
+	refresh_continuous_auras()
+	return true
 
 
 func apply_innate_statuses(unit: BaseCard, is_combat_reveal: bool = false) -> void:
@@ -261,6 +363,10 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData, artifact_in
 	var artifact_clone := artifact_template.clone_for_match()
 	unit.equipped_artifact = artifact_clone
 	unit.current_attack = max(0, unit.current_attack + artifact_clone.bonus_attack)
+	if artifact_clone.bonus_attacks_per_turn > 0:
+		unit.base_attacks_per_turn += artifact_clone.bonus_attacks_per_turn
+		if unit.can_perform_action(BaseCard.ActionType.ATTACK):
+			unit.attacks_remaining += artifact_clone.bonus_attacks_per_turn
 	unit._update_attack_visual()
 
 	var applied_statuses: Array[GameConstants.StatusType] = []
@@ -287,8 +393,9 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData, artifact_in
 
 
 func get_artifact_sync_snapshot(unit: BaseCard) -> Dictionary:
+	var ploy_turns: int = get_timed_ploy_turns_remaining(unit)
 	if not is_instance_valid(unit) or unit.equipped_artifact == null:
-		return {"has_artifact": false, "artifact_attack": 0, "artifact_health": 0, "artifact_turns": 0}
+		return {"has_artifact": false, "artifact_attack": 0, "artifact_health": 0, "artifact_turns": 0, "ploy_turns": ploy_turns}
 	var turns_left: int = 0
 	if _artifact_durations.has(unit):
 		var tracking_info: Dictionary = _artifact_durations[unit]
@@ -303,6 +410,7 @@ func get_artifact_sync_snapshot(unit: BaseCard) -> Dictionary:
 		"artifact_attack": unit.equipped_artifact.bonus_attack,
 		"artifact_health": unit.equipped_artifact.bonus_health,
 		"artifact_turns": turns_left,
+		"ploy_turns": ploy_turns,
 	}
 
 
@@ -311,6 +419,9 @@ func remove_equipped_artifact(unit: BaseCard) -> void:
 		return
 	var artifact_instance := unit.equipped_artifact
 	unit.current_attack = max(0, unit.current_attack - artifact_instance.bonus_attack)
+	if artifact_instance.bonus_attacks_per_turn > 0:
+		unit.base_attacks_per_turn = maxi(1, unit.base_attacks_per_turn - artifact_instance.bonus_attacks_per_turn)
+		unit.attacks_remaining = mini(unit.attacks_remaining, unit.base_attacks_per_turn)
 	if _artifact_durations.has(unit):
 		var tracking_info: Dictionary = _artifact_durations[unit]
 		var granted_statuses: Array = tracking_info.get("granted_statuses", [])
@@ -490,9 +601,14 @@ func needs_target_selection(card_data: CardData, trigger: GameConstants.EffectTr
 	if card_data == null:
 		return false
 	for card_effect in card_data.effects:
-		if card_effect == null or card_effect.trigger != trigger or card_effect.target_selector == null:
+		if card_effect == null or card_effect.trigger != trigger:
 			continue
-		if card_effect.target_selector.requires_player_selection():
+		for eff_action in card_effect.actions:
+			if eff_action is ScriptedEffectAction:
+				var script_info: Dictionary = (eff_action as ScriptedEffectAction).get_targeting_requirement(effect_context)
+				if str(script_info.get("mode", "none")) != "none" and not (script_info.get("candidates", []) as Array).is_empty():
+					return true
+		if card_effect.target_selector != null and card_effect.target_selector.requires_player_selection():
 			# Whiff-safe: only prompt if at least 1 valid candidate exists
 			if not card_effect.target_selector.get_candidates(effect_context).is_empty():
 				return true
@@ -520,6 +636,8 @@ func trigger_card_effects(
 		enqueue_card_data_effects(source_card, source_card.card_data, trigger, effect_context)
 	if source_card.equipped_artifact != null:
 		enqueue_artifact_effects(source_card, source_card.equipped_artifact, trigger, effect_context)
+	if trigger == GameConstants.EffectTrigger.ON_ENTER:
+		enqueue_bystander_effects(GameConstants.EffectTrigger.ON_ENTER, source_card, {"trigger_unit": source_card})
 	if trigger == GameConstants.EffectTrigger.ON_ENTER and source_card.card_type_enum == GameConstants.CardType.HERO:
 		record_hero_battlecry(source_card)
 	drain_queue()
@@ -530,6 +648,11 @@ func summon_unit_on_slot(template_data: CardData, slot_node: Variant, owner_play
 	if template_data == null or slot_node == null or not summon_handler.is_valid():
 		return null
 	var spawned: BaseCard = summon_handler.call(template_data, slot_node, owner_player_id)
+	if is_instance_valid(spawned):
+		apply_persistent_card_buffs(spawned)
+		enqueue_bystander_effects(GameConstants.EffectTrigger.ON_ENTER, spawned, {"trigger_unit": spawned})
+		drain_queue()
+		refresh_continuous_auras()
 	return spawned
 
 
@@ -766,10 +889,16 @@ func resolve_emperor_skill(emperor: BaseCard, owner_player_id: int, selected_tar
 	if not is_instance_valid(emperor) or emperor.card_data == null:
 		return
 	var primary_target: BaseCard = null
+	var chosen_slot: Variant = null
 	if not selected_targets.is_empty() and is_instance_valid(selected_targets[0]):
-		primary_target = selected_targets[0] as BaseCard
+		if selected_targets[0] is BaseCard:
+			primary_target = selected_targets[0] as BaseCard
+		else:
+			chosen_slot = selected_targets[0]
 	var effect_context := build_context(emperor, GameConstants.EffectTrigger.PLAYER_ACTIVATION, primary_target)
 	effect_context.owner_player_id = owner_player_id
+	if chosen_slot != null:
+		effect_context.selected_slot = chosen_slot
 	if not selected_targets.is_empty():
 		effect_context.selected_targets = selected_targets.duplicate()
 	enqueue_card_data_effects(emperor, emperor.card_data, GameConstants.EffectTrigger.PLAYER_ACTIVATION, effect_context)
@@ -969,12 +1098,14 @@ func notify_excess_damage(attacker: BaseCard, _victim: BaseCard, excess_amount: 
 	refresh_continuous_auras()
 
 
-func notify_unit_damaged(damaged_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext) -> void:
+func notify_unit_damaged(damaged_unit: BaseCard, attacker: BaseCard, amount: int, _parent_ctx: EffectContext, is_combat: bool = false, is_retaliation: bool = false) -> void:
 	if not is_instance_valid(damaged_unit):
 		return
 	var effect_context := build_context(damaged_unit, GameConstants.EffectTrigger.ON_DAMAGED, null, {
 		"attacker": attacker,
 		"damage_amount": amount,
+		"is_combat_damage": is_combat,
+		"is_retaliation": is_retaliation,
 	})
 	if damaged_unit.card_data != null:
 		enqueue_card_data_effects(damaged_unit, damaged_unit.card_data, GameConstants.EffectTrigger.ON_DAMAGED, effect_context)
@@ -1236,9 +1367,10 @@ func attach_aura_entry(source_unit: BaseCard, entry: Dictionary) -> void:
 			_cost_auras[source_unit] = []
 		(_cost_auras[source_unit] as Array).append(entry.duplicate())
 		return
-	var target_unit: BaseCard = entry.get("target") as BaseCard
-	if not is_instance_valid(target_unit):
+	var raw_attach_target: Variant = entry.get("target", null)
+	if not is_instance_valid(raw_attach_target) or not (raw_attach_target is BaseCard):
 		return
+	var target_unit: BaseCard = raw_attach_target as BaseCard
 	match str(entry.get("kind", "")):
 		"stat":
 			var atk_delta: int = int(entry.get("atk", 0))
@@ -1270,7 +1402,10 @@ func detach_aura_entry(source_unit: BaseCard, entry: Dictionary) -> void:
 			else:
 				_cost_auras[source_unit] = kept_cost_entries
 		return
-	var target_unit: BaseCard = entry.get("target") as BaseCard
+	var raw_detach_target: Variant = entry.get("target", null)
+	if not is_instance_valid(raw_detach_target) or not (raw_detach_target is BaseCard):
+		return
+	var target_unit: BaseCard = raw_detach_target as BaseCard
 	match str(entry.get("kind", "")):
 		"stat":
 			if is_instance_valid(target_unit):
@@ -1333,6 +1468,12 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, kil
 	var death_slot: Variant = dead_unit.card_is_in_slot
 	if is_instance_valid(death_slot) and death_slot.data != null:
 		dead_unit.last_known_grid_position = death_slot.data.grid_position
+		# Free the slot immediately before Deathrattle executes so on_death_slot summons (Ghost Curse, Momijigari)
+		# spawn right in the dying unit's place in exact death order.
+		if death_slot.card_in_slot == dead_unit:
+			death_slot.is_occupied = false
+			death_slot.card_in_slot = null
+		dead_unit.card_is_in_slot = null
 	var suppress_deathrattle := (
 		is_instance_valid(killer_unit)
 		and status_system != null
@@ -1341,21 +1482,29 @@ func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, kil
 	)
 	# BasicRule: Deathrattle executes whether the unit dies face-up OR face-down (unless suppressed by e.g. Kalma or an Emperor has already fallen).
 	var match_already_decided := _emperor_fell or has_lethal_emperor()
-	var has_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+	var has_card_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+	var has_artifact_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.equipped_artifact != null and artifact_has_trigger_effects(dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH)
+	var has_deathrattle := has_card_deathrattle or has_artifact_deathrattle
 	if has_deathrattle:
 		var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
 		if death_animation_defer_handler.is_valid():
 			var execute_deathrattle := func() -> void:
-				if _emperor_fell or has_lethal_emperor() or not is_instance_valid(dead_unit) or dead_unit.card_data == null:
+				if _emperor_fell or has_lethal_emperor() or not is_instance_valid(dead_unit):
 					return
 				var previous_slot: Variant = dead_unit.card_is_in_slot
 				dead_unit.card_is_in_slot = death_slot
-				enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+				if has_card_deathrattle and dead_unit.card_data != null:
+					enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+				if has_artifact_deathrattle and dead_unit.equipped_artifact != null:
+					enqueue_artifact_effects(dead_unit, dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 				drain_queue()
 				dead_unit.card_is_in_slot = previous_slot
 			death_animation_defer_handler.call(dead_unit, execute_deathrattle)
 		else:
-			enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+			if has_card_deathrattle and dead_unit.card_data != null:
+				enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+			if has_artifact_deathrattle and dead_unit.equipped_artifact != null:
+				enqueue_artifact_effects(dead_unit, dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 			drain_queue()
 	# Notify bystander watchers (e.g., Citipati watching allied set cards destroyed) while face-down state is intact.
 	if not _emperor_fell and not has_lethal_emperor():
@@ -1376,6 +1525,15 @@ func has_trigger_effects(card_data: CardData, trigger: GameConstants.EffectTrigg
 	if card_data == null:
 		return false
 	for card_effect in card_data.effects:
+		if card_effect != null and card_effect.trigger == trigger:
+			return true
+	return false
+
+
+func artifact_has_trigger_effects(artifact_data: ArtifactData, trigger: GameConstants.EffectTrigger) -> bool:
+	if artifact_data == null:
+		return false
+	for card_effect in artifact_data.effects:
 		if card_effect != null and card_effect.trigger == trigger:
 			return true
 	return false
@@ -1463,9 +1621,10 @@ func register_temporary_stat_buff(unit: BaseCard, owner_player_id: int, atk_delt
 func expire_temporary_stat_buffs(event_name: String, player_id: int) -> void:
 	var remaining: Array = []
 	for entry in _temporary_stat_buffs:
-		var unit: BaseCard = entry["unit"]
-		if not is_instance_valid(unit):
+		var raw_unit: Variant = entry.get("unit", null)
+		if not is_instance_valid(raw_unit) or not (raw_unit is BaseCard):
 			continue
+		var unit: BaseCard = raw_unit as BaseCard
 		if entry["expire_event"] == event_name and entry["owner_player_id"] == player_id:
 			var hp_delta: int = int(entry["hp_delta"])
 			unit.current_attack = maxi(0, unit.current_attack - int(entry["atk_delta"]))
@@ -1505,12 +1664,16 @@ func build_context(
 		effect_context.damage_amount = extra["damage_amount"]
 	if extra.has("excess_damage"):
 		effect_context.excess_damage = int(extra["excess_damage"])
+	if extra.has("is_combat_damage"):
+		effect_context.is_combat_damage = bool(extra["is_combat_damage"])
 	if extra.has("is_retaliation"):
 		effect_context.is_retaliation = bool(extra["is_retaliation"])
 	if extra.has("status_applied"):
 		effect_context.status_applied = extra["status_applied"]
 	if extra.has("active_artifact_source"):
 		effect_context.active_artifact_source = extra["active_artifact_source"]
+	if extra.has("selected_slot"):
+		effect_context.selected_slot = extra["selected_slot"]
 	return effect_context
 
 

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_3ddj3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_pvj1t"]
+
+[resource]
+script = ExtResource("2_pvj1t")
+id = "Kappa"
+display_name = "Kappa"
+character_name = "Sara"
+faction = 3
+rarity = 4
+ap_cost = 1
+attack = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(931, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 779, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Kappa.png"
+description = "Taunt."
+card_script = "innate:
+    keywords = [TAUNT]
+"
+innate_statuses = Array[int]([5])

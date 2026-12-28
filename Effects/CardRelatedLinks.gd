@@ -19,9 +19,21 @@ const CURSE_TOKEN_IDS: Array[String] = [
 const TOKEN_PHRASE_MAP: Array[Dictionary] = [
 	{"phrase": "Mirror Familiars", "ids": ["Mirror Familiars"], "key": "token_mirror_familiars"},
 	{"phrase": "Belief Crystal", "ids": ["Belief Crystal"], "key": "token_belief_crystal"},
+	{"phrase": "Tamamo-no-Mae", "ids": ["Tamamo-no-Mae"], "key": "token_tamamo_no_mae"},
 	{"phrase": "King Ashura", "ids": ["King Ashura"], "key": "token_king_ashura"},
+	{"phrase": "Katakirauwa", "ids": ["Katakirauwa"], "key": "token_katakirauwa"},
+	{"phrase": "Goriki Oni", "ids": ["Goriki Oni"], "key": "token_goriki_oni"},
+	{"phrase": "Umi-Yurei", "ids": ["Umi-Yurei"], "key": "token_umi_yurei"},
+	{"phrase": "Kitsunebi", "ids": ["Kitsunebi"], "key": "token_kitsunebi"},
+	{"phrase": "Yō Kotsus", "ids": ["Yo Kotsu"], "key": "token_yo_kotsu"},
+	{"phrase": "Yō Kotsu", "ids": ["Yo Kotsu"], "key": "token_yo_kotsu"},
+	{"phrase": "Kouyouki", "ids": ["Kouyouki"], "key": "token_kouyouki"},
+	{"phrase": "Aka-Oni", "ids": ["Aka-Oni"], "key": "card_aka_oni"},
+	{"phrase": "Ao-Oni", "ids": ["Ao-Oni"], "key": "card_ao_oni"},
 	{"phrase": "Katar", "ids": ["Katar"], "key": "token_katar"},
 	{"phrase": "Demon", "ids": ["Demon"], "key": "token_demon"},
+	{"phrase": "Hiyos", "ids": ["Hiyo"], "key": "token_hiyo"},
+	{"phrase": "Hiyo", "ids": ["Hiyo"], "key": "token_hiyo"},
 	{"phrase": "Frog", "ids": ["Frog"], "key": "token_frog"},
 ]
 

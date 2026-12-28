@@ -223,7 +223,7 @@ func resolve_damage(
 
 	if effect_manager != null and effect_context != null:
 		if damage_event.hp_damage_dealt > 0 or damage_event.absorbed_by_artifact > 0:
-			effect_manager.notify_unit_damaged(actual_target, source, damage_event.hp_damage_dealt, effect_context)
+			effect_manager.notify_unit_damaged(actual_target, source, damage_event.hp_damage_dealt, effect_context, is_combat, is_retaliation)
 		if is_combat and damage_event.excess_damage > 0 and is_instance_valid(source):
 			effect_manager.notify_excess_damage(source, actual_target, damage_event.excess_damage)
 		if damage_event.target_died:

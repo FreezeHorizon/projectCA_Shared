@@ -1,0 +1,113 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_m1loi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pilvh"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_d8h8q"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_gmsit"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_8lark"]
+
+[sub_resource type="Resource" id="Resource_v6keh"]
+script = ExtResource("3_d8h8q")
+statements = [{
+"cond": {
+"kind": "unary",
+"op": "not",
+"operand": {
+"kind": "ident",
+"name": "is_retaliation"
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [],
+"kind": "call",
+"kwargs": {},
+"name": "negate_damage"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}, {
+"kind": "ident",
+"name": "incoming_damage"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+}]
+source_script = "on_before_damaged(self):
+    if not is_retaliation:
+        t = random_one(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\")
+        if t:
+            negate_damage()
+            damage(t, incoming_damage)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_ybv3x"]
+script = ExtResource("1_m1loi")
+effect_name = "on_before_damaged"
+trigger = 15
+actions = Array[ExtResource("2_pilvh")]([SubResource("Resource_v6keh")])
+
+[resource]
+script = ExtResource("5_8lark")
+id = "Enenra"
+display_name = "Enenra"
+character_name = "Chizuru"
+faction = 3
+rarity = 4
+ap_cost = 6
+attack = 6
+health = 4
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(299, 466, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Enenra.png"
+description = "When attacked, transfer damage to a random allied Yō Kotsu."
+card_script = "on_before_damaged(self):
+    if not is_retaliation:
+        t = random_one(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\")
+        if t:
+            negate_damage()
+            damage(t, incoming_damage)
+"
+effects = Array[ExtResource("1_m1loi")]([SubResource("Resource_ybv3x")])

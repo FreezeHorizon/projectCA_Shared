@@ -1,0 +1,153 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_neai1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_0onbp"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_mt4t4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_xpobc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_v4hte"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_jax3m"]
+
+[sub_resource type="Resource" id="Resource_2irxm"]
+script = ExtResource("3_mt4t4")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "count"
+},
+"kind": "assign",
+"name": "n"
+}, {
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "n"
+},
+"op": ">",
+"right": {
+"kind": "literal",
+"value": 0
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "n"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "gain_ap"
+},
+"kind": "call"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "ident",
+"name": "n"
+},
+"hp": {
+"kind": "ident",
+"name": "n"
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+}]
+source_script = "on_activate():
+    t = select_one(ALLY, HERO, FACE_UP)
+    n = count(ALLY, HERO, id=\"Yo Kotsu\")
+    if n > 0:
+        gain_ap(n)
+        if t:
+            buff(t, atk=n, hp=n)
+"
+
+[sub_resource type="Resource" id="Resource_mfvmp"]
+script = ExtResource("5_v4hte")
+team = 1
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_hu2a0"]
+script = ExtResource("1_neai1")
+effect_name = "on_activate"
+trigger = 11
+target_selector = SubResource("Resource_mfvmp")
+actions = Array[ExtResource("2_0onbp")]([SubResource("Resource_2irxm")])
+
+[resource]
+script = ExtResource("6_jax3m")
+id = "100 Evils"
+display_name = "100 Evils"
+card_type = 4
+faction = 3
+rarity = 4
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(1047, 1780, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 446, 282, 109)
+full_art_path = "res://Assets/CardFullArt/100_Evils.png"
+description = "Gain 1 AP for every allied Yō Kotsu on the board, and give 1 allied Hero +1 ATK and HP for every Yō Kotsu."
+card_script = "on_activate():
+    t = select_one(ALLY, HERO, FACE_UP)
+    n = count(ALLY, HERO, id=\"Yo Kotsu\")
+    if n > 0:
+        gain_ap(n)
+        if t:
+            buff(t, atk=n, hp=n)
+"
+effects = Array[ExtResource("1_neai1")]([SubResource("Resource_hu2a0")])

@@ -160,7 +160,7 @@ func animate_card_board_glide(card: Node2D, origin_slot: Node2D, target_slot: No
 			card_manager.client_event_handler.refresh_all_board_lift_visuals()
 	)
 	
-func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
+func place_card_in_slot(card: Node2D, slot: Node2D, skip_place_animation: bool = false) -> void:
 	# 1. Update Hierarchy
 	if card.get_parent() != card_manager:
 		card.get_parent().remove_child(card)
@@ -170,6 +170,7 @@ func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 	card.global_position = slot.global_position
 	# CRITICAL: Reset transform to ensure animations play correctly
 	card.rotation = 0.0 
+	card.skew = 0.0
 	card.scale = Vector2(0.5, 0.5) 
 	
 	# 3. Data Links & Metadata
@@ -202,8 +203,15 @@ func place_card_in_slot(card: Node2D, slot: Node2D) -> void:
 	if card.has_node("AnimationPlayer"):
 		var anim = card.get_node("AnimationPlayer")
 		anim.stop() # Stop any previous hand/hover animations
-		
-		if anim.has_animation("CardAnimations/place_on_board"):
+		if skip_place_animation:
+			# Ensure no leftover perspective skew from hand/flip/place tracks when skipping sky-drop.
+			card.skew = 0.0
+			for part_name in ["CardImage", "CardOutline", "CardBackImage", "TypeImage"]:
+				var part_node := card.get_node_or_null(part_name) as Node2D
+				if part_node != null:
+					part_node.skew = 0.0
+					part_node.rotation = 0.0
+		elif anim.has_animation("CardAnimations/place_on_board"):
 			anim.play("CardAnimations/place_on_board")
 		else:
 			if not GameConstantsRef.silent_simulation: print("CMSys: 'place_on_board' animation missing on ", card.name)

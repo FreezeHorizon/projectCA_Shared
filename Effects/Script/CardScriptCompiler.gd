@@ -54,6 +54,7 @@ const EVENT_MAP := {
 const KNOWN_FUNCTIONS := {
 	"select_one": 1,
 	"select_n": 2,
+	"select_empty_slot": 0,
 	"random_one": 1,
 	"random_n": 2,
 	"all": 1,
@@ -113,6 +114,11 @@ const KNOWN_FUNCTIONS := {
 	"swap_teams": 2,
 	"extend_artifact": 2,
 	"remove_deathrattle": 1,
+	"grant_deathrattle": 2,
+	"copy_deathrattle": 2,
+	"destroy_and_move": 2,
+	"buff_card_permanent": 1,
+	"summon_random_hero": 1,
 	"set_hp": 2,
 	"move_random_step": 1,
 	"cost_aura": 2,
@@ -163,7 +169,7 @@ static func get_allowed_triggers_for_card_type(card_type: GameConstants.CardType
 			]
 		GameConstants.CardType.ARTIFACT:
 			return [
-				"on_equip", "on_attack", "on_damaged", "on_before_damaged",
+				"on_equip", "on_death", "on_attack", "on_damaged", "on_before_damaged",
 				"on_attacked", "on_retaliate", "on_turn_start", "on_turn_end",
 				"continuous", "on_kill", "on_move"
 			]
@@ -217,6 +223,8 @@ func compile_into_card(source_text: String, card_data: CardData, enforce_card_ty
 		card_data.artifact_data.artifact_name = card_data.display_name
 		card_data.artifact_data.bonus_attack = card_data.attack
 		card_data.artifact_data.bonus_health = card_data.health
+		if result.has_attacks_per_turn:
+			card_data.artifact_data.bonus_attacks_per_turn = maxi(0, result.attacks_per_turn - 1)
 		if card_data.emperor_only:
 			card_data.artifact_data.allowed_target_type = GameConstants.TargetType.EMPEROR
 		var synced_artifact_effects: Array[CardEffect] = []
@@ -416,11 +424,13 @@ func parse_top_level_block(result: CompileResult, source_text: String) -> void:
 
 	expect_newline_and_indent(line_num)
 	var body: Array = parse_block()
-	var state_flags: Dictionary = {"seen_lethal_action": false, "seen_negate_damage": false}
-	var declared_scope: Dictionary = {}
-	for b_name in event_bindings:
-		declared_scope[b_name] = true
-	validate_event_body(header_name, line_num, body, declared_scope, false, state_flags)
+	var is_bystander_watcher := not (watch_filters.is_empty() or (watch_filters.size() == 1 and watch_filters[0] in ["self", "ally_turn", "enemy_turn"]))
+	var state_flags: Dictionary = {
+		"seen_lethal_action": false,
+		"seen_negate_damage": false,
+		"is_bystander_watcher": is_bystander_watcher,
+	}
+	validate_event_body(header_name, line_num, body, {}, false, state_flags)
 	if header_name == "on_before_damaged" and not bool(state_flags["seen_negate_damage"]):
 		add_error(line_num, "'on_before_damaged' must call 'negate_damage()' (otherwise use 'on_damaged').")
 
@@ -1034,7 +1044,7 @@ func validate_expr_for_event(
 				state_flags["seen_negate_damage"] = true
 				if header_name != "on_before_damaged" or inside_delayed:
 					add_error(line_num, "'negate_damage()' can only be used directly inside 'on_before_damaged(self):'.")
-			if header_name == "on_death" and fn_name in self_alive_funcs and not args.is_empty():
+			if header_name == "on_death" and not bool(state_flags.get("is_bystander_watcher", false)) and fn_name in self_alive_funcs and not args.is_empty():
 				if args[0] is Dictionary and args[0].get("kind") == "ident" and str(args[0].get("name", "")) == "self":
 					add_error(line_num, "Cannot call '%s(self, ...)' inside 'on_death' (this unit is already dead)." % fn_name)
 			for idx in range(args.size()):

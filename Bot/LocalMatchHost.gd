@@ -998,15 +998,21 @@ func handle_emperor_skill_request(player_id: int, target_card_names: Array = [])
 		return false
 
 	effect_manager.game_board = game_board
-	var resolved_targets: Array = []
-	for target_name in target_card_names:
-		var node := card_manager.find_card_by_name(str(target_name))
-		if is_instance_valid(node) and not resolved_targets.has(node):
-			resolved_targets.append(node)
-
 	var targeting_info: Dictionary = effect_manager.get_emperor_skill_targeting_info(emperor_unit, player_id)
 	var mode: String = str(targeting_info.get("mode", "none"))
 	var valid_cands: Array = targeting_info.get("candidates", [])
+	var resolved_targets: Array = []
+	if mode == "slot":
+		for target_slot_name in target_card_names:
+			var slot_node = game_board.get_slot_by_name(StringName(str(target_slot_name)))
+			if is_instance_valid(slot_node) and not resolved_targets.has(slot_node):
+				resolved_targets.append(slot_node)
+	else:
+		for target_name in target_card_names:
+			var node := card_manager.find_card_by_name(str(target_name))
+			if is_instance_valid(node) and not resolved_targets.has(node):
+				resolved_targets.append(node)
+
 	if mode != "none":
 		if valid_cands.is_empty():
 			return false

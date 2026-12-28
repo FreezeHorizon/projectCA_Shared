@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_jg4ky"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_hrf44"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_irw5r"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_b1oj0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_nuh5f"]
+
+[sub_resource type="Resource" id="Resource_tr02b"]
+script = ExtResource("3_irw5r")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+},
+"kind": "assign",
+"name": "n"
+}, {
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "all"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "n"
+},
+"op": "*",
+"right": {
+"kind": "literal",
+"value": 2
+}
+}],
+"kind": "call",
+"kwargs": {},
+"name": "max"
+},
+"kind": "assign",
+"name": "stat"
+}, {
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Tamamo-no-Mae"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "ident",
+"name": "stat"
+},
+"hp": {
+"kind": "ident",
+"name": "stat"
+},
+"random": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    n = count(ALLY, HERO)
+    destroy(all(ALLY, HERO))
+    stat = max(1, n * 2)
+    summon(\"Tamamo-no-Mae\", atk=stat, hp=stat, random=true)
+"
+
+[sub_resource type="Resource" id="Resource_xahyr"]
+script = ExtResource("1_jg4ky")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_hrf44")]([SubResource("Resource_tr02b")])
+
+[resource]
+script = ExtResource("5_nuh5f")
+id = "Murder Ritual"
+display_name = "Murder Ritual"
+card_type = 4
+faction = 3
+rarity = 3
+ap_cost = 6
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(420, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1422, 113, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Murder_Ritual.png"
+description = "Destroy all allied Heroes and summon Tamamo-no-Mae. Set Tamamo-no-Mae's HP and ATK to 2x the number of destroyed Heroes."
+card_script = "on_activate():
+    n = count(ALLY, HERO)
+    destroy(all(ALLY, HERO))
+    stat = max(1, n * 2)
+    summon(\"Tamamo-no-Mae\", atk=stat, hp=stat, random=true)
+"
+effects = Array[ExtResource("1_jg4ky")]([SubResource("Resource_xahyr")])

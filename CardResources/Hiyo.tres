@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ie5uy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_o2nc4"]
+
+[resource]
+script = ExtResource("2_o2nc4")
+id = "Hiyo"
+display_name = "Hiyo"
+character_name = "Nana"
+faction = 3
+rarity = 1
+is_token = true
+auto_play_on_draw = true
+ap_cost = 3
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(629, 1692, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Hiyo.png"
+description = "When drawn, Hiyo is immediately summoned to a random space."

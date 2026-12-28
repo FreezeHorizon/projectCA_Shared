@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ly18y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ev7qq"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_yjxpu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_jlrvc"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_lc6u2"]
+
+[sub_resource type="Resource" id="Resource_gd40x"]
+script = ExtResource("3_yjxpu")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"around": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "duplicate"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    duplicate(self, around=true)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_y0hb3"]
+script = ExtResource("1_ly18y")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_ev7qq")]([SubResource("Resource_gd40x")])
+
+[resource]
+script = ExtResource("5_lc6u2")
+id = "Tenjokudari"
+display_name = "Tenjōkudari"
+character_name = "Tatsumi"
+faction = 3
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(2, 1696, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 113, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Tenjokudari.png"
+description = "Battlecry: Summon a copy of this unit to a surrounding space."
+card_script = "on_enter(self):
+    duplicate(self, around=true)
+"
+effects = Array[ExtResource("1_ly18y")]([SubResource("Resource_y0hb3")])

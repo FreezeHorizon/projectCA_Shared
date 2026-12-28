@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_phfqx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_d6csk"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_70w7f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_vetn2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_sksil"]
+
+[sub_resource type="Resource" id="Resource_ty4xl"]
+script = ExtResource("3_70w7f")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {
+"count": {
+"kind": "literal",
+"value": 4
+},
+"random": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    summon(\"Yo Kotsu\", count=4, random=true)
+"
+
+[sub_resource type="Resource" id="Resource_qto4d"]
+script = ExtResource("1_phfqx")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_d6csk")]([SubResource("Resource_ty4xl")])
+
+[resource]
+script = ExtResource("5_sksil")
+id = "Summoned Wrath"
+display_name = "Summoned Wrath"
+card_type = 4
+faction = 3
+rarity = 1
+ap_cost = 4
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(2, 1272, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1706, 2, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Summoned_Wrath.png"
+description = "Summon 4 Yō Kotsu to random spaces."
+card_script = "on_activate():
+    summon(\"Yo Kotsu\", count=4, random=true)
+"
+effects = Array[ExtResource("1_phfqx")]([SubResource("Resource_qto4d")])

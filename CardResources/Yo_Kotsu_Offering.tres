@@ -1,0 +1,119 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mmb2k"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_j71ej"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_x7vf8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_faa0g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_7narv"]
+
+[sub_resource type="Resource" id="Resource_51x5b"]
+script = ExtResource("3_x7vf8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "count"
+},
+"kind": "assign",
+"name": "n"
+}, {
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "n"
+},
+"op": ">",
+"right": {
+"kind": "literal",
+"value": 0
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "all"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "n"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "summon_random_hero"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_activate():
+    n = count(ALLY, HERO, id=\"Yo Kotsu\")
+    if n > 0:
+        destroy(all(ALLY, HERO, id=\"Yo Kotsu\"))
+        summon_random_hero(n)
+"
+
+[sub_resource type="Resource" id="Resource_2dv0o"]
+script = ExtResource("1_mmb2k")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_j71ej")]([SubResource("Resource_51x5b")])
+
+[resource]
+script = ExtResource("5_7narv")
+id = "Yo Kotsu Offering"
+display_name = "Yō Kotsu Offering"
+card_type = 4
+faction = 3
+rarity = 1
+ap_cost = 1
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas2.tres"
+atlas_region = Rect2i(1047, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1138, 2, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Yo_Kotsu_Offering.png"
+description = "Destroy all allied Yō Kotsus and summon a random Hero whose cost is equal to the number of Yō Kotsus destroyed."
+card_script = "on_activate():
+    n = count(ALLY, HERO, id=\"Yo Kotsu\")
+    if n > 0:
+        destroy(all(ALLY, HERO, id=\"Yo Kotsu\"))
+        summon_random_hero(n)
+"
+effects = Array[ExtResource("1_mmb2k")]([SubResource("Resource_2dv0o")])

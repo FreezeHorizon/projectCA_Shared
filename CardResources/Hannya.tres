@@ -1,0 +1,96 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ng8qs"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_w8qoa"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_8mioi"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_mauuu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_ppr7a"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_oj444"]
+
+[sub_resource type="Resource" id="Resource_3v1ji"]
+script = ExtResource("3_8mioi")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"where": {
+"kind": "ident",
+"name": "has_taunt"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "t"
+}, {
+"kind": "ident",
+"name": "TAUNT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "remove_status"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    t = select_one(ENEMY, UNIT, FACE_UP, where=has_taunt)
+    if t:
+        remove_status(t, TAUNT)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_inmrb"]
+script = ExtResource("5_ppr7a")
+team = 2
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_8lgxl"]
+script = ExtResource("1_ng8qs")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_inmrb")
+actions = Array[ExtResource("2_w8qoa")]([SubResource("Resource_3v1ji")])
+
+[resource]
+script = ExtResource("6_oj444")
+id = "Hannya"
+display_name = "Hannya"
+character_name = "Yayoi"
+faction = 3
+ap_cost = 3
+attack = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(838, 1438, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 1889, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Hannya.png"
+description = "Battlecry: Remove Taunt from an enemy unit."
+card_script = "on_enter(self):
+    t = select_one(ENEMY, UNIT, FACE_UP, where=has_taunt)
+    if t:
+        remove_status(t, TAUNT)
+"
+effects = Array[ExtResource("1_ng8qs")]([SubResource("Resource_8lgxl")])

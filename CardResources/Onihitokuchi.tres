@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_73nwe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_eehg7"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_6h5mr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_8rfyb"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_p5qgq"]
+
+[sub_resource type="Resource" id="Resource_2i803"]
+script = ExtResource("3_6h5mr")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "binary",
+"left": {
+"kind": "ident",
+"name": "is_combat_damage"
+},
+"op": "and",
+"right": {
+"kind": "unary",
+"op": "not",
+"operand": {
+"kind": "ident",
+"name": "is_retaliation"
+}
+}
+},
+"op": "and",
+"right": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "attacker"
+},
+"property": "card_type"
+},
+"op": "==",
+"right": {
+"kind": "literal",
+"value": "HERO"
+}
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "attacker"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+}]
+source_script = "innate:
+    keywords = [TAUNT]
+
+on_damaged(self):
+    if is_combat_damage and not is_retaliation and attacker.card_type == \"HERO\":
+        destroy(attacker)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_3wqqj"]
+script = ExtResource("1_73nwe")
+effect_name = "on_damaged"
+trigger = 4
+actions = Array[ExtResource("2_eehg7")]([SubResource("Resource_2i803")])
+
+[resource]
+script = ExtResource("5_p5qgq")
+id = "Onihitokuchi"
+display_name = "Onihitokuchi"
+character_name = "Kuranosuke"
+faction = 3
+rarity = 2
+ap_cost = 4
+attack = 2
+health = 4
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(678, 1184, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 1112, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Onihitokuchi.png"
+description = "Taunt. After being attacked, destroy the attacking Hero."
+card_script = "innate:
+    keywords = [TAUNT]
+
+on_damaged(self):
+    if is_combat_damage and not is_retaliation and attacker.card_type == \"HERO\":
+        destroy(attacker)
+"
+innate_statuses = Array[int]([5])
+effects = Array[ExtResource("1_73nwe")]([SubResource("Resource_3wqqj")])

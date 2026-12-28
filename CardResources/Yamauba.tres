@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_n2paw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_bax5v"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_grtaw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_k4fa0"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_d5gdr"]
+
+[sub_resource type="Resource" id="Resource_kgnxd"]
+script = ExtResource("3_grtaw")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "unit"
+},
+"property": "hp"
+},
+"op": "==",
+"right": {
+"kind": "literal",
+"value": 1
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "unit"
+}],
+"kind": "call",
+"kwargs": {
+"hp": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(ALLY, HERO, exclude(self)) as (unit):
+    if unit.hp == 1:
+        buff(unit, hp=1)
+"
+watch_filters = Array[String](["ALLY", "HERO", "exclude(self)"])
+event_bindings = Array[String](["unit"])
+
+[sub_resource type="Resource" id="Resource_hbmur"]
+script = ExtResource("1_n2paw")
+effect_name = "on_enter"
+actions = Array[ExtResource("2_bax5v")]([SubResource("Resource_kgnxd")])
+
+[resource]
+script = ExtResource("5_d5gdr")
+id = "Yamauba"
+display_name = "Yamauba"
+character_name = "Mei"
+faction = 3
+rarity = 2
+ap_cost = 3
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(211, 1684, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1134, 446, 275, 109)
+small_atlas_margin = Rect2i(3, 0, 7, 0)
+full_art_path = "res://Assets/CardFullArt/Yamauba.png"
+description = "Each time an allied Hero with 1 HP is played, give them +1 HP."
+card_script = "on_enter(ALLY, HERO, exclude(self)) as (unit):
+    if unit.hp == 1:
+        buff(unit, hp=1)
+"
+effects = Array[ExtResource("1_n2paw")]([SubResource("Resource_hbmur")])

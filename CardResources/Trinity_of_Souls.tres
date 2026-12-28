@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_yshgu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_hmmmc"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_t2fbk"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_brbcs"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_51q0g"]
+
+[sub_resource type="Resource" id="Resource_pup3w"]
+script = ExtResource("3_t2fbk")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+source_script = "on_activate():
+    destroy(random_one(ENEMY, HERO))
+"
+
+[sub_resource type="Resource" id="Resource_24h1d"]
+script = ExtResource("1_yshgu")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_hmmmc")]([SubResource("Resource_pup3w")])
+
+[resource]
+script = ExtResource("5_51q0g")
+id = "Trinity of Souls"
+display_name = "Trinity of Souls"
+card_type = 4
+faction = 3
+ap_cost = 3
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas3.tres"
+atlas_region = Rect2i(629, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1706, 113, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Trinity_of_Souls.png"
+description = "Destroy a random enemy Hero."
+card_script = "on_activate():
+    destroy(random_one(ENEMY, HERO))
+"
+effects = Array[ExtResource("1_yshgu")]([SubResource("Resource_24h1d")])

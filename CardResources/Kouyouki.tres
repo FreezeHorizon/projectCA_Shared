@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ea0eu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="2_rmsbv"]
+
+[resource]
+script = ExtResource("2_rmsbv")
+id = "Kouyouki"
+display_name = "Kouyouki"
+character_name = "Kaori"
+faction = 3
+rarity = 1
+is_token = true
+ap_cost = 2
+attack = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(717, 256, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Kouyouki.png"

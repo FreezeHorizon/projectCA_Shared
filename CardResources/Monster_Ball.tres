@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_cfkwa"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_o6f88"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_7m0st"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_63u25"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ypi76"]
+
+[sub_resource type="Resource" id="Resource_lt3ty"]
+script = ExtResource("3_7m0st")
+statements = [{
+"body": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "u"
+}, {
+"kind": "literal",
+"value": "RANDOM_ONMYODO_HERO"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "transform"
+},
+"kind": "call"
+}],
+"iter": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "all"
+},
+"kind": "for",
+"var": "u"
+}]
+source_script = "on_activate():
+    for u in all(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\"):
+        transform(u, \"RANDOM_ONMYODO_HERO\")
+"
+
+[sub_resource type="Resource" id="Resource_xn5kv"]
+script = ExtResource("1_cfkwa")
+effect_name = "on_activate"
+trigger = 11
+actions = Array[ExtResource("2_o6f88")]([SubResource("Resource_lt3ty")])
+
+[resource]
+script = ExtResource("5_ypi76")
+id = "Monster Ball"
+display_name = "Monster Ball"
+card_type = 4
+faction = 3
+rarity = 2
+ap_cost = 4
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/SpellAtlas1.tres"
+atlas_region = Rect2i(2, 802, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(570, 2, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Monster_Ball.png"
+description = "Transform all allied Yō Kotsu into random Onmyodo Heroes."
+card_script = "on_activate():
+    for u in all(ALLY, HERO, FACE_UP, id=\"Yo Kotsu\"):
+        transform(u, \"RANDOM_ONMYODO_HERO\")
+"
+effects = Array[ExtResource("1_cfkwa")]([SubResource("Resource_xn5kv")])

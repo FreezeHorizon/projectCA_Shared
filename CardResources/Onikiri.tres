@@ -1,0 +1,142 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ty18g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_ygsd3"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_pv3bq"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_mnwpe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="5_chjk8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_tojmr"]
+
+[sub_resource type="Resource" id="Resource_7w1sj"]
+script = ExtResource("3_pv3bq")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "around"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    buff(around(1, ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_w4cms"]
+script = ExtResource("1_ty18g")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_ygsd3")]([SubResource("Resource_7w1sj")])
+
+[sub_resource type="Resource" id="Resource_t50s8"]
+script = ExtResource("5_chjk8")
+artifact_name = "Onikiri"
+bonus_attack = 1
+effects = Array[ExtResource("1_ty18g")]([SubResource("Resource_w4cms")])
+
+[sub_resource type="Resource" id="Resource_38miw"]
+script = ExtResource("3_pv3bq")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "literal",
+"value": 1
+}, {
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "around"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"kind": "literal",
+"value": 1
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "on_death(self):
+    buff(around(1, ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_k4ed7"]
+script = ExtResource("1_ty18g")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_ygsd3")]([SubResource("Resource_38miw")])
+
+[resource]
+script = ExtResource("6_tojmr")
+id = "Onikiri"
+display_name = "Onikiri"
+card_type = 3
+faction = 3
+rarity = 4
+ap_cost = 2
+attack = 1
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
+atlas_region = Rect2i(921, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 1223, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Onikiri.png"
+description = "Gain +1 ATK and Deathrattle: Surrounding allied Heroes gain +1 ATK."
+card_script = "on_death(self):
+    buff(around(1, ALLY, HERO, FACE_UP, exclude(self)), atk=1)
+"
+effects = Array[ExtResource("1_ty18g")]([SubResource("Resource_k4ed7")])
+artifact_data = SubResource("Resource_t50s8")

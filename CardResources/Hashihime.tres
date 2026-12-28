@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_u2042"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_j5pl7"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ssrtf"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_khdrj"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_y67pj"]
+
+[sub_resource type="Resource" id="Resource_q4kc6"]
+script = ExtResource("3_ssrtf")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {
+"atk": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "count"
+}
+},
+"name": "buff"
+},
+"kind": "call"
+}]
+source_script = "continuous():
+    buff(self, atk=count(ALLY, HERO, exclude(self)))
+"
+
+[sub_resource type="Resource" id="Resource_hqa04"]
+script = ExtResource("1_u2042")
+effect_name = "continuous"
+trigger = 13
+actions = Array[ExtResource("2_j5pl7")]([SubResource("Resource_q4kc6")])
+
+[resource]
+script = ExtResource("5_y67pj")
+id = "Hashihime"
+display_name = "Hashihime"
+character_name = "Kohmi"
+faction = 3
+rarity = 1
+ap_cost = 4
+health = 4
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(260, 1184, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1138, 224, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Hashihime.png"
+description = "Gain +1 ATK for every other allied Hero in play."
+card_script = "continuous():
+    buff(self, atk=count(ALLY, HERO, exclude(self)))
+"
+effects = Array[ExtResource("1_u2042")]([SubResource("Resource_hqa04")])

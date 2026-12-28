@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_63mfp"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_miyk8"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_wq05h"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_ylsyl"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_yko07"]
+
+[sub_resource type="Resource" id="Resource_nise8"]
+script = ExtResource("3_wq05h")
+statements = [{
+"expr": {
+"args": [],
+"kind": "call",
+"kwargs": {},
+"name": "select_empty_slot"
+},
+"kind": "assign",
+"name": "slot"
+}, {
+"cond": {
+"kind": "ident",
+"name": "slot"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {
+"slot": {
+"kind": "ident",
+"name": "slot"
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_player_skill():
+    slot = select_empty_slot()
+    if slot:
+        summon(\"Yo Kotsu\", slot=slot)
+"
+
+[sub_resource type="Resource" id="Resource_3oh7i"]
+script = ExtResource("1_63mfp")
+effect_name = "on_player_skill"
+trigger = 14
+actions = Array[ExtResource("2_miyk8")]([SubResource("Resource_nise8")])
+
+[resource]
+script = ExtResource("5_yko07")
+id = "Emperor of Onmyodo"
+display_name = "Emperor of Onmyodo"
+character_name = "Tsukiwa Shiina"
+card_type = 0
+faction = 3
+health = 20
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(2, 1430, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Emperor_of_Onmyodo.png"
+description = "Skill: Summon a 1/1 Yō Kotsu to a selected space."
+card_script = "on_player_skill():
+    slot = select_empty_slot()
+    if slot:
+        summon(\"Yo Kotsu\", slot=slot)
+"
+effects = Array[ExtResource("1_63mfp")]([SubResource("Resource_3oh7i")])

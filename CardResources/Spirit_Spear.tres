@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ay0rr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="2_845a4"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="3_4uc18"]
+
+[sub_resource type="Resource" id="Resource_mqbgi"]
+script = ExtResource("2_845a4")
+artifact_name = "Spirit Spear"
+bonus_attack = 3
+
+[resource]
+script = ExtResource("3_4uc18")
+id = "Spirit Spear"
+display_name = "Spirit Spear"
+card_type = 3
+faction = 3
+ap_cost = 2
+attack = 3
+health = 0
+move_range = 0
+attack_range = 0
+atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
+atlas_region = Rect2i(211, 548, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(570, 335, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Spirit_Spear.png"
+description = "Gain +3 ATK."
+artifact_data = SubResource("Resource_mqbgi")

@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_p15ve"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_p643t"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_vwfvw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_kqglr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_xny8p"]
+
+[sub_resource type="Resource" id="Resource_o2g1s"]
+script = ExtResource("3_vwfvw")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "all"
+}, {
+"kind": "ident",
+"name": "CHARGE"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "apply_status"
+},
+"kind": "call"
+}]
+source_script = "continuous():
+    apply_status(all(ALLY, HERO, id=\"Yo Kotsu\"), CHARGE)
+"
+
+[sub_resource type="Resource" id="Resource_myrwf"]
+script = ExtResource("1_p15ve")
+effect_name = "continuous"
+trigger = 13
+actions = Array[ExtResource("2_p643t")]([SubResource("Resource_o2g1s")])
+
+[resource]
+script = ExtResource("5_xny8p")
+id = "Zashiki Warashi"
+display_name = "Zashiki Warashi"
+character_name = "Hinako"
+faction = 3
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(2, 922, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(287, 557, 248, 109)
+small_atlas_margin = Rect2i(9, 0, 34, 0)
+full_art_path = "res://Assets/CardFullArt/Zashiki_Warashi.png"
+description = "Your Yō Kotsu gets Charge."
+card_script = "continuous():
+    apply_status(all(ALLY, HERO, id=\"Yo Kotsu\"), CHARGE)
+"
+effects = Array[ExtResource("1_p15ve")]([SubResource("Resource_myrwf")])

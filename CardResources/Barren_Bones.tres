@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_r5v1g"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pbvje"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_7jtx7"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_5h1qg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_56wca"]
+
+[sub_resource type="Resource" id="Resource_mhdle"]
+script = ExtResource("3_7jtx7")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {
+"around": {
+"kind": "literal",
+"value": true
+}
+},
+"name": "summon"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    can_retaliate = false
+
+on_turn_end(ally_turn):
+    summon(\"Yo Kotsu\", around=true)
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_jd7aq"]
+script = ExtResource("1_r5v1g")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_pbvje")]([SubResource("Resource_mhdle")])
+
+[resource]
+script = ExtResource("5_56wca")
+id = "Barren Bones"
+display_name = "Barren Bones"
+card_type = 2
+ploy_subtype = 1
+faction = 3
+rarity = 1
+ap_cost = 2
+health = 2
+move_range = 0
+attack_range = 0
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/PloyAtlas.tres"
+atlas_region = Rect2i(420, 510, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 668, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Barren_Bones.png"
+description = "Summon a Yō Kotsu to a surrounding space at the end of your turn. Lasts for 3 turns."
+card_script = "innate:
+    can_retaliate = false
+
+on_turn_end(ally_turn):
+    summon(\"Yo Kotsu\", around=true)
+"
+effects = Array[ExtResource("1_r5v1g")]([SubResource("Resource_jd7aq")])

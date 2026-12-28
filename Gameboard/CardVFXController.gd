@@ -2083,8 +2083,13 @@ static func play_board_to_deck_fly_vfx(
 	ghost_holder.global_position = origin_pos
 
 	var resolved_tex: Texture2D = card_texture
-	if resolved_tex == null and ResourceLoader.exists("res://Assets/CardAtlas/CardBack.png"):
-		resolved_tex = load_texture_safe("res://Assets/CardAtlas/CardBack.png")
+	if resolved_tex == null:
+		var card_back_sheet := load_texture_safe("res://Assets/CardBackAtlas.png")
+		if card_back_sheet != null:
+			var back_atlas := AtlasTexture.new()
+			back_atlas.atlas = card_back_sheet
+			back_atlas.region = Rect2(2.0, 2.0, 223.0, 276.0)
+			resolved_tex = back_atlas
 
 	if resolved_tex != null:
 		var card_spr := Sprite2D.new()
@@ -2408,9 +2413,23 @@ static func play_sabina_deathrattle_vfx_at(parent_node: Node, world_pos: Vector2
 			, 0.0, 1.0, 0.96)
 			ftw.tween_callback(feather.queue_free)
 
+	var sabina_tex: Texture2D = null
+	var sabina_res := CardCatalog.find_card_template("Sabina")
+	if sabina_res != null and not sabina_res.atlas_path.is_empty():
+		var atlas_res := ResourceLoader.load(sabina_res.atlas_path)
+		if atlas_res is AtlasTexture:
+			var sabina_atlas := (atlas_res as AtlasTexture).duplicate() as AtlasTexture
+			sabina_atlas.region = Rect2(sabina_res.atlas_region)
+			sabina_tex = sabina_atlas
+		elif atlas_res is Texture2D:
+			var sabina_atlas := AtlasTexture.new()
+			sabina_atlas.atlas = atlas_res as Texture2D
+			sabina_atlas.region = Rect2(sabina_res.atlas_region)
+			sabina_tex = sabina_atlas
+	var sabina_size := Vector2(103.5, 126.0)
 	for deck_pos_entry in deck_world_positions:
 		if deck_pos_entry is Vector2:
-			play_board_to_deck_fly_vfx(parent_node, world_pos, deck_pos_entry, Color(0.96, 0.52, 0.78, 1.0))
+			play_board_to_deck_fly_vfx(parent_node, world_pos, deck_pos_entry, Color(0.96, 0.52, 0.78, 1.0), sabina_tex, sabina_size)
 
 
 ## Tawiskala's Battlecry: overlays a card-sized wood board on the target hero, chops twice dead-center

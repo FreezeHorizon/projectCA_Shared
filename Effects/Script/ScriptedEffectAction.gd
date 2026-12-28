@@ -87,12 +87,21 @@ func find_targeting_in_expr(expr: Variant, effect_context: EffectContext) -> Dic
 		var raw_args: Array = node.get("args", [])
 		var kwargs: Dictionary = node.get("kwargs", {})
 		if fn_name == "select_one":
-			var candidates := query_board(raw_args, kwargs, effect_context, {}, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
+			var target_scope: Dictionary = {"self": effect_context.source_card} if effect_context != null else {}
+			var candidates := query_board(raw_args, kwargs, effect_context, target_scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			return {"mode": "single", "max_targets": 1, "candidates": candidates}
 		if fn_name == "select_n":
-			var target_count: int = int(eval_expr(raw_args[0], effect_context, {})) if not raw_args.is_empty() else 1
-			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, {}, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
+			var target_scope: Dictionary = {"self": effect_context.source_card} if effect_context != null else {}
+			var target_count: int = int(eval_expr(raw_args[0], effect_context, target_scope)) if not raw_args.is_empty() else 1
+			var candidates := query_board(raw_args.slice(1), kwargs, effect_context, target_scope, GameConstants.TargetSelection.ALL, -1, GameConstants.DirectionFilter.ANY, true)
 			return {"mode": "multi", "max_targets": maxi(1, target_count), "candidates": candidates}
+		if fn_name == "select_empty_slot":
+			var empty_slots: Array = []
+			if effect_context != null:
+				for board_slot in effect_context.get_all_board_slots():
+					if board_slot != null and not board_slot.is_occupied:
+						empty_slots.append(board_slot)
+			return {"mode": "slot", "max_targets": 1, "candidates": empty_slots}
 		for arg in raw_args:
 			var nested := find_targeting_in_expr(arg, effect_context)
 			if str(nested.get("mode", "none")) != "none":
@@ -196,6 +205,8 @@ func eval_expr(expr: Variant, effect_context: EffectContext, scope: Dictionary) 
 				return effect_context.trigger_unit
 			if ident_name == "damage_taken" or ident_name == "incoming_damage":
 				return effect_context.damage_amount
+			if ident_name == "is_combat_damage":
+				return effect_context.is_combat_damage
 			if ident_name == "is_retaliation":
 				return effect_context.is_retaliation
 			if ident_name == "incoming_status":
@@ -393,6 +404,17 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 						valid_list.append(unit_item)
 				return valid_list
 			return candidates.slice(0, mini(candidates.size(), maxi(1, n_count)))
+		"select_empty_slot":
+			if effect_context != null and is_instance_valid(effect_context.selected_slot) and not effect_context.selected_slot.is_occupied:
+				return effect_context.selected_slot
+			if effect_context != null:
+				var fallback_slots: Array = []
+				for board_slot in effect_context.get_all_board_slots():
+					if board_slot != null and not board_slot.is_occupied:
+						fallback_slots.append(board_slot)
+				if not fallback_slots.is_empty():
+					return fallback_slots[randi() % fallback_slots.size()]
+			return null
 		"random_one":
 			if raw_args.size() == 1 and kwargs.is_empty():
 				var first_arg: Variant = raw_args[0]
@@ -470,6 +492,21 @@ func eval_call(node: Dictionary, effect_context: EffectContext, scope: Dictionar
 			return exec_extend_artifact(raw_args, effect_context, scope)
 		"remove_deathrattle":
 			return exec_remove_deathrattle(raw_args, effect_context, scope)
+		"grant_deathrattle":
+			exec_grant_deathrattle(raw_args, effect_context, scope)
+			return null
+		"copy_deathrattle":
+			exec_copy_deathrattle(raw_args, effect_context, scope)
+			return null
+		"destroy_and_move":
+			exec_destroy_and_move(raw_args, effect_context, scope)
+			return null
+		"buff_card_permanent":
+			exec_buff_card_permanent(raw_args, kwargs, effect_context, scope)
+			return null
+		"summon_random_hero":
+			exec_summon_random_hero(raw_args, effect_context, scope)
+			return null
 		"set_hp":
 			exec_set_hp(raw_args, kwargs, effect_context, scope)
 			return null
@@ -1008,6 +1045,12 @@ func exec_summon(raw_args: Array, kwargs: Dictionary, effect_context: EffectCont
 			act.token_template.health = act.token_health
 	act.summon_count = int(eval_expr(kwargs["count"], effect_context, scope)) if kwargs.has("count") else 1
 	act.adjacent_to_allied_emperor = bool(eval_expr(kwargs["adjacent_emperor"], effect_context, scope)) if kwargs.has("adjacent_emperor") else false
+	act.adjacent_to_source = bool(eval_expr(kwargs["adjacent"], effect_context, scope)) if kwargs.has("adjacent") else false
+	act.around_source = bool(eval_expr(kwargs["around"], effect_context, scope)) if kwargs.has("around") else false
+	act.on_death_slot = bool(eval_expr(kwargs["on_death_slot"], effect_context, scope)) if kwargs.has("on_death_slot") else false
+	act.randomize_slots = bool(eval_expr(kwargs["random"], effect_context, scope)) if kwargs.has("random") else false
+	if kwargs.has("slot"):
+		act.target_slot = eval_expr(kwargs["slot"], effect_context, scope)
 	act.execute(effect_context, [])
 
 
@@ -1015,22 +1058,30 @@ func exec_transform(raw_args: Array, kwargs: Dictionary, effect_context: EffectC
 	if raw_args.size() < 2:
 		return
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
-	var act := TransformCardAction.new()
-	act.new_name = str(eval_expr(raw_args[1], effect_context, scope))
-	var template := CardCatalog.find_card_template(act.new_name)
-	if template != null:
-		act.target_template = template.clone_for_match()
-	act.new_attack = template.attack if template != null else 6
-	act.new_health = template.health if template != null else 6
-	if kwargs.has("atk"):
-		act.new_attack = int(eval_expr(kwargs["atk"], effect_context, scope))
-		if act.target_template != null:
-			act.target_template.attack = act.new_attack
-	if kwargs.has("hp"):
-		act.new_health = int(eval_expr(kwargs["hp"], effect_context, scope))
-		if act.target_template != null:
-			act.target_template.health = act.new_health
-	act.execute(effect_context, targets)
+	var requested_name: String = str(eval_expr(raw_args[1], effect_context, scope))
+	var is_pool_transform := CardCatalog.is_random_pool_key(requested_name)
+	for target_unit in targets:
+		var act := TransformCardAction.new()
+		var template: CardData = null
+		if is_pool_transform:
+			template = CardCatalog.pick_random_card_for_pool(requested_name)
+			act.new_name = template.id if template != null else requested_name
+		else:
+			act.new_name = requested_name
+			template = CardCatalog.find_card_template(act.new_name)
+		if template != null:
+			act.target_template = template.clone_for_match()
+		act.new_attack = template.attack if template != null else 6
+		act.new_health = template.health if template != null else 6
+		if kwargs.has("atk"):
+			act.new_attack = int(eval_expr(kwargs["atk"], effect_context, scope))
+			if act.target_template != null:
+				act.target_template.attack = act.new_attack
+		if kwargs.has("hp"):
+			act.new_health = int(eval_expr(kwargs["hp"], effect_context, scope))
+			if act.target_template != null:
+				act.target_template.health = act.new_health
+		act.execute(effect_context, [target_unit])
 
 
 func exec_duplicate(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
@@ -1042,6 +1093,9 @@ func exec_duplicate(raw_args: Array, kwargs: Dictionary, effect_context: EffectC
 			var act := SummonUnitAction.new()
 			act.token_template = unit.card_data.clone_for_match()
 			act.summon_count = int(eval_expr(kwargs["count"], effect_context, scope)) if kwargs.has("count") else 1
+			act.adjacent_to_source = bool(eval_expr(kwargs["adjacent"], effect_context, scope)) if kwargs.has("adjacent") else false
+			act.around_source = bool(eval_expr(kwargs["around"], effect_context, scope)) if kwargs.has("around") else false
+			act.randomize_slots = bool(eval_expr(kwargs["random"], effect_context, scope)) if kwargs.has("random") else false
 			act.execute(effect_context, [])
 
 
@@ -1049,6 +1103,51 @@ func exec_force_attack(raw_args: Array, effect_context: EffectContext, scope: Di
 	if raw_args.is_empty():
 		return
 	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	if raw_args.size() > 1:
+		var second_arg: Variant = raw_args[1]
+		var second_is_keyword := (
+			second_arg is Dictionary
+			and str((second_arg as Dictionary).get("kind", "")) == "ident"
+			and str((second_arg as Dictionary).get("name", "")) in ["self", "source"]
+		)
+		if not second_is_keyword:
+			var defenders := to_unit_array(eval_expr(second_arg, effect_context, scope))
+			if not defenders.is_empty() and effect_context != null and effect_context.damage_system != null:
+				var defender: BaseCard = defenders[0] as BaseCard
+				for attacker_unit in targets:
+					if not is_instance_valid(attacker_unit) or not is_instance_valid(defender):
+						break
+					if attacker_unit.current_health <= 0 or defender.current_health <= 0:
+						continue
+					var atk_amount: int = maxi(0, attacker_unit.current_attack)
+					if atk_amount > 0:
+						effect_context.damage_system.apply_combat_damage(attacker_unit, defender, atk_amount, effect_context, false)
+					var ignores_retal: bool = (
+						effect_context.status_system != null
+						and bool(effect_context.status_system.has_status(attacker_unit, GameConstants.StatusType.IGNORE_RETALIATION))
+					)
+					if (
+						is_instance_valid(defender)
+						and defender.current_health > 0
+						and is_instance_valid(attacker_unit)
+						and attacker_unit.current_health > 0
+						and defender.can_retaliate
+						and not ignores_retal
+						and defender.current_attack > 0
+					):
+						effect_context.damage_system.apply_combat_damage(defender, attacker_unit, defender.current_attack, effect_context, true)
+					if effect_context.effect_manager != null:
+						var atk_hp: int = attacker_unit.current_health if is_instance_valid(attacker_unit) else 0
+						var def_hp: int = defender.current_health if is_instance_valid(defender) else 0
+						effect_context.effect_manager.notify_force_attack_step(
+							attacker_unit,
+							defender,
+							atk_hp,
+							def_hp,
+							atk_hp <= 0,
+							def_hp <= 0
+						)
+			return
 	var act := ForceAttackAction.new()
 	act.attack_self = true
 	if raw_args.size() > 1 and str(raw_args[1].get("name", "")) == "source":
@@ -1382,6 +1481,70 @@ func exec_remove_deathrattle(raw_args: Array, effect_context: EffectContext, sco
 		if effect_context.effect_manager.remove_deathrattle(unit as BaseCard):
 			removed_any = true
 	return removed_any
+
+
+func exec_grant_deathrattle(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.effect_manager == null:
+		return
+	var targets := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var summon_card_id: String = str(eval_expr(raw_args[1], effect_context, scope))
+	for unit in targets:
+		effect_context.effect_manager.grant_summon_deathrattle(unit as BaseCard, summon_card_id)
+
+
+func exec_copy_deathrattle(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.effect_manager == null:
+		return
+	var dest_list := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var src_list := to_unit_array(eval_expr(raw_args[1], effect_context, scope))
+	if dest_list.is_empty() or src_list.is_empty():
+		return
+	effect_context.effect_manager.copy_deathrattle(dest_list[0] as BaseCard, src_list[0] as BaseCard)
+
+
+func exec_destroy_and_move(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.size() < 2 or effect_context.effect_manager == null:
+		return
+	var movers := to_unit_array(eval_expr(raw_args[0], effect_context, scope))
+	var victims := to_unit_array(eval_expr(raw_args[1], effect_context, scope))
+	if movers.is_empty() or victims.is_empty():
+		return
+	var mover: BaseCard = movers[0] as BaseCard
+	var victim: BaseCard = victims[0] as BaseCard
+	if not is_instance_valid(mover) or not is_instance_valid(victim):
+		return
+	var target_pos := get_unit_grid_position(victim)
+	var destroy_act := DestroyAction.new()
+	destroy_act.execute(effect_context, [victim])
+	if target_pos != Vector2i(-1, -1) and is_instance_valid(mover) and mover.current_health > 0:
+		effect_context.effect_manager.move_unit_to_grid_pos(mover, target_pos)
+
+
+func exec_buff_card_permanent(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty() or effect_context.effect_manager == null:
+		return
+	var card_id: String = str(eval_expr(raw_args[0], effect_context, scope))
+	var atk_delta: int = int(eval_expr(kwargs["atk"], effect_context, scope)) if kwargs.has("atk") else 0
+	var hp_delta: int = int(eval_expr(kwargs["hp"], effect_context, scope)) if kwargs.has("hp") else 0
+	effect_context.effect_manager.add_persistent_card_buff(effect_context.owner_player_id, card_id, atk_delta, hp_delta)
+
+
+func exec_summon_random_hero(raw_args: Array, effect_context: EffectContext, scope: Dictionary) -> void:
+	if raw_args.is_empty() or effect_context.effect_manager == null:
+		return
+	var target_cost: int = maxi(0, int(eval_expr(raw_args[0], effect_context, scope)))
+	var picked := CardCatalog.pick_random_hero_by_cost(target_cost)
+	if picked == null:
+		return
+	var act := SummonUnitAction.new()
+	act.token_id = picked.id
+	act.token_template = picked.clone_for_match()
+	act.token_attack = picked.attack
+	act.token_health = picked.health
+	act.token_innate_statuses = picked.innate_statuses.duplicate()
+	act.randomize_slots = true
+	act.summon_count = 1
+	act.execute(effect_context, [])
 
 
 func exec_set_hp(raw_args: Array, kwargs: Dictionary, effect_context: EffectContext, scope: Dictionary) -> void:

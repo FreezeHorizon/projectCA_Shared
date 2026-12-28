@@ -44,6 +44,8 @@ func get_faction() -> GameConstantsScript.Faction:
 		return emp_res.faction
 	if emperor_id == "VedaEmperor1":
 		return GameConstantsScript.Faction.VEDA
+	if emperor_id == "Emperor of Onmyodo":
+		return GameConstantsScript.Faction.ONMYODO
 	return GameConstantsScript.Faction.LP
 
 

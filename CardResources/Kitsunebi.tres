@@ -1,0 +1,100 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_irgj1"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_3g0ky"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_6hww2"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_bsc1o"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_nqvms"]
+
+[sub_resource type="Resource" id="Resource_28wuw"]
+script = ExtResource("3_6hww2")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "t"
+},
+"property": "id"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "transform"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_turn_start(ally_turn):
+    t = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    if t:
+        transform(self, t.id)
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_g1dxt"]
+script = ExtResource("1_irgj1")
+effect_name = "on_turn_start"
+trigger = 6
+actions = Array[ExtResource("2_3g0ky")]([SubResource("Resource_28wuw")])
+
+[resource]
+script = ExtResource("5_nqvms")
+id = "Kitsunebi"
+display_name = "Kitsunebi"
+character_name = "Akane"
+faction = 3
+rarity = 2
+is_token = true
+ap_cost = 2
+attack = 1
+health = 3
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(420, 1482, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(286, 779, 255, 109)
+small_atlas_margin = Rect2i(1, 0, 27, 0)
+full_art_path = "res://Assets/CardFullArt/Kitsunebi.png"
+description = "At the start of your turn, turn into a random allied Hero currently on the board."
+card_script = "on_turn_start(ally_turn):
+    t = random_one(ALLY, HERO, FACE_UP, exclude(self))
+    if t:
+        transform(self, t.id)
+"
+effects = Array[ExtResource("1_irgj1")]([SubResource("Resource_g1dxt")])

@@ -1,0 +1,106 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_mq71y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_oyjp3"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_akuoo"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_d3kxy"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_ebtex"]
+
+[sub_resource type="Resource" id="Resource_yor2l"]
+script = ExtResource("3_akuoo")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    keywords = [CANNOT_MOVE]
+
+on_turn_end(ally_turn):
+    destroy(self)
+
+on_death(self):
+    damage(adjacent(ENEMY, UNIT), 1)
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_6vsiy"]
+script = ExtResource("1_mq71y")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_oyjp3")]([SubResource("Resource_yor2l")])
+
+[sub_resource type="Resource" id="Resource_0vnu0"]
+script = ExtResource("3_akuoo")
+statements = [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "adjacent"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "innate:
+    keywords = [CANNOT_MOVE]
+
+on_turn_end(ally_turn):
+    destroy(self)
+
+on_death(self):
+    damage(adjacent(ENEMY, UNIT), 1)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_46ad0"]
+script = ExtResource("1_mq71y")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_oyjp3")]([SubResource("Resource_0vnu0")])
+
+[resource]
+script = ExtResource("5_ebtex")
+id = "Katakirauwa"
+display_name = "Katakirauwa"
+character_name = "Akuta"
+faction = 3
+rarity = 1
+is_token = true
+ap_cost = 1
+move_range = 0
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas2.tres"
+atlas_region = Rect2i(211, 1696, 207, 252)
+full_art_path = "res://Assets/CardFullArt/Katakirauwa.png"
+description = "Cannot move. At the end of your turn, self-destruct. Deathrattle: Deal 1 damage to adjacent enemy units."
+card_script = "innate:
+    keywords = [CANNOT_MOVE]
+
+on_turn_end(ally_turn):
+    destroy(self)
+
+on_death(self):
+    damage(adjacent(ENEMY, UNIT), 1)
+"
+innate_statuses = Array[int]([20])
+effects = Array[ExtResource("1_mq71y")]([SubResource("Resource_6vsiy"), SubResource("Resource_46ad0")])

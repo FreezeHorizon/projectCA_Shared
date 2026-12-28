@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_ubolx"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_eq203"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_fy1gu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_u3dwe"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_371ds"]
+
+[sub_resource type="Resource" id="Resource_8h3b2"]
+script = ExtResource("3_fy1gu")
+statements = [{
+"cond": {
+"kind": "binary",
+"left": {
+"kind": "member",
+"object": {
+"kind": "ident",
+"name": "dead_unit"
+},
+"property": "id"
+},
+"op": "==",
+"right": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+}, {
+"kind": "literal",
+"value": 1
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_death(ALLY, HERO, exclude(self)) as (dead_unit):
+    if dead_unit.id == \"Yo Kotsu\":
+        damage(random_one(ENEMY, UNIT), 1)
+"
+watch_filters = Array[String](["ALLY", "HERO", "exclude(self)"])
+event_bindings = Array[String](["dead_unit"])
+
+[sub_resource type="Resource" id="Resource_rvn0k"]
+script = ExtResource("1_ubolx")
+effect_name = "on_death"
+trigger = 5
+actions = Array[ExtResource("2_eq203")]([SubResource("Resource_8h3b2")])
+
+[resource]
+script = ExtResource("5_371ds")
+id = "Kiyohime"
+display_name = "Kiyohime"
+character_name = "Sarina"
+faction = 3
+rarity = 4
+ap_cost = 4
+attack = 3
+health = 5
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(1344, 256, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(2, 1556, 282, 109)
+full_art_path = "res://Assets/CardFullArt/Kiyohime.png"
+description = "Deal 1 damage to a random enemy unit when an allied Yō Kotsu dies."
+card_script = "on_death(ALLY, HERO, exclude(self)) as (dead_unit):
+    if dead_unit.id == \"Yo Kotsu\":
+        damage(random_one(ENEMY, UNIT), 1)
+"
+effects = Array[ExtResource("1_ubolx")]([SubResource("Resource_rvn0k")])

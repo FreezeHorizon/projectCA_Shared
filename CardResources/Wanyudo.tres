@@ -1,0 +1,137 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_0r5mn"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_pqpf6"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_uh00f"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_58p4s"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_68atw"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_jxanl"]
+
+[sub_resource type="Resource" id="Resource_g0hjo"]
+script = ExtResource("3_uh00f")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
+}],
+"kind": "call",
+"kwargs": {
+"id": {
+"kind": "literal",
+"value": "Yo Kotsu"
+}
+},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "t"
+}, {
+"cond": {
+"kind": "ident",
+"name": "t"
+},
+"else": [],
+"kind": "if",
+"then": [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "self"
+}, {
+"kind": "ident",
+"name": "t"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "destroy_and_move"
+},
+"kind": "call"
+}, {
+"expr": {
+"args": [{
+"args": [{
+"args": [{
+"kind": "ident",
+"name": "ENEMY"
+}, {
+"kind": "ident",
+"name": "UNIT"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "adjacent"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "random_one"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+}]
+source_script = "on_enter(self):
+    t = select_one(ALLY, HERO, FACE_UP, exclude(self), id=\"Yo Kotsu\")
+    if t:
+        destroy_and_move(self, t)
+        damage(random_one(adjacent(ENEMY, UNIT)), 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_tgha4"]
+script = ExtResource("5_68atw")
+team = 1
+target_type = 1
+state_filter = 1
+exclude_self = true
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_wejxp"]
+script = ExtResource("1_0r5mn")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_tgha4")
+actions = Array[ExtResource("2_pqpf6")]([SubResource("Resource_g0hjo")])
+
+[resource]
+script = ExtResource("6_jxanl")
+id = "Wanyudo"
+display_name = "Wanyudo"
+character_name = "Takiko"
+faction = 3
+rarity = 1
+ap_cost = 3
+attack = 2
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(513, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1706, 224, 252, 109)
+small_atlas_margin = Rect2i(0, 0, 30, 0)
+full_art_path = "res://Assets/CardFullArt/Wanyudo.png"
+description = "Battlecry: Destroy 1 Yō Kotsu, then move to its space and deal 2 damage to an adjacent enemy unit."
+card_script = "on_enter(self):
+    t = select_one(ALLY, HERO, FACE_UP, exclude(self), id=\"Yo Kotsu\")
+    if t:
+        destroy_and_move(self, t)
+        damage(random_one(adjacent(ENEMY, UNIT)), 2)
+"
+effects = Array[ExtResource("1_0r5mn")]([SubResource("Resource_wejxp")])

@@ -488,3 +488,23 @@ Compared to high-depth TCGs like **Legends of Runeterra (LoR)** and **Riot's Rif
   - *Denial Lock Counterplay (`Dera Buranka` / `Agas`):* Consider mutual cancellation or mutual self-destruct when a second copy of the same denial lock enters the board, preventing one-sided lockouts when ahead on board.
   - *Curse Duration Extension Niche:* Dedicated LP card (or `Mammon` rework) extending Curse duration to 2 turns / carrying active Curses into the next turn.
   - *Taunt Scaling Watch-list (`Iron Body` 0 AP + `Legba` / `Best Defense`):* Monitor once Onmyodo and Ars Goetia speed up Turns 1–3.
+
+---
+
+## Onmyodo Faction Implementation & Effect Audit (`2026-12-28`)
+- **Added All 58 Official Onmyodo `.tres` Cards (`Shared/CardResources/`):** 1 Emperor (`Emperor of Onmyodo`), 31 Collectible Heroes, 3 Artifacts (`Spirit Spear`, `Onikiri`, `Tengu Feathers`), 12 Spells, 3 Ploys (`Ceremony Ploy`, `Barren Bones`, `Soul Chariot`, `can_retaliate = false`, hidden ATK badge, 3-turn timer pill matching Artifacts), and 8 Tokens (`Yo Kotsu`, `Kouyouki`, `Umi-Yurei`, `Katakirauwa`, `Goriki Oni`, `Tamamo-no-Mae`, `Hiyo`, `Kitsunebi`) with matched board atlas regions (`OnmyodoUnitAtlas1/2`, `SpellAtlas1/2/3`, `ArtifactAtlas`, `PloyAtlas`), `OnmyodoSmallAtlas` deck strips, copied `Assets/CardFullArt/` portraits, and `Assets/UI/FullCard/Factions/faction_onmyodo.png` crest.
+- **Wired Faction Support:** Added `"Emperor of Onmyodo"` to `DeckValidator.VALID_EMPEROR_IDS`, `DeckData.get_faction()`, `CardCatalog.get_faction_sort_rank()`, `FullCardView.FACTION_CREST_PATHS`, `BotMatchSetupOverlay.gd`, `CardRelatedLinks.gd`, and `CardShareRegistry.gd` (`191–240`).
+- **Engine Enhancements & Bugs Fixed During Audit (58/58 Cards Fully Implemented):**
+  - `ArtifactData.bonus_attacks_per_turn` + `EffectManager.equip_artifact()`/`remove_equipped_artifact()` (`Tengu Feathers`).
+  - Artifact `ON_DEATH` execution in `EffectManager.handle_unit_lethal()` + `"on_death"` allowed on `ARTIFACT` in `CardScriptCompiler.gd` (`Onikiri`).
+  - `ON_ENTER` bystander watcher broadcast in both `EffectManager.trigger_card_effects()` and `summon_unit_on_slot()` (`Yamauba`, `Ceremony Ploy`, `Soul Chariot`).
+  - `SummonUnitAction` dynamic `adjacent_to_source`, `around_source`, `on_death_slot`, `randomize_slots`, `target_slot` (`Umibozu`, `Tenjokudari`, `Yao-Hu`, `Summoned Wrath`, `Psychic Bind`, `Ghost Curse`, `Momijigari`, `Emperor of Onmyodo`).
+  - `RANDOM_ONMYODO_HERO` pool key + `pick_random_hero_by_cost()` in `CardCatalog.gd` (`Monster Ball`, `Yo Kotsu Offering`).
+  - `grant_deathrattle` (`Ghost Curse`, freeing `death_slot` before `ON_DEATH` so each `Yo Kotsu` spawns right in its dying hero's slot), `copy_deathrattle` (`Kurozuka`), `destroy_and_move` (`Wanyudo`), multi-attacker `force_attack(attackers, target)` (`Nurarihyon`), and persistent per-player match-wide token buffs `_persistent_card_buffs` (`Hinoenma`).
+  - `is_combat_damage` exposed in `EffectContext` / `DamageSystem` / `ScriptedEffectAction` (`Onihitokuchi`).
+  - `select_empty_slot()` DSL primitive + empty-slot Emperor Skill targeting across `ClientEventHandler.gd`, `Server/BattleManager.gd`, `LocalMatchHost.gd`, and `CardSandbox.gd` (`Emperor of Onmyodo`).
+  - Ploy 3-turn timer pill in `BaseCard.update_artifact_badge_visuals()` (via `get_artifact_sync_snapshot()["ploy_turns"]`), matching Artifacts; ATK badge hidden & `can_retaliate = false`.
+  - Fixed `EffectManager.expire_temporary_stat_buffs()`, `attach_aura_entry()`, and `detach_aura_entry()` freed-instance cast crash when a unit with a temporary buff or aura is freed before turn end.
+  - Fixed `CardSandbox.gd` SSR entrance check (`rarity == SSR`, was `>= 3` which falsely triggered on `NORMAL = 4`), added stat-buff `++` VFX on ATK/HP increase, and registered 3-turn Ploy timers on placement.
+  - Fixed `CardScriptCompiler` `as (unit)` list-var bug, bystander `on_death` `buff(self)` bug, `ScriptedEffectAction.find_targeting_in_expr()` empty scope bug (`Aoandon`), and `Server/BattleManager.gd` post-spell `gain_ap` sync (`100 Evils`).
+- **Verification:** `test_onmyodo_cards.gd` (`21/21 PASS`), `test_deck_system.gd` (`5/5 PASS`), `test_bot_ai.gd` (`81/81 PASS`).

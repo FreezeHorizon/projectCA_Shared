@@ -6,6 +6,7 @@ extends Resource
 @export var artifact_name: String = ""
 @export var bonus_attack: int = 0
 @export var bonus_health: int = 0
+@export var bonus_attacks_per_turn: int = 0
 @export var duration_mode: GameConstants.EffectDuration = GameConstants.EffectDuration.CUSTOM_TURNS
 @export var custom_turns: int = 3
 @export var allowed_target_type: GameConstants.TargetType = GameConstants.TargetType.ANY_UNIT

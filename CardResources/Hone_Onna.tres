@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_wyuec"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_5gh5w"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_4rqn8"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_eswdr"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="5_i1pfv"]
+
+[sub_resource type="Resource" id="Resource_f3d8x"]
+script = ExtResource("3_4rqn8")
+statements = [{
+"expr": {
+"args": [{
+"kind": "literal",
+"value": "Yo Kotsu"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "add_to_hand"
+},
+"kind": "call"
+}]
+source_script = "on_turn_end(ally_turn):
+    add_to_hand(\"Yo Kotsu\")
+"
+watch_filters = Array[String](["ally_turn"])
+
+[sub_resource type="Resource" id="Resource_hdlfm"]
+script = ExtResource("1_wyuec")
+effect_name = "on_turn_end"
+trigger = 7
+actions = Array[ExtResource("2_5gh5w")]([SubResource("Resource_f3d8x")])
+
+[resource]
+script = ExtResource("5_i1pfv")
+id = "Hone Onna"
+display_name = "Hone Onna"
+character_name = "Chiho"
+faction = 3
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 4
+atlas_path = "res://Assets/CardAtlas/OnmyodoUnitAtlas1.tres"
+atlas_region = Rect2i(1558, 2, 207, 252)
+small_atlas_path = "res://Assets/CardSmallAtlas/OnmyodoSmallAtlas.tres"
+small_atlas_region = Rect2i(1686, 446, 267, 109)
+small_atlas_margin = Rect2i(0, 0, 15, 0)
+full_art_path = "res://Assets/CardFullArt/Hone_Onna.png"
+description = "At the end of your turn, add 1 Yō Kotsu to your hand."
+card_script = "on_turn_end(ally_turn):
+    add_to_hand(\"Yo Kotsu\")
+"
+effects = Array[ExtResource("1_wyuec")]([SubResource("Resource_hdlfm")])
