@@ -63,6 +63,7 @@ class SimUnit extends RefCounted:
 	var can_attack: bool = false
 	var can_flip: bool = false
 	var attacks_remaining: int = 1
+	var attacks_per_turn: int = 1
 	var has_flipped_up_this_turn: bool = false
 	var can_retaliate: bool = true
 	var status_mask: int = 0
@@ -70,6 +71,7 @@ class SimUnit extends RefCounted:
 	var artifact_name: String = ""
 	var artifact_attack: int = 0
 	var artifact_health: int = 0
+	var artifact_bonus_attacks: int = 0
 	var artifact_turns: int = 0
 	var known_set_cost: int = -1
 	var summoned_this_turn: bool = false
@@ -97,6 +99,7 @@ class SimUnit extends RefCounted:
 		copy.can_attack = can_attack
 		copy.can_flip = can_flip
 		copy.attacks_remaining = attacks_remaining
+		copy.attacks_per_turn = attacks_per_turn
 		copy.has_flipped_up_this_turn = has_flipped_up_this_turn
 		copy.can_retaliate = can_retaliate
 		copy.status_mask = status_mask
@@ -104,6 +107,7 @@ class SimUnit extends RefCounted:
 		copy.artifact_name = artifact_name
 		copy.artifact_attack = artifact_attack
 		copy.artifact_health = artifact_health
+		copy.artifact_bonus_attacks = artifact_bonus_attacks
 		copy.artifact_turns = artifact_turns
 		copy.known_set_cost = known_set_cost
 		copy.summoned_this_turn = summoned_this_turn
@@ -147,10 +151,12 @@ class SimHandCard extends RefCounted:
 	var base_health: int = 1
 	var move_range: int = 1
 	var attack_range: int = 1
+	var attacks_per_turn: int = 1
 	var innate_status_mask: int = 0
 	var emperor_only: bool = false
 	var artifact_bonus_attack: int = 0
 	var artifact_bonus_health: int = 0
+	var artifact_bonus_attacks: int = 0
 	var heuristic_effect_bonus: float = 0.0
 	var used: bool = false
 
@@ -165,10 +171,12 @@ class SimHandCard extends RefCounted:
 		copy.base_health = base_health
 		copy.move_range = move_range
 		copy.attack_range = attack_range
+		copy.attacks_per_turn = attacks_per_turn
 		copy.innate_status_mask = innate_status_mask
 		copy.emperor_only = emperor_only
 		copy.artifact_bonus_attack = artifact_bonus_attack
 		copy.artifact_bonus_health = artifact_bonus_health
+		copy.artifact_bonus_attacks = artifact_bonus_attacks
 		copy.heuristic_effect_bonus = heuristic_effect_bonus
 		copy.used = used
 		return copy
@@ -300,7 +308,8 @@ static func capture_from_match_host(
 				unit.can_move = status_system.can_unit_move(board_unit)
 				unit.can_attack = status_system.can_unit_attack(board_unit)
 				unit.can_flip = board_unit.is_face_down and board_unit.has_flip_action_available and status_system.can_unit_flip(board_unit)
-				unit.attacks_remaining = board_unit.attacks_remaining if board_unit.attacks_remaining > 0 else (1 if unit.can_attack else 0)
+				unit.attacks_per_turn = maxi(1, board_unit.card_data.attacks_per_turn if board_unit.card_data != null else 1)
+				unit.attacks_remaining = board_unit.attacks_remaining if board_unit.attacks_remaining > 0 else (unit.attacks_per_turn if unit.can_attack else 0)
 				unit.has_flipped_up_this_turn = board_unit.has_flipped_up_this_turn
 				unit.can_retaliate = board_unit.can_retaliate
 				unit.status_mask = build_status_mask_from_card(board_unit, status_system)
@@ -311,6 +320,7 @@ static func capture_from_match_host(
 				unit.artifact_name = str(art_snapshot.get("artifact_name", ""))
 				unit.artifact_attack = int(art_snapshot.get("artifact_attack", 0))
 				unit.artifact_health = int(art_snapshot.get("artifact_health", 0))
+				unit.artifact_bonus_attacks = board_unit.equipped_artifact.bonus_attacks_per_turn if board_unit.equipped_artifact != null else 0
 				unit.artifact_turns = int(art_snapshot.get("artifact_turns", 0))
 
 				var unit_index: int = sim.units.size()
@@ -347,12 +357,14 @@ static func capture_from_match_host(
 		sim_card.base_health = hand_node.base_health
 		sim_card.move_range = maxi(1, hand_node.card_data.move_range if hand_node.card_data != null else 1)
 		sim_card.attack_range = maxi(1, hand_node.card_data.attack_range if hand_node.card_data != null else 1)
+		sim_card.attacks_per_turn = maxi(1, hand_node.card_data.attacks_per_turn if hand_node.card_data != null else 1)
 		sim_card.innate_status_mask = build_innate_status_mask(hand_node.card_data)
 		if hand_node.card_data != null:
 			sim_card.emperor_only = hand_node.card_data.emperor_only
 			if hand_node.card_data.artifact_data != null:
 				sim_card.artifact_bonus_attack = hand_node.card_data.artifact_data.bonus_attack
 				sim_card.artifact_bonus_health = hand_node.card_data.artifact_data.bonus_health
+				sim_card.artifact_bonus_attacks = maxi(0, hand_node.card_data.artifact_data.bonus_attacks_per_turn)
 				sim_card.emperor_only = sim_card.emperor_only or (int(hand_node.card_data.artifact_data.allowed_target_type) == int(GameConstantsScript.TargetType.EMPEROR))
 			elif sim_card.card_type == int(GameConstantsScript.CardType.ARTIFACT):
 				sim_card.artifact_bonus_attack = hand_node.base_attack
@@ -880,15 +892,17 @@ func heal_unit(unit_index: int, amount: int) -> int:
 	return actual
 
 
-func equip_artifact_on_unit(unit_index: int, artifact_name: String, bonus_atk: int, bonus_hp: int, innate_mask: int = 0) -> void:
+func equip_artifact_on_unit(unit_index: int, artifact_name: String, bonus_atk: int, bonus_hp: int, innate_mask: int = 0, bonus_attacks: int = 0) -> void:
 	if unit_index < 0 or unit_index >= units.size():
 		return
 	var unit: SimUnit = units[unit_index]
 	if not unit.alive:
 		return
+	var prev_bonus_attacks: int = maxi(0, unit.artifact_bonus_attacks)
 	unit.artifact_name = artifact_name
 	unit.artifact_attack = bonus_atk
 	unit.artifact_health = bonus_hp
+	unit.artifact_bonus_attacks = maxi(0, bonus_attacks)
 	unit.artifact_turns = 3
 	if artifact_name == "Jade Sphere":
 		unit.add_status_bit(STATUS_IGNORE_RETAL, false)
@@ -902,6 +916,9 @@ func equip_artifact_on_unit(unit_index: int, artifact_name: String, bonus_atk: i
 		unit.current_attack += bonus_atk
 	if innate_mask != 0:
 		unit.status_mask |= innate_mask
+	var added_attacks: int = maxi(0, unit.artifact_bonus_attacks - prev_bonus_attacks)
+	if added_attacks > 0 and unit.can_attack:
+		unit.attacks_remaining += added_attacks
 
 
 func apply_damage_to_unit(
@@ -1281,7 +1298,7 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
 				p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
 				card.used = true
-				equip_artifact_on_unit(target_idx, card.card_key, card.artifact_bonus_attack, card.artifact_bonus_health, card.innate_status_mask)
+				equip_artifact_on_unit(target_idx, card.card_key, card.artifact_bonus_attack, card.artifact_bonus_health, card.innate_status_mask, card.artifact_bonus_attacks)
 				return true
 			if slot_occupant[dest_slot] != -1:
 				return false
@@ -1307,6 +1324,7 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			spawned.current_health = card.base_health
 			spawned.move_range = card.move_range
 			spawned.attack_range = card.attack_range
+			spawned.attacks_per_turn = maxi(1, card.attacks_per_turn)
 			spawned.can_move = false
 			spawned.can_attack = false
 			spawned.can_flip = false
@@ -1324,7 +1342,7 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				if spawned.alive and spawned.has_status_bit(STATUS_CHARGE):
 					spawned.can_move = true
 					spawned.can_attack = true
-					spawned.attacks_remaining = 1
+					spawned.attacks_remaining = spawned.attacks_per_turn
 			return true
 
 		"cast_spell":
@@ -1425,7 +1443,13 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 				lilith_owner_dict["deck_count"] = maxi(0, int(lilith_owner_dict["deck_count"]) - 1)
 				lilith_owner_dict["hand_count"] = int(lilith_owner_dict["hand_count"]) + 1
 				lilith_owner_dict["virtual_cards_drawn"] = int(lilith_owner_dict["virtual_cards_drawn"]) + 1
-		consume_unit_all_actions(attacker)
+		attacker.attacks_remaining = maxi(0, attacker.attacks_remaining - 1)
+		if attacker.attacks_remaining > 0:
+			attacker.can_move = false
+			attacker.can_flip = false
+			attacker.can_attack = true
+		else:
+			consume_unit_all_actions(attacker)
 		if attacker.is_emperor:
 			player_states[acting_player_id - 1]["emperor_skill_used"] = true
 	return true
@@ -2192,4 +2216,4 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 			unit.can_flip = false
 			unit.can_move = not (unit.has_status_bit(STATUS_GROUNDED) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_MOVE))
 			unit.can_attack = not (unit.has_status_bit(STATUS_BLIND) or unit.has_status_bit(STATUS_PARALYZED) or unit.has_status_bit(STATUS_SLUMBER) or unit.has_status_bit(STATUS_CANNOT_ATTACK))
-			unit.attacks_remaining = 1 if unit.can_attack else 0
+			unit.attacks_remaining = (maxi(1, unit.attacks_per_turn) + maxi(0, unit.artifact_bonus_attacks)) if unit.can_attack else 0

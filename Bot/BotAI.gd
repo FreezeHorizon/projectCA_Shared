@@ -3285,7 +3285,14 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 				existing_power += 4.5
 			var new_atk: int = hand_card.card_data.artifact_data.bonus_attack if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else hand_card.base_attack
 			var new_hp: int = hand_card.card_data.artifact_data.bonus_health if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else hand_card.base_health
+			var new_bonus_attacks: int = hand_card.card_data.artifact_data.bonus_attacks_per_turn if (hand_card.card_data != null and hand_card.card_data.artifact_data != null) else 0
 			var new_power: float = float(new_atk) * 2.4 + float(new_hp) * 1.6
+			if new_bonus_attacks > 0:
+				# Never equip multi-attack artifacts (e.g. Tengu Feathers) on 0-ATK units or duplicate on the same unit.
+				if ally.current_attack <= 0 or existing_name == card_id:
+					continue
+				var ally_can_strike_now: bool = (not ally.is_face_down) and status_sys.can_unit_attack(ally)
+				new_power += float(new_bonus_attacks) * (float(ally.current_attack) * 2.8 + (10.0 if ally_can_strike_now else 3.0))
 
 			var cand_score: float = -10.0
 			if card_id == "Insane Contract":

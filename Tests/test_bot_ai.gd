@@ -121,6 +121,7 @@ func run_all_tests() -> void:
 	test_local_match_host_cleave_reveal_data_payload()
 	test_bot_card_tagger_replaces_legacy_role_and_matchup_tables()
 	test_onmyodo_presets_legal_and_public_display_name()
+	test_sprint4_pool_counts_legality_and_onmyodo_cores()
 	test_phase5_generic_tagged_spell_evaluation_and_sim()
 	test_phase5_generic_tagged_battlecry_evaluation_and_sim()
 	test_phase6_deck_profiler_weight_integration_across_archetypes()
@@ -4050,8 +4051,14 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 	var expected_onmyodo: String = str(loc_script.call("tr_text", "UI_FACTION_ONMYODO", "Onmyodo"))
 	var onmyodo_ids: Array[String] = [
 		"onmyodo_starter",
+		"onmyodo_normal_aggro",
 		"onmyodo_token_swarm",
 		"onmyodo_soul_control",
+		"onmyodo_charge_burn",
+		"onmyodo_charge_jarri",
+		"onmyodo_charge_tempo",
+		"onmyodo_yokotsu_midrange",
+		"onmyodo_swarm_tempo",
 	]
 	var all_legal: bool = true
 	var details: Array[String] = []
@@ -4074,12 +4081,93 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 			])
 	var pools_ok: bool = (
 		bot_presets_script.EASY_RANDOM_PRESET_IDS.has("onmyodo_starter")
+		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_normal_aggro")
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_token_swarm")
+		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_soul_control")
+		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_charge_burn")
+		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_yokotsu_midrange")
 	)
 	record_result(
 		"test_onmyodo_presets_legal_and_public_display_name",
 		all_legal and pools_ok,
-		"pools_ok=%s issues=%s" % [str(pools_ok), str(details)]
+		"%d Onmyodo presets validated, pools_ok=%s issues=%s" % [onmyodo_ids.size(), str(pools_ok), str(details)]
+	)
+
+
+func test_sprint4_pool_counts_legality_and_onmyodo_cores() -> void:
+	var validator_script: GDScript = load("res://Shared/Deck/DeckValidator.gd") as GDScript
+	var all_ok: bool = true
+	var details: Array[String] = []
+
+	var pool_specs: Array[Dictionary] = [
+		{"name": "EASY", "ids": bot_presets_script.EASY_RANDOM_PRESET_IDS, "total": 3, "per_faction": 1},
+		{"name": "NORMAL", "ids": bot_presets_script.NORMAL_RANDOM_PRESET_IDS, "total": 9, "per_faction": 3},
+		{"name": "INTERMEDIATE", "ids": bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS, "total": 18, "per_faction": 6},
+		{"name": "EXPERT", "ids": bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS, "total": 18, "per_faction": 6},
+	]
+
+	for spec in pool_specs:
+		var pool_name: String = str(spec["name"])
+		var pool_ids: Array = spec["ids"]
+		var expected_total: int = int(spec["total"])
+		var expected_per_faction: int = int(spec["per_faction"])
+		if pool_ids.size() != expected_total:
+			all_ok = false
+			details.append("%s pool size=%d (expected %d)" % [pool_name, pool_ids.size(), expected_total])
+		var seen: Dictionary = {}
+		var faction_counts: Dictionary = {
+			"Emperor of Lost Paradise": 0,
+			"VedaEmperor1": 0,
+			"Emperor of Onmyodo": 0,
+		}
+		for raw_id in pool_ids:
+			var preset_id: String = str(raw_id)
+			if seen.has(preset_id):
+				all_ok = false
+				details.append("%s has duplicate preset %s" % [pool_name, preset_id])
+			seen[preset_id] = true
+			var preset_dict: Dictionary = bot_presets_script.call("get_preset_by_id", preset_id)
+			if str(preset_dict.get("preset_id", "")) != preset_id:
+				all_ok = false
+				details.append("%s missing preset %s" % [pool_name, preset_id])
+				continue
+			var deck_data: DeckData = bot_presets_script.call("build_deck_data", preset_id)
+			var val_result: Dictionary = validator_script.call("validate_deck", deck_data)
+			if not bool(val_result.get("valid", false)):
+				all_ok = false
+				details.append("%s.%s invalid: %s" % [pool_name, preset_id, str(val_result.get("errors", []))])
+			var emp_id: String = str(deck_data.emperor_id)
+			faction_counts[emp_id] = int(faction_counts.get(emp_id, 0)) + 1
+		for emp_key in ["Emperor of Lost Paradise", "VedaEmperor1", "Emperor of Onmyodo"]:
+			var actual_count: int = int(faction_counts.get(emp_key, 0))
+			if actual_count != expected_per_faction:
+				all_ok = false
+				details.append("%s %s count=%d (expected %d)" % [pool_name, emp_key, actual_count, expected_per_faction])
+
+	# Verify Onmyodo Aggro signature core (Shuten Douji + Charge/buff staples)
+	var aggro_core: Array[String] = [
+		"Shuten Douji", "Kasha", "Zashiki Warashi", "Spirit Spear", "Spirit Liberation", "Tengu Feathers", "100 Evils"
+	]
+	for aggro_id in ["onmyodo_starter", "onmyodo_normal_aggro", "onmyodo_charge_burn", "onmyodo_charge_jarri", "onmyodo_charge_tempo"]:
+		var aggro_deck: DeckData = bot_presets_script.call("build_deck_data", aggro_id)
+		for req_card in aggro_core:
+			if not aggro_deck.card_ids.has(req_card):
+				all_ok = false
+				details.append("%s missing aggro core card '%s'" % [aggro_id, req_card])
+
+	# Verify Onmyodo Midrange signature core (Hinoenma + Nurarihyon + Zashiki Warashi)
+	var midrange_core: Array[String] = ["Hinoenma", "Nurarihyon", "Zashiki Warashi"]
+	for mid_id in ["onmyodo_token_swarm", "onmyodo_yokotsu_midrange", "onmyodo_swarm_tempo"]:
+		var mid_deck: DeckData = bot_presets_script.call("build_deck_data", mid_id)
+		for req_card in midrange_core:
+			if not mid_deck.card_ids.has(req_card):
+				all_ok = false
+				details.append("%s missing midrange core card '%s'" % [mid_id, req_card])
+
+	record_result(
+		"test_sprint4_pool_counts_legality_and_onmyodo_cores",
+		all_ok,
+		"Easy=3 (1/1/1), Normal=9 (3/3/3), Intermediate=18 (6/6/6), Expert=18 (6/6/6), all legal + Onmyodo cores verified" if all_ok else "; ".join(details)
 	)
 
 

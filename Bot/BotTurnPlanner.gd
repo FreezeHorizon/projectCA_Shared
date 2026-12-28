@@ -1216,12 +1216,18 @@ func generate_sim_artifact_actions(
 			continue
 		if hand_card.card_key == "Insane Contract" and (ally.is_emperor or not sim_state.can_sim_unit_attack_flag(ally)):
 			continue
+		if hand_card.artifact_bonus_attacks > 0 and (ally.current_attack <= 0 or ally.artifact_name == hand_card.card_key):
+			continue
 		if ally.artifact_name != "" and ally.artifact_name != "Katar" and ally.artifact_turns >= 2:
 			if not (hand_card.card_key == "Prickly Robe" and archetype == "otk_combo"):
 				continue
 		if ally.artifact_name == "Prickly Robe" and ally.artifact_health >= 2 and archetype == "otk_combo":
 			continue
 		var pre_s: float = 14.0 if ally.is_emperor else 10.0
+		if hand_card.artifact_bonus_attacks > 0:
+			pre_s = 12.0 + float(ally.current_attack) * 1.8 + (6.0 if sim_state.can_sim_unit_attack_flag(ally) else 0.0)
+		elif not ally.is_emperor and hand_card.artifact_bonus_attack >= 2 and sim_state.can_sim_unit_attack_flag(ally):
+			pre_s = 14.0 + float(hand_card.artifact_bonus_attack) * 1.5
 		if hand_card.card_key == "Prickly Robe" and archetype == "otk_combo" and ally.is_emperor:
 			pre_s = 32.0
 		results.append({
@@ -2262,8 +2268,12 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 		val += 2.0
 	if unit.move_range >= 2:
 		val += 1.2
+	if unit.attacks_per_turn >= 2:
+		val += float(unit.attacks_per_turn - 1) * float(maxi(1, unit.current_attack)) * 1.4
 	if unit.artifact_name != "":
 		val += float(unit.artifact_attack) * 1.6 + float(unit.artifact_health) * 1.1
+		if unit.artifact_bonus_attacks > 0:
+			val += float(unit.artifact_bonus_attacks) * float(maxi(1, unit.current_attack)) * 1.8
 		if unit.artifact_name == "Vajra":
 			val += 3.5
 		elif unit.artifact_name == "Jade Sphere":

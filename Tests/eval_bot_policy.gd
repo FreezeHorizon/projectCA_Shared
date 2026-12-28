@@ -918,8 +918,14 @@ func simulate_match(
 
 func run_onmyodo_validate_mode(pairs_per_matchup: int, policy_overrides: Dictionary) -> Dictionary:
 	var onmyodo_presets: Array[Dictionary] = [
-		{"preset_id": "onmyodo_starter", "archetype": "token_swarm"},
+		{"preset_id": "onmyodo_starter", "archetype": "aggro_meta"},
+		{"preset_id": "onmyodo_normal_aggro", "archetype": "aggro_meta"},
 		{"preset_id": "onmyodo_token_swarm", "archetype": "token_swarm"},
+		{"preset_id": "onmyodo_charge_burn", "archetype": "aggro_meta"},
+		{"preset_id": "onmyodo_charge_jarri", "archetype": "aggro_meta"},
+		{"preset_id": "onmyodo_charge_tempo", "archetype": "tempo"},
+		{"preset_id": "onmyodo_yokotsu_midrange", "archetype": "token_swarm"},
+		{"preset_id": "onmyodo_swarm_tempo", "archetype": "token_swarm"},
 		{"preset_id": "onmyodo_soul_control", "archetype": "control"},
 	]
 	var opponent_presets: Array[Dictionary] = [
