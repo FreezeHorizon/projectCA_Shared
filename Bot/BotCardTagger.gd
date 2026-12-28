@@ -55,6 +55,8 @@ const TAG_NON_BATTLECRY_BOSS: int = 1 << 35
 const TAG_MULLIGAN_KEEP_EARLY: int = 1 << 36
 const TAG_MULLIGAN_RETURN: int = 1 << 37
 const TAG_EMPEROR_SKILL_SLOT_SUMMON: int = 1 << 38
+const TAG_INVISIBILITY: int = 1 << 39
+const TAG_DECK_SHUFFLE: int = 1 << 40
 
 ## Static memoization cache: card_id (String) -> profile Dictionary.
 ## Keeps repeated tagging O(1) on constrained hardware across ~700 cards.
@@ -134,6 +136,8 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 				tags |= TAG_SACRED_SHIELD
 			int(GameConstantsScript.StatusType.REFLECT_DAMAGE):
 				tags |= TAG_REFLECT_OTK | TAG_DEFENDER
+			int(GameConstantsScript.StatusType.INVISIBILITY):
+				tags |= TAG_INVISIBILITY
 
 	if card_data.attacks_per_turn >= 2:
 		tags |= TAG_MULTI_ATTACK
@@ -197,6 +201,28 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 
 	# 4. Card script DSL inspection (lightweight substring + targeted numeric scans)
 	if not script_text.is_empty():
+		# Detect script-defined triggers directly (card_data.effects may not be compiled yet on raw .tres templates)
+		if script_lower.contains("on_enter(") or script_lower.contains("on_face_up_entry("):
+			has_enter_trigger = true
+			tags |= TAG_BATTLECRY
+		if script_lower.contains("on_death(self"):
+			tags |= TAG_DEATHRATTLE
+		if script_lower.contains("on_active_flip(") or script_lower.contains("on_flip_up("):
+			tags |= TAG_AMBUSH_FLIP
+		if script_lower.contains("on_player_skill("):
+			has_player_skill_trigger = true
+		if (
+			script_lower.contains("on_turn_end(")
+			or script_lower.contains("on_turn_start(")
+			or script_lower.contains("on_status_applied(self)")
+			or script_lower.contains("on_kill(")
+			or script_lower.contains("on_move(")
+			or script_lower.contains("cost_aura(")
+		):
+			has_passive_engine_trigger = true
+			tags |= TAG_ENGINE
+		if script_lower.contains("on_attacked("):
+			tags |= TAG_TRAP_OR_SNARE | TAG_DEFENDER
 		# Detect watcher triggers (e.g. on_damaged(ALLY, ...), on_death(ALLY, ...), on_status_lost(ALLY, ...))
 		if contains_watcher_header(script_lower):
 			has_passive_engine_trigger = true
@@ -211,6 +237,11 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 			tags |= TAG_SACRED_SHIELD
 		if script_text.contains("REFLECT_DAMAGE"):
 			tags |= TAG_REFLECT_OTK
+		if script_text.contains("INVISIBILITY"):
+			tags |= TAG_INVISIBILITY
+		if script_lower.contains("on_before_damaged(") or script_lower.contains("clamp_hp("):
+			has_passive_engine_trigger = true
+			tags |= TAG_ENGINE
 
 		# Buffs
 		var script_buff_stats: Vector2i = extract_max_buff_values(script_text)
@@ -231,8 +262,8 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 			tags |= TAG_REFRESH_ACTIONS
 
 		# Damage, removal & AoE
-		var has_damage_call: bool = script_lower.contains("damage(") or script_lower.contains("split_damage(")
-		var has_hard_removal_call: bool = script_lower.contains("destroy(") or script_lower.contains("banish(") or script_lower.contains("transform(")
+		var has_damage_call: bool = contains_call(script_lower, "damage(") or contains_call(script_lower, "split_damage(")
+		var has_hard_removal_call: bool = contains_call(script_lower, "destroy(") or contains_call(script_lower, "banish(") or contains_call(script_lower, "transform(")
 		var has_aoe_query: bool = (
 			script_lower.contains("all(")
 			or script_lower.contains("around(")
@@ -255,7 +286,7 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		# Self-damage & injured synergy
 		if script_lower.contains("is_injured") or script_lower.contains("damage(allied_emperor") or script_lower.contains("damage(self"):
 			tags |= TAG_SELF_DAMAGE
-		if script_lower.contains("on_damaged(") and has_damage_call:
+		if script_lower.contains("on_damaged(") and (has_damage_call or script_lower.contains("is_ally_turn")):
 			tags |= TAG_REFLECT_OTK
 
 		# Curses & curse-benefit detection
@@ -269,7 +300,17 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 			tags |= TAG_CURSE_SYNERGY
 		if (
 			(script_lower.contains("on_status_applied(self)") or script_lower.contains("self.has_curse"))
-			and (script_lower.contains("buff(") or script_lower.contains("heal(") or script_lower.contains("draw(") or script_lower.contains("damage("))
+			and (
+				script_lower.contains("buff(")
+				or script_lower.contains("heal(")
+				or script_lower.contains("draw(")
+				or script_lower.contains("damage(")
+				or script_lower.contains("remove_status(")
+				or script_lower.contains("add_to_deck(")
+				or script_lower.contains("teleport_random(")
+				or script_lower.contains("summon(")
+				or script_lower.contains("apply_status(")
+			)
 		):
 			tags |= TAG_CURSE_BENEFIT
 
@@ -288,6 +329,8 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		# Resource, healing, ramp, summons
 		if script_lower.contains("draw(") or script_lower.contains("add_to_hand(") or script_lower.contains("recall_from_banish("):
 			tags |= TAG_DRAW
+		if script_lower.contains("add_to_deck("):
+			tags |= TAG_DECK_SHUFFLE
 		if script_lower.contains("heal(") or script_lower.contains("set_hp("):
 			tags |= TAG_HEAL
 		if (
@@ -324,11 +367,11 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 
 		# Set-down discipline tags
 		if has_enter_trigger and (
-			(tags & (TAG_HARD_REMOVAL | TAG_AOE_CLEAR | TAG_SUMMON_TOKEN | TAG_DRAW | TAG_TOKEN_BUFF)) != 0
+			(tags & (TAG_HARD_REMOVAL | TAG_DAMAGE_REMOVAL | TAG_AOE_CLEAR | TAG_SUMMON_TOKEN | TAG_DRAW | TAG_HEAL | TAG_DISRUPTION | TAG_TOKEN_BUFF | TAG_DECK_SHUFFLE)) != 0
 			or buff_attack >= 2
 		):
 			tags |= TAG_HIGH_VALUE_BATTLECRY
-		if not has_enter_trigger and card_data.ap_cost >= 5 and (tags & TAG_CHARGE) == 0:
+		if card_data.ap_cost >= 7 and (tags & (TAG_CHARGE | TAG_TRAP_OR_SNARE)) == 0 and (not has_enter_trigger or ((tags & TAG_ENGINE) != 0 and (tags & TAG_HIGH_VALUE_BATTLECRY) == 0)):
 			tags |= TAG_NON_BATTLECRY_BOSS
 
 	# 6. Mulligan tags
@@ -419,11 +462,170 @@ static func compute_threat_bonus(card_data: CardData, tags: int, buff_attack: in
 		score += 0.8
 	if (tags & TAG_TIMED_PLOY) != 0:
 		score += 2.0
+	if (tags & TAG_INVISIBILITY) != 0:
+		score += 0.8
+	if (tags & TAG_DECK_SHUFFLE) != 0:
+		score += 1.5
+	if (tags & TAG_DEATHRATTLE) != 0:
+		score += 0.8
+	if card_data.ap_cost >= 6 and (tags & TAG_ENGINE) != 0:
+		score += 1.0
 	if card_data.rarity == GameConstantsScript.Rarity.SSR and (tags & TAG_ENGINE) != 0:
 		score += 1.0
 	if buff_attack >= 2 or buff_health >= 2:
 		score += 0.5
 	return clampf(score, 0.0, 9.0)
+
+
+# --- O(1) Cached Role & Matchup Query Helpers (Replaces Legacy Per-Card Tables) ---
+
+static func get_threat_bonus(card_id: String) -> float:
+	return float(get_profile_by_id(card_id).get("threat_bonus", 0.0))
+
+
+static func is_high_threat_engine(card_id: String, min_bonus: float = 3.5) -> bool:
+	return get_threat_bonus(card_id) >= min_bonus
+
+
+static func is_curse_benefit_unit(card_id: String) -> bool:
+	return has_tag(get_profile_by_id(card_id), TAG_CURSE_BENEFIT)
+
+
+static func is_backline_engine(card_id: String) -> bool:
+	return has_tag(get_profile_by_id(card_id), TAG_BACKLINE_ENGINE)
+
+
+static func is_defender_unit(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	return (int(profile.get("tags", 0)) & (TAG_DEFENDER | TAG_TAUNT)) != 0
+
+
+static func is_mulligan_return_card(card_id: String) -> bool:
+	return has_tag(get_profile_by_id(card_id), TAG_MULLIGAN_RETURN)
+
+
+static func is_no_set_face_down_card(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & TAG_NON_BATTLECRY_BOSS) != 0:
+		return false
+	if (tags & TAG_HIGH_VALUE_BATTLECRY) == 0:
+		return false
+	if int(profile.get("ap_cost", 0)) >= 4:
+		return true
+	return (tags & (TAG_HARD_REMOVAL | TAG_AOE_CLEAR | TAG_DECK_SHUFFLE | TAG_TOKEN_BUFF)) != 0
+
+
+static func is_non_battlecry_boss(card_id: String) -> bool:
+	return has_tag(get_profile_by_id(card_id), TAG_NON_BATTLECRY_BOSS)
+
+
+static func is_reusable_battlecry_ally(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & TAG_BATTLECRY) == 0:
+		return false
+	return (tags & (TAG_HARD_REMOVAL | TAG_DAMAGE_REMOVAL | TAG_AOE_CLEAR | TAG_DISRUPTION | TAG_HEAL | TAG_TOKEN_BUFF)) != 0
+
+
+static func is_dangerous_battlecry_unit(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & TAG_NON_BATTLECRY_BOSS) != 0:
+		return true
+	if (tags & TAG_BATTLECRY) == 0:
+		return false
+	return (tags & (TAG_HIGH_VALUE_BATTLECRY | TAG_HARD_REMOVAL | TAG_DAMAGE_REMOVAL | TAG_AOE_CLEAR | TAG_DRAW | TAG_HEAL | TAG_SUMMON_TOKEN | TAG_BUFF_ATTACK | TAG_DISRUPTION | TAG_DECK_SHUFFLE)) != 0
+
+
+static func is_never_flip_enemy_unit(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & (TAG_TAUNT | TAG_TRAP_OR_SNARE)) != 0:
+		return false
+	if (tags & TAG_NON_BATTLECRY_BOSS) != 0:
+		return true
+	return (tags & TAG_HIGH_VALUE_BATTLECRY) != 0 and int(profile.get("ap_cost", 0)) >= 4
+
+
+static func is_aggro_signal(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	var ap_cost: int = int(profile.get("ap_cost", 0))
+	if (tags & TAG_CHARGE) != 0:
+		return true
+	if (tags & TAG_FACE_BURN) != 0 and ap_cost <= 4:
+		return true
+	if (tags & TAG_BUFF_ATTACK) != 0 and ap_cost <= 3 and (tags & TAG_CONTROL_GUARD_MASK) == 0:
+		return true
+	if int(profile.get("card_type", 1)) == int(GameConstantsScript.CardType.HERO) and ap_cost <= 2:
+		if (tags & (TAG_INVISIBILITY | TAG_HIGH_MOBILITY | TAG_MULTI_ATTACK)) != 0:
+			return true
+		if int(profile.get("attack", 0)) >= 2 and (tags & (TAG_FRONTLINE | TAG_SELF_DAMAGE | TAG_DEATHRATTLE)) != 0:
+			return true
+	return false
+
+
+const TAG_CONTROL_GUARD_MASK: int = TAG_AOE_CLEAR | TAG_HARD_REMOVAL | TAG_DECK_SHUFFLE
+
+
+static func is_control_fatigue_signal(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	var ap_cost: int = int(profile.get("ap_cost", 0))
+	if (tags & (TAG_AOE_CLEAR | TAG_HARD_REMOVAL | TAG_DECK_SHUFFLE | TAG_TIMED_PLOY)) != 0:
+		return true
+	if (tags & TAG_HEAL) != 0 and ap_cost >= 2:
+		return true
+	if (tags & TAG_ENGINE) != 0 and ap_cost >= 4 and (tags & TAG_CHARGE) == 0:
+		return true
+	return false
+
+
+static func is_reflect_otk_signal(card_id: String) -> bool:
+	return has_tag(get_profile_by_id(card_id), TAG_REFLECT_OTK)
+
+
+static func is_emperor_weapon_signal(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & TAG_ARTIFACT) != 0 and (tags & (TAG_EMPEROR_BUFF | TAG_BUFF_ATTACK | TAG_MULTI_ATTACK)) != 0:
+		return true
+	return (tags & TAG_EMPEROR_BUFF) != 0 and (tags & TAG_BUFF_ATTACK) != 0
+
+
+static func is_trap_defender_signal(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	if (tags & TAG_TRAP_OR_SNARE) != 0:
+		return true
+	return (tags & TAG_TAUNT) != 0 and int(profile.get("ap_cost", 0)) >= 4
+
+
+static func is_token_swarm_signal(card_id: String) -> bool:
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	return (tags & (TAG_SUMMON_TOKEN | TAG_TOKEN_BUFF | TAG_EMPEROR_SKILL_SLOT_SUMMON)) != 0
+
+
+static func contains_call(source_lower: String, call_token: String) -> bool:
+	var search_from: int = 0
+	while true:
+		var idx: int = source_lower.find(call_token, search_from)
+		if idx < 0:
+			return false
+		if idx == 0:
+			return true
+		var prev_code: int = source_lower.unicode_at(idx - 1)
+		var is_ident_char: bool = (
+			prev_code == 95 # '_'
+			or (prev_code >= 97 and prev_code <= 122) # 'a'..'z'
+			or (prev_code >= 48 and prev_code <= 57) # '0'..'9'
+		)
+		if not is_ident_char:
+			return true
+		search_from = idx + call_token.length()
+	return false
 
 
 static func contains_watcher_header(script_lower: String) -> bool:

@@ -24,79 +24,6 @@ const VERY_CROWDED_BOARD_UNIT_THRESHOLD: int = 13
 const VERY_CROWDED_TIME_BUDGET_MSEC: int = 85
 const MAX_OPPONENT_REPLY_ACTIONS: int = 6
 
-const ENGINE_THREAT_BONUSES: Dictionary = {
-	"Indrajit": 8.5,
-	"Preta": 7.5,
-	"Shiva": 7.5,
-	"Lucifer": 7.5,
-	"Satan": 7.5,
-	"Vala": 6.5,
-	"Orphidon": 6.5,
-	"Kubera": 5.5,
-	"Leviathan": 5.0,
-	"Puadotaci": 5.5,
-	"Mot": 5.0,
-	"Zu": 5.5,
-	"Kala": 4.5,
-	"Pani": 4.5,
-	"Belphegor": 4.0,
-	"Astaroth": 4.0,
-	"Mulciber": 4.5,
-	"Sion": 4.0,
-	"Hariti": 4.0,
-	"Alambusa": 4.0,
-	"Ashmodai": 4.0,
-	"Dumuzid": 4.5,
-	"Nisroch": 4.0,
-	"Etemmu": 4.5,
-	"Alaksmi": 4.5,
-	"Jarri": 6.5,
-	"Elel": 8.0,
-	"Dera Buranka": 7.0,
-	"Agas": 6.5,
-	"Lilith": 5.0,
-	"Citipati": 4.5,
-	"Sabina": 3.5,
-}
-
-const BACKLINE_ENGINE_KEYS: Array[String] = [
-	"Indrajit", "Vala", "Preta", "Kubera", "Leviathan", "Orphidon",
-	"Lucifer", "Satan", "Belphegor", "Astaroth", "Mot", "Nisroch", "Etemmu", "Jarri",
-	"Dera Buranka", "Agas", "Citipati"
-]
-
-const DEFENDER_KEYS: Array[String] = [
-	"Azrael", "Sion", "Kala", "Pani", "Alaksmi", "Hariti",
-	"Diti", "Puadotaci", "Mulciber", "Carvaka", "Chert", "Mirror Familiars"
-]
-
-const NO_SET_KEYS: Array[String] = [
-	"Heros", "Befana", "Dimme", "Daitya", "Belial", "Remmon",
-	"Erge", "Aghora", "Andhaka", "Ereshkigal",
-	"Beelzebub", "Elel", "Jarri", "Puadotaci",
-	"Dice", "Tawiskala", "Ljubi", "Lamastu",
-	"Grendel", "Legba", "Drud", "Sta Au", "Drug"
-]
-
-const NON_BATTLECRY_BOSS_KEYS: Array[String] = [
-	"Satan", "Lucifer", "Shiva"
-]
-
-const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
-	"Dimme", "Erge", "Ereshkigal", "Heros", "Kuvalayapida", "Befana", "Daitya"
-]
-
-const VODNIK_DANGEROUS_BATTLECRY_KEYS: Array[String] = [
-	"Manibhadra", "Ereshkigal", "Nintu", "Diti", "Heros", "Befana", "Vodnik",
-	"Erge", "Daitya", "Kuvalayapida", "Sappo Feruso", "Ljubi", "Camazotz",
-	"Tawiskala", "Carvaka", "Lamastu", "Dice", "Dimme", "Jall", "Sinhika",
-	"Puadotaci", "Jarri", "Shiva", "Satan",
-	"Grendel", "Legba", "Drud", "Sta Au", "Drug"
-]
-const VODNIK_NEVER_FLIP_ENEMY_KEYS: Array[String] = [
-	"Ereshkigal", "Shiva", "Carvaka", "Nintu", "Satan", "Puadotaci", "Heros"
-]
-
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
 	"Fair Trade": 3,
 	"Forbidden Fruit": 4,
@@ -424,7 +351,7 @@ func is_defensive_action(action_dict: Dictionary, sim_state: BotSimStateScript) 
 		if bool(action_dict.get("is_face_down", false)):
 			return true
 		var key: String = str(action_dict.get("card_key", ""))
-		if key in DEFENDER_KEYS or key in ["Sion", "Nintu", "Ereshkigal", "Puadotaci", "Lamastu", "Dice", "Tunda", "Alaksmi", "Pani", "Kala"]:
+		if BotCardTaggerScript.is_defender_unit(key) or BotCardTaggerScript.has_tag(BotCardTaggerScript.get_profile_by_id(key), BotCardTaggerScript.TAG_HEAL):
 			return true
 	elif action_type == "cast_spell":
 		var key: String = str(action_dict.get("card_key", ""))
@@ -841,7 +768,7 @@ func generate_sim_actions_raw(
 					var next_curse_id: int = sim_state.peek_curse_queue(acting_player_id)
 					for idx in enemy_indices:
 						var enemy: BotSimStateScript.SimUnit = sim_state.units[idx]
-						if enemy.is_face_down or enemy.card_key in BotSimStateScript.CURSE_BENEFIT_KEYS:
+						if enemy.is_face_down or BotCardTaggerScript.is_curse_benefit_unit(enemy.card_key):
 							continue
 						if enemy.has_status_bit(BotSimStateScript.STATUS_CURSE_IMMUNE) or enemy.has_status_bit(BotSimStateScript.STATUS_NEG_IMMUNE):
 							continue
@@ -1027,7 +954,7 @@ func generate_sim_spell_actions(
 					enemy_uncursed_atk += maxi(0, enemy_unit.current_attack)
 					var u_val: float = estimate_sim_unit_value(enemy_unit, true)
 					enemy_uncursed_val += u_val
-					if float(ENGINE_THREAT_BONUSES.get(enemy_unit.card_key, 0.0)) >= 5.5 or enemy_unit.current_attack >= 5 or enemy_unit.base_cost >= 6 or u_val >= 13.5:
+					if BotCardTaggerScript.get_threat_bonus(enemy_unit.card_key) >= 5.5 or enemy_unit.current_attack >= 5 or enemy_unit.base_cost >= 6 or u_val >= 13.5:
 						has_high_threat_enemy = true
 			var my_hp_bo: int = sim_state.units[my_emp_idx].current_health if my_emp_idx >= 0 else 20
 			var in_danger_bo: bool = (my_hp_bo <= 9 or enemy_uncursed_atk >= my_hp_bo or enemy_uncursed_val >= 15.5)
@@ -1136,7 +1063,7 @@ func generate_sim_unit_actions(
 	var is_charge: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0
 	var is_taunt: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_TAUNT)) != 0
 	var is_invis: bool = (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_INVIS)) != 0
-	var is_backline: bool = (key in BACKLINE_ENGINE_KEYS) or hand_card.attack_range >= 2
+	var is_backline: bool = BotCardTaggerScript.is_backline_engine(key) or hand_card.attack_range >= 2
 
 	# Pick top 1-2 placement slots
 	var scored_slots: Array[Dictionary] = []
@@ -1459,7 +1386,7 @@ func generate_sim_unit_actions(
 		else:
 			bc_bonus = 2.5
 
-	var is_non_battlecry_boss: bool = key in NON_BATTLECRY_BOSS_KEYS
+	var is_non_battlecry_boss: bool = BotCardTaggerScript.is_non_battlecry_boss(key)
 	var enemy_player_for_boss: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
 	var enemy_is_lp_boss: bool = str(enemy_player_for_boss["emperor_id"]) == "Emperor of Lost Paradise"
 	var enemy_next_ap_boss: int = mini(10, int(enemy_player_for_boss["max_ap"]) + 1)
@@ -1493,7 +1420,7 @@ func generate_sim_unit_actions(
 		"reason": "Play %s at %s" % [key, str(best_slot_name)],
 	})
 
-	if (not sim_state.is_face_down_hero_locked()) and (not is_aggro_archetype(archetype) or protect_naked_boss) and (not is_charge) and (not (key in NO_SET_KEYS)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
+	if (not sim_state.is_face_down_hero_locked()) and (not is_aggro_archetype(archetype) or protect_naked_boss) and (not is_charge) and (not BotCardTaggerScript.is_no_set_face_down_card(key)) and hand_card.card_type == int(GameConstantsScript.CardType.HERO) and (hand_card.base_health >= 3 or key == "Diti"):
 		var my_emp_hp_set: int = sim_state.get_emperor_hp(acting_player_id)
 		var diti_emergency_set: bool = (key == "Diti" and my_emp_hp_set <= 10 and sim_state.game_round >= 7)
 		var enemy_p_set: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
@@ -1576,9 +1503,9 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var has_artifact: bool = (unit.artifact_name != "")
 		var has_taunt_or_shield: bool = unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) or unit.has_status_bit(BotSimStateScript.STATUS_SHIELD)
 		var is_befana_kill: bool = has_befana_combo and unit.base_cost <= 4
-		if (unit.card_key in VODNIK_NEVER_FLIP_ENEMY_KEYS) and not is_befana_kill:
+		if BotCardTaggerScript.is_never_flip_enemy_unit(unit.card_key) and not is_befana_kill:
 			continue
-		var is_dangerous_bc: bool = unit.card_key in VODNIK_DANGEROUS_BATTLECRY_KEYS
+		var is_dangerous_bc: bool = BotCardTaggerScript.is_dangerous_battlecry_unit(unit.card_key)
 		if is_dangerous_bc and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
 			continue
 		var val: float = estimate_sim_unit_value(unit, false)
@@ -1618,7 +1545,7 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			continue
 		var my_emp_v_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 		var nintu_heal_ready: bool = ally.card_key == "Nintu" and my_emp_v_idx >= 0 and (sim_state.units[my_emp_v_idx].max_health - sim_state.units[my_emp_v_idx].current_health) >= 3
-		var is_reusable_bc: bool = ((not ally.summoned_this_turn) or ally.card_key == "Ereshkigal") and ((ally.card_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not ally.can_attack
+		var is_reusable_bc: bool = ((not ally.summoned_this_turn) or ally.card_key == "Ereshkigal") and (BotCardTaggerScript.is_reusable_battlecry_ally(ally.card_key) or nintu_heal_ready) and not ally.can_attack
 		if not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
 			continue
 		var ally_val: float = 0.0
@@ -1630,7 +1557,7 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			ally_val += float(ally_missing_hp) * 2.4
 		if is_reusable_bc:
 			ally_val += 7.5
-		if ally.card_key in REUSABLE_VODNIK_ALLY_KEYS or nintu_heal_ready:
+		if BotCardTaggerScript.is_reusable_battlecry_ally(ally.card_key) or nintu_heal_ready:
 			ally_val += 3.0
 		if ally.current_attack > ally.base_attack:
 			ally_val -= float(ally.current_attack - ally.base_attack) * 2.5
@@ -1760,7 +1687,7 @@ func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player
 					for idx in range(reply_state.units.size()):
 						var cand: BotSimStateScript.SimUnit = reply_state.units[idx]
 						if cand.alive and cand.owner_id == target_player_id and not cand.is_face_down:
-							if not cand.has_status_bit(BotSimStateScript.STATUS_CURSE_IMMUNE) and not cand.has_status_bit(BotSimStateScript.STATUS_NEG_IMMUNE) and not (cand.card_key in BotSimStateScript.CURSE_BENEFIT_KEYS):
+							if not cand.has_status_bit(BotSimStateScript.STATUS_CURSE_IMMUNE) and not cand.has_status_bit(BotSimStateScript.STATUS_NEG_IMMUNE) and not BotCardTaggerScript.is_curse_benefit_unit(cand.card_key):
 								var val: float = 0.0
 								if cand.is_emperor:
 									# LP also curses an armed Veda Emperor to shut down weapon/buff swings!
@@ -1854,7 +1781,7 @@ func compute_hidden_hand_risk_penalty(
 		var act_type: String = str(plan_action.get("type", ""))
 		if act_type == "play_card" and not bool(plan_action.get("is_face_down", false)):
 			var played_key: String = str(plan_action.get("card_key", ""))
-			if played_key in NON_BATTLECRY_BOSS_KEYS:
+			if BotCardTaggerScript.is_non_battlecry_boss(played_key):
 				played_faceup_boss_names[str(plan_action.get("card_name", ""))] = played_key
 		elif act_type in ["emperor_skill", "cast_spell"]:
 			var target_list: Array = plan_action.get("target_card_names", [])
@@ -1980,15 +1907,15 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 	if not unit.alive or unit.current_health <= 0:
 		return 0.0
 	if unit.is_face_down:
-		if (not is_enemy_perspective) and (unit.card_key in NON_BATTLECRY_BOSS_KEYS):
-			# Own face-down boss (Satan / Lucifer / Shiva) retains strong hidden threat + spell-immunity value!
-			return float(unit.base_attack) * 1.35 + float(unit.base_health) * 1.0 + float(ENGINE_THREAT_BONUSES.get(unit.card_key, 0.0)) * 0.72
+		if (not is_enemy_perspective) and BotCardTaggerScript.is_non_battlecry_boss(unit.card_key):
+			# Own face-down boss (Satan / Lucifer / Shiva / future high-cost engine bosses) retains strong hidden threat + spell-immunity value!
+			return float(unit.base_attack) * 1.35 + float(unit.base_health) * 1.0 + BotCardTaggerScript.get_threat_bonus(unit.card_key) * 0.72
 		return 5.8
 	# Strip temporary 1-turn attack bonuses so unspent Heart Devourer / Sinhika / Insane Contract NEVER inflate static board value!
 	var permanent_atk: int = maxi(0, unit.current_attack - unit.temp_attack_bonus)
 	var val: float = float(permanent_atk) * 1.6 + float(unit.current_health) * 1.15
-	if ENGINE_THREAT_BONUSES.has(unit.card_key):
-		var eng_bonus: float = float(ENGINE_THREAT_BONUSES[unit.card_key])
+	var eng_bonus: float = BotCardTaggerScript.get_threat_bonus(unit.card_key)
+	if eng_bonus > 0.0:
 		val += eng_bonus * (1.15 if is_enemy_perspective else 1.0)
 	if is_enemy_perspective and bool(active_matchup_profile.get("robe_otk_caution", false)) and unit.card_key in ["Alaksmi", "Kubera"]:
 		val += 6.5
@@ -2140,7 +2067,7 @@ func evaluate_state_static(
 				score += 2.8
 				if sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot) < sim_state.compute_grid_distance(my_emp_slot, enemy_emp_slot):
 					score += 1.5
-			if unit.card_key in BACKLINE_ENGINE_KEYS and unit.current_attack <= 3:
+			if BotCardTaggerScript.is_backline_engine(unit.card_key) and unit.current_attack <= 3:
 				var danger: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
 				if danger >= unit.current_health:
 					score -= 3.5

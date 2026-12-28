@@ -11,9 +11,8 @@ const CardCatalogScript := preload("res://Shared/Effects/CardCatalog.gd")
 const MAX_EFFECT_CHAIN_DEPTH: int = 32
 const OVERALL_MAX_AP: int = 10
 
-const CURSE_BENEFIT_KEYS: Array[String] = [
-	"Satan", "Dumuzid", "Ashmodai", "Sion", "Nisroch"
-]
+static func is_curse_benefit_unit(card_key: String) -> bool:
+	return BotCardTaggerScript.is_curse_benefit_unit(card_key)
 
 const STATUS_BLIND: int = GameConstantsScript.StatusType.BLINDNESS
 const STATUS_GROUNDED: int = GameConstantsScript.StatusType.GROUNDED

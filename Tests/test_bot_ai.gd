@@ -119,8 +119,11 @@ func run_all_tests() -> void:
 	test_bot_onmyodo_empty_slot_emperor_skill_execution()
 	test_bot_generic_charge_and_buff_lethal_groundwork()
 	test_local_match_host_cleave_reveal_data_payload()
+	test_bot_card_tagger_replaces_legacy_role_and_matchup_tables()
+	test_onmyodo_presets_legal_and_public_display_name()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
+	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
 
 	print("=== Bot AI Summary: %d PASSED, %d FAILED ===" % [passed_count, failed_count])
 	quit(0 if failed_count == 0 else 1)
@@ -1420,12 +1423,13 @@ func test_bot_public_display_names_hide_deck_names() -> void:
 	var loc_script: GDScript = load("res://Shared/Localization/LocalizationManager.gd") as GDScript
 	var expected_veda: String = str(loc_script.call("tr_text", "UI_FACTION_VEDA", "Veda's Deities"))
 	var expected_lp: String = str(loc_script.call("tr_text", "UI_FACTION_LP", "Lost Paradise"))
+	var expected_onmyodo: String = str(loc_script.call("tr_text", "UI_FACTION_ONMYODO", "Onmyodo"))
 	var all_presets: Array[Dictionary] = bot_presets_script.call("get_all_presets")
 	var all_valid: bool = not all_presets.is_empty()
 	var bad_names: Array[String] = []
 	for preset_dict in all_presets:
 		var public_name: String = str(bot_presets_script.call("get_public_bot_display_name", preset_dict))
-		if public_name != expected_veda and public_name != expected_lp:
+		if public_name != expected_veda and public_name != expected_lp and public_name != expected_onmyodo:
 			all_valid = false
 			bad_names.append("%s->%s" % [str(preset_dict.get("preset_id", "")), public_name])
 	record_result(
@@ -3932,3 +3936,110 @@ func test_local_match_host_cleave_reveal_data_payload() -> void:
 		]
 	)
 	host.queue_free()
+
+
+func test_bot_card_tagger_replaces_legacy_role_and_matchup_tables() -> void:
+	var tagger_script: GDScript = load("res://Shared/Bot/BotCardTagger.gd") as GDScript
+	var advisor_script: GDScript = load("res://Shared/Bot/BotMatchupAdvisor.gd") as GDScript
+	tagger_script.call("clear_cache")
+
+	var curse_benefit_ok: bool = (
+		bool(tagger_script.call("is_curse_benefit_unit", "Satan"))
+		and bool(tagger_script.call("is_curse_benefit_unit", "Dumuzid"))
+		and bool(tagger_script.call("is_curse_benefit_unit", "Ashmodai"))
+		and bool(tagger_script.call("is_curse_benefit_unit", "Sion"))
+		and bool(tagger_script.call("is_curse_benefit_unit", "Nisroch"))
+		and not bool(tagger_script.call("is_curse_benefit_unit", "Moloch"))
+	)
+	var boss_and_set_ok: bool = (
+		bool(tagger_script.call("is_non_battlecry_boss", "Satan"))
+		and bool(tagger_script.call("is_non_battlecry_boss", "Lucifer"))
+		and bool(tagger_script.call("is_non_battlecry_boss", "Shiva"))
+		and not bool(tagger_script.call("is_non_battlecry_boss", "Heros"))
+		and bool(tagger_script.call("is_no_set_face_down_card", "Heros"))
+		and bool(tagger_script.call("is_no_set_face_down_card", "Befana"))
+		and bool(tagger_script.call("is_no_set_face_down_card", "Ereshkigal"))
+		and not bool(tagger_script.call("is_no_set_face_down_card", "Satan"))
+	)
+	var roles_ok: bool = (
+		bool(tagger_script.call("is_backline_engine", "Rokurokubi"))
+		and bool(tagger_script.call("is_backline_engine", "Indrajit"))
+		and bool(tagger_script.call("is_defender_unit", "Kappa"))
+		and bool(tagger_script.call("is_defender_unit", "Onihitokuchi"))
+		and bool(tagger_script.call("is_defender_unit", "Sion"))
+		and float(tagger_script.call("get_threat_bonus", "Satan")) >= 4.0
+		and float(tagger_script.call("get_threat_bonus", "Shiva")) >= 4.0
+	)
+	var matchup_signals_ok: bool = (
+		bool(tagger_script.call("is_aggro_signal", "Beng"))
+		and bool(tagger_script.call("is_aggro_signal", "Kasha"))
+		and bool(tagger_script.call("is_aggro_signal", "Karuhaimu"))
+		and bool(tagger_script.call("is_control_fatigue_signal", "Tawiskala"))
+		and bool(tagger_script.call("is_control_fatigue_signal", "Blood Offering"))
+		and bool(tagger_script.call("is_control_fatigue_signal", "Barren Bones"))
+		and bool(tagger_script.call("is_reflect_otk_signal", "Prickly Robe"))
+		and bool(tagger_script.call("is_reflect_otk_signal", "Alaksmi"))
+		and bool(tagger_script.call("is_reflect_otk_signal", "Kubera"))
+		and bool(tagger_script.call("is_token_swarm_signal", "Emperor of Onmyodo"))
+		and bool(tagger_script.call("is_token_swarm_signal", "Hinoenma"))
+	)
+	var onmyodo_seen := {"Barren Bones": true, "Hinoenma": true}
+	var vs_onmyodo: Dictionary = advisor_script.call(
+		"compute_matchup_profile",
+		"control",
+		"Emperor of Onmyodo",
+		onmyodo_seen,
+		5,
+		18,
+		18,
+		22,
+		22
+	)
+	var swarm_flag_ok: bool = bool(vs_onmyodo.get("token_swarm_caution", false))
+
+	record_result(
+		"test_bot_card_tagger_replaces_legacy_role_and_matchup_tables",
+		curse_benefit_ok and boss_and_set_ok and roles_ok and matchup_signals_ok and swarm_flag_ok,
+		"curse=%s boss_set=%s roles=%s signals=%s swarm_flag=%s" % [
+			str(curse_benefit_ok), str(boss_and_set_ok), str(roles_ok), str(matchup_signals_ok), str(swarm_flag_ok)
+		]
+	)
+
+
+func test_onmyodo_presets_legal_and_public_display_name() -> void:
+	var validator_script: GDScript = load("res://Shared/Deck/DeckValidator.gd") as GDScript
+	var loc_script: GDScript = load("res://Shared/Localization/LocalizationManager.gd") as GDScript
+	var expected_onmyodo: String = str(loc_script.call("tr_text", "UI_FACTION_ONMYODO", "Onmyodo"))
+	var onmyodo_ids: Array[String] = [
+		"onmyodo_starter",
+		"onmyodo_token_swarm",
+		"onmyodo_soul_control",
+	]
+	var all_legal: bool = true
+	var details: Array[String] = []
+	for preset_id in onmyodo_ids:
+		var preset_dict: Dictionary = bot_presets_script.call("get_preset_by_id", preset_id)
+		var deck_data: DeckData = bot_presets_script.call("build_deck_data", preset_id)
+		var val_result: Dictionary = validator_script.call("validate_deck", deck_data)
+		var pub_name: String = str(bot_presets_script.call("get_public_bot_display_name", preset_dict))
+		var ok_one: bool = (
+			str(preset_dict.get("preset_id", "")) == preset_id
+			and str(deck_data.emperor_id) == "Emperor of Onmyodo"
+			and deck_data.card_ids.size() == 30
+			and bool(val_result.get("valid", false))
+			and pub_name == expected_onmyodo
+		)
+		if not ok_one:
+			all_legal = false
+			details.append("%s(size=%d,valid=%s,errs=%s,pub=%s)" % [
+				preset_id, deck_data.card_ids.size(), str(val_result.get("valid", false)), str(val_result.get("errors", [])), pub_name
+			])
+	var pools_ok: bool = (
+		bot_presets_script.EASY_RANDOM_PRESET_IDS.has("onmyodo_starter")
+		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_token_swarm")
+	)
+	record_result(
+		"test_onmyodo_presets_legal_and_public_display_name",
+		all_legal and pools_ok,
+		"pools_ok=%s issues=%s" % [str(pools_ok), str(details)]
+	)

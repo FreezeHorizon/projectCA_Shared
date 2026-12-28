@@ -8,6 +8,8 @@ extends RefCounted
 ##   2. Opponent threat flags: LP board clears, Prickly Robe OTK, Aggro rush, Fatigue grind, Veda weapons, Trap defenders.
 ##   3. Resource weight multipliers consumed by BotTurnPlanner and BotAI.
 
+const BotCardTaggerScript := preload("res://Shared/Bot/BotCardTagger.gd")
+
 enum MatchupRole {
 	BALANCED = 0,
 	AGGRESSOR = 1,
@@ -21,71 +23,11 @@ const THREAT_AGGRO_RUSH: int = 1 << 2
 const THREAT_FATIGUE_GRIND: int = 1 << 3
 const THREAT_VEDA_WEAPONS: int = 1 << 4
 const THREAT_TRAP_DEFENDERS: int = 1 << 5
-
-const AGGRO_SIGNAL_CARDS: Array[String] = [
-	"Fog Raven",
-	"Baba Yaga",
-	"Beng",
-	"Karuhaimu",
-	"Aesma",
-	"Insane Contract",
-	"Camazotz",
-	"Heart Devourer",
-	"Vajra",
-	"Sinhika",
-	"Eratemu",
-	"Dimme",
-	"Inguma",
-	"Puppeteer: Happy",
-	"Ganesa",
-	"Dasa",
-	"Mot",
-]
-
-const CONTROL_FATIGUE_SIGNAL_CARDS: Array[String] = [
-	"Tawiskala",
-	"Blood Offering",
-	"Ereshkigal",
-	"Puadotaci",
-	"Elel",
-	"Satan",
-	"Grim Reaper",
-	"Mutating Poison",
-	"Kuvalayapida",
-	"Ljubi",
-	"Pulgasari",
-	"Yongkuei",
-	"Alardi",
-	"Nisroch",
-	"Vicious Wish",
-	"Fair Trade",
-]
-
-const ROBE_OTK_SIGNAL_CARDS: Array[String] = [
-	"Prickly Robe",
-	"Alaksmi",
-	"Kubera",
-]
-
-const VEDA_WEAPON_SIGNAL_CARDS: Array[String] = [
-	"Vajra",
-	"Kaumodaki",
-	"Jade Sphere",
-	"Mystical Bell",
-	"Heart Devourer",
-	"Sinhika",
-]
-
-const TRAP_DEFENDER_SIGNAL_CARDS: Array[String] = [
-	"Pani",
-	"Kala",
-	"Carvaka",
-	"Puadotaci",
-]
+const THREAT_TOKEN_SWARM: int = 1 << 6
 
 
 static func get_neutral_profile(my_archetype: String = "control") -> Dictionary:
-	var is_aggro: bool = my_archetype in ["aggro_meta", "aggro_synergy", "tempo"]
+	var is_aggro: bool = my_archetype in ["aggro_meta", "aggro_synergy", "aggro_burst", "tempo", "midrange_tempo", "token_swarm"]
 	return {
 		"role": MatchupRole.BALANCED,
 		"role_name": "BALANCED",
@@ -102,6 +44,7 @@ static func get_neutral_profile(my_archetype: String = "control") -> Dictionary:
 		"blood_offering_caution_mult": 1.0,
 		"trap_defender_caution": false,
 		"veda_weapon_caution": false,
+		"token_swarm_caution": false,
 	}
 
 
@@ -115,44 +58,61 @@ static func compute_matchup_profile(
 	my_deck_count: int,
 	enemy_deck_count: int
 ) -> Dictionary:
-	var is_my_aggro: bool = my_archetype in ["aggro_meta", "aggro_synergy", "tempo"]
-	var is_my_otk: bool = (my_archetype == "otk_combo")
-	var is_my_control: bool = my_archetype in ["control", "meta_control", "fortress"]
-	var enemy_is_lp: bool = (enemy_emperor_id == "Emperor of Lost Paradise")
-	var enemy_is_veda: bool = (not enemy_emperor_id.is_empty()) and (not enemy_is_lp)
+	var is_my_aggro: bool = my_archetype in ["aggro_meta", "aggro_synergy", "aggro_burst", "tempo", "midrange_tempo", "token_swarm"]
+	var is_my_otk: bool = my_archetype in ["otk_combo", "reflect_otk"]
+	var is_my_control: bool = my_archetype in ["control", "meta_control", "fortress", "fortress_grind", "curse_control", "value_control"]
+
+	var enemy_emp_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(enemy_emperor_id)
+	var enemy_emp_skill: String = str(enemy_emp_profile.get("emperor_skill_kind", "none"))
+	var enemy_is_lp: bool = (enemy_emp_skill == "curse") or (enemy_emperor_id == "Emperor of Lost Paradise")
+	var enemy_is_veda: bool = (enemy_emp_skill == "equip_artifact") or (enemy_emperor_id == "VedaEmperor1")
+	var enemy_is_swarm_emp: bool = (enemy_emp_skill == "summon_slot")
 
 	var aggro_signals: int = 0
 	var control_signals: int = 0
 	var robe_signals: int = 0
 	var weapon_signals: int = 0
 	var trap_signals: int = 0
+	var swarm_signals: int = 1 if enemy_is_swarm_emp else 0
+	var has_aoe_clear_seen: bool = false
+	var has_deck_shuffle_seen: bool = false
 
 	for raw_key in seen_enemy_cards.keys():
 		var card_key: String = str(raw_key)
-		if card_key in AGGRO_SIGNAL_CARDS:
+		var card_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(card_key)
+		var card_tags: int = int(card_profile.get("tags", 0))
+		if BotCardTaggerScript.is_aggro_signal(card_key):
 			aggro_signals += 1
-		if card_key in CONTROL_FATIGUE_SIGNAL_CARDS:
+		if BotCardTaggerScript.is_control_fatigue_signal(card_key):
 			control_signals += 1
-		if card_key in ROBE_OTK_SIGNAL_CARDS:
+		if BotCardTaggerScript.is_reflect_otk_signal(card_key):
 			robe_signals += 1
-		if card_key in VEDA_WEAPON_SIGNAL_CARDS:
+		if BotCardTaggerScript.is_emperor_weapon_signal(card_key):
 			weapon_signals += 1
-		if card_key in TRAP_DEFENDER_SIGNAL_CARDS:
+		if BotCardTaggerScript.is_trap_defender_signal(card_key):
 			trap_signals += 1
+		if BotCardTaggerScript.is_token_swarm_signal(card_key):
+			swarm_signals += 1
+		if (card_tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0:
+			has_aoe_clear_seen = true
+		if (card_tags & BotCardTaggerScript.TAG_DECK_SHUFFLE) != 0:
+			has_deck_shuffle_seen = true
 
 	var threat_flags: int = 0
-	if enemy_is_lp or seen_enemy_cards.has("Blood Offering") or seen_enemy_cards.has("Soul Freeze"):
+	if enemy_is_lp or has_aoe_clear_seen:
 		threat_flags |= THREAT_LP_BOARD_CLEAR
 	if robe_signals >= 2 or (seen_enemy_cards.has("Prickly Robe") and seen_enemy_cards.has("Daitya")):
 		threat_flags |= THREAT_ROBE_OTK
 	if aggro_signals >= 2 or (game_round <= 5 and my_emperor_hp <= 14 and aggro_signals >= 1):
 		threat_flags |= THREAT_AGGRO_RUSH
-	if control_signals >= 2 or seen_enemy_cards.has("Tawiskala") or (game_round >= 11 and my_emperor_hp >= 15 and enemy_emperor_hp >= 15):
+	if control_signals >= 2 or has_deck_shuffle_seen or (game_round >= 11 and my_emperor_hp >= 15 and enemy_emperor_hp >= 15):
 		threat_flags |= THREAT_FATIGUE_GRIND
-	if enemy_is_veda and weapon_signals >= 1:
+	if (enemy_is_veda and weapon_signals >= 1) or weapon_signals >= 2:
 		threat_flags |= THREAT_VEDA_WEAPONS
 	if trap_signals >= 1:
 		threat_flags |= THREAT_TRAP_DEFENDERS
+	if swarm_signals >= 3:
+		threat_flags |= THREAT_TOKEN_SWARM
 
 	var enemy_looks_aggro: bool = (threat_flags & THREAT_AGGRO_RUSH) != 0 and aggro_signals >= control_signals
 	var enemy_looks_control: bool = ((threat_flags & THREAT_FATIGUE_GRIND) != 0 or control_signals >= 2) and not enemy_looks_aggro
@@ -189,6 +149,7 @@ static func compute_matchup_profile(
 	profile["robe_otk_caution"] = (threat_flags & THREAT_ROBE_OTK) != 0
 	profile["trap_defender_caution"] = (threat_flags & THREAT_TRAP_DEFENDERS) != 0
 	profile["veda_weapon_caution"] = (threat_flags & THREAT_VEDA_WEAPONS) != 0
+	profile["token_swarm_caution"] = (threat_flags & THREAT_TOKEN_SWARM) != 0
 
 	match role:
 		MatchupRole.AGGRESSOR:

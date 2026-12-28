@@ -36,11 +36,15 @@ const PRESET_VEDA_SABINA_ROBE: String = "veda_sabina_robe"
 const PRESET_LP_FRONTLINE_TEMPO: String = "lp_frontline_tempo"
 const PRESET_VEDA_BURST_AGGRO: String = "veda_burst_aggro"
 const PRESET_VEDA_GRENDEL_TEMPO: String = "veda_grendel_tempo"
+const PRESET_ONMYODO_STARTER: String = "onmyodo_starter"
+const PRESET_ONMYODO_TOKEN_SWARM: String = "onmyodo_token_swarm"
+const PRESET_ONMYODO_SOUL_CONTROL: String = "onmyodo_soul_control"
 
 ## Tiered randomized Bot deck pools matching Easy / Normal / Intermediate / Expert difficulties.
 const EASY_RANDOM_PRESET_IDS: Array[String] = [
 	PRESET_LP_STARTER,
 	PRESET_VEDA_STARTER,
+	PRESET_ONMYODO_STARTER,
 ]
 
 const NORMAL_RANDOM_PRESET_IDS: Array[String] = [
@@ -50,6 +54,7 @@ const NORMAL_RANDOM_PRESET_IDS: Array[String] = [
 	PRESET_VEDA_NORMAL_AGGRO,
 	PRESET_VEDA_NORMAL,
 	PRESET_VEDA_NORMAL_CONTROL,
+	PRESET_ONMYODO_TOKEN_SWARM,
 ]
 
 ## Top-winrate curated & human-adapted decks shared by Intermediate and Expert bots (3 LP + 3 Veda).
@@ -1047,6 +1052,105 @@ static func get_all_presets() -> Array[Dictionary]:
 				"Elel",
 			],
 		},
+		{
+			"preset_id": PRESET_ONMYODO_STARTER,
+			"display_name": "Onmyodo - Starter (Easy)",
+			"bot_name": "Bot: Seimei (Starter)",
+			"emperor_id": "Emperor of Onmyodo",
+			"archetype": "token_swarm",
+			"tier": "easy",
+			"summary": "Beginner Onmyodo starter showcasing Yo Kotsu summons, Timed Ploys (Barren Bones, Soul Chariot), Deathrattle chains (Aka-Oni/Ao-Oni, Futakuchi-onna), Hinoenma buffs, and Shuten Douji — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Kappa", "Kappa",
+				"Oitekebori", "Oitekebori",
+				"Aka-Oni", "Aka-Oni",
+				"Ao-Oni", "Ao-Oni",
+				"Futakuchi-onna", "Futakuchi-onna",
+				"Barren Bones", "Barren Bones",
+				"Spirit Spear", "Spirit Spear",
+				"Monsters Blood", "Monsters Blood",
+				"Soul Chariot", "Soul Chariot",
+				"Umibozu", "Umibozu",
+				"Ibaraki Douji", "Ibaraki Douji",
+				"Kasha", "Kasha",
+				"Zashiki Warashi",
+				"Onihitokuchi", "Onihitokuchi",
+				"Hinoenma", "Hinoenma",
+				"Shuten Douji",
+			],
+		},
+		{
+			"preset_id": PRESET_ONMYODO_TOKEN_SWARM,
+			"display_name": "Onmyodo - Yo Kotsu Swarm (Normal)",
+			"bot_name": "Bot: Seimei (Yo Kotsu Swarm)",
+			"emperor_id": "Emperor of Onmyodo",
+			"archetype": "token_swarm",
+			"tier": "normal",
+			"summary": "Proactive Onmyodo swarm flooding the board via Emperor Skill, Barren Bones, Ceremony Ploy, Ghost Curse, and Summoned Wrath, then closing with 100 Evils, Zashiki Warashi, Nurarihyon, and Hinoenma — no Neutral SSRs.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"100 Evils", "100 Evils",
+				"Spirit Liberation", "Spirit Liberation",
+				"Kappa", "Kappa",
+				"Oitekebori", "Oitekebori",
+				"Barren Bones", "Barren Bones",
+				"Ceremony Ploy", "Ceremony Ploy",
+				"Monsters Blood", "Monsters Blood",
+				"Ghost Curse", "Ghost Curse",
+				"Lilith", "Lilith",
+				"Soul Chariot", "Soul Chariot",
+				"Kasha", "Kasha",
+				"Zashiki Warashi", "Zashiki Warashi",
+				"Summoned Wrath", "Summoned Wrath",
+				"Nurarihyon", "Nurarihyon",
+				"Hinoenma", "Hinoenma",
+			],
+		},
+		{
+			"preset_id": PRESET_ONMYODO_SOUL_CONTROL,
+			"display_name": "Onmyodo - Soul Ritual Control (Intermediate)",
+			"bot_name": "Bot: Seimei (Soul Ritual)",
+			"emperor_id": "Emperor of Onmyodo",
+			"archetype": "control",
+			"tier": "intermediate",
+			"summary": "Midrange-control Onmyodo list combining Naruto, Heavenly Pass, Trinity of Souls, Enma, Kiyohime, Onihitokuchi, and Kurozuka with Nure Onna, Enenra, and Murder Ritual.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Kappa", "Kappa",
+				"Barren Bones", "Barren Bones",
+				"Oitekebori", "Oitekebori",
+				"Ghost Curse", "Ghost Curse",
+				"Trinity of Souls", "Trinity of Souls",
+				"Heavenly Pass", "Heavenly Pass",
+				"Kurozuka", "Kurozuka",
+				"Naruto", "Naruto",
+				"Enma", "Enma",
+				"Kiyohime", "Kiyohime",
+				"Onihitokuchi", "Onihitokuchi",
+				"Hone Onna", "Hone Onna",
+				"Nintu", "Nintu",
+				"Heros",
+				"Nure Onna",
+				"Enenra",
+				"Murder Ritual",
+			],
+		},
 	]
 
 
@@ -1070,6 +1174,8 @@ static func get_public_bot_display_name(preset_info: Dictionary) -> String:
 	var emperor_id: String = str(preset_info.get("emperor_id", ""))
 	if emperor_id == "VedaEmperor1":
 		return LocalizationManagerScript.tr_text("UI_FACTION_VEDA", "Veda's Deities")
+	if emperor_id == "Emperor of Onmyodo":
+		return LocalizationManagerScript.tr_text("UI_FACTION_ONMYODO", "Onmyodo")
 	return LocalizationManagerScript.tr_text("UI_FACTION_LP", "Lost Paradise")
 
 

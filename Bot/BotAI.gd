@@ -33,196 +33,6 @@ const BotMatchupAdvisorScript := preload("res://Shared/Bot/BotMatchupAdvisor.gd"
 const BotCardTaggerScript := preload("res://Shared/Bot/BotCardTagger.gd")
 const BotDeckProfilerScript := preload("res://Shared/Bot/BotDeckProfiler.gd")
 
-## Cards whose passive effects make them top-priority threats on the board.
-const ENGINE_THREAT_BONUSES: Dictionary = {
-	"Indrajit": 8.5,
-	"Preta": 7.5,
-	"Shiva": 7.5,
-	"Lucifer": 7.5,
-	"Satan": 7.5,
-	"Vala": 6.5,
-	"Orphidon": 6.5,
-	"Kubera": 5.5,
-	"Leviathan": 5.0,
-	"Puadotaci": 5.5,
-	"Mot": 5.0,
-	"Zu": 5.5,
-	"Kala": 4.5,
-	"Pani": 4.5,
-	"Belphegor": 4.0,
-	"Astaroth": 4.0,
-	"Mulciber": 4.5,
-	"Sion": 4.0,
-	"Hariti": 4.0,
-	"Alambusa": 4.0,
-	"Ashmodai": 4.0,
-	"Dumuzid": 4.5,
-	"Nisroch": 4.0,
-	"Etemmu": 4.5,
-	"Alaksmi": 4.5,
-	"Jarri": 6.5,
-	"Elel": 8.0,
-	"Dera Buranka": 7.0,
-	"Agas": 6.5,
-	"Lilith": 5.0,
-	"Citipati": 4.5,
-	"Sabina": 3.5,
-}
-
-## Units that actively benefit from receiving a Curse — avoid cursing enemy copies,
-## and consider cursing allied copies when advantageous!
-const CURSE_BENEFIT_UNITS: Array[String] = [
-	"Satan",
-	"Dumuzid",
-	"Ashmodai",
-	"Sion",
-	"Nisroch",
-]
-
-## Units that prefer safer backline positioning away from enemy melee attackers.
-const BACKLINE_ENGINE_UNITS: Array[String] = [
-	"Indrajit",
-	"Vala",
-	"Preta",
-	"Kubera",
-	"Leviathan",
-	"Orphidon",
-	"Lucifer",
-	"Satan",
-	"Belphegor",
-	"Astaroth",
-	"Mot",
-	"Nisroch",
-	"Etemmu",
-	"Jarri",
-	"Dera Buranka",
-	"Agas",
-	"Citipati",
-]
-
-## Units that serve best as frontline protectors near the allied Emperor.
-const DEFENDER_UNITS: Array[String] = [
-	"Azrael",
-	"Sion",
-	"Kala",
-	"Pani",
-	"Alaksmi",
-	"Hariti",
-	"Diti",
-	"Puadotaci",
-	"Mulciber",
-	"Carvaka",
-	"Chert",
-	"Mirror Familiars",
-]
-
-## Cards that should rarely be kept in the opening mulligan hand.
-const MULLIGAN_RETURN_CARDS: Array[String] = [
-	"Moksha",
-	"Wrath of God",
-	"Calamity",
-	"Asceticism",
-	"Blood Offering",
-	"Iron Body",
-	"Belial",
-	"Degenerate",
-	"Remmon",
-	"Adrammelech",
-	"Pipedream Reverb",
-	"Shadow Contract",
-	"Sacrificial Heal",
-	"Aghora",
-	"Andhaka",
-	"Ahi",
-	"Beelzebub",
-	"Shiva",
-	"Lucifer",
-	"Satan",
-	"Mulciber",
-	"Puadotaci",
-	"Preta",
-	"Indrajit",
-	"Vala",
-	"Carvaka",
-]
-
-## High-value Battlecry / fragile removal units that must NEVER be wasted face-down as generic blockers.
-## Note: Non-Battlecry bosses (Satan, Lucifer, Shiva) ARE allowed to be Set face-down against open removal!
-const NO_SET_FACE_DOWN_CARDS: Array[String] = [
-	"Heros",
-	"Befana",
-	"Dimme",
-	"Daitya",
-	"Belial",
-	"Remmon",
-	"Erge",
-	"Aghora",
-	"Andhaka",
-	"Ereshkigal",
-	"Beelzebub",
-	"Elel",
-	"Jarri",
-	"Puadotaci",
-	"Dice",
-	"Tawiskala",
-	"Ljubi",
-	"Lamastu",
-	"Grendel",
-	"Legba",
-	"Drud",
-	"Sta Au",
-	"Drug",
-]
-
-## High-cost non-Battlecry bosses that can be Set face-down to dodge targeted removal (Mutating Poison / Grim Reaper / Heros / Wrath of God).
-const NON_BATTLECRY_BOSS_CARDS: Array[String] = [
-	"Satan",
-	"Lucifer",
-	"Shiva",
-]
-
-const REUSABLE_VODNIK_ALLY_KEYS: Array[String] = [
-	"Dimme",
-	"Erge",
-	"Ereshkigal",
-	"Heros",
-	"Kuvalayapida",
-	"Befana",
-	"Daitya",
-]
-
-## Enemy heroes whose On-Faceup / Battlecry is valuable enough that resetting them with Vodnik
-## (without a same-turn Befana kill or major buffs/artifact/shield/taunt to strip) helps the opponent!
-const VODNIK_DANGEROUS_BATTLECRY_UNITS: Array[String] = [
-	"Manibhadra",
-	"Ereshkigal",
-	"Nintu",
-	"Diti",
-	"Heros",
-	"Befana",
-	"Vodnik",
-	"Erge",
-	"Daitya",
-	"Kuvalayapida",
-	"Sappo Feruso",
-	"Ljubi",
-	"Camazotz",
-	"Tawiskala",
-	"Carvaka",
-	"Lamastu",
-	"Dice",
-	"Dimme",
-	"Jall",
-	"Sinhika",
-	"Puadotaci",
-	"Jarri",
-	"Grendel",
-	"Legba",
-	"Drud",
-	"Sta Au",
-	"Drug",
-]
-
 var difficulty: Difficulty = Difficulty.EXPERT
 var deck_archetype: String = "control"
 var deck_profile: Dictionary = {}
@@ -376,7 +186,7 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 					kept_mid_cost_count += 1
 				continue
 			continue
-		if card_id in MULLIGAN_RETURN_CARDS:
+		if BotCardTaggerScript.is_mulligan_return_card(card_id):
 			returned_names.append(card.name)
 			continue
 		if cost >= 5:
@@ -851,7 +661,7 @@ func is_slot_clean_free_death(unit: BaseCard, slot_name: StringName) -> bool:
 		return true
 	if total_dmg < unit.current_health:
 		return false
-	if (unit.get_database_key() in BACKLINE_ENGINE_UNITS) and unit.current_attack <= 3:
+	if BotCardTaggerScript.is_backline_engine(unit.get_database_key()) and unit.current_attack <= 3:
 		return true
 	for raw_att in slot_zone.get("attackers", []):
 		var att: Dictionary = raw_att
@@ -1140,8 +950,9 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 	if unit.is_emperor_card:
 		value += 28.0
 	var card_id: String = unit.get_database_key()
-	if ENGINE_THREAT_BONUSES.has(card_id):
-		value += float(ENGINE_THREAT_BONUSES[card_id])
+	var eng_threat_bonus: float = BotCardTaggerScript.get_threat_bonus(card_id)
+	if eng_threat_bonus > 0.0:
+		value += eng_threat_bonus
 	if bool(current_matchup_profile.get("robe_otk_caution", false)) and card_id in ["Alaksmi", "Kubera"]:
 		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
 			value += 6.0
@@ -1990,7 +1801,7 @@ func has_strong_on_curve_play(match_host: Node, bot_player: Player) -> bool:
 		elif hand_card.card_type_enum == GameConstantsScript.CardType.ARTIFACT:
 			if not get_board_units(match_host, bot_player_id).is_empty():
 				return true
-		elif key in ENGINE_THREAT_BONUSES or key in CRYSTAL_S_TIER_SWINGS or key in CRYSTAL_R1_ENGINE_CARDS or key in ["Gospel", "Smelting Oven", "Vicious Wish"]:
+		elif BotCardTaggerScript.is_high_threat_engine(key) or key in CRYSTAL_S_TIER_SWINGS or key in CRYSTAL_R1_ENGINE_CARDS or key in ["Gospel", "Smelting Oven", "Vicious Wish"]:
 			return true
 	return false
 
@@ -2149,7 +1960,7 @@ func find_high_value_crystal_spike(match_host: Node, bot_player: Player, crystal
 	var is_lp_mirror: bool = is_instance_valid(my_emperor) and my_emperor.get_database_key() == "Emperor of Lost Paradise"
 	var enemy_has_curse_benefit: bool = false
 	for enemy in enemy_units:
-		if not enemy.is_face_down and enemy.get_database_key() in CURSE_BENEFIT_UNITS:
+		if not enemy.is_face_down and BotCardTaggerScript.is_curse_benefit_unit(enemy.get_database_key()):
 			enemy_has_curse_benefit = true
 			break
 
@@ -2407,7 +2218,7 @@ func score_attack_pair(
 				if defender_dies:
 					score += 2000.0
 		else:
-			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(def_id)
+			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_id)
 			# Don't suicide 1 ATK non-Alaksmi units into healthy Taunt walls for zero value!
 			if status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) and atk_damage <= 1 and attacker.get_database_key() != "Alaksmi" and defender.current_health > 1 and not has_board_lethal:
 				return -20.0
@@ -2610,14 +2421,14 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 			for unit in enemy_units:
 				if unit.is_face_down or unit.card_type_enum != GameConstantsScript.CardType.HERO:
 					continue
-				if unit.get_database_key() in CURSE_BENEFIT_UNITS:
+				if BotCardTaggerScript.is_curse_benefit_unit(unit.get_database_key()):
 					score -= 14.0
 				elif not status_sys.has_status(unit, GameConstantsScript.StatusType.NEGATIVE_EFFECT_IMMUNE) and not status_sys.has_status(unit, GameConstantsScript.StatusType.CURSE_IMMUNE):
 					score += 7.5 if not status_sys.has_negative_status(unit) else 2.5
 			for ally in my_units:
 				if ally.is_face_down or ally.card_type_enum != GameConstantsScript.CardType.HERO:
 					continue
-				if ally.get_database_key() in CURSE_BENEFIT_UNITS:
+				if BotCardTaggerScript.is_curse_benefit_unit(ally.get_database_key()):
 					score += 9.5
 				elif not status_sys.has_status(ally, GameConstantsScript.StatusType.NEGATIVE_EFFECT_IMMUNE):
 					score -= 5.0
@@ -2709,7 +2520,7 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 					elif ff_is_aggro and not unit.is_emperor_card:
 						var target_id: String = unit.get_database_key()
 						var stops_lethal: bool = ff_in_danger and ff_threat_units.has(str(unit.name)) and 4 >= unit.current_health
-						var must_remove: bool = stops_lethal or status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(target_id)
+						var must_remove: bool = stops_lethal or status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(target_id)
 						s = score_spell_damage_target(match_host, unit, 4)
 						if not must_remove and not ff_emp_protected:
 							s -= 14.0
@@ -2865,7 +2676,7 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 				if not ally.is_face_down and ally.card_type_enum == GameConstantsScript.CardType.HERO:
 					face_up_allied_heroes += 1
 					var ally_key: String = ally.get_database_key()
-					if ally_key in CURSE_BENEFIT_UNITS:
+					if BotCardTaggerScript.is_curse_benefit_unit(ally_key):
 						synergy_count += 1
 					elif ally_key in ["Asmodeus", "Satan"]:
 						has_asmodeus_or_satan = true
@@ -2892,7 +2703,7 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 					enemy_loss += unit_val
 					enemy_uncursed_atk += maxi(0, unit_item.current_attack)
 					var unit_key: String = unit_item.get_database_key()
-					if float(ENGINE_THREAT_BONUSES.get(unit_key, 0.0)) >= 5.5 or unit_item.current_attack >= 5 or unit_item.base_cost >= 6 or unit_val >= 13.5:
+					if BotCardTaggerScript.get_threat_bonus(unit_key) >= 5.5 or unit_item.current_attack >= 5 or unit_item.base_cost >= 6 or unit_val >= 13.5:
 						has_high_threat_enemy_unit = true
 			for unit_item in my_units:
 				if not unit_item.is_face_down and unit_item.card_type_enum == GameConstantsScript.CardType.HERO and not status_sys.has_negative_status(unit_item):
@@ -2979,7 +2790,7 @@ func score_spell_damage_target(match_host: Node, target: BaseCard, damage_amount
 	if damage_amount >= target.current_health:
 		var target_id: String = target.get_database_key()
 		var in_danger_kill: bool = bool(current_enemy_threat_info.get("is_in_danger", false)) and (current_enemy_threat_info.get("threatening_units", {}) as Dictionary).has(str(target.name))
-		var is_priority_kill: bool = in_danger_kill or status_sys.has_status(target, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(target_id)
+		var is_priority_kill: bool = in_danger_kill or status_sys.has_status(target, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(target_id)
 		var kill_score: float = (10.0 + target_value * 1.05) if (is_aggro_archetype() and not is_priority_kill) else (13.0 + target_value * 1.45)
 		if in_danger_kill:
 			var threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
@@ -3038,7 +2849,7 @@ func pick_best_curse_target(match_host: Node, bot_player_id: int, valid_candidat
 		# Enemy target: NEVER curse enemy Satan/Dumuzid/Ashmodai/Sion!
 		if unit.get_owner_player_id() != enemy_id:
 			continue
-		if unit_id in CURSE_BENEFIT_UNITS:
+		if BotCardTaggerScript.is_curse_benefit_unit(unit_id):
 			continue
 
 		var score: float = base_bonus
@@ -3465,8 +3276,9 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 
 		# Base card play value: favors playing on-curve stats + effects
 		var base_play_score: float = 8.0 + float(hand_card.base_attack) * 1.45 + float(hand_card.base_health) * 1.05 + float(effective_cost) * 1.35 + bc_bonus
-		if ENGINE_THREAT_BONUSES.has(card_id):
-			base_play_score += float(ENGINE_THREAT_BONUSES[card_id]) * 0.65
+		var play_threat_bonus: float = BotCardTaggerScript.get_threat_bonus(card_id)
+		if play_threat_bonus > 0.0:
+			base_play_score += play_threat_bonus * 0.65
 
 		# Pick best placement slot for this unit
 		var best_slot: Node2D = null
@@ -3491,7 +3303,7 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 					danger_bonus += 16.0
 			var bait_face_up_penalty: float = 0.0
 			var bait_w: float = get_policy_weight("blood_offering_bait_penalty", 5.5)
-			if holding_blood_offering and not is_charge_unit and not is_taunt_unit and not (card_id in CURSE_BENEFIT_UNITS) and not (card_id in BLOOD_OFFERING_BAIT_EXEMPT_BATTLECRIES):
+			if holding_blood_offering and not is_charge_unit and not is_taunt_unit and not BotCardTaggerScript.is_curse_benefit_unit(card_id) and not (card_id in BLOOD_OFFERING_BAIT_EXEMPT_BATTLECRIES):
 				bait_face_up_penalty = -bait_w if effective_cost >= 3 else -(bait_w * 0.65)
 
 			# Proactive board threat bonus (even Control wants to deploy key pressure threats!)
@@ -3536,14 +3348,14 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var otk_burst_unit: Array = current_lethal_plan.get("otk_burst_steps", [])
 			var is_otk_step_now: bool = otk_steps_unit.has(card_id)
 			var is_otk_burst_now: bool = otk_burst_unit.has(card_id)
-			var allow_set_face_down: bool = (not match_host.effect_manager.is_face_down_hero_placement_locked()) and (not is_otk_step_now) and (not is_otk_burst_now) and (not (card_id in NO_SET_FACE_DOWN_CARDS)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
+			var allow_set_face_down: bool = (not match_host.effect_manager.is_face_down_hero_placement_locked()) and (not is_otk_step_now) and (not is_otk_burst_now) and (not BotCardTaggerScript.is_no_set_face_down_card(card_id)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
 			var enemy_emp_for_set := get_emperor_on_board(match_host, enemy_id_for_board)
 			var enemy_is_lp: bool = is_instance_valid(enemy_emp_for_set) and enemy_emp_for_set.get_database_key() == "Emperor of Lost Paradise"
 			var enemy_p_for_set: Player = match_host.get_player_by_id(enemy_id_for_board)
 			var enemy_has_befana_risk: bool = seen_enemy_card_keys.has("Befana") or (enemy_is_lp and enemy_p_for_set != null and enemy_p_for_set.current_ap >= 4 and enemy_p_for_set.hand_cards.size() >= 3)
 			if card_id == "Alaksmi" and has_robe_combo_package(match_host, bot_player_id) and enemy_has_befana_risk:
 				allow_set_face_down = false
-			var is_non_battlecry_boss: bool = card_id in NON_BATTLECRY_BOSS_CARDS
+			var is_non_battlecry_boss: bool = BotCardTaggerScript.is_non_battlecry_boss(card_id)
 			var enemy_next_turn_ap: int = mini(10, (enemy_p_for_set.max_ap + 1) if enemy_p_for_set != null else 0)
 			var enemy_hand_size_for_set: int = enemy_p_for_set.hand_cards.size() if enemy_p_for_set != null else 0
 			var enemy_has_open_boss_removal: bool = enemy_hand_size_for_set >= 2 and (enemy_next_turn_ap >= 4 if enemy_is_lp else enemy_next_turn_ap >= 5)
@@ -4010,7 +3822,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					var has_artifact: bool = (e.equipped_artifact != null)
 					var has_taunt_or_shield: bool = status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD)
 					var is_befana_kill: bool = has_befana_combo and e.base_cost <= 4
-					var is_dangerous_battlecry: bool = e_key in VODNIK_DANGEROUS_BATTLECRY_UNITS
+					var is_dangerous_battlecry: bool = BotCardTaggerScript.is_dangerous_battlecry_unit(e_key)
 					# NEVER reset an unbuffed enemy Battlecry unit (e.g. Manibhadra, Nintu, Ereshkigal, Diti) without a same-turn Befana kill!
 					# Doing so hands the opponent a free 1-AP re-trigger of their Battlecry plus an immediate attack on flip-up!
 					if is_dangerous_battlecry and not is_befana_kill and not has_buffs and not has_artifact and not has_taunt_or_shield:
@@ -4045,7 +3857,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					if was_summoned_this_turn and e_key != "Ereshkigal" and not is_hard_cursed and not is_soft_cursed and missing_hp < 2:
 						continue
 					var nintu_heal_ready: bool = e_key == "Nintu" and is_instance_valid(my_emperor) and (my_emperor.max_health - my_emperor.current_health) >= 3
-					var is_reusable_bc: bool = ((not was_summoned_this_turn) or e_key == "Ereshkigal") and ((e_key in REUSABLE_VODNIK_ALLY_KEYS) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
+					var is_reusable_bc: bool = ((not was_summoned_this_turn) or e_key == "Ereshkigal") and (BotCardTaggerScript.is_reusable_battlecry_ally(e_key) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
 					if not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
 						continue
 					var ally_s: float = 0.0
@@ -4057,7 +3869,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						ally_s += float(missing_hp) * 2.4
 					if is_reusable_bc:
 						ally_s += 7.5
-					if e_key in REUSABLE_VODNIK_ALLY_KEYS or nintu_heal_ready:
+					if BotCardTaggerScript.is_reusable_battlecry_ally(e_key) or nintu_heal_ready:
 						ally_s += 3.0
 					if e.current_attack > e.base_attack:
 						ally_s -= float(e.current_attack - e.base_attack) * 2.5
@@ -4162,7 +3974,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			var enemy_regular_heroes: int = 0
 			for e in enemy_units:
 				if not e.is_face_down and e.card_type_enum == GameConstantsScript.CardType.HERO:
-					if e.get_database_key() in CURSE_BENEFIT_UNITS:
+					if BotCardTaggerScript.is_curse_benefit_unit(e.get_database_key()):
 						enemy_curse_beneficiaries += 1
 					else:
 						enemy_regular_heroes += 1
@@ -4507,8 +4319,8 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 	var enemy_units := get_board_units(match_host, enemy_id)
 
 	var score: float = 0.0
-	var is_defender: bool = (card_id in DEFENDER_UNITS) or (hand_card.card_data != null and hand_card.card_data.innate_statuses.has(GameConstantsScript.StatusType.TAUNT))
-	var is_backline: bool = (card_id in BACKLINE_ENGINE_UNITS) or hand_card.base_attack_range >= 2
+	var is_defender: bool = BotCardTaggerScript.is_defender_unit(card_id) or (hand_card.card_data != null and hand_card.card_data.innate_statuses.has(GameConstantsScript.StatusType.TAUNT))
+	var is_backline: bool = BotCardTaggerScript.is_backline_engine(card_id) or hand_card.base_attack_range >= 2
 	var is_charge: bool = hand_card.card_data != null and hand_card.card_data.innate_statuses.has(GameConstantsScript.StatusType.CHARGE)
 
 	var dist_to_my_emp: int = calculate_grid_distance(slot_node, my_emperor.card_is_in_slot) if (is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot)) else 2
@@ -4985,7 +4797,7 @@ func evaluate_board_position_for_unit(
 	var safe_press: float = get_policy_weight("safe_pressure_tile_bonus", 2.2)
 
 	# 2. Fragile backline engines prioritize staying out of enemy strike zones!
-	if card_id in BACKLINE_ENGINE_UNITS and unit.current_attack <= 3:
+	if BotCardTaggerScript.is_backline_engine(card_id) and unit.current_attack <= 3:
 		var back_w: float = get_policy_weight("backline_safety_weight", 2.0)
 		for enemy in enemy_units:
 			if is_instance_valid(enemy.card_is_in_slot):
@@ -5144,7 +4956,7 @@ func refine_candidates_with_tactical_lookahead(match_host: Node, bot_player_id: 
 			var atk_node: BaseCard = find_card_node_safe(match_host, str(cand.get("attacker_name", "")))
 			var def_node: BaseCard = find_card_node_safe(match_host, str(cand.get("defender_name", "")))
 			if is_instance_valid(atk_node) and is_instance_valid(def_node) and not def_node.is_emperor_card and not def_node.is_face_down:
-				var def_is_prio: bool = status_sys.has_status(def_node, GameConstantsScript.StatusType.TAUNT) or ENGINE_THREAT_BONUSES.has(def_node.get_database_key())
+				var def_is_prio: bool = status_sys.has_status(def_node, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_node.get_database_key())
 				if not def_is_prio and status_sys.can_unit_retaliate(atk_node, def_node) and not status_sys.has_status(atk_node, GameConstantsScript.StatusType.SACRED_SHIELD):
 					if def_node.current_attack >= atk_node.current_health and evaluate_unit_value(match_host, def_node) < evaluate_unit_value(match_host, atk_node) * 0.8:
 						score -= 8.5
