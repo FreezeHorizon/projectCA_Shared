@@ -1230,10 +1230,13 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				token_unit.can_retaliate = token_data.can_retaliate if token_data != null else true
 				token_unit.slot_index = summon_slot_idx
 				token_unit.summoned_this_turn = true
-				token_unit.can_move = false
-				token_unit.can_attack = false
+				var has_token_charge_aura: bool = (token_id == "Yo Kotsu" and has_living_unit_key(acting_player_id, "Zashiki Warashi"))
+				if has_token_charge_aura:
+					token_unit.add_status_bit(STATUS_CHARGE, false)
+				token_unit.can_move = has_token_charge_aura
+				token_unit.can_attack = has_token_charge_aura
 				token_unit.can_flip = false
-				token_unit.attacks_remaining = 0
+				token_unit.attacks_remaining = 1 if has_token_charge_aura else 0
 				var token_idx: int = units.size()
 				units.append(token_unit)
 				slot_occupant[summon_slot_idx] = token_idx
@@ -1435,8 +1438,6 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 	var my_emp_idx: int = get_emperor_unit_index(owner_id)
 
 	match card_key:
-		"Belief Crystal", "BeliefCrystal":
-			p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + 1)
 		"Fair Trade":
 			if target_idx >= 0:
 				apply_damage_to_unit(target_idx, 3, -1, false, false)
@@ -1478,13 +1479,6 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 		"Mutating Poison":
 			if target_idx >= 0:
 				transform_unit_to_frog(target_idx)
-		"Grim Reaper", "Moksha", "Wrath of God":
-			if target_idx >= 0:
-				destroy_unit(target_idx, true)
-		"Heart Devourer":
-			if my_emp_idx >= 0:
-				units[my_emp_idx].current_attack += 4
-				units[my_emp_idx].temp_attack_bonus += 4
 		"Scorch", "Evil Fury":
 			var empowered: bool = (card_key == "Evil Fury" and my_emp_idx >= 0 and units[my_emp_idx].current_health <= 10)
 			var aoe_dmg: int = 3 if empowered else 1
@@ -1505,16 +1499,12 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 				elif sh_target.alive and sh_target.owner_id == owner_id:
 					# Net +5 self-heal next turn (delayed) when surviving the initial 5 dmg!
 					bonus_value_accum += 6.5
-		"Gospel", "Vicious Wish":
+		"Vicious Wish":
 			var draw_amt: int = mini(2, int(p_dict["deck_count"]))
 			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - draw_amt)
 			p_dict["hand_count"] = int(p_dict["hand_count"]) + draw_amt
 			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + draw_amt
-			if card_key == "Vicious Wish":
-				bonus_value_accum += 2.0
-		"Smelting Oven":
-			p_dict["hand_count"] = int(p_dict["hand_count"]) + 1
-			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + 1
+			bonus_value_accum += 2.0
 		"Asceticism":
 			var injured_count: int = 0
 			for unit in units:
@@ -1524,10 +1514,6 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - drawn)
 			p_dict["hand_count"] = int(p_dict["hand_count"]) + drawn
 			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + drawn
-		"Iron Body":
-			for unit in units:
-				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
-					unit.add_status_bit(STATUS_TAUNT, false)
 		"Curse", "Curse: Paralysis", "Curse: Slumber", "Curse: Grounded", "Curse: Blind":
 			if target_idx >= 0:
 				var curse_id: int = peek_curse_queue(owner_id)
@@ -1573,9 +1559,179 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 			if heroes > 0:
 				bonus_value_accum += fallback_bonus * 0.25 + float(heroes) * 2.5
 		_:
-			bonus_value_accum += fallback_bonus * 0.35
-			if enemy_id > 0 and target_idx >= 0 and units[target_idx].owner_id == enemy_id:
-				bonus_value_accum += 2.0
+			apply_generic_tagged_spell_effect(card_key, owner_id, enemy_id, target_idx, my_emp_idx, fallback_bonus)
+
+
+func apply_generic_tagged_spell_effect(
+	card_key: String,
+	owner_id: int,
+	enemy_id: int,
+	target_idx: int,
+	my_emp_idx: int,
+	fallback_bonus: float
+) -> void:
+	var profile: Dictionary = BotCardTaggerScript.get_profile_by_id(card_key)
+	var tags: int = int(profile.get("tags", 0))
+	var p_dict: Dictionary = player_states[owner_id - 1]
+	var handled: bool = false
+
+	# 1. Ally-sacrifice into scaled summon (e.g., Murder Ritual)
+	if bool(profile.get("is_ally_sacrifice", false)) and (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		var sac_indices: Array[int] = []
+		for idx in range(units.size()):
+			var u: SimUnit = units[idx]
+			if u.alive and u.owner_id == owner_id and not u.is_emperor and u.card_type == int(GameConstantsScript.CardType.HERO):
+				sac_indices.append(idx)
+		var sac_count: int = sac_indices.size()
+		for sac_idx in sac_indices:
+			destroy_unit(sac_idx, true)
+		var summon_slot: int = find_first_empty_slot_near(my_emp_idx)
+		if summon_slot >= 0:
+			var stat_val: int = maxi(1, sac_count * 2)
+			var summon_name: String = str(profile.get("summon_id", "Token"))
+			spawn_synthetic_unit(summon_name, owner_id, summon_slot, stat_val, stat_val, 0, false, int(GameConstantsScript.CardType.HERO), 1, 1, maxi(1, sac_count))
+		return
+
+	# 2. AP ramp (including token-scaled ramp+buff like 100 Evils)
+	if (tags & BotCardTaggerScript.TAG_AP_RAMP) != 0:
+		var ap_gain: int = int(profile.get("ap_gain", 1))
+		if (tags & BotCardTaggerScript.TAG_BUFF_ATTACK) != 0 and target_idx >= 0 and units[target_idx].owner_id == owner_id:
+			var token_count: int = count_allied_tokens_or_heroes(owner_id, "Yo Kotsu")
+			if token_count > 0:
+				p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + token_count)
+				units[target_idx].current_attack += token_count
+				units[target_idx].current_health += token_count
+				units[target_idx].max_health += token_count
+			return
+		p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + maxi(1, ap_gain))
+		handled = true
+
+	# 3. Hard removal (targeted or random enemy hero like Trinity of Souls)
+	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
+		if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor:
+			destroy_unit(target_idx, true)
+			handled = true
+		elif str(profile.get("target_scope", "none")) == "random":
+			var best_enemy_idx: int = find_highest_cost_enemy_hero_index(enemy_id)
+			if best_enemy_idx >= 0:
+				destroy_unit(best_enemy_idx, true)
+				handled = true
+
+	# 4. Damage removal (single target, dynamic ally-count, or AoE)
+	if (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0:
+		var dmg_val: int = int(profile.get("damage_amount", 0))
+		if dmg_val <= 0:
+			dmg_val = maxi(1, count_allied_heroes(owner_id))
+		if (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0 and target_idx < 0:
+			for idx in range(units.size()):
+				var u: SimUnit = units[idx]
+				if u.alive and u.current_health > 0 and not u.is_face_down and u.card_type == int(GameConstantsScript.CardType.HERO):
+					if str(profile.get("target_team", "any")) == "enemy" and u.owner_id == owner_id:
+						continue
+					apply_damage_to_unit(idx, dmg_val, -1, false, false)
+			handled = true
+		elif target_idx >= 0 and units[target_idx].alive:
+			var target_slot_before: int = units[target_idx].slot_index
+			apply_damage_to_unit(target_idx, dmg_val, -1, false, false)
+			# Chain-on-kill approximation (e.g. Naruto surrounding recast)
+			if not units[target_idx].alive and (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0 and target_slot_before >= 0:
+				for n_slot in get_orthogonal_neighbors(target_slot_before):
+					var occ: int = slot_occupant[n_slot]
+					if occ >= 0 and units[occ].alive and units[occ].owner_id == enemy_id and not units[occ].is_face_down:
+						apply_damage_to_unit(occ, dmg_val, -1, false, false)
+						break
+			handled = true
+
+	# 5. Buffs (board-wide, Emperor buff, or single-target ally buff)
+	if (tags & (BotCardTaggerScript.TAG_BUFF_ATTACK | BotCardTaggerScript.TAG_BUFF_HEALTH)) != 0:
+		var b_atk: int = int(profile.get("buff_attack", 0))
+		var b_hp: int = int(profile.get("buff_health", 0))
+		var is_temp: bool = bool(profile.get("is_temporary_buff", false))
+		if bool(profile.get("is_board_buff", false)):
+			for u in units:
+				if u.alive and u.owner_id == owner_id and not u.is_face_down and u.card_type == int(GameConstantsScript.CardType.HERO):
+					u.current_attack += b_atk
+					if is_temp:
+						u.temp_attack_bonus += b_atk
+					u.current_health += b_hp
+					u.max_health += b_hp
+			handled = true
+		elif (tags & BotCardTaggerScript.TAG_EMPEROR_BUFF) != 0 and my_emp_idx >= 0:
+			var emp_u: SimUnit = units[my_emp_idx]
+			emp_u.current_attack += b_atk
+			if is_temp:
+				emp_u.temp_attack_bonus += b_atk
+			emp_u.current_health += b_hp
+			emp_u.max_health += b_hp
+			handled = true
+		elif target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id:
+			var ally_u: SimUnit = units[target_idx]
+			ally_u.current_attack += b_atk
+			if is_temp:
+				ally_u.temp_attack_bonus += b_atk
+			ally_u.current_health += b_hp
+			ally_u.max_health += b_hp
+			handled = true
+
+	# 6. Token summoning (e.g. Summoned Wrath)
+	if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		var s_id: String = str(profile.get("summon_id", ""))
+		var s_count: int = maxi(1, int(profile.get("summon_count", 1)))
+		var token_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(s_id) if not s_id.is_empty() else {}
+		var t_atk: int = maxi(1, int(token_profile.get("attack", 1)))
+		var t_hp: int = maxi(1, int(token_profile.get("health", 1)))
+		var t_cost: int = maxi(1, int(token_profile.get("ap_cost", 1)))
+		var has_token_charge_aura: bool = (s_id == "Yo Kotsu" and has_living_unit_key(owner_id, "Zashiki Warashi"))
+		var token_status_mask: int = status_bit(STATUS_CHARGE) if has_token_charge_aura else 0
+		var spawned_any: bool = false
+		for _i in range(s_count):
+			var empty_slot: int = find_first_empty_slot_near(my_emp_idx)
+			if empty_slot < 0:
+				break
+			var spawned_idx: int = spawn_synthetic_unit(s_id if not s_id.is_empty() else "Token", owner_id, empty_slot, t_atk, t_hp, token_status_mask, false, int(GameConstantsScript.CardType.HERO), 1, 1, t_cost)
+			if has_token_charge_aura and spawned_idx >= 0:
+				units[spawned_idx].can_move = true
+				units[spawned_idx].can_attack = true
+				units[spawned_idx].attacks_remaining = 1
+			spawned_any = true
+		if spawned_any:
+			handled = true
+
+	# 7. Draw / add to hand
+	if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+		var draw_n: int = maxi(1, int(profile.get("draw_amount", 1)))
+		var actual_draw: int = mini(draw_n, maxi(draw_n, int(p_dict["deck_count"])))
+		p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - mini(draw_n, int(p_dict["deck_count"])))
+		p_dict["hand_count"] = mini(10, int(p_dict["hand_count"]) + actual_draw)
+		p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + actual_draw
+		handled = true
+
+	# 8. Heal
+	if (tags & BotCardTaggerScript.TAG_HEAL) != 0:
+		var heal_amt: int = maxi(2, int(profile.get("heal_amount", 2)))
+		var heal_idx: int = target_idx if (target_idx >= 0 and units[target_idx].owner_id == owner_id) else my_emp_idx
+		if heal_idx >= 0:
+			heal_unit(heal_idx, heal_amt)
+			handled = true
+
+	# 9. Board Taunt grant (e.g. Iron Body)
+	if (tags & BotCardTaggerScript.TAG_TAUNT) != 0:
+		for u in units:
+			if u.alive and u.owner_id == owner_id and not u.is_face_down and u.card_type == int(GameConstantsScript.CardType.HERO):
+				u.add_status_bit(STATUS_TAUNT, false)
+		handled = true
+
+	# 10. Deathrattle grant (e.g. Ghost Curse)
+	if bool(profile.get("is_grant_deathrattle", false)):
+		var ally_heroes: int = count_allied_heroes(owner_id)
+		if ally_heroes > 0:
+			bonus_value_accum += float(ally_heroes) * 2.4
+			handled = true
+
+	if not handled:
+		bonus_value_accum += fallback_bonus * 0.35
+		if enemy_id > 0 and target_idx >= 0 and units[target_idx].owner_id == enemy_id:
+			bonus_value_accum += 2.0
 
 
 func apply_unit_enter_or_flip_effect(
@@ -1776,8 +1932,194 @@ func apply_unit_enter_or_flip_effect(
 			if int(player_states[enemy_id - 1]["hand_count"]) >= 2:
 				bonus_value_accum += 2.5
 		_:
-			if fallback_bonus > 0.0:
-				bonus_value_accum += fallback_bonus * 0.3
+			apply_generic_tagged_battlecry_effect(unit_idx, owner_id, enemy_id, target_idx, my_emp_idx, enemy_emp_idx, fallback_bonus)
+
+
+func apply_generic_tagged_battlecry_effect(
+	unit_idx: int,
+	owner_id: int,
+	enemy_id: int,
+	target_idx: int,
+	my_emp_idx: int,
+	enemy_emp_idx: int,
+	fallback_bonus: float
+) -> void:
+	var unit: SimUnit = units[unit_idx]
+	var profile: Dictionary = BotCardTaggerScript.get_profile_by_id(unit.card_key)
+	var tags: int = int(profile.get("tags", 0))
+	var handled: bool = false
+
+	if (tags & BotCardTaggerScript.TAG_CHARGE) != 0:
+		unit.add_status_bit(STATUS_CHARGE, false)
+		handled = true
+
+	# Force-attack battlecry (e.g., Nurarihyon: all allied Yo Kotsu attack target)
+	if bool(profile.get("is_force_attack", false)) and target_idx >= 0 and units[target_idx].alive:
+		for ally_idx in range(units.size()):
+			var ally: SimUnit = units[ally_idx]
+			if not ally.alive or ally.owner_id != owner_id or ally.is_face_down or ally_idx == unit_idx:
+				continue
+			if ally.card_key == "Yo Kotsu" or (ally.card_type == int(GameConstantsScript.CardType.HERO) and ally.base_cost <= 1):
+				if units[target_idx].alive:
+					apply_damage_to_unit(target_idx, maxi(0, ally.current_attack), ally_idx, true, false)
+		handled = true
+
+	# Set HP to low value (e.g., Enma: set_hp(t, 1))
+	if bool(profile.get("is_set_hp_low", false)) and target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor:
+		units[target_idx].current_health = mini(units[target_idx].current_health, 1)
+		units[target_idx].max_health = mini(units[target_idx].max_health, 1)
+		handled = true
+
+	# Ally transform battlecry (e.g., Nure Onna: transform Yo Kotsu -> Goriki Oni)
+	if bool(profile.get("is_transform_ally", false)) and target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id:
+		var t_id: String = str(profile.get("transform_target_id", ""))
+		var t_prof: Dictionary = BotCardTaggerScript.get_profile_by_id(t_id) if not t_id.is_empty() else {}
+		var new_atk: int = maxi(4, int(t_prof.get("attack", 5)))
+		var new_hp: int = maxi(4, int(t_prof.get("health", 5)))
+		units[target_idx].card_key = t_id if not t_id.is_empty() else units[target_idx].card_key
+		units[target_idx].current_attack = new_atk
+		units[target_idx].current_health = new_hp
+		units[target_idx].max_health = new_hp
+		handled = true
+
+	# Permanent token buff battlecry (e.g., Hinoenma)
+	if (tags & BotCardTaggerScript.TAG_TOKEN_BUFF) != 0:
+		var b_atk: int = maxi(1, int(profile.get("buff_attack", 1)))
+		var b_hp: int = maxi(1, int(profile.get("buff_health", 1)))
+		for ally in units:
+			if ally.alive and ally.owner_id == owner_id and not ally.is_face_down and ally.card_key == "Yo Kotsu":
+				ally.current_attack += b_atk
+				ally.current_health += b_hp
+				ally.max_health += b_hp
+		bonus_value_accum += 5.5
+		handled = true
+
+	# Token summon battlecry (e.g., Umibozu, Tenjokudari)
+	if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		var s_id: String = str(profile.get("summon_id", ""))
+		var s_count: int = maxi(1, int(profile.get("summon_count", 1)))
+		var token_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(s_id) if not s_id.is_empty() else {}
+		var t_atk: int = maxi(1, int(token_profile.get("attack", 1)))
+		var t_hp: int = maxi(1, int(token_profile.get("health", 1)))
+		var t_cost: int = maxi(1, int(token_profile.get("ap_cost", 1)))
+		for _i in range(s_count):
+			var empty_slot: int = find_first_empty_slot_near(unit_idx)
+			if empty_slot < 0:
+				break
+			spawn_synthetic_unit(s_id if not s_id.is_empty() else "Token", owner_id, empty_slot, t_atk, t_hp, 0, false, int(GameConstantsScript.CardType.HERO), 1, 1, t_cost)
+			handled = true
+
+	# Damage battlecry
+	if (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0 and not bool(profile.get("is_force_attack", false)):
+		var dmg_val: int = maxi(1, int(profile.get("damage_amount", 1)))
+		if target_idx >= 0 and units[target_idx].alive:
+			apply_damage_to_unit(target_idx, dmg_val, unit_idx, false, false)
+			handled = true
+		elif (tags & BotCardTaggerScript.TAG_FACE_BURN) != 0 and enemy_emp_idx >= 0:
+			apply_damage_to_unit(enemy_emp_idx, dmg_val, unit_idx, false, false)
+			handled = true
+
+	# Hard removal battlecry
+	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0 and not bool(profile.get("is_transform_ally", false)):
+		if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor:
+			destroy_unit(target_idx, true)
+			handled = true
+
+	# Heal battlecry
+	if (tags & BotCardTaggerScript.TAG_HEAL) != 0 and not bool(profile.get("is_set_hp_low", false)):
+		var heal_amt: int = maxi(2, int(profile.get("heal_amount", 2)))
+		var h_idx: int = target_idx if (target_idx >= 0 and units[target_idx].owner_id == owner_id) else my_emp_idx
+		if h_idx >= 0:
+			heal_unit(h_idx, heal_amt)
+			handled = true
+
+	# Buff battlecry
+	if (tags & (BotCardTaggerScript.TAG_BUFF_ATTACK | BotCardTaggerScript.TAG_BUFF_HEALTH)) != 0 and (tags & BotCardTaggerScript.TAG_TOKEN_BUFF) == 0:
+		var b_atk: int = int(profile.get("buff_attack", 0))
+		var b_hp: int = int(profile.get("buff_health", 0))
+		var is_temp: bool = bool(profile.get("is_temporary_buff", false))
+		if bool(profile.get("is_board_buff", false)):
+			for ally in units:
+				if ally.alive and ally.owner_id == owner_id and not ally.is_face_down and ally.card_type == int(GameConstantsScript.CardType.HERO):
+					ally.current_attack += b_atk
+					if is_temp:
+						ally.temp_attack_bonus += b_atk
+					ally.current_health += b_hp
+					ally.max_health += b_hp
+			handled = true
+		elif (tags & BotCardTaggerScript.TAG_EMPEROR_BUFF) != 0 and my_emp_idx >= 0:
+			units[my_emp_idx].current_attack += b_atk
+			if is_temp:
+				units[my_emp_idx].temp_attack_bonus += b_atk
+			units[my_emp_idx].current_health += b_hp
+			units[my_emp_idx].max_health += b_hp
+			handled = true
+		elif target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id:
+			units[target_idx].current_attack += b_atk
+			if is_temp:
+				units[target_idx].temp_attack_bonus += b_atk
+			units[target_idx].current_health += b_hp
+			units[target_idx].max_health += b_hp
+			handled = true
+
+	# Draw / add_to_hand battlecry (e.g., Oitekebori)
+	if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+		var draw_n: int = maxi(1, int(profile.get("draw_amount", 1)))
+		var p_dict: Dictionary = player_states[owner_id - 1]
+		p_dict["hand_count"] = mini(10, int(p_dict["hand_count"]) + draw_n)
+		p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + draw_n
+		handled = true
+
+	# Deathrattle copy/grant battlecry (e.g., Kurozuka)
+	if bool(profile.get("is_grant_deathrattle", false)):
+		bonus_value_accum += 3.5
+		handled = true
+
+	if not handled and fallback_bonus > 0.0:
+		bonus_value_accum += fallback_bonus * 0.3
+
+
+func count_allied_heroes(owner_id: int) -> int:
+	var count: int = 0
+	for u in units:
+		if u.alive and u.owner_id == owner_id and not u.is_face_down and u.card_type == int(GameConstantsScript.CardType.HERO):
+			count += 1
+	return count
+
+
+func count_allied_tokens_or_heroes(owner_id: int, preferred_key: String) -> int:
+	var count: int = 0
+	for u in units:
+		if u.alive and u.owner_id == owner_id and not u.is_face_down and u.card_type == int(GameConstantsScript.CardType.HERO):
+			if preferred_key.is_empty() or u.card_key == preferred_key:
+				count += 1
+	return count
+
+
+func find_highest_cost_enemy_hero_index(enemy_id: int) -> int:
+	var best_idx: int = -1
+	var best_val: int = -1
+	for idx in range(units.size()):
+		var u: SimUnit = units[idx]
+		if u.alive and u.owner_id == enemy_id and not u.is_emperor and u.card_type == int(GameConstantsScript.CardType.HERO):
+			var score: int = u.base_cost * 3 + u.current_attack + u.current_health
+			if score > best_val:
+				best_val = score
+				best_idx = idx
+	return best_idx
+
+
+func find_first_empty_slot_near(anchor_unit_idx: int) -> int:
+	if anchor_unit_idx >= 0 and anchor_unit_idx < units.size():
+		var anchor_slot: int = units[anchor_unit_idx].slot_index
+		if anchor_slot >= 0:
+			for n_slot in get_orthogonal_neighbors(anchor_slot):
+				if slot_occupant[n_slot] == -1:
+					return n_slot
+	for slot_idx in range(slot_occupant.size()):
+		if slot_occupant[slot_idx] == -1:
+			return slot_idx
+	return -1
 
 
 func advance_to_opponent_turn(ending_player_id: int) -> void:

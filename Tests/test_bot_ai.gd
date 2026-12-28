@@ -121,6 +121,11 @@ func run_all_tests() -> void:
 	test_local_match_host_cleave_reveal_data_payload()
 	test_bot_card_tagger_replaces_legacy_role_and_matchup_tables()
 	test_onmyodo_presets_legal_and_public_display_name()
+	test_phase5_generic_tagged_spell_evaluation_and_sim()
+	test_phase5_generic_tagged_battlecry_evaluation_and_sim()
+	test_phase6_deck_profiler_weight_integration_across_archetypes()
+	test_phase6_onmyodo_tactical_charge_buff_lethal_line()
+	test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -160,6 +165,39 @@ func place_test_unit_direct(host: Node, card_id: String, owner_id: int, slot_nam
 		host.get("card_manager").emperor_position[owner_id - 1] = slot_node
 	host.call("broadcast_board_units_sync")
 	return card_node
+
+
+func setup_minimal_board(host: Node, p1_emp_id: String, p1_slot: StringName, p2_emp_id: String, p2_slot: StringName) -> void:
+	host.call("clear_board_and_cards")
+	host.call("configure_effect_manager")
+	host.set("current_player_id", 1)
+	host.set("current_game_phase", 2)
+	host.set("game_round", 4)
+	host.set("emperor_skill_used", {1: false, 2: false})
+	var p1: Player = host.get("player1")
+	var p2: Player = host.get("player2")
+	p1.hand_cards.clear()
+	p2.hand_cards.clear()
+	p1.deck_cards.clear()
+	p2.deck_cards.clear()
+	place_test_unit_direct(host, p1_emp_id, 1, p1_slot)
+	place_test_unit_direct(host, p2_emp_id, 2, p2_slot)
+
+
+func add_test_card_to_hand(host: Node, card_id: String, owner_id: int) -> BaseCard:
+	var card_res: CardData = host.call("load_card_template_clone", card_id)
+	var owner_player: Player = host.call("get_player_by_id", owner_id)
+	var unique_name: String = "TEST_P%d_%s_Hand_%d" % [owner_id, card_id.replace(" ", "_"), owner_player.hand_cards.size()]
+	var card_node: BaseCard = local_match_entities_script.call("create_headless_card", unique_name, card_res, owner_id)
+	host.get("card_manager").add_child(card_node)
+	owner_player.hand_cards.append(card_node)
+	host.call("connect_card_signals", card_node)
+	return card_node
+
+
+func cleanup_host(host: Node) -> void:
+	if is_instance_valid(host):
+		host.free()
 
 
 func test_all_preset_decks_are_legal_and_have_art() -> void:
@@ -4042,4 +4080,281 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 		"test_onmyodo_presets_legal_and_public_display_name",
 		all_legal and pools_ok,
 		"pools_ok=%s issues=%s" % [str(pools_ok), str(details)]
+	)
+
+
+func test_phase5_generic_tagged_spell_evaluation_and_sim() -> void:
+	var tagger_script: GDScript = load("res://Shared/Bot/BotCardTagger.gd") as GDScript
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+
+	var p_spirit: Dictionary = tagger_script.call("get_profile_by_id", "Spirit Liberation")
+	var p_mb: Dictionary = tagger_script.call("get_profile_by_id", "Monsters Blood")
+	var p_sw: Dictionary = tagger_script.call("get_profile_by_id", "Summoned Wrath")
+	var p_naruto: Dictionary = tagger_script.call("get_profile_by_id", "Naruto")
+	var p_mr: Dictionary = tagger_script.call("get_profile_by_id", "Murder Ritual")
+	var p_bb: Dictionary = tagger_script.call("get_profile_by_id", "Barren Bones")
+
+	var tag_meta_ok: bool = (
+		str(p_spirit.get("target_team", "")) == "ally"
+		and int(p_spirit.get("buff_attack", 0)) == 3
+		and bool(p_spirit.get("is_temporary_buff", false))
+		and bool(p_mb.get("is_board_buff", false))
+		and int(p_sw.get("summon_count", 0)) == 4
+		and str(p_sw.get("summon_id", "")) == "Yo Kotsu"
+		and int(p_naruto.get("damage_amount", 0)) == 3
+		and str(p_naruto.get("target_team", "")) == "enemy"
+		and bool(p_mr.get("is_ally_sacrifice", false))
+		and bool(tagger_script.call("is_backline_engine", "Barren Bones"))
+	)
+
+	var host := create_headless_host("onmyodo_token_swarm", "lp_starter")
+	setup_minimal_board(host, "Emperor of Onmyodo", "A1", "Emperor of Lost Paradise", "C2")
+	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_Emperor_of_Lost_Paradise_C2")
+	enemy_emp.current_health = 4
+	var yo_kotsu: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B2")
+	yo_kotsu.reset_action()
+
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 6
+	p1.max_ap = 6
+	var spirit_card: BaseCard = add_test_card_to_hand(host, "Spirit Liberation", 1)
+	var murder_card: BaseCard = add_test_card_to_hand(host, "Murder Ritual", 1)
+	var mb_card: BaseCard = add_test_card_to_hand(host, "Monsters Blood", 1)
+	var sw_card: BaseCard = add_test_card_to_hand(host, "Summoned Wrath", 1)
+
+	var bot = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "token_swarm")
+	var spirit_eval: Dictionary = bot.call("evaluate_spell_cast", host, 1, spirit_card)
+	var murder_eval: Dictionary = bot.call("evaluate_spell_cast", host, 1, murder_card)
+	var eval_ok: bool = (
+		float(spirit_eval.get("score", -999.0)) >= 2000.0
+		and (spirit_eval.get("targets", []) as Array).has(yo_kotsu.name)
+		and float(murder_eval.get("score", 0.0)) < 0.0
+	)
+
+	# Verify BotSimState generically simulates Monsters Blood (+1/+1) and Summoned Wrath (spawns tokens)
+	var sim_state = sim_script.call("capture_from_match_host", host, 1, {}, {})
+	var mb_applied: bool = sim_state.call("apply_action", {
+		"type": "cast_spell",
+		"card_name": mb_card.name,
+		"card_key": "Monsters Blood",
+		"target_card_names": [],
+	}, 1)
+	var yk_idx: int = sim_state.call("find_living_unit_index_by_name", str(yo_kotsu.name))
+	var mb_sim_ok: bool = mb_applied and yk_idx >= 0 and sim_state.units[yk_idx].current_attack == 2 and sim_state.units[yk_idx].current_health == 2
+	var units_before_sw: int = sim_state.units.size()
+	var sw_applied: bool = sim_state.call("apply_action", {
+		"type": "cast_spell",
+		"card_name": sw_card.name,
+		"card_key": "Summoned Wrath",
+		"target_card_names": [],
+	}, 1)
+	var sw_sim_ok: bool = sw_applied and sim_state.units.size() >= units_before_sw + 4
+
+	cleanup_host(host)
+	record_result(
+		"test_phase5_generic_tagged_spell_evaluation_and_sim",
+		tag_meta_ok and eval_ok and mb_sim_ok and sw_sim_ok,
+		"tags=%s eval=%s mb_sim=%s sw_sim=%s (spirit=%.1f, murder=%.1f)" % [
+			str(tag_meta_ok), str(eval_ok), str(mb_sim_ok), str(sw_sim_ok),
+			float(spirit_eval.get("score", -999.0)), float(murder_eval.get("score", -999.0))
+		]
+	)
+
+
+func test_phase5_generic_tagged_battlecry_evaluation_and_sim() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var host := create_headless_host("onmyodo_soul_control", "lp_starter")
+	setup_minimal_board(host, "Emperor of Onmyodo", "A1", "Emperor of Lost Paradise", "D4")
+	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_Emperor_of_Lost_Paradise_D4")
+	enemy_emp.current_health = 3
+	var enemy_tank: BaseCard = place_test_unit_direct(host, "Ganesa", 2, &"C3")
+	var yk1: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"A2")
+	var yk2: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B1")
+	var yk3: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B2")
+
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 10
+	p1.max_ap = 10
+	var nurarihyon: BaseCard = add_test_card_to_hand(host, "Nurarihyon", 1)
+	var enma: BaseCard = add_test_card_to_hand(host, "Enma", 1)
+	var nure_onna: BaseCard = add_test_card_to_hand(host, "Nure Onna", 1)
+	var hinoenma: BaseCard = add_test_card_to_hand(host, "Hinoenma", 1)
+
+	var bot = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "token_swarm")
+	var nura_eval: Dictionary = bot.call("evaluate_unit_battlecry_and_targets", host, 1, nurarihyon)
+	var enma_eval: Dictionary = bot.call("evaluate_unit_battlecry_and_targets", host, 1, enma)
+	var nure_eval: Dictionary = bot.call("evaluate_unit_battlecry_and_targets", host, 1, nure_onna)
+	var eval_ok: bool = (
+		float(nura_eval.get("bonus", 0.0)) >= 2000.0
+		and (nura_eval.get("targets", []) as Array).has(enemy_emp.name)
+		and float(enma_eval.get("bonus", 0.0)) > 5.0
+		and (enma_eval.get("targets", []) as Array).has(enemy_tank.name)
+		and float(nure_eval.get("bonus", 0.0)) > 8.0
+		and not (nure_eval.get("targets", []) as Array).is_empty()
+	)
+
+	# Verify BotSimState generically simulates Enma (sets enemy HP to 1) & Hinoenma (+1/+1 to Yo Kotsu)
+	var sim_state = sim_script.call("capture_from_match_host", host, 1, {}, {})
+	var enma_played: bool = sim_state.call("apply_action", {
+		"type": "play_card",
+		"card_name": enma.name,
+		"card_key": "Enma",
+		"slot_name": &"A3",
+		"is_face_down": false,
+		"target_card_names": [enemy_tank.name],
+	}, 1)
+	var tank_idx: int = sim_state.call("find_living_unit_index_by_name", str(enemy_tank.name))
+	var enma_sim_ok: bool = enma_played and tank_idx >= 0 and sim_state.units[tank_idx].current_health == 1
+
+	var hino_played: bool = sim_state.call("apply_action", {
+		"type": "play_card",
+		"card_name": hinoenma.name,
+		"card_key": "Hinoenma",
+		"slot_name": &"B3",
+		"is_face_down": false,
+		"target_card_names": [],
+	}, 1)
+	var yk1_idx: int = sim_state.call("find_living_unit_index_by_name", str(yk1.name))
+	var hino_sim_ok: bool = hino_played and yk1_idx >= 0 and sim_state.units[yk1_idx].current_attack == 2 and sim_state.units[yk1_idx].current_health == 2
+
+	cleanup_host(host)
+	record_result(
+		"test_phase5_generic_tagged_battlecry_evaluation_and_sim",
+		eval_ok and enma_sim_ok and hino_sim_ok,
+		"eval=%s enma_sim=%s hino_sim=%s (nura=%.1f, enma=%.1f, nure=%.1f, yk2=%s, yk3=%s)" % [
+			str(eval_ok), str(enma_sim_ok), str(hino_sim_ok),
+			float(nura_eval.get("bonus", 0.0)), float(enma_eval.get("bonus", 0.0)), float(nure_eval.get("bonus", 0.0)),
+			str(yk2 != null), str(yk3 != null)
+		]
+	)
+
+
+func test_phase6_deck_profiler_weight_integration_across_archetypes() -> void:
+	var swarm_deck: DeckData = bot_presets_script.call("build_deck_data", "onmyodo_token_swarm")
+	var otk_deck: DeckData = bot_presets_script.call("build_deck_data", "veda_stall4robe_otk")
+	var aggro_deck: DeckData = bot_presets_script.call("build_deck_data", "veda_aggro_meta")
+
+	var bot_swarm = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	bot_swarm.call("configure_from_deck_data", swarm_deck)
+	var swarm_ok: bool = (
+		str(bot_swarm.get("deck_archetype")) == "token_swarm"
+		and float(bot_swarm.call("get_policy_weight", "board_flood_threshold", 0.0)) >= 4.0
+		and float(bot_swarm.call("get_policy_weight", "board_flood_penalty_scale", 1.0)) <= 0.65
+		and float(bot_swarm.call("get_policy_weight", "emperor_skill_priority", 0.0)) >= 8.5
+	)
+
+	var bot_otk = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	bot_otk.call("configure_from_deck_data", otk_deck)
+	var otk_ok: bool = (
+		str(bot_otk.get("deck_archetype")) == "otk_combo"
+		and float(bot_otk.call("get_policy_weight", "otk_piece_hold_priority", 0.0)) >= 12.0
+		and float(bot_otk.call("get_policy_weight", "robe_proactive_equip_bonus", 0.0)) >= 12.0
+	)
+
+	var bot_aggro = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
+	bot_aggro.call("configure_from_deck_data", aggro_deck)
+	var aggro_ok: bool = (
+		float(bot_aggro.call("get_policy_weight", "emperor_face_weight", 0.0)) >= 6.0
+		and float(bot_aggro.call("get_policy_weight", "two_turn_clock_bonus", 0.0)) >= 10.0
+	)
+
+	record_result(
+		"test_phase6_deck_profiler_weight_integration_across_archetypes",
+		swarm_ok and otk_ok and aggro_ok,
+		"swarm=%s(%s) otk=%s(%s) aggro=%s(%s)" % [
+			str(swarm_ok), str(bot_swarm.get("deck_archetype")),
+			str(otk_ok), str(bot_otk.get("deck_archetype")),
+			str(aggro_ok), str(bot_aggro.get("deck_archetype"))
+		]
+	)
+
+
+func test_phase6_onmyodo_tactical_charge_buff_lethal_line() -> void:
+	var host := create_headless_host("onmyodo_token_swarm", "lp_starter")
+	setup_minimal_board(host, "Emperor of Onmyodo", "A1", "Emperor of Lost Paradise", "C2")
+	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_Emperor_of_Lost_Paradise_C2")
+	enemy_emp.current_health = 4
+	var yo_kotsu: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B2")
+	yo_kotsu.reset_action()
+	var _zashiki: BaseCard = place_test_unit_direct(host, "Zashiki Warashi", 1, &"A2")
+
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 4
+	p1.max_ap = 4
+	var _spirit: BaseCard = add_test_card_to_hand(host, "Spirit Liberation", 1)
+
+	var bot = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "token_swarm")
+	var cast_ok: bool = false
+	var trace_reasons: Array[String] = []
+	for _step in range(4):
+		if int(host.get("winner_player_id")) == 1 or (not is_instance_valid(enemy_emp)) or enemy_emp.current_health <= 0:
+			break
+		var act: Dictionary = bot.call("choose_next_action", host, 1)
+		var act_type: String = str(act.get("type", "end_turn"))
+		trace_reasons.append(str(act.get("reason", act_type)))
+		if act_type == "end_turn":
+			break
+		if act_type == "cast_spell" and str(act.get("card_key", "")) == "Spirit Liberation":
+			cast_ok = true
+		host.call("execute_bot_action", 1, act)
+	var lethal_ok: bool = int(host.get("winner_player_id")) == 1 or (not is_instance_valid(enemy_emp)) or enemy_emp.current_health <= 0
+	var final_hp: int = enemy_emp.current_health if is_instance_valid(enemy_emp) else 0
+	var final_winner: int = int(host.get("winner_player_id"))
+
+	cleanup_host(host)
+	record_result(
+		"test_phase6_onmyodo_tactical_charge_buff_lethal_line",
+		cast_ok and lethal_ok,
+		"trace=%s enemy_hp=%d winner=%d" % [
+			str(trace_reasons), final_hp, final_winner
+		]
+	)
+
+
+func test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa() -> void:
+	var host := create_headless_host("onmyodo_soul_control", "lp_starter")
+	setup_minimal_board(host, "Emperor of Onmyodo", "A1", "Emperor of Lost Paradise", "D4")
+	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_Emperor_of_Lost_Paradise_D4")
+	var e1: BaseCard = place_test_unit_direct(host, "Kappa", 2, &"C2")
+	e1.current_health = 2
+	var e2: BaseCard = place_test_unit_direct(host, "Kappa", 2, &"C1")
+	e2.current_health = 2
+
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 10
+	p1.max_ap = 10
+	var naruto: BaseCard = add_test_card_to_hand(host, "Naruto", 1)
+	var naruto_ok: bool = host.call("execute_bot_action", 1, {
+		"type": "cast_spell",
+		"card_name": naruto.name,
+		"card_key": "Naruto",
+		"target_card_names": [e1.name],
+	})
+	var naruto_chain_ok: bool = naruto_ok and e1.current_health <= 0 and e2.current_health <= 0
+
+	# Nurarihyon force_attack parity
+	var _yk: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"A2")
+	var nura: BaseCard = add_test_card_to_hand(host, "Nurarihyon", 1)
+	var emp_hp_before: int = enemy_emp.current_health
+	var nura_ok: bool = host.call("execute_bot_action", 1, {
+		"type": "play_card",
+		"card_name": nura.name,
+		"card_key": "Nurarihyon",
+		"slot_name": &"B1",
+		"is_face_down": false,
+		"target_card_names": [enemy_emp.name],
+	})
+	var nura_hit_ok: bool = nura_ok and enemy_emp.current_health == emp_hp_before - 1
+
+	# Katakirauwa end-of-turn self-destruct + adjacent damage parity
+	var kata: BaseCard = place_test_unit_direct(host, "Katakirauwa", 1, &"D3")
+	var emp_hp_before_kata: int = enemy_emp.current_health
+	host.call("execute_end_turn", 1)
+	var kata_ok: bool = kata.current_health <= 0 and enemy_emp.current_health == emp_hp_before_kata - 1
+
+	cleanup_host(host)
+	record_result(
+		"test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa",
+		naruto_chain_ok and nura_hit_ok and kata_ok,
+		"naruto=%s nurarihyon=%s katakirauwa=%s" % [str(naruto_chain_ok), str(nura_hit_ok), str(kata_ok)]
 	)

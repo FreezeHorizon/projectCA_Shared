@@ -185,7 +185,7 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 		inferred_archetype = "otk_combo"
 	elif swarm_score >= 12.0 and has_token_synergy:
 		win_condition = "token_swarm"
-		inferred_archetype = "tempo" if avg_ap_cost <= 2.9 else "control"
+		inferred_archetype = "token_swarm"
 	elif aggro_score >= 14.5 and avg_ap_cost <= 2.65 and aggro_score > control_score + 2.5:
 		win_condition = "aggro_burst"
 		if emperor_buff_count >= 3 or self_damage_count >= 3:
@@ -290,13 +290,46 @@ static func build_policy_nudges(
 	has_token_synergy: bool
 ) -> Dictionary:
 	var nudges: Dictionary = {}
-	if win_condition == "token_swarm" or has_token_synergy:
-		nudges["board_flood_threshold"] = 4.0
-		nudges["board_flood_penalty_scale"] = 0.65
-		nudges["emperor_skill_priority"] = 8.5
+	match win_condition:
+		"token_swarm":
+			nudges["board_flood_threshold"] = 4.5
+			nudges["board_flood_penalty_scale"] = 0.35
+			nudges["emperor_skill_priority"] = 9.0
+			nudges["proactive_threat_bonus"] = 6.2
+			nudges["emperor_face_weight"] = 5.2
+		"reflect_otk":
+			nudges["otk_piece_hold_priority"] = 14.0
+			nudges["robe_proactive_equip_bonus"] = 15.0
+			nudges["alaksmi_self_ping_bonus"] = 8.5
+			nudges["emperor_safety_weight"] = 3.0
+			nudges["extra_draw_priority"] = 8.5
+		"aggro_burst":
+			nudges["emperor_face_weight"] = 6.8
+			nudges["two_turn_clock_bonus"] = 11.5
+			nudges["unspent_ap_avoidance"] = 3.8
+			nudges["proactive_threat_bonus"] = 6.5
+			nudges["enemy_strike_zone_penalty"] = 0.5
+		"fortress_grind":
+			nudges["taunt_guard_weight"] = 6.8
+			nudges["emperor_safety_weight"] = 2.7
+			nudges["emperor_skill_priority"] = 8.5
+			nudges["lane_block_weight"] = 3.5
+		"curse_control", "value_control":
+			nudges["removal_hold_threshold"] = 5.2
+			nudges["set_card_patience_threshold"] = 8.5
+			nudges["clean_kill_bonus"] = 11.5
+			nudges["backline_safety_weight"] = 2.5
+		"midrange_tempo":
+			nudges["proactive_threat_bonus"] = 6.0
+			nudges["emperor_face_weight"] = 6.2
+			nudges["two_turn_clock_bonus"] = 10.0
+	if has_token_synergy:
+		nudges["board_flood_threshold"] = maxf(float(nudges.get("board_flood_threshold", 3.0)), 4.0)
+		nudges["board_flood_penalty_scale"] = minf(float(nudges.get("board_flood_penalty_scale", 1.0)), 0.65)
+		nudges["emperor_skill_priority"] = maxf(float(nudges.get("emperor_skill_priority", 5.5)), 8.5)
 	if emperor_skill_kind == "summon_slot":
-		nudges["emperor_skill_priority"] = maxf(float(nudges.get("emperor_skill_priority", 0.0)), 8.0)
+		nudges["emperor_skill_priority"] = maxf(float(nudges.get("emperor_skill_priority", 0.0)), 8.5)
 	if has_charge_burst_package or has_buff_stacking_package:
-		nudges["emperor_face_weight"] = 6.0 if archetype in ["aggro_meta", "aggro_synergy"] else 4.8
-		nudges["two_turn_clock_bonus"] = 11.0 if archetype in ["aggro_meta", "aggro_synergy"] else 8.5
+		nudges["emperor_face_weight"] = maxf(float(nudges.get("emperor_face_weight", 3.8)), 6.2 if archetype in ["aggro_meta", "aggro_synergy", "tempo"] else 4.8)
+		nudges["two_turn_clock_bonus"] = maxf(float(nudges.get("two_turn_clock_bonus", 6.0)), 10.5 if archetype in ["aggro_meta", "aggro_synergy", "tempo"] else 8.5)
 	return nudges

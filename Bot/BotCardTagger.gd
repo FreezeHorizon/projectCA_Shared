@@ -108,6 +108,23 @@ static func build_empty_profile(card_id: String) -> Dictionary:
 		"burst_damage": 0,
 		"buff_attack": 0,
 		"buff_health": 0,
+		"damage_amount": 0,
+		"heal_amount": 0,
+		"draw_amount": 0,
+		"summon_id": "",
+		"summon_count": 0,
+		"ap_gain": 0,
+		"target_team": "none",
+		"target_scope": "none",
+		"can_target_emperor": false,
+		"is_board_buff": false,
+		"is_temporary_buff": false,
+		"is_set_hp_low": false,
+		"is_force_attack": false,
+		"is_grant_deathrattle": false,
+		"is_ally_sacrifice": false,
+		"is_transform_ally": false,
+		"transform_target_id": "",
 		"emperor_skill_kind": "none",
 		"emperor_skill_summon_id": "",
 	}
@@ -355,6 +372,8 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 			tags |= TAG_TIMED_PLOY
 
 	# 5. Positioning role synthesis (Frontline vs Backline Engine vs Defender)
+	if is_ploy and (tags & TAG_TIMED_PLOY) != 0 and (tags & TAG_TAUNT) == 0:
+		tags |= TAG_BACKLINE_ENGINE
 	if is_hero:
 		if (tags & (TAG_TAUNT | TAG_CHARGE)) != 0:
 			tags |= TAG_FRONTLINE
@@ -407,12 +426,46 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		else:
 			emperor_skill_kind = "other"
 
-	# 8. Immediate burst damage estimation (groundwork for generic Charge + buff-stacking lethal)
+	# 8. Immediate burst damage estimation & generic spell/battlecry metadata (Phase 5)
+	var damage_amount: int = extract_max_damage_value(script_text)
+	var heal_amount: int = extract_max_call_int_arg(script_text, "heal(", 1)
+	var draw_amount: int = extract_draw_amount(script_text)
+	var summon_id: String = ""
+	var summon_count: int = 0
+	if (tags & TAG_SUMMON_TOKEN) != 0 and script_lower.contains("summon("):
+		summon_id = extract_first_string_arg(script_text, "summon(")
+		summon_count = extract_named_int_arg(script_text, "summon(", "count=", 1)
+	var ap_gain: int = 0
+	if script_lower.contains("gain_ap("):
+		ap_gain = extract_max_call_int_arg(script_text, "gain_ap(", 0)
+		if ap_gain <= 0:
+			ap_gain = 1
+	var target_meta: Dictionary = extract_targeting_metadata(card_data, script_text, script_lower)
+	var target_team: String = str(target_meta.get("target_team", "none"))
+	var target_scope: String = str(target_meta.get("target_scope", "none"))
+	var can_target_emperor: bool = bool(target_meta.get("can_target_emperor", false))
+	var is_board_buff: bool = script_lower.contains("buff(all(ally") or script_lower.contains("buff(adjacent(ally")
+	var is_temporary_buff: bool = (
+		script_lower.contains("on_this_turn_end")
+		or script_lower.contains("until_end_of_turn")
+		or script_lower.contains("temp=true")
+		or script_lower.contains("temporary=true")
+	)
+	var is_set_hp_low: bool = false
+	if script_lower.contains("set_hp("):
+		var set_hp_val: int = extract_max_call_int_arg(script_text, "set_hp(", 1)
+		is_set_hp_low = set_hp_val >= 1 and set_hp_val <= 2
+	var is_force_attack: bool = script_lower.contains("force_attack(")
+	var is_grant_deathrattle: bool = script_lower.contains("grant_deathrattle(") or script_lower.contains("copy_deathrattle(")
+	var is_ally_sacrifice: bool = script_lower.contains("destroy(all(ally")
+	var is_transform_ally: bool = script_lower.contains("transform(") and target_team == "ally"
+	var transform_target_id: String = extract_first_string_arg(script_text, "transform(") if is_transform_ally else ""
+
 	var burst_damage: int = 0
 	if is_hero and (tags & TAG_CHARGE) != 0 and card_data.attack > 0:
 		burst_damage = maxi(burst_damage, card_data.attack * maxi(1, card_data.attacks_per_turn))
 	if (tags & TAG_FACE_BURN) != 0:
-		burst_damage = maxi(burst_damage, extract_max_damage_value(script_text))
+		burst_damage = maxi(burst_damage, damage_amount)
 	if (tags & TAG_BUFF_ATTACK) != 0 and buff_attack > 0 and (is_spell or is_artifact or has_enter_trigger):
 		burst_damage = maxi(burst_damage, buff_attack)
 
@@ -431,6 +484,23 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		"burst_damage": burst_damage,
 		"buff_attack": buff_attack,
 		"buff_health": buff_health,
+		"damage_amount": damage_amount,
+		"heal_amount": heal_amount,
+		"draw_amount": draw_amount,
+		"summon_id": summon_id,
+		"summon_count": summon_count,
+		"ap_gain": ap_gain,
+		"target_team": target_team,
+		"target_scope": target_scope,
+		"can_target_emperor": can_target_emperor,
+		"is_board_buff": is_board_buff,
+		"is_temporary_buff": is_temporary_buff,
+		"is_set_hp_low": is_set_hp_low,
+		"is_force_attack": is_force_attack,
+		"is_grant_deathrattle": is_grant_deathrattle,
+		"is_ally_sacrifice": is_ally_sacrifice,
+		"is_transform_ally": is_transform_ally,
+		"transform_target_id": transform_target_id,
 		"emperor_skill_kind": emperor_skill_kind,
 		"emperor_skill_summon_id": emperor_skill_summon_id,
 	}
@@ -679,6 +749,21 @@ static func extract_first_string_arg(source_text: String, call_prefix: String) -
 	return source_text.substr(open_quote + 1, close_quote - open_quote - 1)
 
 
+static func find_matching_paren(source_text: String, open_paren_idx: int) -> int:
+	if open_paren_idx < 0 or open_paren_idx >= source_text.length():
+		return -1
+	var depth: int = 0
+	for i in range(open_paren_idx, source_text.length()):
+		var ch: int = source_text.unicode_at(i)
+		if ch == 40: # '('
+			depth += 1
+		elif ch == 41: # ')'
+			depth -= 1
+			if depth == 0:
+				return i
+	return -1
+
+
 static func extract_max_buff_values(script_text: String) -> Vector2i:
 	var max_atk: int = 0
 	var max_hp: int = 0
@@ -687,7 +772,7 @@ static func extract_max_buff_values(script_text: String) -> Vector2i:
 		var idx: int = script_text.find("buff(", search_from)
 		if idx < 0:
 			break
-		var close_idx: int = script_text.find(")", idx)
+		var close_idx: int = find_matching_paren(script_text, idx + 4)
 		if close_idx < 0:
 			break
 		var args_str: String = script_text.substr(idx + 5, close_idx - (idx + 5))
@@ -751,3 +836,127 @@ static func extract_max_damage_value(script_text: String) -> int:
 					max_dmg = maxi(max_dmg, int(raw_amt))
 			search_from = close_idx + 1
 	return max_dmg
+
+
+static func extract_max_call_int_arg(script_text: String, call_prefix: String, arg_index: int) -> int:
+	var max_val: int = 0
+	var search_from: int = 0
+	while true:
+		var idx: int = script_text.find(call_prefix, search_from)
+		if idx < 0:
+			break
+		var close_idx: int = script_text.find(")", idx)
+		if close_idx < 0:
+			break
+		var args_str: String = script_text.substr(idx + call_prefix.length(), close_idx - (idx + call_prefix.length()))
+		var parts: PackedStringArray = args_str.split(",")
+		if arg_index >= 0 and arg_index < parts.size():
+			var raw_num: String = parts[arg_index].strip_edges()
+			if raw_num.is_valid_int():
+				max_val = maxi(max_val, int(raw_num))
+		search_from = close_idx + 1
+	return max_val
+
+
+static func extract_named_int_arg(script_text: String, call_prefix: String, kw_prefix: String, fallback: int) -> int:
+	var idx: int = script_text.find(call_prefix)
+	if idx < 0:
+		return fallback
+	var close_idx: int = script_text.find(")", idx)
+	if close_idx < 0:
+		return fallback
+	var args_str: String = script_text.substr(idx + call_prefix.length(), close_idx - (idx + call_prefix.length()))
+	for raw_part in args_str.split(","):
+		var part: String = raw_part.strip_edges()
+		if part.begins_with(kw_prefix):
+			var raw_num: String = part.substr(kw_prefix.length()).strip_edges()
+			if raw_num.is_valid_int():
+				return int(raw_num)
+	return fallback
+
+
+static func extract_draw_amount(script_text: String) -> int:
+	var total: int = 0
+	if script_text.contains("draw("):
+		var d_val: int = extract_max_call_int_arg(script_text, "draw(", 0)
+		total = maxi(total, d_val if d_val > 0 else 1)
+	if script_text.contains("add_to_hand("):
+		var add_count: int = extract_named_int_arg(script_text, "add_to_hand(", "count=", 1)
+		total = maxi(total, maxi(1, add_count))
+	return total
+
+
+static func extract_targeting_metadata(card_data: CardData, script_text: String, script_lower: String) -> Dictionary:
+	var target_team: String = "none"
+	var target_scope: String = "none"
+	var can_target_emperor: bool = false
+
+	var select_idx: int = script_lower.find("select_one(")
+	if select_idx >= 0:
+		target_scope = "single"
+		var close_idx: int = script_text.find(")", select_idx)
+		if close_idx > select_idx:
+			var sel_args: String = script_text.substr(select_idx + 11, close_idx - (select_idx + 11))
+			if sel_args.contains("ENEMY"):
+				target_team = "enemy"
+			elif sel_args.contains("ALLY"):
+				target_team = "ally"
+			elif sel_args.contains("ANY"):
+				target_team = "any"
+			if sel_args.contains("UNIT") or (sel_args.contains("ANY") and not sel_args.contains("HERO")) or sel_args.contains("EMPEROR"):
+				can_target_emperor = true
+	elif script_lower.contains("all(") or script_lower.contains("around(") or script_lower.contains("within(") or script_lower.contains("adjacent("):
+		target_scope = "aoe"
+		if script_lower.contains("all(enemy") or script_lower.contains("around(1, enemy") or script_lower.contains("adjacent(enemy"):
+			target_team = "enemy"
+		elif script_lower.contains("all(ally") or script_lower.contains("adjacent(ally"):
+			target_team = "ally"
+		else:
+			target_team = "any"
+		if script_text.contains("ENEMY, UNIT") or script_lower.contains("enemy_emperor"):
+			can_target_emperor = true
+	elif script_lower.contains("random_one("):
+		target_scope = "random"
+		if script_lower.contains("random_one(enemy"):
+			target_team = "enemy"
+		elif script_lower.contains("random_one(ally"):
+			target_team = "ally"
+		else:
+			target_team = "any"
+		if script_text.contains("ENEMY, UNIT"):
+			can_target_emperor = true
+	elif script_lower.contains("allied_emperor"):
+		target_scope = "self"
+		target_team = "ally"
+	elif script_lower.contains("enemy_emperor"):
+		target_scope = "self"
+		target_team = "enemy"
+		can_target_emperor = true
+
+	# Fallback to compiled BoardTargetSelector if script had no explicit select_one
+	if target_scope == "none" and card_data != null:
+		for eff in card_data.effects:
+			if eff == null or eff.target_selector == null:
+				continue
+			if eff.target_selector is BoardTargetSelector:
+				var sel: BoardTargetSelector = eff.target_selector as BoardTargetSelector
+				if int(sel.selection_mode) == int(GameConstantsScript.TargetSelection.SELECTED):
+					target_scope = "single"
+					if int(sel.team) == int(GameConstantsScript.TargetTeam.ENEMY):
+						target_team = "enemy"
+					elif int(sel.team) == int(GameConstantsScript.TargetTeam.ALLY):
+						target_team = "ally"
+					else:
+						target_team = "any"
+					if not sel.exclude_emperor and (
+						int(sel.target_type) == int(GameConstantsScript.TargetType.ANY_UNIT)
+						or int(sel.target_type) == int(GameConstantsScript.TargetType.EMPEROR)
+					):
+						can_target_emperor = true
+					break
+
+	return {
+		"target_team": target_team,
+		"target_scope": target_scope,
+		"can_target_emperor": can_target_emperor,
+	}

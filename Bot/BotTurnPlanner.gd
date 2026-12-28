@@ -744,11 +744,12 @@ func generate_sim_actions_raw(
 						best_slot_idx = s_idx
 				if best_slot_idx >= 0:
 					var slot_str: String = str(sim_state.slot_names[best_slot_idx])
+					var emp_sk_pri: float = get_policy_val(policy, "emperor_skill_priority", 8.5)
 					results.append({
 						"type": "emperor_skill",
 						"target_card_names": [slot_str],
-						"pre_score": 9.0 + best_slot_val * 0.4,
-						"score": 9.0 + best_slot_val * 0.4,
+						"pre_score": emp_sk_pri + best_slot_val * 0.45,
+						"score": emp_sk_pri + best_slot_val * 0.45,
 						"reason": "Summon Token via %s Emperor Skill to %s" % [my_emp.card_key, slot_str],
 					})
 			elif my_emp.card_key == "Emperor of Lost Paradise" or my_emp_skill_kind == "curse":
@@ -815,10 +816,12 @@ func generate_sim_actions_raw(
 	var sabina_burn_risk: bool = (my_emp_hp_ed <= 6) or (my_emp_hp_ed <= 9 and extra_draw_cost_cur >= 4)
 	if not bool(p_dict["has_used_extra_draw"]) and current_ap >= extra_draw_cost_cur and int(p_dict["deck_count"]) > extra_draw_floor and not sabina_burn_risk:
 		if int(p_dict["hand_count"]) <= 3:
+			var draw_pri: float = get_policy_val(policy, "extra_draw_priority", 6.5)
+			var draw_score: float = draw_pri if int(p_dict["hand_count"]) <= 1 else draw_pri * 0.65
 			results.append({
 				"type": "extra_draw",
-				"pre_score": 6.5 if int(p_dict["hand_count"]) <= 1 else 4.0,
-				"score": 6.5 if int(p_dict["hand_count"]) <= 1 else 4.0,
+				"pre_score": draw_score,
+				"score": draw_score,
 				"reason": "Use Extra Draw to refill hand",
 			})
 
@@ -829,7 +832,7 @@ func generate_sim_spell_actions(
 	sim_state: BotSimStateScript,
 	acting_player_id: int,
 	hand_card: BotSimStateScript.SimHandCard,
-	_ally_indices: Array[int],
+	ally_indices: Array[int],
 	enemy_indices: Array[int],
 	is_aggro: bool,
 	results: Array[Dictionary]
@@ -1006,6 +1009,194 @@ func generate_sim_spell_actions(
 				"score": pre_val,
 				"reason": "Cast %s" % key,
 			})
+		return
+
+	# Phase 5: Generic BotCardTagger-driven spell generation for Onmyodo & all future factions
+	generate_generic_tagged_sim_spell_actions(sim_state, acting_player_id, hand_card, ally_indices, enemy_indices, is_aggro, results)
+
+
+func generate_generic_tagged_sim_spell_actions(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	hand_card: BotSimStateScript.SimHandCard,
+	ally_indices: Array[int],
+	enemy_indices: Array[int],
+	is_aggro: bool,
+	results: Array[Dictionary]
+) -> void:
+	var key: String = hand_card.card_key
+	var profile: Dictionary = BotCardTaggerScript.get_profile_by_id(key)
+	var tags: int = int(profile.get("tags", 0))
+	var target_team: String = str(profile.get("target_team", "none"))
+	var target_scope: String = str(profile.get("target_scope", "none"))
+	var can_target_emp: bool = bool(profile.get("can_target_emperor", false))
+
+	# 1. Ally-targeted spells (e.g. 100 Evils, Spirit Liberation, future ally buff/heal spells)
+	if target_scope == "single" and target_team == "ally":
+		var is_atk_buff: bool = (tags & BotCardTaggerScript.TAG_BUFF_ATTACK) != 0
+		var is_ap_ramp: bool = (tags & BotCardTaggerScript.TAG_AP_RAMP) != 0
+		var b_atk: int = int(profile.get("buff_attack", 0))
+		if is_ap_ramp and is_atk_buff:
+			# Token-scaled ramp+buff (e.g. 100 Evils): require at least 1 Yo Kotsu token on board
+			var tok_cnt: int = sim_state.count_allied_tokens_or_heroes(acting_player_id, "Yo Kotsu")
+			if tok_cnt <= 0:
+				return
+			b_atk = tok_cnt
+		var scored_allies: Array[Dictionary] = []
+		for a_idx in ally_indices:
+			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if not ally.alive or ally.is_face_down or (ally.is_emperor and not can_target_emp):
+				continue
+			if ally.card_type != int(GameConstantsScript.CardType.HERO) and not ally.is_emperor:
+				continue
+			var s: float = 0.0
+			if is_atk_buff:
+				var can_atk_now: bool = sim_state.can_sim_unit_attack_flag(ally)
+				s = float(maxi(1, b_atk)) * (4.2 if can_atk_now else 1.4)
+				if can_atk_now and (ally.has_status_bit(BotSimStateScript.STATUS_CHARGE) or ally.attack_range >= 2):
+					s += 4.5
+				if bool(profile.get("is_temporary_buff", false)) and not can_atk_now:
+					s -= 14.0 # Never waste a temporary attack buff on a unit that cannot attack this turn!
+				if is_ap_ramp:
+					s += float(b_atk) * 3.0
+			elif (tags & BotCardTaggerScript.TAG_HEAL) != 0:
+				var missing: int = ally.max_health - ally.current_health
+				if missing >= 2:
+					s = float(missing) * 2.5
+			if s > 2.0:
+				scored_allies.append({"idx": a_idx, "val": s})
+		scored_allies.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["val"]) > float(b["val"])
+		)
+		for pick_idx in range(mini(2, scored_allies.size())):
+			var tgt: BotSimStateScript.SimUnit = sim_state.units[int(scored_allies[pick_idx]["idx"])]
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [tgt.node_name],
+				"pre_score": float(scored_allies[pick_idx]["val"]),
+				"score": float(scored_allies[pick_idx]["val"]),
+				"reason": "Cast %s on %s" % [key, tgt.card_key],
+			})
+		return
+
+	# 2. Enemy-targeted spells (e.g. Naruto, Heavenly Pass, future removal/damage spells)
+	if target_scope == "single" and (target_team == "enemy" or target_team == "any"):
+		var is_hard_rem: bool = (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0
+		var dmg_amt: int = int(profile.get("damage_amount", 0))
+		if dmg_amt <= 0 and (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0:
+			dmg_amt = sim_state.count_allied_heroes(acting_player_id)
+			if dmg_amt <= 0:
+				return
+		var scored_enemies: Array[Dictionary] = []
+		for e_idx in enemy_indices:
+			var enemy: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not enemy.alive or enemy.is_face_down:
+				continue
+			if enemy.has_status_bit(BotSimStateScript.STATUS_INVIS) or enemy.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE):
+				continue
+			if enemy.is_emperor and (is_hard_rem or not can_target_emp):
+				continue
+			var val: float = 0.0
+			if enemy.is_emperor:
+				val = float(dmg_amt) * (5.5 if is_aggro else 2.8)
+				if dmg_amt >= enemy.current_health:
+					val = 1000.0
+			else:
+				val = estimate_sim_unit_value(enemy, false)
+				if is_hard_rem or dmg_amt >= enemy.current_health:
+					val += 10.0
+					if (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0 and enemy.slot_index >= 0:
+						# Chain-on-kill bonus (e.g. Naruto) when adjacent enemies can also be chained
+						for n_slot in sim_state.get_orthogonal_neighbors(enemy.slot_index):
+							var occ: int = sim_state.slot_occupant[n_slot]
+							if occ >= 0 and sim_state.units[occ].alive and sim_state.units[occ].owner_id != acting_player_id and not sim_state.units[occ].is_face_down:
+								val += 7.5
+								break
+				elif dmg_amt <= 0:
+					val *= 0.4
+				if enemy.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+					val += 6.0
+			if val > 2.5:
+				scored_enemies.append({"idx": e_idx, "val": val})
+		scored_enemies.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["val"]) > float(b["val"])
+		)
+		for pick_idx in range(mini(2, scored_enemies.size())):
+			var tgt: BotSimStateScript.SimUnit = sim_state.units[int(scored_enemies[pick_idx]["idx"])]
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [tgt.node_name],
+				"pre_score": float(scored_enemies[pick_idx]["val"]),
+				"score": float(scored_enemies[pick_idx]["val"]),
+				"reason": "Cast %s on %s" % [key, tgt.card_key],
+			})
+		return
+
+	# 3. Untargeted / AoE / Random / Summon / Board-buff spells
+	var pre_val: float = -1.0
+	var ally_hero_count: int = sim_state.count_allied_heroes(acting_player_id)
+	var enemy_hero_count: int = 0
+	for e_idx in enemy_indices:
+		var eu: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+		if eu.alive and not eu.is_emperor and eu.card_type == int(GameConstantsScript.CardType.HERO):
+			enemy_hero_count += 1
+
+	if bool(profile.get("is_ally_sacrifice", false)) and (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		# Sacrifice-all-allies summon (e.g. Murder Ritual): only worthwhile when trading >= 2 small/token allies into a big body
+		if ally_hero_count >= 2:
+			var sac_val: float = 0.0
+			for a_idx in ally_indices:
+				var au: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+				if au.alive and not au.is_emperor and au.card_type == int(GameConstantsScript.CardType.HERO):
+					sac_val += estimate_sim_unit_value(au, false)
+			var summoned_stat: int = ally_hero_count * 2
+			var summoned_val: float = float(summoned_stat) * 2.5
+			if summoned_val > sac_val + 4.0:
+				pre_val = summoned_val - sac_val + 4.0
+	elif (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		var empty_slots: int = 0
+		for occ in sim_state.slot_occupant:
+			if occ == -1:
+				empty_slots += 1
+		var summon_n: int = mini(empty_slots, maxi(1, int(profile.get("summon_count", 1))))
+		if summon_n > 0:
+			pre_val = float(summon_n) * 4.5 + (3.0 if summon_n >= 3 else 0.0)
+	elif bool(profile.get("is_board_buff", false)):
+		if ally_hero_count >= 2:
+			var b_total: int = maxi(1, int(profile.get("buff_attack", 0)) + int(profile.get("buff_health", 0)))
+			pre_val = float(ally_hero_count * b_total) * 3.0
+	elif bool(profile.get("is_grant_deathrattle", false)):
+		if ally_hero_count >= 2:
+			pre_val = float(ally_hero_count) * 4.2
+	elif (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
+		if enemy_hero_count >= 1:
+			pre_val = 14.0 + (3.0 if enemy_hero_count == 1 else 0.0)
+	elif (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0:
+		if enemy_hero_count >= 2:
+			pre_val = float(enemy_hero_count) * 5.0
+	elif (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+		var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
+		if int(p_dict["hand_count"]) <= 7 and int(p_dict["deck_count"]) > 0:
+			pre_val = float(maxi(1, int(profile.get("draw_amount", 1)))) * 5.5
+	elif (tags & BotCardTaggerScript.TAG_AP_RAMP) != 0:
+		var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
+		if int(p_dict["current_ap"]) < BotSimStateScript.OVERALL_MAX_AP:
+			pre_val = 8.0
+
+	if pre_val > 2.0:
+		results.append({
+			"type": "cast_spell",
+			"card_name": hand_card.node_name,
+			"card_key": key,
+			"target_card_names": [],
+			"pre_score": pre_val,
+			"score": pre_val,
+			"reason": "Cast %s" % key,
+		})
 
 
 func generate_sim_artifact_actions(
@@ -1102,6 +1293,13 @@ func generate_sim_unit_actions(
 				var occ: int = sim_state.slot_occupant[n_slot]
 				if occ >= 0 and sim_state.units[occ].owner_id != acting_player_id and not sim_state.units[occ].is_face_down and sim_state.units[occ].card_type == int(GameConstantsScript.CardType.HERO):
 					slot_score += float(sim_state.units[occ].current_attack) * 3.0
+		elif hand_card.card_type == int(GameConstantsScript.CardType.PLOY):
+			# Timed Ploys (Barren Bones, Ceremony Ploy, Soul Chariot) thrive in safe slots with open neighbors
+			var open_adj: int = 0
+			for n_slot in sim_state.get_orthogonal_neighbors(slot_idx):
+				if sim_state.slot_occupant[n_slot] == -1:
+					open_adj += 1
+			slot_score += float(open_adj) * 2.2 - zone_dmg * 1.5
 		scored_slots.append({"slot": slot_idx, "score": slot_score})
 	scored_slots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["score"]) > float(b["score"])
@@ -1385,6 +1583,11 @@ func generate_sim_unit_actions(
 			bc_bonus = 7.5
 		else:
 			bc_bonus = 2.5
+	else:
+		# Phase 5: Generic BotCardTagger-driven battlecry target & bonus evaluation
+		var gen_bc: Dictionary = evaluate_generic_tagged_sim_battlecry(sim_state, acting_player_id, key, ally_indices, enemy_indices)
+		target_names = gen_bc.get("target_names", [])
+		bc_bonus = float(gen_bc.get("bc_bonus", 0.0))
 
 	var is_non_battlecry_boss: bool = BotCardTaggerScript.is_non_battlecry_boss(key)
 	var enemy_player_for_boss: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
@@ -1480,6 +1683,136 @@ func generate_sim_unit_actions(
 				"score": cage_score,
 				"reason": "Set %s face-down to cage at %s" % [key, str(cage_slot_name)],
 			})
+
+
+func evaluate_generic_tagged_sim_battlecry(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	card_key: String,
+	ally_indices: Array[int],
+	enemy_indices: Array[int]
+) -> Dictionary:
+	var profile: Dictionary = BotCardTaggerScript.get_profile_by_id(card_key)
+	var tags: int = int(profile.get("tags", 0))
+	var target_team: String = str(profile.get("target_team", "none"))
+	var target_scope: String = str(profile.get("target_scope", "none"))
+	var can_target_emp: bool = bool(profile.get("can_target_emperor", false))
+	var target_names: Array = []
+	var bc_bonus: float = 0.0
+
+	if (tags & BotCardTaggerScript.TAG_BATTLECRY) == 0:
+		if (tags & BotCardTaggerScript.TAG_TIMED_PLOY) != 0:
+			bc_bonus += 6.5
+		return {"target_names": target_names, "bc_bonus": bc_bonus}
+
+	# 1. Force-attack battlecry (e.g. Nurarihyon)
+	if bool(profile.get("is_force_attack", false)):
+		var tok_atk_total: int = 0
+		var tok_cnt: int = 0
+		for a_idx in ally_indices:
+			var au: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if au.alive and not au.is_face_down and au.card_key == "Yo Kotsu":
+				tok_cnt += 1
+				tok_atk_total += maxi(0, au.current_attack)
+		if tok_cnt <= 0:
+			return {"target_names": [], "bc_bonus": -8.0}
+		var enemy_emp_idx: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+		var best_t_idx: int = -1
+		var best_t_score: float = -1.0
+		if can_target_emp and enemy_emp_idx >= 0:
+			var emp_u: BotSimStateScript.SimUnit = sim_state.units[enemy_emp_idx]
+			if tok_atk_total >= emp_u.current_health:
+				return {"target_names": [emp_u.node_name], "bc_bonus": 100.0}
+			best_t_idx = enemy_emp_idx
+			best_t_score = float(tok_atk_total) * 3.0
+		for e_idx in enemy_indices:
+			var eu: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not eu.alive or eu.is_emperor or eu.is_face_down:
+				continue
+			if eu.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or eu.has_status_bit(BotSimStateScript.STATUS_INVIS):
+				continue
+			var s: float = estimate_sim_unit_value(eu, false)
+			if tok_atk_total >= eu.current_health:
+				s += 10.0
+			if s > best_t_score:
+				best_t_score = s
+				best_t_idx = e_idx
+		if best_t_idx >= 0:
+			return {"target_names": [sim_state.units[best_t_idx].node_name], "bc_bonus": best_t_score}
+		return {"target_names": [], "bc_bonus": -4.0}
+
+	# 2. Set-HP-low battlecry (e.g. Enma: set_hp(t, 1))
+	if bool(profile.get("is_set_hp_low", false)):
+		var best_hp_idx: int = -1
+		var best_hp_score: float = 1.0
+		for e_idx in enemy_indices:
+			var eu: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not eu.alive or eu.is_emperor or eu.is_face_down or eu.card_type != int(GameConstantsScript.CardType.HERO):
+				continue
+			if eu.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or eu.has_status_bit(BotSimStateScript.STATUS_INVIS):
+				continue
+			if eu.current_health >= 3:
+				var s: float = float(eu.current_health - 1) * 3.0 + estimate_sim_unit_value(eu, false) * 0.4
+				if s > best_hp_score:
+					best_hp_score = s
+					best_hp_idx = e_idx
+		if best_hp_idx >= 0:
+			return {"target_names": [sim_state.units[best_hp_idx].node_name], "bc_bonus": best_hp_score}
+		return {"target_names": [], "bc_bonus": -4.0}
+
+	# 3. Ally transform battlecry (e.g. Nure Onna: transform Yo Kotsu -> Goriki Oni)
+	if bool(profile.get("is_transform_ally", false)):
+		var best_tr_idx: int = -1
+		var best_tr_score: float = -1.0
+		for a_idx in ally_indices:
+			var au: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if not au.alive or au.is_emperor or au.is_face_down:
+				continue
+			if au.card_key == "Yo Kotsu" or au.base_cost <= 1:
+				var s: float = 14.0 + (2.5 if not au.can_attack else 0.0)
+				if s > best_tr_score:
+					best_tr_score = s
+					best_tr_idx = a_idx
+		if best_tr_idx >= 0:
+			return {"target_names": [sim_state.units[best_tr_idx].node_name], "bc_bonus": best_tr_score}
+		return {"target_names": [], "bc_bonus": -9.0}
+
+	# 4. Permanent token buff (e.g. Hinoenma)
+	if (tags & BotCardTaggerScript.TAG_TOKEN_BUFF) != 0:
+		var tok_cnt: int = sim_state.count_allied_tokens_or_heroes(acting_player_id, "Yo Kotsu")
+		bc_bonus += 10.5 + float(tok_cnt) * 2.5
+
+	# 5. Token summon battlecry (e.g. Umibozu)
+	if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		bc_bonus += 5.5
+
+	# 6. Draw / add_to_hand battlecry (e.g. Oitekebori)
+	if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+		var draw_n: int = maxi(1, int(profile.get("draw_amount", 1)))
+		bc_bonus += float(draw_n) * 3.5
+
+	# 7. Generic single-target enemy damage/removal battlecry
+	if target_scope == "single" and (target_team == "enemy" or target_team == "any"):
+		if (tags & (BotCardTaggerScript.TAG_DAMAGE_REMOVAL | BotCardTaggerScript.TAG_HARD_REMOVAL)) != 0:
+			var best_e: int = pick_top_enemy_hero_idx(sim_state, enemy_indices)
+			if best_e >= 0:
+				target_names = [sim_state.units[best_e].node_name]
+				bc_bonus += 8.0
+			elif can_target_emp:
+				var en_emp: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+				if en_emp >= 0:
+					target_names = [sim_state.units[en_emp].node_name]
+					bc_bonus += 5.0
+	elif target_scope == "single" and target_team == "ally":
+		if (tags & (BotCardTaggerScript.TAG_BUFF_ATTACK | BotCardTaggerScript.TAG_BUFF_HEALTH)) != 0:
+			for a_idx in ally_indices:
+				var au: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+				if au.alive and not au.is_face_down and not au.is_emperor:
+					target_names = [au.node_name]
+					bc_bonus += 6.0
+					break
+
+	return {"target_names": target_names, "bc_bonus": bc_bonus}
 
 
 func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id: int, enemy_indices: Array[int], ally_indices: Array[int] = []) -> int:
@@ -2117,18 +2450,20 @@ func evaluate_state_static(
 	elif enemy_deploy_slots == 3 and my_fu_heroes >= enemy_fu_heroes:
 		score += 2.0
 
-	# Anti-board-flooding discipline:
+	# Anti-board-flooding discipline (driven by BotDeckProfiler policy weights):
 	# - Control/Fortress/OTK avoid overextending generic bodies into clears.
-	# - Even Aggro avoids clogging lanes when orthogonal slots around Enemy Emperor are already full!
-	if not is_aggro and sim_state.game_round < 16 and my_fu_heroes >= 4 and enemy_fu_heroes <= 1:
-		score -= float(my_fu_heroes - 3) * 8.0
-	elif is_aggro and my_fu_heroes >= 4 and enemy_emp_slot >= 0:
+	# - Token Swarm raises board_flood_threshold and lowers board_flood_penalty_scale automatically.
+	var flood_thr_eval: int = int(round(get_policy_val(policy, "board_flood_threshold", 3.0)))
+	var flood_scale_eval: float = get_policy_val(policy, "board_flood_penalty_scale", 1.0)
+	if not is_aggro and sim_state.game_round < 16 and my_fu_heroes > flood_thr_eval and enemy_fu_heroes <= 1:
+		score -= float(my_fu_heroes - flood_thr_eval) * 8.0 * flood_scale_eval
+	elif is_aggro and my_fu_heroes > maxi(3, flood_thr_eval) and enemy_emp_slot >= 0:
 		var open_en_adj: int = 0
 		for n_slot in sim_state.get_orthogonal_neighbors(enemy_emp_slot):
 			if sim_state.slot_occupant[n_slot] < 0:
 				open_en_adj += 1
 		if open_en_adj == 0:
-			score -= float(my_fu_heroes - 3) * 4.5
+			score -= float(my_fu_heroes - maxi(3, flood_thr_eval)) * 4.5 * flood_scale_eval
 
 	# 2-turn clock bonus
 	if my_board_atk * 2 >= enemy_hp and not sim_state.has_living_unit_key(enemy_id, "Indrajit") and not sim_state.has_living_unit_key(enemy_id, "Preta"):

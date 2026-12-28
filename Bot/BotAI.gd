@@ -76,9 +76,20 @@ func _init(bot_difficulty: Difficulty = Difficulty.EXPERT, archetype: String = "
 	turn_planner = BotTurnPlannerScript.new()
 
 
-func configure_from_deck_data(deck_data: DeckData, policy_overrides: Dictionary = {}) -> Dictionary:
+func configure_from_deck_data(deck_data: DeckData, policy_overrides: Dictionary = {}, preferred_archetype: String = "") -> Dictionary:
 	deck_profile = BotDeckProfilerScript.profile_deck_data(deck_data)
-	deck_archetype = str(deck_profile.get("archetype", "control"))
+	deck_archetype = preferred_archetype if not preferred_archetype.is_empty() else str(deck_profile.get("archetype", "control"))
+	var merged_overrides: Dictionary = (deck_profile.get("policy_nudges", {}) as Dictionary).duplicate()
+	for override_key in policy_overrides.keys():
+		merged_overrides[override_key] = policy_overrides[override_key]
+	policy = BotPolicyProfilesScript.get_profile(deck_archetype, merged_overrides)
+	return deck_profile
+
+
+func configure_from_preset_dict(preset_dict: Dictionary, policy_overrides: Dictionary = {}) -> Dictionary:
+	deck_profile = BotDeckProfilerScript.profile_preset_dict(preset_dict)
+	var preset_arch: String = str(preset_dict.get("archetype", ""))
+	deck_archetype = preset_arch if not preset_arch.is_empty() else str(deck_profile.get("archetype", "control"))
 	var merged_overrides: Dictionary = (deck_profile.get("policy_nudges", {}) as Dictionary).duplicate()
 	for override_key in policy_overrides.keys():
 		merged_overrides[override_key] = policy_overrides[override_key]
@@ -2755,21 +2766,191 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 			return {"score": 14.0, "targets": []}
 
 		_:
-			# Generic fallback for any other spell (e.g. Purge, Vicious Wish, Best Defense, Hallucination)
-			if mode == "none":
-				return {"score": 7.0 if not enemy_units.is_empty() else 1.5, "targets": []}
-			var best_enemy: BaseCard = null
-			var best_val: float = -1.0
-			for cand in valid_candidates:
-				var u := cand as BaseCard
-				if u.get_owner_player_id() == enemy_id:
-					var v := evaluate_unit_value(match_host, u)
-					if v > best_val:
-						best_val = v
-						best_enemy = u
-			if best_enemy != null:
-				return {"score": best_val * 0.9, "targets": [best_enemy.name]}
-			return {"score": -5.0, "targets": []}
+			return evaluate_generic_tagged_spell(match_host, bot_player_id, spell_card, mode, valid_candidates)
+
+
+func evaluate_generic_tagged_spell(
+	match_host: Node,
+	bot_player_id: int,
+	spell_card: BaseCard,
+	mode: String,
+	valid_candidates: Array
+) -> Dictionary:
+	var bot_player: Player = match_host.get_player_by_id(bot_player_id)
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var my_units := get_board_units(match_host, bot_player_id)
+	var enemy_units := get_board_units(match_host, enemy_id)
+	var enemy_emperor := get_emperor_on_board(match_host, enemy_id)
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+
+	var card_id: String = spell_card.get_database_key()
+	var profile: Dictionary = BotCardTaggerScript.get_profile(spell_card.card_data) if spell_card.card_data != null else BotCardTaggerScript.get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	var target_team: String = str(profile.get("target_team", "none"))
+	var target_scope: String = str(profile.get("target_scope", "none"))
+	var emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+
+	# 1. Ally-targeted spells (e.g. 100 Evils, Spirit Liberation, future ally buff/heal spells)
+	if mode != "none" and (target_team == "ally" or (not valid_candidates.is_empty() and (valid_candidates[0] as BaseCard).get_owner_player_id() == bot_player_id)):
+		var is_atk_buff: bool = (tags & BotCardTaggerScript.TAG_BUFF_ATTACK) != 0
+		var is_ap_ramp: bool = (tags & BotCardTaggerScript.TAG_AP_RAMP) != 0
+		var is_temp_buff: bool = bool(profile.get("is_temporary_buff", false))
+		var b_atk: int = int(profile.get("buff_attack", 0))
+		var tok_cnt: int = 0
+		if is_ap_ramp and is_atk_buff:
+			for ally in my_units:
+				if not ally.is_face_down and ally.get_database_key() == "Yo Kotsu":
+					tok_cnt += 1
+			if tok_cnt <= 0:
+				return {"score": -10.0, "targets": []}
+			b_atk = tok_cnt
+
+		var best_ally: BaseCard = null
+		var best_score: float = -10.0
+		for cand in valid_candidates:
+			var ally := cand as BaseCard
+			if not is_instance_valid(ally) or ally.get_owner_player_id() != bot_player_id:
+				continue
+			var s: float = -10.0
+			if is_atk_buff:
+				var can_atk: bool = status_sys.can_unit_attack(ally) and ally.can_perform_action(BaseCard.ActionType.ATTACK)
+				if is_temp_buff and not can_atk:
+					continue # Never waste temporary attack buff (e.g. Spirit Liberation) on an exhausted ally!
+				var buffed_atk: int = get_effective_attack_damage(match_host, ally) + maxi(1, b_atk)
+				# Check immediate Emperor lethal with this buff!
+				if can_atk and is_instance_valid(enemy_emperor) and not emp_protected and not status_sys.has_status(enemy_emperor, GameConstantsScript.StatusType.SACRED_SHIELD):
+					var reach_info := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, b_atk))
+					if bool(reach_info.get("hits_emperor", false)) and buffed_atk >= enemy_emperor.current_health:
+						return {"score": 2380.0, "targets": [ally.name]}
+					if bool(reach_info.get("hits_emperor", false)):
+						s = float(maxi(1, b_atk)) * 6.5 + 8.0
+					elif bool(reach_info.get("profitable_attack", false)):
+						s = float(maxi(1, b_atk)) * 5.0 + 4.0
+					else:
+						s = float(maxi(1, b_atk)) * (3.5 if not is_temp_buff else -2.0)
+				else:
+					s = float(maxi(1, b_atk)) * (3.0 if not is_temp_buff else 0.5)
+				if is_ap_ramp:
+					s += float(tok_cnt) * 4.5
+			elif (tags & BotCardTaggerScript.TAG_HEAL) != 0:
+				var missing: int = ally.max_health - ally.current_health
+				var heal_amt: int = maxi(2, int(profile.get("heal_amount", 2)))
+				if missing >= 2:
+					s = float(mini(heal_amt, missing)) * (3.8 if ally.is_emperor_card else 2.2)
+			else:
+				s = evaluate_unit_value(match_host, ally) * 0.6 + 2.0
+			if s > best_score:
+				best_score = s
+				best_ally = ally
+		return {"score": best_score, "targets": [best_ally.name] if best_ally != null else []}
+
+	# 2. Enemy-targeted spells (e.g. Naruto, Heavenly Pass, future damage/removal spells)
+	if mode != "none":
+		var is_hard_rem: bool = (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0
+		var dmg_amt: int = int(profile.get("damage_amount", 0))
+		if dmg_amt <= 0 and (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0:
+			for ally in my_units:
+				if not ally.is_face_down and ally.card_type_enum == GameConstantsScript.CardType.HERO:
+					dmg_amt += 1
+			if dmg_amt <= 0:
+				return {"score": -10.0, "targets": []}
+
+		var best_enemy: BaseCard = null
+		var best_score: float = -10.0
+		for cand in valid_candidates:
+			var unit := cand as BaseCard
+			if not is_instance_valid(unit) or unit.get_owner_player_id() != enemy_id:
+				continue
+			var s: float = -10.0
+			if is_hard_rem:
+				var u_val: float = evaluate_unit_value(match_host, unit)
+				s = u_val * 1.5 + 5.0
+				if u_val < 5.0:
+					s -= 8.0
+			elif (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0:
+				s = score_spell_damage_target(match_host, unit, dmg_amt)
+				# Chain-on-kill bonus (e.g. Naruto surrounding recast)
+				if (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0 and dmg_amt >= unit.current_health and is_instance_valid(unit.card_is_in_slot):
+					for adj_e in enemy_units:
+						if adj_e != unit and not adj_e.is_face_down and is_instance_valid(adj_e.card_is_in_slot):
+							if calculate_grid_distance(unit.card_is_in_slot, adj_e.card_is_in_slot) <= 2:
+								s += 8.5
+								break
+			else:
+				s = evaluate_unit_value(match_host, unit) * 0.9
+			if s > best_score:
+				best_score = s
+				best_enemy = unit
+		return {"score": best_score, "targets": [best_enemy.name] if best_enemy != null else []}
+
+	# 3. Untargeted spells (e.g. Monsters Blood, Ghost Curse, Summoned Wrath, Trinity of Souls, Murder Ritual)
+	var ally_fu_heroes: Array[BaseCard] = []
+	for ally in my_units:
+		if not ally.is_face_down and ally.card_type_enum == GameConstantsScript.CardType.HERO:
+			ally_fu_heroes.append(ally)
+	var enemy_heroes: Array[BaseCard] = []
+	for enemy in enemy_units:
+		if not enemy.is_emperor_card and enemy.card_type_enum == GameConstantsScript.CardType.HERO:
+			enemy_heroes.append(enemy)
+
+	if bool(profile.get("is_ally_sacrifice", false)) and (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		# Murder Ritual: sacrifice all allied heroes to summon a (2n)/(2n) body
+		if ally_fu_heroes.size() < 2:
+			return {"score": -12.0, "targets": []}
+		var sac_val: float = 0.0
+		for a_hero in ally_fu_heroes:
+			sac_val += evaluate_unit_value(match_host, a_hero)
+		var summon_stat: int = ally_fu_heroes.size() * 2
+		var summon_val: float = float(summon_stat) * 2.7
+		var net_gain: float = summon_val - sac_val
+		return {"score": net_gain + 4.0 if net_gain > 3.5 else -10.0, "targets": []}
+
+	if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+		var empty_slots: int = 0
+		for slot_node in get_all_board_slots(match_host):
+			if not slot_node.is_occupied:
+				empty_slots += 1
+		if empty_slots <= 0:
+			return {"score": -10.0, "targets": []}
+		var summon_n: int = mini(empty_slots, maxi(1, int(profile.get("summon_count", 1))))
+		return {"score": float(summon_n) * 5.2 + (4.0 if summon_n >= 3 else 0.0), "targets": []}
+
+	if bool(profile.get("is_board_buff", false)):
+		if ally_fu_heroes.size() < 2:
+			return {"score": -6.0 if ally_fu_heroes.is_empty() else 1.5, "targets": []}
+		var b_total: int = maxi(1, int(profile.get("buff_attack", 0)) + int(profile.get("buff_health", 0)))
+		var ready_attackers: int = 0
+		for a_hero in ally_fu_heroes:
+			if status_sys.can_unit_attack(a_hero) and a_hero.can_perform_action(BaseCard.ActionType.ATTACK):
+				ready_attackers += 1
+		return {"score": float(ally_fu_heroes.size() * b_total) * 3.8 + float(ready_attackers) * 2.5, "targets": []}
+
+	if bool(profile.get("is_grant_deathrattle", false)):
+		if ally_fu_heroes.size() < 2:
+			return {"score": -8.0 if ally_fu_heroes.is_empty() else 2.0, "targets": []}
+		return {"score": float(ally_fu_heroes.size()) * 5.0, "targets": []}
+
+	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
+		if enemy_heroes.is_empty():
+			return {"score": -12.0, "targets": []}
+		var avg_val: float = 0.0
+		for e_hero in enemy_heroes:
+			avg_val += evaluate_unit_value(match_host, e_hero)
+		avg_val /= float(enemy_heroes.size())
+		return {"score": avg_val * 1.45 + (5.0 if enemy_heroes.size() == 1 else 2.0), "targets": []}
+
+	if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+		if bot_player == null or bot_player.hand_cards.size() >= 9 or bot_player.deck_cards.is_empty():
+			return {"score": -10.0, "targets": []}
+		var draw_n: int = maxi(1, int(profile.get("draw_amount", 1)))
+		return {"score": float(draw_n) * (7.5 if bot_player.hand_cards.size() <= 4 else 4.5), "targets": []}
+
+	if (tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0:
+		if enemy_heroes.size() < 2:
+			return {"score": -6.0, "targets": []}
+		return {"score": float(enemy_heroes.size()) * 6.5, "targets": []}
+
+	return {"score": 6.5 if not enemy_units.is_empty() else 1.5, "targets": []}
 
 
 func score_spell_damage_target(match_host: Node, target: BaseCard, damage_amount: int) -> float:
@@ -4294,21 +4475,159 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			return {"bonus": 2.5, "targets": [], "hold_face_up": false}
 
 		_:
-			# Generic targeted Battlecry support for any remaining cards
-			if mode != "none" and not valid_candidates.is_empty():
-				var best_enemy: BaseCard = null
-				var best_val: float = -1.0
-				for cand in valid_candidates:
-					var u := cand as BaseCard
-					if u.get_owner_player_id() == enemy_id:
-						var v := evaluate_unit_value(match_host, u)
-						if v > best_val:
-							best_val = v
-							best_enemy = u
-				if best_enemy != null:
-					return {"bonus": 4.0, "targets": [best_enemy.name], "hold_face_up": false}
-				return {"bonus": 1.0, "targets": [valid_candidates[0].name], "hold_face_up": false}
-			return {"bonus": 0.0, "targets": [], "hold_face_up": false}
+			return evaluate_generic_tagged_battlecry(match_host, bot_player_id, hand_card, mode, valid_candidates)
+
+
+func evaluate_generic_tagged_battlecry(
+	match_host: Node,
+	bot_player_id: int,
+	hand_card: BaseCard,
+	mode: String,
+	valid_candidates: Array
+) -> Dictionary:
+	var enemy_id: int = 2 if bot_player_id == 1 else 1
+	var my_units := get_board_units(match_host, bot_player_id)
+	var enemy_emperor := get_emperor_on_board(match_host, enemy_id)
+	var status_sys: StatusSystem = match_host.effect_manager.status_system
+
+	var card_id: String = hand_card.get_database_key()
+	var profile: Dictionary = BotCardTaggerScript.get_profile(hand_card.card_data) if hand_card.card_data != null else BotCardTaggerScript.get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	var emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+
+	# 1. Force-attack battlecry (e.g. Nurarihyon: all allied Yo Kotsu attack target)
+	if bool(profile.get("is_force_attack", false)):
+		var tok_atk_total: int = 0
+		var tok_cnt: int = 0
+		for ally in my_units:
+			if not ally.is_face_down and ally.get_database_key() == "Yo Kotsu":
+				tok_cnt += 1
+				tok_atk_total += maxi(0, get_effective_attack_damage(match_host, ally))
+		if tok_cnt <= 0 or valid_candidates.is_empty():
+			return {"bonus": -10.0, "targets": [], "hold_face_up": true}
+		var best_target: BaseCard = null
+		var best_score: float = -10.0
+		for cand in valid_candidates:
+			var enemy := cand as BaseCard
+			if not is_instance_valid(enemy) or enemy.get_owner_player_id() != enemy_id:
+				continue
+			if enemy.is_emperor_card:
+				if not emp_protected and not status_sys.has_status(enemy, GameConstantsScript.StatusType.SACRED_SHIELD) and tok_atk_total >= enemy.current_health:
+					return {"bonus": 2250.0, "targets": [enemy.name], "hold_face_up": false}
+				var s_emp: float = float(tok_atk_total) * (4.2 if is_aggro_archetype() else 2.6)
+				if s_emp > best_score:
+					best_score = s_emp
+					best_target = enemy
+			else:
+				var s_u: float = evaluate_unit_value(match_host, enemy) + (11.0 if tok_atk_total >= enemy.current_health else 0.0)
+				if s_u > best_score:
+					best_score = s_u
+					best_target = enemy
+		if best_target != null:
+			return {"bonus": best_score, "targets": [best_target.name], "hold_face_up": false}
+		return {"bonus": -6.0, "targets": [], "hold_face_up": true}
+
+	# 2. Set-HP-low battlecry (e.g. Enma: set_hp(t, 1))
+	if bool(profile.get("is_set_hp_low", false)):
+		var best_target: BaseCard = null
+		var best_score: float = 0.0
+		for cand in valid_candidates:
+			var enemy := cand as BaseCard
+			if not is_instance_valid(enemy) or enemy.get_owner_player_id() != enemy_id or enemy.is_emperor_card:
+				continue
+			if enemy.current_health >= 3:
+				var s: float = float(enemy.current_health - 1) * 3.4 + evaluate_unit_value(match_host, enemy) * 0.45
+				if s > best_score:
+					best_score = s
+					best_target = enemy
+		if best_target != null:
+			return {"bonus": best_score, "targets": [best_target.name], "hold_face_up": false}
+		return {"bonus": -5.0, "targets": [], "hold_face_up": true}
+
+	# 3. Ally transform battlecry (e.g. Nure Onna: transform Yo Kotsu -> Goriki Oni)
+	if bool(profile.get("is_transform_ally", false)):
+		var best_ally: BaseCard = null
+		var best_score: float = -1.0
+		for cand in valid_candidates:
+			var ally := cand as BaseCard
+			if not is_instance_valid(ally) or ally.get_owner_player_id() != bot_player_id:
+				continue
+			var s: float = 16.0 - evaluate_unit_value(match_host, ally)
+			if not ally.can_perform_action(BaseCard.ActionType.ATTACK):
+				s += 3.0 # Prefer upgrading a token that already attacked this turn!
+			if s > best_score:
+				best_score = s
+				best_ally = ally
+		if best_ally != null:
+			return {"bonus": best_score, "targets": [best_ally.name], "hold_face_up": false}
+		return {"bonus": -10.0, "targets": [], "hold_face_up": true}
+
+	# 4. Permanent token buff (e.g. Hinoenma)
+	if (tags & BotCardTaggerScript.TAG_TOKEN_BUFF) != 0:
+		var tok_cnt: int = 0
+		for ally in my_units:
+			if not ally.is_face_down and ally.get_database_key() == "Yo Kotsu":
+				tok_cnt += 1
+		return {"bonus": 12.0 + float(tok_cnt) * 3.0, "targets": [], "hold_face_up": false}
+
+	# 5. Deathrattle copy/grant battlecry (e.g. Kurozuka)
+	if bool(profile.get("is_grant_deathrattle", false)):
+		if mode != "none" and not valid_candidates.is_empty():
+			var best_dr: BaseCard = null
+			var best_dr_score: float = -1.0
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if not is_instance_valid(u):
+					continue
+				var s: float = 7.0 + float(u.base_cost) * 1.2
+				if s > best_dr_score:
+					best_dr_score = s
+					best_dr = u
+			if best_dr != null:
+				return {"bonus": best_dr_score, "targets": [best_dr.name], "hold_face_up": false}
+		return {"bonus": -3.0, "targets": [], "hold_face_up": false}
+
+	# 6. Untargeted token summon or draw battlecries (e.g. Umibozu, Oitekebori)
+	if mode == "none":
+		var bonus_val: float = 0.0
+		if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
+			bonus_val += 6.5
+		if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
+			bonus_val += float(maxi(1, int(profile.get("draw_amount", 1)))) * 4.0
+		if (tags & BotCardTaggerScript.TAG_TIMED_PLOY) != 0:
+			bonus_val += 7.5
+		return {"bonus": bonus_val, "targets": [], "hold_face_up": false}
+
+	# 7. Generic targeted Battlecry fallback (damage / hard removal / ally buff / heal)
+	if not valid_candidates.is_empty():
+		var target_team: String = str(profile.get("target_team", "enemy"))
+		if target_team == "ally":
+			var best_a: BaseCard = null
+			var best_a_val: float = -1.0
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if is_instance_valid(u) and u.get_owner_player_id() == bot_player_id:
+					var v: float = evaluate_unit_value(match_host, u)
+					if v > best_a_val:
+						best_a_val = v
+						best_a = u
+			if best_a != null:
+				return {"bonus": 5.0, "targets": [best_a.name], "hold_face_up": false}
+		var best_enemy: BaseCard = null
+		var best_val: float = -1.0
+		var dmg_val: int = int(profile.get("damage_amount", 0))
+		for cand in valid_candidates:
+			var u := cand as BaseCard
+			if is_instance_valid(u) and u.get_owner_player_id() == enemy_id:
+				var v: float = score_spell_damage_target(match_host, u, dmg_val) if dmg_val > 0 else evaluate_unit_value(match_host, u)
+				if v > best_val:
+					best_val = v
+					best_enemy = u
+		if best_enemy != null:
+			return {"bonus": maxf(4.0, best_val * 0.75), "targets": [best_enemy.name], "hold_face_up": false}
+		return {"bonus": 1.0, "targets": [valid_candidates[0].name], "hold_face_up": false}
+
+	return {"bonus": 0.0, "targets": [], "hold_face_up": false}
 
 
 func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: BaseCard, slot_node: Node2D) -> float:
@@ -4346,6 +4665,15 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 			var is_inner: bool = sp.x > 0 and sp.x < cols - 1 and sp.y > 0 and sp.y < rows - 1
 			if is_inner:
 				score += 4.5
+	elif hand_card.card_type_enum == GameConstantsScript.CardType.PLOY:
+		# Timed Ploys (Barren Bones, Ceremony Ploy, Soul Chariot) prefer safe slots with open neighbors
+		var open_adj_ploy: int = 0
+		for adj_slot in match_host.card_manager.placement.get_adjacent_slots(slot_node):
+			if not adj_slot.is_occupied:
+				open_adj_ploy += 1
+		score += float(open_adj_ploy) * 2.2
+		if min_dist_to_enemy >= 2:
+			score += 3.5
 	if card_id == "Kuvalayapida":
 		for enemy in enemy_units:
 			if not enemy.is_face_down and enemy.card_type_enum == GameConstantsScript.CardType.HERO and is_instance_valid(enemy.card_is_in_slot):
