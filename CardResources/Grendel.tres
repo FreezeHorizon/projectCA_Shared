@@ -62,7 +62,7 @@ statements = [{
 "kind": "binary",
 "left": {
 "kind": "literal",
-"value": 2
+"value": 1
 },
 "op": "+",
 "right": {
@@ -85,7 +85,7 @@ source_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))
     if target:
         destroy(target)
-        damage(allied_emperor, 2 + target.ap_cost)
+        damage(allied_emperor, 1 + target.ap_cost)
 "
 watch_filters = Array[String](["self"])
 
@@ -117,11 +117,11 @@ small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
 small_atlas_region = Rect2i(1097, 1889, 245, 109)
 small_atlas_margin = Rect2i(2, 0, 37, 0)
 full_art_path = "res://Assets/CardFullArt/Grendel.png"
-description = "Battlecry: Destroy a {face_up} Face Up hero. Deal damage to the allied emperor equal to 2 + the target's cost."
+description = "Battlecry: Destroy a {face_up} Face Up hero. Deal damage to the allied emperor equal to 1 + the target's cost."
 card_script = "on_enter(self):
     target = select_one(ANY, HERO, FACE_UP, exclude(self))
     if target:
         destroy(target)
-        damage(allied_emperor, target.ap_cost)
+        damage(allied_emperor, 1 + target.ap_cost)
 "
 effects = Array[ExtResource("1_65dnl")]([SubResource("Resource_3mfyb")])
