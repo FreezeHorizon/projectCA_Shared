@@ -123,6 +123,7 @@ func run_all_tests() -> void:
 	test_onmyodo_presets_legal_and_public_display_name()
 	test_sprint4_pool_counts_legality_and_onmyodo_cores()
 	test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan()
+	test_sprint5_lookahead_terminal_blend_and_double_attack_buff_order()
 	test_phase5_generic_tagged_spell_evaluation_and_sim()
 	test_phase5_generic_tagged_battlecry_evaluation_and_sim()
 	test_phase6_deck_profiler_weight_integration_across_archetypes()
@@ -4235,6 +4236,64 @@ func test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan() -> void
 			str(evils_tagged_ok), str(skipped_empty_evils), str(buffed_before_attack),
 			str(first_lethal_action.get("type", "")), str(first_lethal_action.get("card_key", first_lethal_action.get("reason", ""))),
 			str(mulligan_ok)
+		]
+	)
+
+
+func test_sprint5_lookahead_terminal_blend_and_double_attack_buff_order() -> void:
+	# 1. Double-attacker buff ordering: Shuten Douji (4 ATK, 2 attacks remaining) adjacent to 10 HP enemy Emperor
+	# with Spirit Liberation (+3 ATK, 0 AP) in hand MUST cast Spirit Liberation BEFORE Attack #1 (7+7=14, not 4+7=11).
+	var host := create_headless_host("onmyodo_charge_burn", "veda_robe_control")
+	setup_minimal_board(host, "Emperor of Onmyodo", "C3", "VedaEmperor1", "B2")
+	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_VedaEmperor1_B2")
+	enemy_emp.current_health = 10
+	var shuten: BaseCard = place_test_unit_direct(host, "Shuten Douji", 1, &"C2")
+	shuten.reset_action()
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 2
+	p1.max_ap = 2
+	add_test_card_to_hand(host, "Spirit Liberation", 1)
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta", {"lookahead_plies": 4.0})
+	var first_action: Dictionary = ai.call("choose_next_action", host, 1)
+	var buffed_before_first_swing: bool = (
+		str(first_action.get("type", "")) == "cast_spell"
+		and str(first_action.get("card_key", "")) == "Spirit Liberation"
+	)
+	cleanup_host(host)
+
+	# 2. Lookahead terminal blend (4.0): curves out aggressively on T1 instead of sandbagging hand for T2
+	var host2 := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	setup_minimal_board(host2, "Emperor of Onmyodo", "C3", "Emperor of Lost Paradise", "B2")
+	var p1_2: Player = host2.call("get_player_by_id", 1)
+	p1_2.current_ap = 3
+	p1_2.max_ap = 3
+	add_test_card_to_hand(host2, "Kasha", 1)
+	var ai_h4: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta", {"lookahead_plies": 4.0})
+	var curve_action: Dictionary = ai_h4.call("choose_next_action", host2, 1)
+	var played_kasha_t1: bool = (
+		str(curve_action.get("type", "")) == "play_card"
+		and str(curve_action.get("card_key", "")) == "Kasha"
+	)
+	cleanup_host(host2)
+
+	# 3. Zero Beng in all Onmyodo presets
+	var no_beng_in_onmyodo: bool = true
+	var beng_hits: Array[String] = []
+	for preset in bot_presets_script.call("get_all_presets"):
+		if str(preset.get("emperor_id", "")) == "Emperor of Onmyodo":
+			var cids: Array = preset.get("card_ids", [])
+			if cids.has("Beng"):
+				no_beng_in_onmyodo = false
+				beng_hits.append(str(preset.get("preset_id", "")))
+
+	var ok: bool = buffed_before_first_swing and played_kasha_t1 and no_beng_in_onmyodo
+	record_result(
+		"test_sprint5_lookahead_terminal_blend_and_double_attack_buff_order",
+		ok,
+		"buff_before_1st_swing=%s(%s:%s) curve_kasha_h4=%s(%s:%s) no_beng_onmyodo=%s(%s)" % [
+			str(buffed_before_first_swing), str(first_action.get("type", "")), str(first_action.get("card_key", "")),
+			str(played_kasha_t1), str(curve_action.get("type", "")), str(curve_action.get("card_key", "")),
+			str(no_beng_in_onmyodo), str(beng_hits)
 		]
 	)
 

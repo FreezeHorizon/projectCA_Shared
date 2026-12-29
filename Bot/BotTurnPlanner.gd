@@ -177,7 +177,20 @@ func plan_turn(
 
 				var enemy_emp_hp: int = next_state.get_emperor_hp(enemy_player_id)
 				if enemy_emp_hp <= 0:
-					var lethal_score: float = 100000.0 - float(new_actions.size()) * 10.0
+					# Prefer fewer actions first; on equal action counts, prefer buffing before the first attack
+					# (e.g. Spirit Liberation -> Shuten Douji Attack x2 = 14 dmg beats Attack -> Spirit Liberation -> Attack = 11 dmg).
+					var first_attack_idx: int = -1
+					var first_buff_idx: int = -1
+					for act_i in range(new_actions.size()):
+						var a_t: String = str(new_actions[act_i].get("type", ""))
+						if a_t == "attack" and first_attack_idx < 0:
+							first_attack_idx = act_i
+						elif a_t == "cast_spell" and first_buff_idx < 0:
+							var sp_prof: Dictionary = BotCardTaggerScript.get_profile_by_id(str(new_actions[act_i].get("card_key", "")))
+							if (int(sp_prof.get("tags", 0)) & BotCardTaggerScript.TAG_BUFF_ATTACK) != 0:
+								first_buff_idx = act_i
+					var order_bonus: float = 2.0 if (first_buff_idx >= 0 and (first_attack_idx < 0 or first_buff_idx < first_attack_idx)) else 0.0
+					var lethal_score: float = 100000.0 - float(new_actions.size()) * 10.0 + order_bonus
 					var lethal_node := {
 						"state": next_state,
 						"actions": new_actions,
@@ -425,7 +438,9 @@ func evaluate_future_lookahead(
 			if opp_lethal or future_state.get_emperor_hp(bot_player_id) <= 0:
 				var enemy_hp_left: int = maxi(0, future_state.get_emperor_hp(enemy_player_id))
 				if is_aggro:
-					return (-9000.0 - float(enemy_hp_left) * 25.0) * discount
+					# Soften speculative R2/R3 death penalty for Aggro (R1 lethal is already guarded at -50,000)
+					# so Aggro keeps racing face instead of panicking over unmodeled future-turn replies.
+					return (-120.0 - float(enemy_hp_left) * 8.0) * discount
 				return -18000.0 * discount
 			var after_opp_eval: float = evaluate_state_static(future_state, bot_player_id, archetype, policy)
 			# For Aggro on opponent-ending horizons (2.5/3.5/4.5), blend with our preceding turn's pressure
@@ -1225,7 +1240,10 @@ func generate_generic_tagged_sim_spell_actions(
 			var s: float = 0.0
 			if is_atk_buff:
 				var can_atk_now: bool = sim_state.can_sim_unit_attack_flag(ally)
-				s = float(maxi(1, b_atk)) * (4.2 if can_atk_now else 1.4)
+				var multi_atk_mult: float = float(maxi(1, ally.attacks_remaining)) if can_atk_now else 1.0
+				s = float(maxi(1, b_atk)) * (4.2 if can_atk_now else 1.4) * multi_atk_mult
+				if can_atk_now and ally.attacks_remaining >= 2:
+					s += 16.0 # Prioritize buffing multi-attackers BEFORE their first swing!
 				if can_atk_now and (ally.has_status_bit(BotSimStateScript.STATUS_CHARGE) or ally.attack_range >= 2):
 					s += 4.5
 				if bool(profile.get("is_temporary_buff", false)) and not can_atk_now:

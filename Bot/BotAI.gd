@@ -2819,17 +2819,18 @@ func evaluate_generic_tagged_spell(
 				if is_temp_buff and not can_atk:
 					continue # Never waste temporary attack buff (e.g. Spirit Liberation) on an exhausted ally!
 				var buffed_atk: int = get_effective_attack_damage(match_host, ally) + maxi(1, b_atk)
-				# Check immediate or combined Emperor lethal with this buff (must cast BEFORE attacking!)
+				var atk_mult: int = maxi(1, ally.attacks_remaining) if can_atk else 1
+				# Check immediate or combined Emperor lethal with this buff (must cast BEFORE first swing!)
 				if can_atk and is_instance_valid(enemy_emperor) and not emp_protected and not status_sys.has_status(enemy_emperor, GameConstantsScript.StatusType.SACRED_SHIELD):
 					var reach_info := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, b_atk))
 					if bool(reach_info.get("hits_emperor", false)) and is_needed_for_lethal:
-						return {"score": 2425.0, "targets": [ally.name]}
-					if bool(reach_info.get("hits_emperor", false)) and buffed_atk >= enemy_emperor.current_health:
-						return {"score": 2380.0, "targets": [ally.name]}
+						return {"score": 2430.0 if atk_mult >= 2 else 2425.0, "targets": [ally.name]}
+					if bool(reach_info.get("hits_emperor", false)) and (buffed_atk * atk_mult) >= enemy_emperor.current_health:
+						return {"score": 2430.0 if atk_mult >= 2 else 2380.0, "targets": [ally.name]}
 					if bool(reach_info.get("hits_emperor", false)):
-						s = float(maxi(1, b_atk)) * 6.5 + 8.0
+						s = float(maxi(1, b_atk) * atk_mult) * 6.5 + (14.0 if atk_mult >= 2 else 8.0)
 					elif bool(reach_info.get("profitable_attack", false)):
-						s = float(maxi(1, b_atk)) * 5.0 + 4.0
+						s = float(maxi(1, b_atk) * atk_mult) * 5.0 + (10.0 if atk_mult >= 2 else 4.0)
 					else:
 						s = float(maxi(1, b_atk)) * (3.5 if not is_temp_buff else -2.0)
 				else:
