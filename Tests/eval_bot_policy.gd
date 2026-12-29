@@ -29,9 +29,9 @@ const HORIZON_DECK_SPECS: Array[Dictionary] = [
 	{"preset_id": "veda_robe_control", "archetype": "fortress"},
 	{"preset_id": "veda_aggro_meta", "archetype": "aggro_meta"},
 	{"preset_id": "veda_grendel_tempo", "archetype": "fortress"},
-	{"preset_id": "onmyodo_charge_tempo", "archetype": "tempo"},
-	{"preset_id": "onmyodo_charge_jarri", "archetype": "aggro_meta"},
-	{"preset_id": "onmyodo_yokotsu_midrange", "archetype": "token_swarm"},
+	{"preset_id": "onmyodo_full_aggro", "archetype": "aggro_meta"},
+	{"preset_id": "onmyodo_conservative_aggro", "archetype": "aggro_meta"},
+	{"preset_id": "onmyodo_flood_nurarihyon", "archetype": "token_swarm"},
 ]
 
 var bot_presets_script: GDScript = null
@@ -965,8 +965,8 @@ func run_onmyodo_validate_mode(
 		{
 			"tier": "int_exp",
 			"onmyodo_ids": [
-				"onmyodo_charge_burn", "onmyodo_charge_jarri", "onmyodo_charge_tempo",
-				"onmyodo_yokotsu_midrange", "onmyodo_swarm_tempo", "onmyodo_soul_control",
+				"onmyodo_full_aggro", "onmyodo_conservative_aggro", "onmyodo_charge_jarri",
+				"onmyodo_flood_nurarihyon", "onmyodo_yokotsu_midrange", "onmyodo_soul_control",
 			],
 			"opponent_ids": [
 				"lp_meta_control", "lp_frontline_tempo", "lp_hyper_aggro",

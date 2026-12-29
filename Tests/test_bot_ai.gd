@@ -4056,11 +4056,11 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 		"onmyodo_normal_aggro",
 		"onmyodo_token_swarm",
 		"onmyodo_soul_control",
-		"onmyodo_charge_burn",
+		"onmyodo_full_aggro",
+		"onmyodo_conservative_aggro",
 		"onmyodo_charge_jarri",
-		"onmyodo_charge_tempo",
+		"onmyodo_flood_nurarihyon",
 		"onmyodo_yokotsu_midrange",
-		"onmyodo_swarm_tempo",
 	]
 	var all_legal: bool = true
 	var details: Array[String] = []
@@ -4086,7 +4086,9 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_normal_aggro")
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_token_swarm")
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_soul_control")
-		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_charge_burn")
+		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_full_aggro")
+		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_conservative_aggro")
+		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_flood_nurarihyon")
 		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_yokotsu_midrange")
 	)
 	record_result(
@@ -4146,20 +4148,20 @@ func test_sprint4_pool_counts_legality_and_onmyodo_cores() -> void:
 				all_ok = false
 				details.append("%s %s count=%d (expected %d)" % [pool_name, emp_key, actual_count, expected_per_faction])
 
-	# Verify Onmyodo Aggro signature core (Shuten Douji + Charge/buff staples)
+	# Verify Onmyodo Aggro signature core (Charge/buff staples; 0-SSR Full Aggro omits Shuten Douji)
 	var aggro_core: Array[String] = [
-		"Shuten Douji", "Kasha", "Zashiki Warashi", "Spirit Spear", "Spirit Liberation", "Tengu Feathers", "100 Evils"
+		"Kasha", "Spirit Spear", "Spirit Liberation", "Tengu Feathers"
 	]
-	for aggro_id in ["onmyodo_starter", "onmyodo_normal_aggro", "onmyodo_charge_burn", "onmyodo_charge_jarri", "onmyodo_charge_tempo"]:
+	for aggro_id in ["onmyodo_starter", "onmyodo_normal_aggro", "onmyodo_full_aggro", "onmyodo_conservative_aggro", "onmyodo_charge_jarri"]:
 		var aggro_deck: DeckData = bot_presets_script.call("build_deck_data", aggro_id)
 		for req_card in aggro_core:
 			if not aggro_deck.card_ids.has(req_card):
 				all_ok = false
 				details.append("%s missing aggro core card '%s'" % [aggro_id, req_card])
 
-	# Verify Onmyodo Midrange signature core (Hinoenma + Nurarihyon + Zashiki Warashi)
-	var midrange_core: Array[String] = ["Hinoenma", "Nurarihyon", "Zashiki Warashi"]
-	for mid_id in ["onmyodo_token_swarm", "onmyodo_yokotsu_midrange", "onmyodo_swarm_tempo"]:
+	# Verify Onmyodo Midrange signature core (Hinoenma + Nurarihyon)
+	var midrange_core: Array[String] = ["Hinoenma", "Nurarihyon"]
+	for mid_id in ["onmyodo_token_swarm", "onmyodo_flood_nurarihyon", "onmyodo_yokotsu_midrange"]:
 		var mid_deck: DeckData = bot_presets_script.call("build_deck_data", mid_id)
 		for req_card in midrange_core:
 			if not mid_deck.card_ids.has(req_card):
@@ -4183,7 +4185,7 @@ func test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan() -> void
 	)
 
 	# 1. Bot must NOT cast 100 Evils with 0 Yo Kotsu on board
-	var host := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	var host := create_headless_host("onmyodo_full_aggro", "lp_meta_control")
 	setup_minimal_board(host, "Emperor of Onmyodo", "C2", "Emperor of Lost Paradise", "B1")
 	place_test_unit_direct(host, "Lilith", 1, &"C1")
 	var p1: Player = host.call("get_player_by_id", 1)
@@ -4217,7 +4219,7 @@ func test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan() -> void
 	cleanup_host(host2)
 
 	# 3. Mulligan must return 0-AP combo spells (100 Evils, Spirit Liberation) while keeping 2-AP bodies (Oitekebori)
-	var host3 := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	var host3 := create_headless_host("onmyodo_full_aggro", "lp_meta_control")
 	var evils_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_100Evils", host3.call("load_card_template_clone", "100 Evils"), 1)
 	var lib_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_SpiritLib", host3.call("load_card_template_clone", "Spirit Liberation"), 1)
 	var oite_m: BaseCard = local_match_entities_script.call("create_headless_card", "M_Oitekebori", host3.call("load_card_template_clone", "Oitekebori"), 1)
@@ -4243,7 +4245,7 @@ func test_sprint4b_100_evils_and_spirit_liberation_lethal_and_mulligan() -> void
 func test_sprint5_lookahead_terminal_blend_and_double_attack_buff_order() -> void:
 	# 1. Double-attacker buff ordering: Shuten Douji (4 ATK, 2 attacks remaining) adjacent to 10 HP enemy Emperor
 	# with Spirit Liberation (+3 ATK, 0 AP) in hand MUST cast Spirit Liberation BEFORE Attack #1 (7+7=14, not 4+7=11).
-	var host := create_headless_host("onmyodo_charge_burn", "veda_robe_control")
+	var host := create_headless_host("onmyodo_full_aggro", "veda_robe_control")
 	setup_minimal_board(host, "Emperor of Onmyodo", "C3", "VedaEmperor1", "B2")
 	var enemy_emp: BaseCard = host.get("card_manager").get_node("TEST_P2_VedaEmperor1_B2")
 	enemy_emp.current_health = 10
@@ -4262,7 +4264,7 @@ func test_sprint5_lookahead_terminal_blend_and_double_attack_buff_order() -> voi
 	cleanup_host(host)
 
 	# 2. Lookahead terminal blend (4.0): curves out aggressively on T1 instead of sandbagging hand for T2
-	var host2 := create_headless_host("onmyodo_charge_burn", "lp_meta_control")
+	var host2 := create_headless_host("onmyodo_full_aggro", "lp_meta_control")
 	setup_minimal_board(host2, "Emperor of Onmyodo", "C3", "Emperor of Lost Paradise", "B2")
 	var p1_2: Player = host2.call("get_player_by_id", 1)
 	p1_2.current_ap = 3
