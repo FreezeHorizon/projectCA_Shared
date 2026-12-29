@@ -73,7 +73,16 @@ func _init(bot_difficulty: Difficulty = Difficulty.EXPERT, archetype: String = "
 	difficulty = clampi(int(bot_difficulty), Difficulty.EASY, Difficulty.EXPERT) as Difficulty
 	deck_archetype = archetype
 	policy = BotPolicyProfilesScript.get_profile(deck_archetype, policy_overrides)
+	apply_difficulty_policy_defaults(policy_overrides)
 	turn_planner = BotTurnPlannerScript.new()
+
+
+func apply_difficulty_policy_defaults(explicit_overrides: Dictionary = {}) -> void:
+	var has_explicit_lookahead: bool = explicit_overrides.has("lookahead_plies")
+	if not has_explicit_lookahead and explicit_overrides.has(deck_archetype) and explicit_overrides[deck_archetype] is Dictionary:
+		has_explicit_lookahead = (explicit_overrides[deck_archetype] as Dictionary).has("lookahead_plies")
+	if not has_explicit_lookahead:
+		policy["lookahead_plies"] = BotPolicyProfilesScript.get_default_lookahead_for_difficulty(int(difficulty))
 
 
 func configure_from_deck_data(deck_data: DeckData, policy_overrides: Dictionary = {}, preferred_archetype: String = "") -> Dictionary:
@@ -83,6 +92,7 @@ func configure_from_deck_data(deck_data: DeckData, policy_overrides: Dictionary 
 	for override_key in policy_overrides.keys():
 		merged_overrides[override_key] = policy_overrides[override_key]
 	policy = BotPolicyProfilesScript.get_profile(deck_archetype, merged_overrides)
+	apply_difficulty_policy_defaults(merged_overrides)
 	return deck_profile
 
 
@@ -94,6 +104,7 @@ func configure_from_preset_dict(preset_dict: Dictionary, policy_overrides: Dicti
 	for override_key in policy_overrides.keys():
 		merged_overrides[override_key] = policy_overrides[override_key]
 	policy = BotPolicyProfilesScript.get_profile(deck_archetype, merged_overrides)
+	apply_difficulty_policy_defaults(merged_overrides)
 	return deck_profile
 
 
@@ -132,6 +143,8 @@ func refresh_matchup_profile(match_host: Node, bot_player_id: int) -> void:
 	var enemy_emp_hp: int = enemy_emp.current_health if is_instance_valid(enemy_emp) else 20
 	var my_deck_count: int = bot_player.deck_cards.size() if bot_player != null else 15
 	var enemy_deck_count: int = enemy_player.deck_cards.size() if enemy_player != null else 15
+	var enemy_hand_count: int = enemy_player.hand_cards.size() if enemy_player != null else 4
+	var enemy_upcoming_ap: int = mini(10, (enemy_player.max_ap + 1) if enemy_player != null else 4)
 	current_matchup_profile = BotMatchupAdvisorScript.compute_matchup_profile(
 		deck_archetype,
 		enemy_emp_id,
@@ -140,7 +153,9 @@ func refresh_matchup_profile(match_host: Node, bot_player_id: int) -> void:
 		my_emp_hp,
 		enemy_emp_hp,
 		my_deck_count,
-		enemy_deck_count
+		enemy_deck_count,
+		enemy_hand_count,
+		enemy_upcoming_ap
 	)
 
 
@@ -2006,6 +2021,11 @@ func find_high_value_crystal_spike(match_host: Node, bot_player: Player, crystal
 				if deck_archetype == "otk_combo" or has_board_unit_by_id(match_host, bot_player_id, "Alaksmi") or has_card_in_hand_by_id(bot_player, "Daitya"):
 					return key
 				continue
+			if key == "Nintu":
+				# Never burn Belief Crystal on T3 just to unlock/Set a full-HP Nintu right before opponent's T4 Befana!
+				if is_instance_valid(my_emperor) and (my_emperor.max_health - my_emperor.current_health) >= 3:
+					return key
+				continue
 			if key == "Heros":
 				var top_cost: int = -1
 				var top_is_enemy: bool = false
@@ -3646,6 +3666,9 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 						set_score += 5.0 # Avoid exposing first hero to LP Curse/removal on an empty board
 					if holding_blood_offering:
 						set_score += 5.5
+					# Respect opponent's T4+ Befana punish on <= 4 AP Set heroes!
+					if hand_card.base_cost <= 4 and enemy_next_turn_ap >= 4 and enemy_hand_size_for_set >= 2 and (enemy_is_lp or seen_enemy_card_keys.has("Befana")):
+						set_score -= 6.5
 					if set_score > 0.25:
 						candidates.append({
 							"type": "play_card",
@@ -4017,8 +4040,15 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				and bot_player.current_ap >= 8
 				and has_card_in_hand_by_id(bot_player, "Befana")
 			)
-			var best_target: BaseCard = null
-			var best_s: float = -10.0
+			var best_enemy_target: BaseCard = null
+			var best_enemy_s: float = -10.0
+			var has_any_enemy_fu_hero_v: bool = false
+			for enemy_u_v in enemy_units:
+				if not enemy_u_v.is_emperor_card and not enemy_u_v.is_face_down and enemy_u_v.card_type_enum == GameConstantsScript.CardType.HERO:
+					has_any_enemy_fu_hero_v = true
+					break
+			var best_ally_target: BaseCard = null
+			var best_ally_s: float = -10.0
 			for cand in valid_candidates:
 				var e := cand as BaseCard
 				if e.is_emperor_card:
@@ -4049,9 +4079,9 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						s -= 8.0
 					if is_befana_kill:
 						s += 18.0 # Setup guaranteed Vodnik -> Befana kill!
-					if s > best_s:
-						best_s = s
-						best_target = e
+					if s > best_enemy_s:
+						best_enemy_s = s
+						best_enemy_target = e
 				elif e.get_owner_player_id() == bot_player_id and e_key != "Vodnik":
 					if status_sys.has_status(e, GameConstantsScript.StatusType.TAUNT) or status_sys.has_status(e, GameConstantsScript.StatusType.SACRED_SHIELD):
 						continue
@@ -4065,7 +4095,10 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						continue
 					var nintu_heal_ready: bool = e_key == "Nintu" and is_instance_valid(my_emperor) and (my_emperor.max_health - my_emperor.current_health) >= 3
 					var is_reusable_bc: bool = ((not was_summoned_this_turn) or e_key == "Ereshkigal") and (BotCardTaggerScript.is_reusable_battlecry_ally(e_key) or nintu_heal_ready) and not status_sys.can_unit_attack(e)
-					if not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
+					if has_any_enemy_fu_hero_v:
+						if not is_hard_cursed and missing_hp < 3:
+							continue
+					elif not is_hard_cursed and not is_soft_cursed and missing_hp < 2 and not is_reusable_bc:
 						continue
 					var ally_s: float = 0.0
 					if is_hard_cursed:
@@ -4074,19 +4107,23 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						ally_s += 6.5
 					if missing_hp >= 2:
 						ally_s += float(missing_hp) * 2.4
-					if is_reusable_bc:
+					if is_reusable_bc and not has_any_enemy_fu_hero_v:
 						ally_s += 7.5
-					if BotCardTaggerScript.is_reusable_battlecry_ally(e_key) or nintu_heal_ready:
+					if (BotCardTaggerScript.is_reusable_battlecry_ally(e_key) or nintu_heal_ready) and not has_any_enemy_fu_hero_v:
 						ally_s += 3.0
+					if has_any_enemy_fu_hero_v:
+						ally_s -= 12.0
 					if e.current_attack > e.base_attack:
 						ally_s -= float(e.current_attack - e.base_attack) * 2.5
 					if status_sys.can_unit_attack(e) and not is_hard_cursed:
 						ally_s -= 6.0
-					if ally_s > best_s:
-						best_s = ally_s
-						best_target = e
-			if best_target != null and best_s >= 7.0:
-				return {"bonus": best_s * 0.7, "targets": [best_target.name], "hold_face_up": false}
+					if ally_s > best_ally_s:
+						best_ally_s = ally_s
+						best_ally_target = e
+			if best_enemy_target != null and best_enemy_s >= 7.0:
+				return {"bonus": best_enemy_s * 0.7, "targets": [best_enemy_target.name], "hold_face_up": false}
+			if best_ally_target != null and best_ally_s >= 7.0:
+				return {"bonus": best_ally_s * 0.7, "targets": [best_ally_target.name], "hold_face_up": false}
 			# No worthwhile Vodnik reset target — hold face-up Battlecry or Set face-down as a 5/4 blocker!
 			return {"bonus": -8.0, "targets": [], "hold_face_up": true}
 
@@ -4099,27 +4136,53 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					if not slot_bef.is_occupied and calculate_grid_distance(slot_bef, my_emperor.card_is_in_slot) <= 2:
 						open_around_emp_bef += 1
 			var is_caged_bef: bool = is_instance_valid(my_emperor) and open_around_emp_bef <= 2
+			var bot_p_bef: Player = match_host.get_player_by_id(bot_player_id)
+			var enemy_p_bef: Player = match_host.get_player_by_id(enemy_id)
+			var enemy_max_ap_bef: int = enemy_p_bef.max_ap if enemy_p_bef != null else int(match_host.game_round)
+			var my_fu_heroes_bef: int = 0
+			for my_u_b in my_units:
+				if not my_u_b.is_emperor_card and not my_u_b.is_face_down and my_u_b.card_type_enum == GameConstantsScript.CardType.HERO:
+					my_fu_heroes_bef += 1
+			var enemy_fu_heroes_bef: int = 0
+			for en_u_b in enemy_units:
+				if not en_u_b.is_emperor_card and not en_u_b.is_face_down and en_u_b.card_type_enum == GameConstantsScript.CardType.HERO:
+					enemy_fu_heroes_bef += 1
+			var my_hand_bef: int = bot_p_bef.hand_cards.size() if bot_p_bef != null else 0
+			var enemy_hand_bef: int = enemy_p_bef.hand_cards.size() if enemy_p_bef != null else 0
+			var ahead_on_board_or_cards_bef: bool = (my_fu_heroes_bef >= enemy_fu_heroes_bef + 2) or (my_hand_bef >= enemy_hand_bef + 2)
+			var any_enemy_fd_bef: bool = false
 			for cand in valid_candidates:
 				var u := cand as BaseCard
 				if u.get_owner_player_id() != enemy_id or not u.is_face_down:
 					continue
+				any_enemy_fd_bef = true
+				var is_near_emp_bef: bool = is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(u.card_is_in_slot) and calculate_grid_distance(u.card_is_in_slot, my_emperor.card_is_in_slot) <= 2
+				var low_hp_adj_bef: bool = is_instance_valid(my_emperor) and my_emperor.current_health <= 10 and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(u.card_is_in_slot) and calculate_grid_distance(u.card_is_in_slot, my_emperor.card_is_in_slot) <= 1
+				var pressure_forces_gamble: bool = (is_caged_bef and is_near_emp_bef) or low_hp_adj_bef
 				var s: float = 10.5
 				if difficulty >= Difficulty.INTERMEDIATE and known_set_card_costs.has(str(u.name)):
 					var known_cost: int = int(known_set_card_costs[str(u.name)])
 					if known_cost <= 4:
 						s = 24.0 # Guaranteed kill + 5/4 body from Vodnik+Befana combo!
-					elif is_caged_bef and not (u.get_database_key() in ["Pani", "Kala"]):
+					elif pressure_forces_gamble and not (u.get_database_key() in ["Pani", "Kala"]):
 						s = 9.0 # Worth sacrificing Befana to crack a high-cost Set cage!
 					else:
 						continue # Never suicide Befana into a known 5+ cost unit!
-				if is_caged_bef and is_instance_valid(my_emperor) and is_instance_valid(my_emperor.card_is_in_slot) and is_instance_valid(u.card_is_in_slot):
-					if calculate_grid_distance(u.card_is_in_slot, my_emperor.card_is_in_slot) <= 2:
-						s += 8.0
+				else:
+					# Blind Befana into T4+/high-AP Set card: only gamble when ahead on board/cards or forced by cage/lethal pressure
+					if enemy_max_ap_bef >= 5 or int(match_host.game_round) >= 5:
+						s = 6.5 if (pressure_forces_gamble or ahead_on_board_or_cards_bef) else -7.0
+					elif enemy_max_ap_bef >= 4 or int(match_host.game_round) >= 4:
+						s = 8.5 if (pressure_forces_gamble or ahead_on_board_or_cards_bef) else -2.5
+				if is_caged_bef and is_near_emp_bef and s > 0.0:
+					s += 8.0
 				if s > best_s:
 					best_s = s
 					best_set = u
-			if best_set != null:
+			if best_set != null and best_s > 0.0:
 				return {"bonus": best_s, "targets": [best_set.name], "hold_face_up": false}
+			if any_enemy_fd_bef:
+				return {"bonus": -8.0, "targets": [], "hold_face_up": true}
 			# Never play Befana face-up if an allied Set card is the only face-down target on board!
 			for cand_ally in valid_candidates:
 				var ally_u := cand_ally as BaseCard
@@ -4399,11 +4462,15 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			var my_emp_hp_gr: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
 			var best_gr_target: BaseCard = null
 			var best_gr_score: float = 4.0
+			var has_any_fu_hero_on_board: bool = false
 			for cand in valid_candidates:
 				var target_unit := cand as BaseCard
-				if not is_instance_valid(target_unit) or target_unit.get_owner_player_id() != enemy_id:
+				if not is_instance_valid(target_unit) or target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
 					continue
-				if target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
+				has_any_fu_hero_on_board = true
+				if target_unit.get_owner_player_id() != enemy_id:
+					continue
+				if target_unit.base_cost <= 2 and target_unit.current_attack < 4:
 					continue
 				var self_damage: int = 1 + target_unit.base_cost
 				if self_damage >= my_emp_hp_gr:
@@ -4415,7 +4482,11 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					best_gr_target = target_unit
 			if best_gr_target != null:
 				return {"bonus": best_gr_score, "targets": [best_gr_target.name], "hold_face_up": false}
-			return {"bonus": -14.0, "targets": [], "hold_face_up": false}
+			if has_any_fu_hero_on_board:
+				# Never play Grendel face-up when it would be forced to execute an allied Hero or bad target!
+				return {"bonus": -40.0, "targets": [], "hold_face_up": true}
+			# Completely empty Hero board: playing Grendel first (no target = 0 self-damage) is safe!
+			return {"bonus": -1.5, "targets": [], "hold_face_up": false}
 
 		"Legba":
 			var my_emp_hp_lg: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
@@ -4484,11 +4555,17 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 							own_playable_spells += 1
 			var enemy_is_lp_db: bool = is_instance_valid(enemy_emperor) and enemy_emperor.get_database_key() == "Emperor of Lost Paradise"
 			var enemy_hand_db: int = enemy_p_db.hand_cards.size() if enemy_p_db != null else 0
+			var enemy_next_ap_db: int = mini(10, (enemy_p_db.max_ap + 1) if enemy_p_db != null else 0)
+			var disrupt_mult_db: float = float(current_matchup_profile.get("disruption_urgency_mult", 1.0))
+			if own_playable_spells == 0 and enemy_hand_db >= 2 and enemy_next_ap_db >= 4:
+				return {"bonus": (13.0 + (3.5 if enemy_is_lp_db else 0.0)) * disrupt_mult_db, "targets": [], "hold_face_up": false}
 			if own_playable_spells == 0 and enemy_hand_db >= 2:
 				return {"bonus": 9.5 + (3.0 if enemy_is_lp_db else 0.0), "targets": [], "hold_face_up": false}
+			if own_playable_spells == 1 and enemy_hand_db >= 3 and enemy_next_ap_db >= 5:
+				return {"bonus": 6.5 * disrupt_mult_db, "targets": [], "hold_face_up": false}
 			if own_playable_spells >= 2:
 				return {"bonus": -5.5, "targets": [], "hold_face_up": false}
-			return {"bonus": 2.0, "targets": [], "hold_face_up": false}
+			return {"bonus": 3.0, "targets": [], "hold_face_up": false}
 
 		"Agas":
 			var enemy_fd_count_ag: int = 0
@@ -4773,9 +4850,13 @@ func score_unit_placement_slot(match_host: Node, bot_player_id: int, hand_card: 
 			if my_to_en.x * en_to_s.x + my_to_en.y * en_to_s.y >= 0:
 				score += 2.2
 
-	# Center-board preference (dynamic inner ring) for better mobility
+	# Center-board preference (dynamic inner ring) for better mobility; reduced in Control mirrors,
+	# and zeroed for low-impact bodies (e.g., 2/1 Aesma) in OUTVALUE Control mirrors.
 	if is_slot_in_inner_ring(match_host, slot_node):
-		score += get_policy_weight("center_control_weight", 0.9) * 1.4
+		var center_mult: float = float(current_matchup_profile.get("center_control_mult", 1.0))
+		var is_outvalue_mirror: bool = int(current_matchup_profile.get("role", 0)) == BotMatchupAdvisorScript.MatchupRole.OUTVALUE
+		if not (is_outvalue_mirror and hand_card.base_attack <= 2 and hand_card.base_health <= 2):
+			score += get_policy_weight("center_control_weight", 0.9) * 1.4 * center_mult
 
 	# Never block a landing tile reserved by a lethal move-attacker!
 	if bool(current_lethal_plan.get("is_lethal", false)):

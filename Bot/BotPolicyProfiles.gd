@@ -288,6 +288,16 @@ const ARCHETYPE_PROFILES: Dictionary = {
 }
 
 
+const DEFAULT_LOOKAHEAD_PLIES: float = 1.5
+const EXPERT_LOOKAHEAD_PLIES: float = 4.0
+
+
+static func get_default_lookahead_for_difficulty(difficulty_id: int) -> float:
+	if difficulty_id >= 3:
+		return EXPERT_LOOKAHEAD_PLIES
+	return DEFAULT_LOOKAHEAD_PLIES
+
+
 static func get_param_bounds() -> Dictionary:
 	return PARAM_BOUNDS.duplicate(true)
 

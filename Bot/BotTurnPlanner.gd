@@ -808,9 +808,10 @@ func generate_sim_actions_raw(
 						has_emp_buff_mv = true
 						break
 				var veda_chase_mv: bool = is_veda_emp_mv and unit.current_health >= 11 and not (archetype == "otk_combo" and unit.artifact_name == "Prickly Robe") and (unit.current_attack >= 1 or unit.artifact_name != "" or has_emp_buff_mv)
+				var center_mult_mv: float = float(active_matchup_profile.get("center_control_mult", 1.0))
 				if is_aggro or veda_chase_mv:
 					var chase_s: float = 1.5 if is_aggro else 1.0
-					pos_val = -danger * (2.5 if is_aggro else 1.8) + float(5 - mini(dist_emp, 5)) * chase_s + (2.0 if sim_state.is_inner_ring_slot(dest_slot) else 0.0)
+					pos_val = -danger * (2.5 if is_aggro else 1.8) + float(5 - mini(dist_emp, 5)) * chase_s + ((2.0 * center_mult_mv) if sim_state.is_inner_ring_slot(dest_slot) else 0.0)
 				else:
 					var cur_adj_threat: float = 0.0
 					var dest_adj_threat: float = 0.0
@@ -835,7 +836,7 @@ func generate_sim_actions_raw(
 								cur_adj_threat += float(enemy_u.current_attack)
 							if sim_state.compute_grid_distance(dest_slot, enemy_u.slot_index) <= enemy_u.attack_range:
 								dest_adj_threat += float(enemy_u.current_attack)
-					pos_val = (cur_adj_threat - dest_adj_threat) * 3.5 - danger * 0.4 + (1.8 if (sim_state.is_inner_ring_slot(dest_slot) and dest_adj_threat <= 0.1) else 0.0)
+					pos_val = (cur_adj_threat - dest_adj_threat) * 3.5 - danger * 0.4 + ((1.8 * center_mult_mv) if (sim_state.is_inner_ring_slot(dest_slot) and dest_adj_threat <= 0.1) else 0.0)
 				# Anti-cage escape: if our deploy ring is getting pinched, strongly favor moving Emperor toward open deployment slots!
 				if cur_my_deploy_count <= 3:
 					var open_around_dest: int = count_empty_slots_within_distance(sim_state, dest_slot, 2)
@@ -1589,25 +1590,81 @@ func generate_sim_unit_actions(
 			return
 	elif key == "Befana":
 		var best_bef_idx: int = -1
-		var best_bef_val: float = -1.0
+		var best_bef_val: float = -999.0
 		var my_dep_bef: int = deploy_slots.size()
+		var my_emp_hp_bef: int = sim_state.get_emperor_hp(acting_player_id)
+		var my_p_bef: Dictionary = sim_state.get_player_dict(acting_player_id)
+		var enemy_p_bef: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
+		var enemy_max_ap_bef: int = int(enemy_p_bef["max_ap"])
+		var my_fu_heroes_bef: int = 0
+		for a_idx_b in ally_indices:
+			var au_b: BotSimStateScript.SimUnit = sim_state.units[a_idx_b]
+			if au_b.alive and not au_b.is_emperor and not au_b.is_face_down and au_b.card_type == int(GameConstantsScript.CardType.HERO):
+				my_fu_heroes_bef += 1
+		var enemy_fu_heroes_bef: int = 0
+		for e_idx_b in enemy_indices:
+			var eu_b: BotSimStateScript.SimUnit = sim_state.units[e_idx_b]
+			if eu_b.alive and not eu_b.is_emperor and not eu_b.is_face_down and eu_b.card_type == int(GameConstantsScript.CardType.HERO):
+				enemy_fu_heroes_bef += 1
+		var ahead_on_board_or_cards_bef: bool = (
+			(my_fu_heroes_bef >= enemy_fu_heroes_bef + 2)
+			or (int(my_p_bef["hand_count"]) >= int(enemy_p_bef["hand_count"]) + 2)
+		)
+		var any_enemy_fd_bef: bool = false
 		for e_idx in enemy_indices:
 			var eu_bef: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 			if not eu_bef.is_face_down:
 				continue
+			any_enemy_fd_bef = true
 			# Never flip a known face-down Pani/Kala back face-up (that re-arms their on_attacked trap!)
 			if eu_bef.known_set_cost >= 0 and eu_bef.card_key in ["Pani", "Kala"]:
 				continue
-			var bef_val: float = 18.0 if (eu_bef.known_set_cost >= 0 and eu_bef.known_set_cost <= 4) else (11.0 if eu_bef.known_set_cost < 0 else 4.0)
+			var is_near_emp_bef: bool = my_emp_slot >= 0 and sim_state.compute_grid_distance(eu_bef.slot_index, my_emp_slot) <= 2
+			var board_pressure_forces_gamble: bool = (my_dep_bef <= 2 and is_near_emp_bef) or (my_emp_hp_bef <= 10 and my_emp_slot >= 0 and sim_state.compute_grid_distance(eu_bef.slot_index, my_emp_slot) <= 1)
+			var bef_val: float = 0.0
+			if eu_bef.known_set_cost >= 0:
+				bef_val = 18.0 if eu_bef.known_set_cost <= 4 else (4.0 if board_pressure_forces_gamble else -12.0)
+			else:
+				# Blind Befana flip into unknown enemy Set card:
+				# On T4+/high-AP turns, enemy Set cards are frequently 5+ AP threats (e.g., Kunda) that punish blind flips!
+				# Never justify a blind gamble just because hard removal is in hand (still a -2 trade);
+				# only gamble when already ahead on board/cards or forced by cage/lethal pressure.
+				if enemy_max_ap_bef >= 5 or sim_state.game_round >= 5:
+					if board_pressure_forces_gamble or ahead_on_board_or_cards_bef:
+						bef_val = 6.5
+					else:
+						bef_val = -7.0
+				elif enemy_max_ap_bef >= 4 or sim_state.game_round >= 4:
+					if board_pressure_forces_gamble or ahead_on_board_or_cards_bef:
+						bef_val = 8.5
+					else:
+						bef_val = -2.5
+				else:
+					bef_val = 11.0
 			# Prioritize cracking enemy Set cards that are caging our Emperor's deploy ring!
-			if my_emp_slot >= 0 and sim_state.compute_grid_distance(eu_bef.slot_index, my_emp_slot) <= 2:
+			if is_near_emp_bef and bef_val > 0.0:
 				bef_val += 8.0 if my_dep_bef <= 3 else 3.0
 			if bef_val > best_bef_val:
 				best_bef_val = bef_val
 				best_bef_idx = e_idx
-		if best_bef_idx >= 0:
+		if best_bef_idx >= 0 and best_bef_val > 0.0:
 			target_names = [sim_state.units[best_bef_idx].node_name]
 			bc_bonus = best_bef_val
+		elif any_enemy_fd_bef:
+			# Only bad/risky blind Befana targets exist — hold face-up Battlecry or Set Befana face-down!
+			if not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
+				results.append({
+					"type": "play_card",
+					"card_key": key,
+					"card_name": hand_card.node_name,
+					"slot_name": best_slot_name,
+					"is_face_down": true,
+					"target_card_names": [],
+					"pre_score": 7.5 + float(hand_card.base_health) * 0.85,
+					"score": 7.5 + float(hand_card.base_health) * 0.85,
+					"reason": "Set Befana face-down at %s" % str(best_slot_name),
+				})
+			return
 		else:
 			# Never play Befana face-up if an allied Set card is on board (Battlecry would destroy our own Set unit!)
 			for a_bef_idx in ally_indices:
@@ -1725,10 +1782,12 @@ func generate_sim_unit_actions(
 		var my_emp_hp_gr: int = sim_state.get_emperor_hp(acting_player_id)
 		var best_gr_idx: int = -1
 		var best_gr_score: float = 5.5
+		var has_any_enemy_fu_hero_gr: bool = false
 		for e_idx in enemy_indices:
 			var enemy_gr: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 			if not enemy_gr.alive or enemy_gr.is_emperor or enemy_gr.is_face_down or enemy_gr.card_type != int(GameConstantsScript.CardType.HERO):
 				continue
+			has_any_enemy_fu_hero_gr = true
 			if enemy_gr.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or enemy_gr.has_status_bit(BotSimStateScript.STATUS_INVIS):
 				continue
 			# Never waste 5 AP + self-damage on cheap <=2 AP fodder like Lilith/Diti unless heavily buffed
@@ -1742,11 +1801,34 @@ func generate_sim_unit_actions(
 			if gr_score > best_gr_score:
 				best_gr_score = gr_score
 				best_gr_idx = e_idx
+		var has_allied_fu_hero_gr: bool = false
+		for a_idx_gr in ally_indices:
+			var ally_gr: BotSimStateScript.SimUnit = sim_state.units[a_idx_gr]
+			if ally_gr.alive and not ally_gr.is_emperor and not ally_gr.is_face_down and ally_gr.card_type == int(GameConstantsScript.CardType.HERO):
+				has_allied_fu_hero_gr = true
+				break
 		if best_gr_idx >= 0:
 			target_names = [sim_state.units[best_gr_idx].node_name]
 			bc_bonus = best_gr_score
+		elif has_allied_fu_hero_gr or has_any_enemy_fu_hero_gr:
+			# NEVER play Grendel face-up when an allied face-up Hero would be executed (or only bad targets exist)!
+			# Allow Setting Grendel face-down as a 4/5 Befana-safe (5 AP) blocker or holding it instead.
+			if not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
+				results.append({
+					"type": "play_card",
+					"card_key": key,
+					"card_name": hand_card.node_name,
+					"slot_name": best_slot_name,
+					"is_face_down": true,
+					"target_card_names": [],
+					"pre_score": 8.5 + float(hand_card.base_health) * 0.9,
+					"score": 8.5 + float(hand_card.base_health) * 0.9,
+					"reason": "Set Grendel face-down at %s" % str(best_slot_name),
+				})
+			return
 		else:
-			bc_bonus = -14.0
+			# Completely empty Hero board: playing Grendel FIRST (no target = 0 self-damage) is safe!
+			bc_bonus = -1.5
 	elif key == "Legba":
 		var my_emp_hp_lg: int = sim_state.get_emperor_hp(acting_player_id)
 		var total_taunts: int = 0
@@ -1810,12 +1892,19 @@ func generate_sim_unit_actions(
 			if not hc_sp.used and hc_sp.card_type == int(GameConstantsScript.CardType.SPELL) and hc_sp.effective_cost <= int(sim_state.get_player_dict(acting_player_id)["max_ap"]) + 1:
 				own_playable_spells += 1
 		var enemy_p_db: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
-		if own_playable_spells == 0 and int(enemy_p_db["hand_count"]) >= 2:
+		var enemy_hand_db: int = int(enemy_p_db["hand_count"])
+		var enemy_next_ap_db: int = mini(BotSimStateScript.OVERALL_MAX_AP, int(enemy_p_db["max_ap"]) + 1)
+		var disrupt_mult_db: float = float(active_matchup_profile.get("disruption_urgency_mult", 1.0))
+		if own_playable_spells == 0 and enemy_hand_db >= 2 and enemy_next_ap_db >= 4:
+			bc_bonus = (13.0 + (3.5 if str(enemy_p_db["emperor_id"]) == "Emperor of Lost Paradise" else 0.0)) * disrupt_mult_db
+		elif own_playable_spells == 0 and enemy_hand_db >= 2:
 			bc_bonus = 9.5 + (3.0 if str(enemy_p_db["emperor_id"]) == "Emperor of Lost Paradise" else 0.0)
+		elif own_playable_spells == 1 and enemy_hand_db >= 3 and enemy_next_ap_db >= 5:
+			bc_bonus = 6.5 * disrupt_mult_db
 		elif own_playable_spells >= 2:
 			bc_bonus = -5.5
 		else:
-			bc_bonus = 2.0
+			bc_bonus = 3.0
 	elif key == "Agas":
 		var enemy_p_ag: Dictionary = sim_state.get_player_dict(sim_state.get_enemy_id(acting_player_id))
 		var enemy_fd_count_ag: int = 0
@@ -2067,12 +2156,14 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			if not hc.used and hc.card_key == "Befana":
 				has_befana_combo = true
 				break
-	var best_idx: int = -1
-	var best_val: float = 6.5
+	var best_enemy_idx: int = -1
+	var best_enemy_val: float = 6.5
+	var has_any_enemy_fu_hero: bool = false
 	for idx in enemy_indices:
 		var unit: BotSimStateScript.SimUnit = sim_state.units[idx]
 		if not unit.alive or unit.is_emperor or unit.is_face_down or unit.card_type != int(GameConstantsScript.CardType.HERO):
 			continue
+		has_any_enemy_fu_hero = true
 		if unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
 			continue
 		var has_buffs: bool = (unit.current_attack > unit.base_attack) or (unit.current_health > unit.base_health)
@@ -2099,11 +2190,16 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			val -= 8.0
 		if is_befana_kill:
 			val += 18.0
-		if val > best_val:
-			best_val = val
-			best_idx = idx
-	# Allied targets: Vodnik can reset our OWN face-up heroes to cleanse curses, full-heal damaged bodies,
-	# shield them from spells, and re-arm valuable Battlecries (e.g. Dimme, Erge, Nintu, Heros, Ereshkigal)!
+		if val > best_enemy_val:
+			best_enemy_val = val
+			best_enemy_idx = idx
+	if best_enemy_idx >= 0:
+		return best_enemy_idx
+
+	# Allied targets: only self-flip an allied Hero when NO better enemy target exists AND it profitably
+	# saves/cleanses/heals the ally. Heavily penalize self-flipping while enemy face-up heroes are on board!
+	var best_ally_idx: int = -1
+	var best_ally_val: float = 6.5
 	for ally_idx in ally_indices:
 		var ally: BotSimStateScript.SimUnit = sim_state.units[ally_idx]
 		if not ally.alive or ally.is_emperor or ally.is_face_down or ally.card_type != int(GameConstantsScript.CardType.HERO):
@@ -2122,7 +2218,11 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 		var my_emp_v_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
 		var nintu_heal_ready: bool = ally.card_key == "Nintu" and my_emp_v_idx >= 0 and (sim_state.units[my_emp_v_idx].max_health - sim_state.units[my_emp_v_idx].current_health) >= 3
 		var is_reusable_bc: bool = ((not ally.summoned_this_turn) or ally.card_key == "Ereshkigal") and (BotCardTaggerScript.is_reusable_battlecry_ally(ally.card_key) or nintu_heal_ready) and not ally.can_attack
-		if not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
+		if has_any_enemy_fu_hero:
+			# While enemy face-up heroes exist, NEVER self-flip a healthy/uncursed ally just to re-arm Battlecry!
+			if not is_hard_cursed and ally_missing_hp < 3:
+				continue
+		elif not is_hard_cursed and not is_soft_cursed and ally_missing_hp < 2 and not is_reusable_bc:
 			continue
 		var ally_val: float = 0.0
 		if is_hard_cursed:
@@ -2131,18 +2231,20 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			ally_val += 6.5
 		if ally_missing_hp >= 2:
 			ally_val += float(ally_missing_hp) * 2.4
-		if is_reusable_bc:
+		if is_reusable_bc and not has_any_enemy_fu_hero:
 			ally_val += 7.5
-		if BotCardTaggerScript.is_reusable_battlecry_ally(ally.card_key) or nintu_heal_ready:
+		if (BotCardTaggerScript.is_reusable_battlecry_ally(ally.card_key) or nintu_heal_ready) and not has_any_enemy_fu_hero:
 			ally_val += 3.0
+		if has_any_enemy_fu_hero:
+			ally_val -= 12.0
 		if ally.current_attack > ally.base_attack:
 			ally_val -= float(ally.current_attack - ally.base_attack) * 2.5
 		if ally.can_attack and not is_hard_cursed:
 			ally_val -= 6.0 # Don't forfeit a ready attack unless cleansing a hard lock!
-		if ally_val > best_val:
-			best_val = ally_val
-			best_idx = ally_idx
-	return best_idx
+		if ally_val > best_ally_val:
+			best_ally_val = ally_val
+			best_ally_idx = ally_idx
+	return best_ally_idx
 
 
 func pick_top_enemy_hero_idx(sim_state: BotSimStateScript, unit_indices: Array[int]) -> int:
@@ -2353,12 +2455,24 @@ func compute_hidden_hand_risk_penalty(
 
 	var played_faceup_boss_names: Dictionary = {}
 	var triggered_satan_curse_this_turn: bool = false
+	var used_belief_crystal_this_turn: bool = false
+	var played_faceup_hero_this_turn: bool = false
+	var set_befana_vulnerable_count: int = 0
 	for plan_action in plan_actions:
 		var act_type: String = str(plan_action.get("type", ""))
-		if act_type == "play_card" and not bool(plan_action.get("is_face_down", false)):
-			var played_key: String = str(plan_action.get("card_key", ""))
-			if BotCardTaggerScript.is_non_battlecry_boss(played_key):
-				played_faceup_boss_names[str(plan_action.get("card_name", ""))] = played_key
+		var played_key: String = str(plan_action.get("card_key", ""))
+		if act_type == "play_card":
+			if not bool(plan_action.get("is_face_down", false)):
+				played_faceup_hero_this_turn = true
+				if BotCardTaggerScript.is_non_battlecry_boss(played_key):
+					played_faceup_boss_names[str(plan_action.get("card_name", ""))] = played_key
+			else:
+				var set_profile: Dictionary = BotCardTaggerScript.get_profile_by_id(played_key)
+				var set_cost: int = int(set_profile.get("ap_cost", 4))
+				if set_cost <= 4:
+					set_befana_vulnerable_count += 1
+		elif act_type == "cast_spell" and (played_key == "Belief Crystal" or played_key == "BeliefCrystal"):
+			used_belief_crystal_this_turn = true
 		elif act_type in ["emperor_skill", "cast_spell"]:
 			var target_list: Array = plan_action.get("target_card_names", [])
 			for target_name in target_list:
@@ -2404,10 +2518,13 @@ func compute_hidden_hand_risk_penalty(
 			if unit.card_key in ["Alaksmi", "Kubera"]:
 				enemy_has_alaksmi_or_kubera = true
 
+	var spells_locked_on_reply: bool = reply_state.is_spell_casting_locked()
+
 	# 1. LP Blood Offering overextension risk (scaled by exposed unit value, not just flat unit count):
 	# - Non-Aggro respects 2+ uncursed face-up heroes vs <= 1 enemy uncursed
 	# - Aggro keeps attacking aggressively and only respects 3+ uncursed face-up heroes
-	if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
+	# - Skipped while Dera Buranka locks spell casting!
+	if (not spells_locked_on_reply) and enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7 and enemy_hand >= 2:
 		var bo_min_units: int = 3 if is_aggro_archetype(archetype) else 2
 		if my_uncursed_fu >= bo_min_units and enemy_uncursed_fu <= 1:
 			var value_scale: float = clampf(my_uncursed_fu_value / 20.0, 0.45, 1.35)
@@ -2415,9 +2532,17 @@ func compute_hidden_hand_risk_penalty(
 			risk += bo_risk * float(active_matchup_profile.get("blood_offering_caution_mult", 1.0))
 
 	# 1a. Exposed freshly-dropped non-Battlecry boss (Satan / Lucifer / Shiva) into open enemy hard removal
-	var enemy_has_hard_removal_mana: bool = enemy_hand >= 2 and (enemy_ap >= 4 if enemy_emp_id == "Emperor of Lost Paradise" else enemy_ap >= 5)
+	var enemy_has_hard_removal_mana: bool = (not spells_locked_on_reply) and enemy_hand >= 2 and (enemy_ap >= 4 if enemy_emp_id == "Emperor of Lost Paradise" else enemy_ap >= 5)
 	if exposed_naked_boss_count > 0 and enemy_has_hard_removal_mana:
 		risk += float(exposed_naked_boss_count) * (10.5 if enemy_emp_id == "Emperor of Lost Paradise" else 7.5)
+
+	# 1a2. Respect opponent's T4+ Befana punish: Setting a <= 4 AP hero face-down right before opponent's >= 4 AP turn,
+	# especially after burning Belief Crystal just to Set a Befana-vulnerable hero!
+	if set_befana_vulnerable_count > 0 and enemy_ap >= 4 and enemy_hand >= 2:
+		var befana_unit_risk: float = 5.5 if enemy_emp_id == "Emperor of Lost Paradise" else (2.5 if enemy_hand >= 3 else 0.0)
+		risk += float(set_befana_vulnerable_count) * befana_unit_risk
+		if used_belief_crystal_this_turn and not played_faceup_hero_this_turn:
+			risk += 12.5
 
 	# 1b. Jarri low-cost (<= 4 AP) face-up cluster risk (non-Aggro only — Aggro must pressure!)
 	if (not is_aggro_archetype(archetype)) and my_low_cost_fu >= 3 and enemy_uncursed_fu <= 1 and enemy_ap >= 4 and enemy_hand >= 2:
@@ -2571,7 +2696,8 @@ func evaluate_state_static(
 	if my_hp <= 3:
 		my_hp_score -= float(4 - my_hp) * 12.0
 
-	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult
+	var passive_punish_mult: float = float(active_matchup_profile.get("passive_punish_face_mult", 1.0))
+	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult * passive_punish_mult
 	var score: float = my_hp_score - enemy_hp_cost
 	if enemy_hp <= 10:
 		score += float(11 - enemy_hp) * (2.8 if is_aggro else 1.8)
@@ -2648,7 +2774,7 @@ func evaluate_state_static(
 							has_adj_enemy_emp = true
 							break
 					if not has_adj_enemy_emp or is_aggro:
-						score += 1.8
+						score += 1.8 * float(active_matchup_profile.get("center_control_mult", 1.0))
 			continue
 
 		if unit.owner_id == bot_player_id:
@@ -2751,20 +2877,49 @@ func evaluate_state_static(
 	# 3. Hand retention, card advantage, combo assembly, and fatigue awareness
 	var my_p: Dictionary = sim_state.get_player_dict(bot_player_id)
 	var enemy_p: Dictionary = sim_state.get_player_dict(enemy_id)
+	var enemy_hand_ev: int = int(enemy_p["hand_count"])
+	var enemy_next_ap_ev: int = mini(BotSimStateScript.OVERALL_MAX_AP, int(enemy_p["max_ap"]) + 1)
+	var enemy_emp_id_ev: String = str(enemy_p["emperor_id"])
 	var unspent_cards: int = 0
+	var reserve_eligible_cards: int = 0
+	var own_playable_spells_ev: int = 0
+	var idle_affordable_disruptors: int = 0
 	var crystal_held: bool = false
 	var holding_bo_eval: bool = false
 	var robe_combo_pkg_ev: bool = has_robe_combo_package(sim_state, bot_player_id, archetype)
 	var otk_pieces: Dictionary = {}
 	for hand_card in sim_state.hand_cards:
 		if not hand_card.used:
+			if hand_card.card_type == int(GameConstantsScript.CardType.SPELL) and hand_card.effective_cost <= int(my_p["max_ap"]) + 1:
+				own_playable_spells_ev += 1
+	var disruptor_window_open: bool = enemy_hand_ev >= 2 and enemy_next_ap_ev >= 4 and own_playable_spells_ev == 0
+	for hand_card in sim_state.hand_cards:
+		if not hand_card.used:
 			unspent_cards += 1
+			var is_proactive_disrupt: bool = BotCardTaggerScript.is_proactive_disruptor(hand_card.card_key)
+			if is_proactive_disrupt and disruptor_window_open:
+				if hand_card.effective_cost <= int(my_p["current_ap"]):
+					idle_affordable_disruptors += 1
+			else:
+				reserve_eligible_cards += 1
 			if hand_card.card_key == "Belief Crystal" or hand_card.card_key == "BeliefCrystal":
 				crystal_held = true
 			if hand_card.card_key == "Blood Offering":
 				holding_bo_eval = true
 			if robe_combo_pkg_ev and hand_card.card_key in ["Prickly Robe", "Alaksmi", "Kubera", "Daitya"]:
 				otk_pieces[hand_card.card_key] = true
+
+	# Ongoing aura value for active proactive disruptors (Dera Buranka / Agas) on board
+	if enemy_hand_ev >= 2 and enemy_next_ap_ev >= 4:
+		var disrupt_urg: float = float(active_matchup_profile.get("disruption_urgency_mult", 1.0))
+		for unit in sim_state.units:
+			if unit.alive and unit.current_health > 0 and not unit.is_face_down and not unit.has_status_bit(BotSimStateScript.STATUS_SILENCED):
+				if unit.card_key == "Dera Buranka":
+					var lock_val: float = (5.5 + float(mini(enemy_hand_ev, 6)) * 1.2 + (2.5 if enemy_emp_id_ev == "Emperor of Lost Paradise" else 0.0)) * disrupt_urg
+					score += lock_val if unit.owner_id == bot_player_id else -lock_val * 0.6
+				elif unit.card_key == "Agas":
+					var agas_val: float = (3.5 + (2.0 if enemy_emp_id_ev == "Emperor of Lost Paradise" else 0.0)) * disrupt_urg
+					score += agas_val if unit.owner_id == bot_player_id else -agas_val * 0.5
 
 	# Reward baiting with Blood Offering instead of cursing the enemy's uncursed heroes!
 	if holding_bo_eval:
@@ -2782,12 +2937,15 @@ func evaluate_state_static(
 	var hand_val: float = (1.8 if is_aggro else 2.6) * card_adv_mult
 	score += float(unspent_cards) * hand_val
 	# Gentle non-linear hand reserve bonus so Control/Fortress/OTK avoid emptying hand to 0
-	# when they ALREADY have board presence in mid/late-game (never blocks 1-card plays on an empty board).
+	# when they ALREADY have board presence in mid/late-game (never blocks 1-card plays on an empty board
+	# and NEVER hoards proactive disruptors like Dera Buranka as the "last card in hand"!).
 	if not is_aggro and enemy_hp > 8 and sim_state.game_round >= 6 and my_fu_heroes >= 1:
-		if unspent_cards >= 1:
+		if reserve_eligible_cards >= 1:
 			score += 2.2 * card_adv_mult
-		if unspent_cards >= 2:
+		if reserve_eligible_cards >= 2:
 			score += 1.8 * card_adv_mult
+	if idle_affordable_disruptors > 0:
+		score -= float(idle_affordable_disruptors) * 3.5
 	var my_deck: int = int(my_p["deck_count"])
 	var enemy_deck: int = int(enemy_p["deck_count"])
 	if my_deck > deck_floor_eval:

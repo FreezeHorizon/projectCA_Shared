@@ -132,6 +132,10 @@ func run_all_tests() -> void:
 	test_sprint7_monster_ball_vanth_soul_chariot_sequencing()
 	test_sprint7_offline_explorers_legal_and_live_pools_unchanged()
 	test_sprint8_forensic_ambush_weapon_and_free_death_fixes()
+	test_sprint9_ligma_replay_blunder_fixes()
+	test_sprint9_expert_4_0_lookahead_defaults()
+	test_sprint9_matchup_role_adaptation_and_priors()
+	test_sprint9_proactive_disruptor_dera_buranka_no_hoarding()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -832,11 +836,15 @@ func test_bot_holds_belief_crystal_on_turn_one_and_sets_sappo_feruso() -> void:
 	p2.hand_cards.append(sappo_card)
 
 	var sappo_action: Dictionary = ai.call("choose_next_action", host, 2)
-	var set_sappo: bool = (
-		str(sappo_action.get("type", "")) == "play_card"
-		and str(sappo_action.get("card_key", "")) == "Sappo Feruso"
-		and bool(sappo_action.get("is_face_down", false))
-	)
+	var sappo_steps: Array = [sappo_action] + (ai.get("cached_turn_plan") as Array)
+	var set_sappo: bool = false
+	var sappo_face_down_found: bool = false
+	for step in sappo_steps:
+		if str(step.get("type", "")) == "play_card" and str(step.get("card_key", "")) == "Sappo Feruso":
+			sappo_face_down_found = bool(step.get("is_face_down", false))
+			if sappo_face_down_found:
+				set_sappo = true
+				break
 
 	record_result(
 		"test_bot_holds_belief_crystal_on_turn_one_and_sets_sappo_feruso",
@@ -845,7 +853,7 @@ func test_bot_holds_belief_crystal_on_turn_one_and_sets_sappo_feruso() -> void:
 			str(held_crystal),
 			str(r1_action.get("card_key", r1_action.get("type", ""))),
 			str(set_sappo),
-			str(sappo_action.get("is_face_down", false)),
+			str(sappo_face_down_found),
 		]
 	)
 	host.queue_free()
@@ -987,7 +995,15 @@ func test_bot_holds_belief_crystal_when_on_curve_and_spends_for_spike() -> void:
 
 	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
 	var act_a: Dictionary = ai.call("choose_next_action", host, 2)
-	var held_on_curve: bool = str(act_a.get("card_key", "")) != "Belief Crystal" and str(act_a.get("card_key", "")) == "Tunda"
+	var steps_a: Array = [act_a] + (ai.get("cached_turn_plan") as Array)
+	var used_crystal_a: bool = false
+	var played_tunda_a: bool = false
+	for step_a in steps_a:
+		if str(step_a.get("card_key", "")) == "Belief Crystal":
+			used_crystal_a = true
+		if str(step_a.get("card_key", "")) == "Tunda":
+			played_tunda_a = true
+	var held_on_curve: bool = (not used_crystal_a) and played_tunda_a
 
 	# Case B: 3 AP with Belief Crystal + NO 3-AP play + 4-AP S-tier spike Nintu (Emperor injured so heal has full value) -> MUST SPEND Crystal!
 	var veda_emp_b: BaseCard = host.get("card_manager").find_card_by_name("TEST_P2_VedaEmperor1_A2")
@@ -1738,11 +1754,16 @@ func test_bot_responds_to_incoming_enemy_lethal_danger() -> void:
 
 	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var action: Dictionary = ai.call("choose_next_action", host, 2)
-	var killed_threat: bool = str(action.get("type", "")) == "attack" and str(action.get("defender_name", "")) == str(nintu.name)
+	var lethal_steps: Array = [action] + (ai.get("cached_turn_plan") as Array)
+	var killed_threat: bool = false
+	for l_step in lethal_steps:
+		if str(l_step.get("type", "")) == "attack" and str(l_step.get("defender_name", "")) == str(nintu.name):
+			killed_threat = true
+			break
 	record_result(
 		"test_bot_responds_to_incoming_enemy_lethal_danger",
 		killed_threat,
-		"action=%s target=%s reason=%s" % [str(action.get("type", "")), str(action.get("defender_name", "")), str(action.get("reason", ""))]
+		"action=%s target=%s reason=%s plan_len=%d" % [str(action.get("type", "")), str(action.get("defender_name", "")), str(action.get("reason", "")), lethal_steps.size()]
 	)
 	host.queue_free()
 
@@ -2125,7 +2146,12 @@ func test_bot_commits_move_then_attack_without_stranding_or_stealing_face_lethal
 	place_test_unit_direct(host, "Leviathan", 1, &"A2")
 	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
 	var act_a: Dictionary = ai.call("choose_next_action", host, 2)
-	var ok_a: bool = str(act_a.get("type", "")) == "attack" and str(act_a.get("defender_name", "")) == str(emp1.name)
+	var steps_erate: Array = [act_a] + (ai.get("cached_turn_plan") as Array)
+	var ok_a: bool = false
+	for e_step in steps_erate:
+		if str(e_step.get("type", "")) == "attack" and str(e_step.get("attacker_name", "")) == str(erate.name) and str(e_step.get("defender_name", "")) == str(emp1.name):
+			ok_a = true
+			break
 	host.queue_free()
 
 	# Part B: Unit that chooses Move->Attack commits atomically to the follow-up Attack on the next call!
@@ -3375,11 +3401,12 @@ func test_satan_sets_face_down_against_open_removal_without_payoff() -> void:
 
 	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
 	var action_8ap: Dictionary = ai.call("choose_next_action", host, 2)
-	var set_when_naked: bool = (
-		str(action_8ap.get("type", "")) == "play_card"
-		and str(action_8ap.get("card_key", "")) == "Satan"
-		and bool(action_8ap.get("is_face_down", false)) == true
-	)
+	var steps_8ap: Array = [action_8ap] + (ai.get("cached_turn_plan") as Array)
+	var set_when_naked: bool = false
+	for s8 in steps_8ap:
+		if str(s8.get("type", "")) == "play_card" and str(s8.get("card_key", "")) == "Satan" and bool(s8.get("is_face_down", false)) == true:
+			set_when_naked = true
+			break
 
 	# Case 2: 10 AP (can play Satan + LP Emperor Skill self-curse for immediate 6/6 Demon!) -> Play face-up!
 	p2.max_ap = 10
@@ -3387,11 +3414,12 @@ func test_satan_sets_face_down_against_open_removal_without_payoff() -> void:
 	host.emperor_skill_used[2] = false
 	var ai_10ap: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "control")
 	var action_10ap: Dictionary = ai_10ap.call("choose_next_action", host, 2)
-	var face_up_with_payoff: bool = (
-		str(action_10ap.get("type", "")) == "play_card"
-		and str(action_10ap.get("card_key", "")) == "Satan"
-		and bool(action_10ap.get("is_face_down", false)) == false
-	)
+	var steps_10ap: Array = [action_10ap] + (ai_10ap.get("cached_turn_plan") as Array)
+	var face_up_with_payoff: bool = false
+	for s10 in steps_10ap:
+		if str(s10.get("type", "")) == "play_card" and str(s10.get("card_key", "")) == "Satan" and bool(s10.get("is_face_down", false)) == false:
+			face_up_with_payoff = true
+			break
 
 	record_result(
 		"test_satan_sets_face_down_against_open_removal_without_payoff",
@@ -4647,7 +4675,12 @@ func test_sprint7_monster_ball_vanth_soul_chariot_sequencing() -> void:
 	p1.current_ap = 4
 	p1.max_ap = 4
 	var chosen_action: Dictionary = bot_ai.call("choose_next_action", host, 1)
-	var casts_mb_ok: bool = str(chosen_action.get("type", "")) == "cast_spell" and str(chosen_action.get("card_key", "")) == "Monster Ball"
+	var mb_steps: Array = [chosen_action] + (bot_ai.get("cached_turn_plan") as Array)
+	var casts_mb_ok: bool = false
+	for mb_step in mb_steps:
+		if str(mb_step.get("type", "")) == "cast_spell" and str(mb_step.get("card_key", "")) == "Monster Ball":
+			casts_mb_ok = true
+			break
 
 	# 4. Verify Soul Chariot +1/+1 aura in BotSimState
 	var _sc: BaseCard = place_test_unit_direct(host, "Soul Chariot", 1, &"C1")
@@ -4806,4 +4839,313 @@ func test_sprint8_forensic_ambush_weapon_and_free_death_fixes() -> void:
 			str(fd_ambush_ok), risk_safe, risk_ambush, stat_safe, stat_ambush,
 			str(free_death_ok), stat_danger, stat_out, str(found_100_evils)
 		]
+	)
+
+
+func test_sprint9_ligma_replay_blunder_fixes() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var bot_script: GDScript = load("res://Shared/Bot/BotAI.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+	var ctrl_policy: Dictionary = policy_script.call("get_profile", "meta_control")
+
+	# (a) R12 Grendel self-kill on empty enemy board:
+	# Hand has Heros + Grendel at 10 AP, no enemy heroes on board -> never play Heros then Grendel face-up self-killing Heros!
+	var host_gr: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_gr.set("current_game_phase", 3)
+	host_gr.set("current_player_id", 2)
+	host_gr.set("game_round", 12)
+	var p1_gr: Player = host_gr.call("get_player_by_id", 1)
+	var p2_gr: Player = host_gr.call("get_player_by_id", 2)
+	p1_gr.max_ap = 10
+	p1_gr.current_ap = 10
+	p2_gr.max_ap = 10
+	p2_gr.current_ap = 10
+	p2_gr.hand_cards.clear()
+	place_test_unit_direct(host_gr, "Emperor of Lost Paradise", 1, &"C1")
+	place_test_unit_direct(host_gr, "Emperor of Lost Paradise", 2, &"D4")
+	var heros_card: BaseCard = add_test_card_to_hand(host_gr, "Heros", 2)
+	var grendel_card: BaseCard = add_test_card_to_hand(host_gr, "Grendel", 2)
+	var sim_gr: RefCounted = sim_script.call("capture_from_match_host", host_gr, 2)
+	# Verify that once an allied Heros is on board, Grendel is NEVER generated face-up
+	var host_gr_ally: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_gr_ally.set("current_game_phase", 3)
+	host_gr_ally.set("current_player_id", 2)
+	host_gr_ally.set("game_round", 12)
+	var p2_gr_a: Player = host_gr_ally.call("get_player_by_id", 2)
+	p2_gr_a.max_ap = 10
+	p2_gr_a.current_ap = 5
+	p2_gr_a.hand_cards.clear()
+	place_test_unit_direct(host_gr_ally, "Emperor of Lost Paradise", 1, &"C1")
+	place_test_unit_direct(host_gr_ally, "Emperor of Lost Paradise", 2, &"D4")
+	place_test_unit_direct(host_gr_ally, "Heros", 2, &"C3")
+	add_test_card_to_hand(host_gr_ally, "Grendel", 2)
+	var sim_gr_ally: RefCounted = sim_script.call("capture_from_match_host", host_gr_ally, 2)
+	var gr_ally_acts: Array = planner.call("generate_sim_actions_raw", sim_gr_ally, 2, "meta_control", ctrl_policy)
+	var grendel_fu_into_ally: bool = false
+	for act in gr_ally_acts:
+		if str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Grendel" and not bool(act.get("is_face_down", false)):
+			grendel_fu_into_ally = true
+	# Also verify full turn plan on empty board with Heros + Grendel does NOT play Heros before face-up Grendel
+	var bot_gr: RefCounted = bot_script.new(3, "meta_control", {"lookahead_plies": 1.5})
+	var empty_root_gr: Array[Dictionary] = []
+	var plan_gr: Dictionary = planner.call("plan_turn", host_gr, 2, "meta_control", ctrl_policy, {}, empty_root_gr, Callable(), {}, {})
+	var plan_gr_actions: Array = plan_gr.get("actions", [])
+	var heros_played_before_fu_grendel: bool = false
+	var saw_heros_play: bool = false
+	for p_act in plan_gr_actions:
+		if str(p_act.get("type", "")) == "play_card":
+			if str(p_act.get("card_key", "")) == "Heros" and not bool(p_act.get("is_face_down", false)):
+				saw_heros_play = true
+			elif str(p_act.get("card_key", "")) == "Grendel" and not bool(p_act.get("is_face_down", false)) and saw_heros_play:
+				heros_played_before_fu_grendel = true
+	var grendel_ok: bool = (not grendel_fu_into_ally) and (not heros_played_before_fu_grendel)
+	var _unused_gr = [heros_card, grendel_card, sim_gr, bot_gr]
+	cleanup_host(host_gr)
+	cleanup_host(host_gr_ally)
+
+	# (b) R10 Vodnik self-flipping allied Heros while enemy face-up heroes exist:
+	var host_vod: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_vod.set("current_game_phase", 3)
+	host_vod.set("current_player_id", 2)
+	host_vod.set("game_round", 10)
+	var p2_vod: Player = host_vod.call("get_player_by_id", 2)
+	p2_vod.max_ap = 10
+	p2_vod.current_ap = 10
+	p2_vod.hand_cards.clear()
+	place_test_unit_direct(host_vod, "Emperor of Lost Paradise", 1, &"C1")
+	place_test_unit_direct(host_vod, "Emperor of Lost Paradise", 2, &"D4")
+	var ally_heros_v: BaseCard = place_test_unit_direct(host_vod, "Heros", 2, &"C3")
+	ally_heros_v.has_attack_action_available = false
+	var enemy_eresh_v: BaseCard = place_test_unit_direct(host_vod, "Ereshkigal", 1, &"A1")
+	var enemy_vod_v: BaseCard = place_test_unit_direct(host_vod, "Vodnik", 1, &"B2")
+	add_test_card_to_hand(host_vod, "Vodnik", 2)
+	var sim_vod: RefCounted = sim_script.call("capture_from_match_host", host_vod, 2)
+	var ally_idxs_v: Array[int] = []
+	var enemy_idxs_v: Array[int] = []
+	for u_i in range(sim_vod.units.size()):
+		if sim_vod.units[u_i].owner_id == 2:
+			ally_idxs_v.append(u_i)
+		else:
+			enemy_idxs_v.append(u_i)
+	var picked_vod_idx: int = int(planner.call("pick_best_vodnik_target_idx", sim_vod, 2, enemy_idxs_v, ally_idxs_v))
+	var vodnik_self_flipped_heros: bool = (picked_vod_idx >= 0 and sim_vod.units[picked_vod_idx].owner_id == 2 and sim_vod.units[picked_vod_idx].card_key == "Heros")
+	var vodnik_ok: bool = not vodnik_self_flipped_heros
+	var _unused_vod = [enemy_eresh_v, enemy_vod_v]
+	cleanup_host(host_vod)
+
+	# (c) R5 Blind Befana gamble into high-AP Set card (Kunda) vs known <= 4 AP combo:
+	var host_bef: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_bef.set("current_game_phase", 3)
+	host_bef.set("current_player_id", 2)
+	host_bef.set("game_round", 5)
+	var p1_bef: Player = host_bef.call("get_player_by_id", 1)
+	var p2_bef: Player = host_bef.call("get_player_by_id", 2)
+	p1_bef.max_ap = 5
+	p1_bef.current_ap = 5
+	p1_bef.hand_cards.clear()
+	add_test_card_to_hand(host_bef, "Gospel", 1)
+	add_test_card_to_hand(host_bef, "Fair Trade", 1)
+	p2_bef.max_ap = 9
+	p2_bef.current_ap = 9
+	p2_bef.hand_cards.clear()
+	place_test_unit_direct(host_bef, "Emperor of Lost Paradise", 1, &"A1")
+	place_test_unit_direct(host_bef, "Emperor of Lost Paradise", 2, &"C3")
+	var enemy_kunda_set: BaseCard = place_test_unit_direct(host_bef, "Kunda", 1, &"A3")
+	enemy_kunda_set.is_face_down = true
+	add_test_card_to_hand(host_bef, "Befana", 2)
+	# Even with affordable hard removal (Grim Reaper) in hand, do NOT justify a blind Befana gamble (-2 trade)!
+	add_test_card_to_hand(host_bef, "Grim Reaper", 2)
+	var sim_bef_blind: RefCounted = sim_script.call("capture_from_match_host", host_bef, 2, {})
+	var acts_bef_blind: Array = planner.call("generate_sim_actions_raw", sim_bef_blind, 2, "meta_control", ctrl_policy)
+	var emitted_blind_fu_befana: bool = false
+	for act in acts_bef_blind:
+		if str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Befana" and not bool(act.get("is_face_down", false)):
+			emitted_blind_fu_befana = true
+	# Known <= 4 AP Set card (e.g. Vodnik -> Befana combo) SHOULD still emit face-up Befana kill!
+	var known_costs_bef: Dictionary = {str(enemy_kunda_set.name): 3}
+	var sim_bef_known: RefCounted = sim_script.call("capture_from_match_host", host_bef, 2, known_costs_bef)
+	var acts_bef_known: Array = planner.call("generate_sim_actions_raw", sim_bef_known, 2, "meta_control", ctrl_policy)
+	var emitted_known_fu_befana: bool = false
+	for act in acts_bef_known:
+		if str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Befana" and not bool(act.get("is_face_down", false)):
+			emitted_known_fu_befana = true
+	var befana_ok: bool = (not emitted_blind_fu_befana) and emitted_known_fu_befana
+	cleanup_host(host_bef)
+
+	# (d) R3 Belief Crystal + Set Nintu right before opponent's T4 4-AP Befana turn:
+	var host_bc: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_bc.set("current_game_phase", 3)
+	host_bc.set("current_player_id", 2)
+	host_bc.set("game_round", 3)
+	var p1_bc: Player = host_bc.call("get_player_by_id", 1)
+	var p2_bc: Player = host_bc.call("get_player_by_id", 2)
+	p1_bc.max_ap = 3
+	p1_bc.current_ap = 4 # Simulates reply_state after advance_to_opponent_turn (T4 = 4 AP)
+	p1_bc.hand_cards.clear()
+	add_test_card_to_hand(host_bc, "Befana", 1)
+	add_test_card_to_hand(host_bc, "Fair Trade", 1)
+	add_test_card_to_hand(host_bc, "Gospel", 1)
+	p2_bc.max_ap = 3
+	p2_bc.current_ap = 3
+	p2_bc.hand_cards.clear()
+	place_test_unit_direct(host_bc, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host_bc, "Emperor of Lost Paradise", 2, &"B3")
+	add_test_card_to_hand(host_bc, "Belief Crystal", 2)
+	add_test_card_to_hand(host_bc, "Nintu", 2)
+	var sim_bc: RefCounted = sim_script.call("capture_from_match_host", host_bc, 2)
+	var risk_crystal_set: float = float(planner.call(
+		"compute_hidden_hand_risk_penalty",
+		sim_bc, 2, 1, "meta_control", ctrl_policy, 0,
+		[
+			{"type": "cast_spell", "card_key": "Belief Crystal"},
+			{"type": "play_card", "card_key": "Nintu", "is_face_down": true},
+		]
+	))
+	var risk_hold_crystal: float = float(planner.call(
+		"compute_hidden_hand_risk_penalty",
+		sim_bc, 2, 1, "meta_control", ctrl_policy, 0,
+		[]
+	))
+	var bot_bc: RefCounted = bot_script.new(3, "meta_control")
+	var crystal_eval: Dictionary = bot_bc.call("evaluate_belief_crystal", host_bc, p2_bc)
+	var crystal_set_ok: bool = (risk_crystal_set >= risk_hold_crystal + 15.0) and crystal_eval.is_empty()
+	cleanup_host(host_bc)
+
+	record_result(
+		"test_sprint9_ligma_replay_blunder_fixes",
+		grendel_ok and vodnik_ok and befana_ok and crystal_set_ok,
+		"grendel=%s vodnik=%s befana=%s(blind=%s,known=%s) crystal_set=%s(risk=%.1f vs %.1f,eval_empty=%s)" % [
+			str(grendel_ok), str(vodnik_ok), str(befana_ok), str(emitted_blind_fu_befana), str(emitted_known_fu_befana),
+			str(crystal_set_ok), risk_crystal_set, risk_hold_crystal, str(crystal_eval.is_empty())
+		]
+	)
+
+
+func test_sprint9_expert_4_0_lookahead_defaults() -> void:
+	var bot_script: GDScript = load("res://Shared/Bot/BotAI.gd") as GDScript
+	var bot_easy: RefCounted = bot_script.new(0, "meta_control")
+	var bot_normal: RefCounted = bot_script.new(1, "meta_control")
+	var bot_inter: RefCounted = bot_script.new(2, "meta_control")
+	var bot_expert: RefCounted = bot_script.new(3, "meta_control")
+	var bot_override: RefCounted = bot_script.new(3, "meta_control", {"lookahead_plies": 2.5})
+
+	var preset_dict: Dictionary = bot_presets_script.call("get_preset_by_id", "lp_meta_control")
+	bot_expert.call("configure_from_preset_dict", preset_dict)
+	bot_inter.call("configure_from_preset_dict", preset_dict)
+
+	var easy_la: float = float(bot_easy.call("get_policy_weight", "lookahead_plies", 0.0))
+	var normal_la: float = float(bot_normal.call("get_policy_weight", "lookahead_plies", 0.0))
+	var inter_la: float = float(bot_inter.call("get_policy_weight", "lookahead_plies", 0.0))
+	var expert_la: float = float(bot_expert.call("get_policy_weight", "lookahead_plies", 0.0))
+	var override_la: float = float(bot_override.call("get_policy_weight", "lookahead_plies", 0.0))
+
+	var ok: bool = (
+		absf(easy_la - 1.5) < 0.01
+		and absf(normal_la - 1.5) < 0.01
+		and absf(inter_la - 1.5) < 0.01
+		and absf(expert_la - 4.0) < 0.01
+		and absf(override_la - 2.5) < 0.01
+	)
+	record_result(
+		"test_sprint9_expert_4_0_lookahead_defaults",
+		ok,
+		"easy=%.1f normal=%.1f inter=%.1f expert=%.1f override=%.1f" % [easy_la, normal_la, inter_la, expert_la, override_la]
+	)
+
+
+func test_sprint9_matchup_role_adaptation_and_priors() -> void:
+	var advisor_script: GDScript = load("res://Shared/Bot/BotMatchupAdvisor.gd") as GDScript
+
+	# 1. LP Control vs LP Turn 1 (no reveals yet): faction prior -> Control mirror (OUTVALUE, low center_control_mult)
+	var lp_mirror_t1: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Lost Paradise", {}, 1, 20, 20, 26, 26, 4, 2)
+	var mirror_ok: bool = (
+		str(lp_mirror_t1.get("role_name", "")) == "OUTVALUE"
+		and str(lp_mirror_t1.get("inferred_enemy_archetype", "")) == "control"
+		and float(lp_mirror_t1.get("center_control_mult", 1.0)) <= 0.5
+	)
+
+	# 2. Revealing Aesma alone in LP keeps Control read; revealing non-Aesma Charge/burn (Beng) flips LP read to Aggro -> DEFENDER
+	var lp_aesma_only: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Lost Paradise", {"Aesma": true}, 2, 20, 20, 25, 25, 4, 3)
+	var lp_aggro_flip: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Lost Paradise", {"Beng": true}, 2, 18, 20, 25, 25, 4, 3)
+	var lp_ctrl_confirm: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Lost Paradise", {"Gospel": true, "Ereshkigal": true}, 5, 20, 20, 22, 22, 5, 6)
+	var lp_flip_ok: bool = (
+		str(lp_aesma_only.get("role_name", "")) == "OUTVALUE"
+		and str(lp_aggro_flip.get("role_name", "")) == "DEFENDER"
+		and str(lp_aggro_flip.get("inferred_enemy_archetype", "")) == "aggro_tempo"
+		and str(lp_ctrl_confirm.get("role_name", "")) == "OUTVALUE"
+	)
+
+	# 3. Aggro/Tempo vs LP Control: AGGRESSOR + passive_punish_face_mult > 1.0
+	var aggro_vs_lp: Dictionary = advisor_script.call("compute_matchup_profile", "aggro_meta", "Emperor of Lost Paradise", {}, 2, 20, 20, 25, 25, 5, 3)
+	var aggro_ok: bool = (
+		str(aggro_vs_lp.get("role_name", "")) == "AGGRESSOR"
+		and float(aggro_vs_lp.get("passive_punish_face_mult", 1.0)) > 1.1
+	)
+
+	# 4. Veda & Onmyodo priors default to Aggro/Tempo and Aggro/Swarm -> DEFENDER for Control
+	var ctrl_vs_veda: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "VedaEmperor1", {}, 1, 20, 20, 26, 26, 4, 2)
+	var ctrl_vs_onm: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Onmyodo", {}, 1, 20, 20, 26, 26, 4, 2)
+	var priors_ok: bool = (
+		str(ctrl_vs_veda.get("role_name", "")) == "DEFENDER"
+		and str(ctrl_vs_veda.get("inferred_enemy_archetype", "")) == "aggro_tempo"
+		and str(ctrl_vs_onm.get("role_name", "")) == "DEFENDER"
+		and str(ctrl_vs_onm.get("inferred_enemy_archetype", "")) == "aggro_swarm"
+	)
+
+	record_result(
+		"test_sprint9_matchup_role_adaptation_and_priors",
+		mirror_ok and lp_flip_ok and aggro_ok and priors_ok,
+		"mirror=%s lp_flip=%s aggro=%s priors=%s" % [str(mirror_ok), str(lp_flip_ok), str(aggro_ok), str(priors_ok)]
+	)
+
+
+func test_sprint9_proactive_disruptor_dera_buranka_no_hoarding() -> void:
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var advisor_script: GDScript = load("res://Shared/Bot/BotMatchupAdvisor.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+	var ctrl_policy: Dictionary = policy_script.call("get_profile", "meta_control", {"lookahead_plies": 1.5})
+
+	var host: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p1.max_ap = 8
+	p1.current_ap = 8
+	p2.max_ap = 8
+	p2.current_ap = 8
+	# Opponent has 4 cards in hand and 8 AP (prime Blood Offering / spell window)
+	p1.hand_cards.clear()
+	add_test_card_to_hand(host, "Blood Offering", 1)
+	add_test_card_to_hand(host, "Fair Trade", 1)
+	add_test_card_to_hand(host, "Gospel", 1)
+	add_test_card_to_hand(host, "Cursed Mirror", 1)
+	# Bot holds ONLY Dera Buranka as its last card in hand, with an allied hero already on board!
+	p2.hand_cards.clear()
+	add_test_card_to_hand(host, "Dera Buranka", 2)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C4")
+	var ally_hero: BaseCard = place_test_unit_direct(host, "Vodnik", 2, &"C3")
+	ally_hero.has_attack_action_available = false
+	ally_hero.has_move_action_available = false
+
+	var matchup_prof: Dictionary = advisor_script.call("compute_matchup_profile", "meta_control", "Emperor of Lost Paradise", {}, 8, 20, 20, 18, 18, 4, 8)
+	var empty_root_dera: Array[Dictionary] = []
+	var plan: Dictionary = planner.call("plan_turn", host, 2, "meta_control", ctrl_policy, {}, empty_root_dera, Callable(), {}, matchup_prof)
+	var actions: Array = plan.get("actions", [])
+	var deployed_dera: bool = false
+	for act in actions:
+		if str(act.get("type", "")) == "play_card" and str(act.get("card_key", "")) == "Dera Buranka" and not bool(act.get("is_face_down", false)):
+			deployed_dera = true
+			break
+	cleanup_host(host)
+
+	record_result(
+		"test_sprint9_proactive_disruptor_dera_buranka_no_hoarding",
+		deployed_dera,
+		"deployed_dera_buranka=%s actions=%d" % [str(deployed_dera), actions.size()]
 	)

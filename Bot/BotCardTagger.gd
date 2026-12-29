@@ -647,6 +647,20 @@ static func is_never_flip_enemy_unit(card_id: String) -> bool:
 	return (tags & TAG_HIGH_VALUE_BATTLECRY) != 0 and int(profile.get("ap_cost", 0)) >= 4
 
 
+static func is_proactive_disruptor(card_id: String) -> bool:
+	if card_id in ["Dera Buranka", "Agas"]:
+		return true
+	var profile: Dictionary = get_profile_by_id(card_id)
+	var tags: int = int(profile.get("tags", 0))
+	return (tags & TAG_DISRUPTION) != 0 and (tags & TAG_BATTLECRY) == 0
+
+
+static func is_non_aesma_aggro_signal(card_id: String) -> bool:
+	if card_id == "Aesma":
+		return false
+	return is_aggro_signal(card_id)
+
+
 static func is_aggro_signal(card_id: String) -> bool:
 	var profile: Dictionary = get_profile_by_id(card_id)
 	var tags: int = int(profile.get("tags", 0))

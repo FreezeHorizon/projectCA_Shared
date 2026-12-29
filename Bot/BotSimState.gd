@@ -1860,8 +1860,15 @@ func apply_unit_enter_or_flip_effect(
 						else:
 							destroy_unit(unit_idx, true)
 					else:
-						# Unknown cost: assume expected win if unit.base_cost >= 4
-						destroy_unit(target_idx, true)
+						# Unknown cost: on T4+/high-AP boards, blind Befana risks flipping a 5+ AP threat (e.g., Kunda)
+						# and losing Befana while giving the opponent a free flip-up!
+						var enemy_max_ap_bef: int = int(player_states[enemy_id - 1]["max_ap"])
+						if enemy_max_ap_bef >= 5 or game_round >= 5:
+							bonus_value_accum -= 9.5
+						elif enemy_max_ap_bef >= 4 or game_round >= 4:
+							bonus_value_accum -= 5.0
+						else:
+							destroy_unit(target_idx, true)
 		"Sappo Feruso":
 			var best_enemy_idx: int = -1
 			var best_score: float = -1.0
@@ -1959,9 +1966,24 @@ func apply_unit_enter_or_flip_effect(
 		"Alardi":
 			bonus_value_accum += 3.0
 		"Grendel":
-			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
-				var self_damage: int = 1 + units[target_idx].base_cost
-				destroy_unit(target_idx, true)
+			var grendel_victim_idx: int = target_idx
+			if grendel_victim_idx < 0:
+				# Grendel's Battlecry is mandatory if ANY other face-up Hero exists on board (including allies!).
+				var fallback_ally_idx: int = -1
+				var fallback_enemy_idx: int = -1
+				for cand_idx in range(units.size()):
+					if cand_idx == unit_idx:
+						continue
+					var cand_u: SimUnit = units[cand_idx]
+					if cand_u.alive and cand_u.current_health > 0 and not cand_u.is_emperor and not cand_u.is_face_down and cand_u.card_type == int(GameConstantsScript.CardType.HERO):
+						if cand_u.owner_id == owner_id and fallback_ally_idx < 0:
+							fallback_ally_idx = cand_idx
+						elif cand_u.owner_id == enemy_id and fallback_enemy_idx < 0:
+							fallback_enemy_idx = cand_idx
+				grendel_victim_idx = fallback_ally_idx if fallback_ally_idx >= 0 else fallback_enemy_idx
+			if grendel_victim_idx >= 0 and units[grendel_victim_idx].alive and not units[grendel_victim_idx].is_emperor and not units[grendel_victim_idx].is_face_down:
+				var self_damage: int = 1 + units[grendel_victim_idx].base_cost
+				destroy_unit(grendel_victim_idx, true)
 				if my_emp_idx >= 0:
 					apply_damage_to_unit(my_emp_idx, self_damage, unit_idx, false, false)
 		"Legba":
@@ -1983,7 +2005,11 @@ func apply_unit_enter_or_flip_effect(
 			if target_idx >= 0 and units[target_idx].alive and units[target_idx].is_face_down:
 				units[target_idx].is_face_down = false
 		"Dera Buranka", "Agas":
-			if int(player_states[enemy_id - 1]["hand_count"]) >= 2:
+			var enemy_hand_disrupt: int = int(player_states[enemy_id - 1]["hand_count"])
+			var enemy_ap_disrupt: int = mini(OVERALL_MAX_AP, int(player_states[enemy_id - 1]["max_ap"]) + 1)
+			if enemy_hand_disrupt >= 2 and enemy_ap_disrupt >= 4:
+				bonus_value_accum += 7.5 if enemy_hand_disrupt >= 4 else 5.0
+			elif enemy_hand_disrupt >= 2:
 				bonus_value_accum += 2.5
 		_:
 			apply_generic_tagged_battlecry_effect(unit_idx, owner_id, enemy_id, target_idx, my_emp_idx, enemy_emp_idx, fallback_bonus)
