@@ -343,17 +343,42 @@ func test_bystanders_and_cost_aura() -> void:
 	effect_manager.resolve_card_entry_or_flip(enemy_played, true, GameConstants.TriggerSource.PLAYER_CHOICE)
 	assert_true(enemy_played.current_health == 3, "Culsu must deal 1 dmg to opponent's played face-up hero, got HP=%d" % enemy_played.current_health)
 
-	# 2. Citipati deals 2 damage to random enemy face-up hero when allied set card is destroyed
+	# 2. Citipati makes both players draw 1 card whenever any set card is flipped up or destroyed
+	var deck_filler_one := CardCatalog.find_card_template("Lilith").clone_for_match()
+	var deck_filler_two := CardCatalog.find_card_template("Lilith").clone_for_match()
+	var deck_filler_three := CardCatalog.find_card_template("Lilith").clone_for_match()
+	var deck_filler_four := CardCatalog.find_card_template("Lilith").clone_for_match()
+	effect_manager.zone_manager.set_deck(1, [deck_filler_one, deck_filler_two])
+	effect_manager.zone_manager.set_deck(2, [deck_filler_three, deck_filler_four])
 	var citipati := make_mock_card("Citipati", true)
 	var ally_set := make_mock_card("Hai Uri", true)
+	var enemy_set := make_mock_card("Hai Uri", false)
 	ally_set.is_face_down = true
+	enemy_set.is_face_down = true
 	test_board.place(citipati, 0, 1)
 	test_board.place(ally_set, 1, 1)
+	test_board.place(enemy_set, 2, 1)
 	effect_manager.register_unit(citipati)
 	effect_manager.register_unit(ally_set)
+	effect_manager.register_unit(enemy_set)
 	ally_set.current_health = 0
 	effect_manager.handle_unit_lethal(ally_set, effect_manager.build_context(ally_set, GameConstants.EffectTrigger.ON_DEATH))
-	assert_true(enemy_played.current_health == 1, "Citipati must deal 2 dmg to enemy hero on allied set card death, got HP=%d" % enemy_played.current_health)
+	assert_true(
+		effect_manager.zone_manager.hands[1].size() == 1 and effect_manager.zone_manager.hands[2].size() == 1,
+		"Citipati must make both players draw 1 card on set card death, got P1=%d P2=%d" % [
+			effect_manager.zone_manager.hands[1].size(),
+			effect_manager.zone_manager.hands[2].size()
+		]
+	)
+	enemy_set.is_face_down = false
+	effect_manager.resolve_card_entry_or_flip(enemy_set, false, GameConstants.TriggerSource.PLAYER_CHOICE)
+	assert_true(
+		effect_manager.zone_manager.hands[1].size() == 2 and effect_manager.zone_manager.hands[2].size() == 2,
+		"Citipati must make both players draw 1 card on set card flip-up, got P1=%d P2=%d" % [
+			effect_manager.zone_manager.hands[1].size(),
+			effect_manager.zone_manager.hands[2].size()
+		]
+	)
 
 	# 3. Orphidon increases all hero costs by +1 while on board, reverts on death
 	var orphidon := make_mock_card("Orphidon", true)
@@ -369,7 +394,7 @@ func test_bystanders_and_cost_aura() -> void:
 	assert_true(effect_manager.get_effective_card_cost(1, hero_template) == 2, "Hero cost must revert when Orphidon dies")
 
 	test_board.cleanup()
-	for unit in [culsu, enemy_played, citipati, ally_set, orphidon]:
+	for unit in [culsu, enemy_played, citipati, ally_set, enemy_set, orphidon]:
 		if is_instance_valid(unit):
 			unit.free()
 

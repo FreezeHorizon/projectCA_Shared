@@ -1750,21 +1750,21 @@ func test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe() -> void:
 	effect_manager.unequip_artifact(p1_emperor)
 	assert_true(p1_emperor.current_attack == 1, "Unequipping Mystical Bell must leave Emperor at base ATK 1, got %d" % p1_emperor.current_attack)
 
-	# 3. Prickly Robe: +1/+4, ON_ATTACKED deals 2 damage to enemy emperor ONLY during your turn (and NOT on spell damage)
+	# 3. Prickly Robe: +1/+4, ON_DAMAGED deals 2 damage to enemy emperor ONLY during your turn
 	var robe := CardCatalog.find_card_template("Prickly Robe")
 	assert_true(robe.artifact_data.bonus_attack == 1 and robe.artifact_data.bonus_health == 4, "Prickly Robe artifact_data must be +1/+4")
 	assert_true(effect_manager.equip_artifact(p1_emperor, robe.artifact_data), "Emperor must equip Prickly Robe")
-	# Spell damage must NOT trigger ON_ATTACKED
+	# Effect damage during ally turn MUST trigger ON_DAMAGED (20->18)
 	effect_manager.damage_system.apply_effect_damage(p2_emperor, p1_emperor, 1, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
-	assert_true(p2_emperor.current_health == 20, "Prickly Robe must NOT trigger on non-combat spell damage")
-	# Enemy turn attack must NOT trigger Prickly Robe
+	assert_true(p2_emperor.current_health == 18, "Prickly Robe must deal 2 damage to enemy emperor when damaged during ally turn (20->18), got %d" % p2_emperor.current_health)
+	# Opponent turn damage must NOT trigger Prickly Robe (stays 18)
 	effect_manager.on_turn_start(2)
-	effect_manager.notify_unit_attacked(p1_emperor, primary_enemy)
-	assert_true(p2_emperor.current_health == 20, "Prickly Robe must NOT trigger during opponent's turn")
-	# Ally turn attack MUST deal 2 damage to enemy emperor
+	effect_manager.damage_system.apply_combat_damage(primary_enemy, p1_emperor, 1, effect_manager.build_context(primary_enemy, GameConstants.EffectTrigger.ON_ATTACK))
+	assert_true(p2_emperor.current_health == 18, "Prickly Robe must NOT trigger during opponent's turn (stays 18), got %d" % p2_emperor.current_health)
+	# Ally turn combat damage MUST deal 2 damage to enemy emperor (18->16)
 	effect_manager.on_turn_start(1)
-	effect_manager.notify_unit_attacked(p1_emperor, primary_enemy)
-	assert_true(p2_emperor.current_health == 18, "Prickly Robe must deal 2 damage to enemy emperor when attacked during ally turn (20->18), got %d" % p2_emperor.current_health)
+	effect_manager.damage_system.apply_combat_damage(primary_enemy, p1_emperor, 1, effect_manager.build_context(primary_enemy, GameConstants.EffectTrigger.ON_ATTACK))
+	assert_true(p2_emperor.current_health == 16, "Prickly Robe must deal 2 damage to enemy emperor when damaged during ally turn (18->16), got %d" % p2_emperor.current_health)
 
 	# 4. Pani: real ON_ATTACKED does NOT trigger on spell damage, DOES self-destruct & AoE when attacked
 	var pani_card := CardCatalog.find_card_template("Pani")
@@ -1773,11 +1773,18 @@ func test_combat_triggers_kaumodaki_mystical_bell_and_prickly_robe() -> void:
 	test_board.place(pani_unit, 2, 2)
 	effect_manager.register_unit(pani_unit)
 	effect_manager.damage_system.apply_effect_damage(p2_emperor, pani_unit, 1, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
-	assert_true(pani_unit.current_health == 4, "Pani must NOT self-destruct on spell damage (5->4)")
+	assert_true(pani_unit.current_health == pani_card.health - 1, "Pani must NOT self-destruct on spell damage (%d->%d), got %d" % [pani_card.health, pani_card.health - 1, pani_unit.current_health])
+	var pani_remaining_hp: int = pani_unit.current_health
+	var self_neighbor_before_pani: int = self_neighbor.current_health
 	effect_manager.notify_unit_attacked(pani_unit, self_neighbor)
 	assert_true(
-		pani_unit.current_health == 0 and self_neighbor.current_health == 2 and p2_emperor.current_health == 18,
-		"Pani ON_ATTACKED must self-destruct and deal remaining HP (4) to non-emperor face-up enemies (6->2), sparing enemy emperor"
+		pani_unit.current_health == 0
+		and self_neighbor.current_health == maxi(0, self_neighbor_before_pani - pani_remaining_hp)
+		and p2_emperor.current_health == 16,
+		"Pani ON_ATTACKED must self-destruct and deal remaining HP (%d) to non-emperor face-up enemies (%d->%d), sparing enemy emperor (got pani=%d, nbr=%d, emp=%d)" % [
+			pani_remaining_hp, self_neighbor_before_pani, maxi(0, self_neighbor_before_pani - pani_remaining_hp),
+			pani_unit.current_health, self_neighbor.current_health, p2_emperor.current_health
+		]
 	)
 
 	test_board.cleanup()
@@ -1830,8 +1837,8 @@ func test_continuous_auras_and_bystander_watchers() -> void:
 	effect_manager.damage_system.apply_effect_damage(enemy_attacker, hariti, 1, dmg_ctx)
 	effect_manager.damage_system.apply_effect_damage(enemy_attacker, niv, 1, dmg_ctx)
 	assert_true(
-		hariti.current_attack == 4 and effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
-		"Hariti must gain +1 ATK and TAUNT while injured"
+		hariti.current_attack == hariti_card.attack + 1 and effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
+		"Hariti must gain +1 ATK and TAUNT while injured (expected %d, got %d)" % [hariti_card.attack + 1, hariti.current_attack]
 	)
 	assert_true(
 		effect_manager.status_system.has_status(niv, GameConstants.StatusType.UNTARGETABLE),
@@ -1841,8 +1848,8 @@ func test_continuous_auras_and_bystander_watchers() -> void:
 	niv.heal(5)
 	effect_manager.refresh_continuous_auras()
 	assert_true(
-		hariti.current_attack == 3 and not effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
-		"Hariti must lose +1 ATK and TAUNT when healed to full HP"
+		hariti.current_attack == hariti_card.attack and not effect_manager.status_system.has_status(hariti, GameConstants.StatusType.TAUNT),
+		"Hariti must lose +1 ATK and TAUNT when healed to full HP (expected %d, got %d)" % [hariti_card.attack, hariti.current_attack]
 	)
 	assert_true(
 		not effect_manager.status_system.has_status(niv, GameConstants.StatusType.UNTARGETABLE),

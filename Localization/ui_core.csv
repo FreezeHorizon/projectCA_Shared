@@ -171,6 +171,24 @@ BOT_PRESET_ONMYODO_TOKEN_SWARM_NAME,Onmyodo - Yo Kotsu Swarm (Normal),음양도 
 BOT_PRESET_ONMYODO_TOKEN_SWARM_SUMMARY,"Proactive Onmyodo swarm flooding the board via Emperor Skill, Barren Bones, Ceremony Ploy, Ghost Curse, and Summoned Wrath, then closing with 100 Evils, Zashiki Warashi, Nurarihyon, and Hinoenma — no Neutral SSRs.","군주 스킬, 메마른 뼈, 의식 책략, 유령의 저주, 소환된 분노로 전장을 채운 뒤 백귀야행, 자시키와라시, 누라리횬, 히노엔마로 마무리하는 공격적인 음양도 물량 덱 — 중립 SSR 없음."
 BOT_PRESET_ONMYODO_SOUL_CONTROL_NAME,Onmyodo - Soul Ritual Control (Intermediate),음양도 - 영혼 의식 컨트롤 (중급)
 BOT_PRESET_ONMYODO_SOUL_CONTROL_SUMMARY,"Midrange-control Onmyodo list combining Naruto, Heavenly Pass, Trinity of Souls, Enma, Kiyohime, Onihitokuchi, and Kurozuka with Nure Onna, Enenra, and Murder Ritual.","나루토, 천계 통행증, 삼혼의 결속, 염라, 키요히메, 오니히토쿠치, 쿠로즈카를 누레온나, 엔엔라, 살육 의식과 조합한 미드레인지 컨트롤 음양도 덱."
+BOT_PRESET_ONMYODO_NORMAL_AGGRO_NAME,Onmyodo - Charge Aggro (Normal),음양도 - 돌진 어그로 (보통)
+BOT_PRESET_ONMYODO_NORMAL_AGGRO_SUMMARY,"Proactive Onmyodo Normal Aggro built around Charge pressure (Aesma, Kasha, Eratemu, Zashiki Warashi, Shuten Douji), burn finishers, and Spirit Spear, Spirit Liberation, and Tengu Feathers bursts.","돌진 압박(아에스마, 카샤, 에라테무, 자시키와라시, 슈텐도지), 번 피니시, 영혼 창·영혼 해방·텐구의 깃털 폭딜을 중심으로 구성된 공격적인 보통 난이도 음양도 어그로 덱."
+BOT_PRESET_ONMYODO_CHARGE_BURN_NAME,Onmyodo - Charge Burn,음양도 - 돌진 번
+BOT_PRESET_ONMYODO_CHARGE_BURN_SUMMARY,"Explosive Onmyodo Charge-burn aggro pairing Shuten Douji, Kasha, Aesma, Eratemu, and Beng with Aoandon, Spirit Spear, Spirit Liberation, Tengu Feathers, and Dimme/Erge burn.","슈텐도지, 카샤, 아에스마, 에라테무, 벵에 아오안돈, 영혼 창, 영혼 해방, 텐구의 깃털, 디메/에르게 번을 결합한 폭발적인 음양도 돌진 번 어그로 덱."
+BOT_PRESET_ONMYODO_CHARGE_JARRI_NAME,Onmyodo - Charge Disruption,음양도 - 돌진 견제
+BOT_PRESET_ONMYODO_CHARGE_JARRI_SUMMARY,"Charge + disruption Onmyodo aggro pairing Aesma, Kasha, Eratemu, Zashiki Warashi, and Shuten Douji with Befana/Heros disruption, Jarri death-ping, Spirit Spear, Tengu Feathers, and Dimme/Erge burn.","아에스마, 카샤, 에라테무, 자시키와라시, 슈텐도지에 베파나/헤로스 견제, 자리 사망 피해, 영혼 창, 텐구의 깃털, 디메/에르게 번을 조합한 음양도 돌진 견제 어그로 덱."
+BOT_PRESET_ONMYODO_CHARGE_TEMPO_NAME,Onmyodo - Charge Tempo,음양도 - 돌진 템포
+BOT_PRESET_ONMYODO_CHARGE_TEMPO_SUMMARY,"Tempo-focused Onmyodo Charge list pairing Shuten Douji, Kasha, Zashiki Warashi, Aesma, and Eratemu with Monsters Blood, Barren Bones, Soul Chariot, Nurarihyon, and Heros.","슈텐도지, 카샤, 자시키와라시, 아에스마, 에라테무에 괴물의 피, 메마른 뼈, 영혼 전차, 누라리횬, 헤로스를 결합한 템포 중심 음양도 돌진 덱."
+BOT_PRESET_ONMYODO_YOKOTSU_MIDRANGE_NAME,Onmyodo - Yo Kotsu Midrange,음양도 - 요코츠 미드레인지
+BOT_PRESET_ONMYODO_YOKOTSU_MIDRANGE_SUMMARY,"Yo Kotsu scaling midrange powered by Hinoenma permanent +1/+1 buffs and Nurarihyon lethal finishers, backed by Spirit Spear, Nintu sustain, and Ereshkigal.","히노엔마의 영구 +1/+1 버프와 누라리횬 피니시를 중심으로 영혼 창, 닌투 유지력, 에레시키갈을 갖춘 요코츠 성장형 미드레인지 덱."
+BOT_PRESET_ONMYODO_SWARM_TEMPO_NAME,Onmyodo - Swarm Tempo,음양도 - 물량 템포
+BOT_PRESET_ONMYODO_SWARM_TEMPO_SUMMARY,"Hybrid Onmyodo swarm-tempo midrange blending Hinoenma, Nurarihyon, Zashiki Warashi, Barren Bones, and Summoned Wrath with Shuten Douji, Ereshkigal, Spirit Spear, and Tengu Feathers.","히노엔마, 누라리횬, 자시키와라시, 메마른 뼈, 소환된 분노에 슈텐도지, 에레시키갈, 영혼 창, 텐구의 깃털을 결합한 하이브리드 음양도 물량 템포 덱."
+BOT_PRESET_ONMYODO_FULL_AGGRO_NAME,Onmyodo - Full Aggro,음양도 - 풀 어그로
+BOT_PRESET_ONMYODO_FULL_AGGRO_SUMMARY,"Relentless 0-SSR Onmyodo Full Aggro combining Charge & burn pressure (Aesma, Inguma, Camazotz, Futakuchi-onna, Aoandon, Kasha, Jahi, Eratemu) with Spirit Spear, Tengu Feathers, Spirit Liberation, Summoned Wrath, Naruto, Erge, and Dimme.","SSR 없이 돌진과 번 압박(아에스마, 잉구마, 카마조츠, 후타쿠치온나, 아오안돈, 카샤, 자히, 에라테무)에 영혼 창, 텐구의 깃털, 영혼 해방, 소환된 분노, 나루토, 에르게, 디메를 몰아치는 음양도 풀 어그로 덱."
+BOT_PRESET_ONMYODO_CONSERVATIVE_AGGRO_NAME,Onmyodo - Conservative Aggro,음양도 - 안정형 어그로
+BOT_PRESET_ONMYODO_CONSERVATIVE_AGGRO_SUMMARY,"Balanced 1-SSR Onmyodo Aggro pairing Charge and burn pressure (Aesma, Irad, Futakuchi-onna, Jall, Aoandon, Kasha, Eratemu) with Lamastu and Nintu sustain and a Shuten Douji finisher.","돌진 및 번 압박(아에스마, 이라드, 후타쿠치온나, 잘, 아오안돈, 카샤, 에라테무)에 라마스투·닌투 유지력과 슈텐도지 피니시를 결합한 안정형 음양도 어그로 덱."
+BOT_PRESET_ONMYODO_FLOOD_NURARIHYON_NAME,Onmyodo - Flood Nurarihyon,음양도 - 물량 누라리횬
+BOT_PRESET_ONMYODO_FLOOD_NURARIHYON_SUMMARY,"Token-flood Onmyodo midrange swarming with Barren Bones, Ghost Curse, Soul Chariot, Vanth, Summoned Wrath, and Monster Ball into 100 Evils/Spirit Liberation spikes and Hinoenma + Nurarihyon finishers.","메마른 뼈, 유령의 저주, 영혼 전차, 반스, 소환된 분노, 괴물 구슬로 토큰을 전개한 뒤 백귀야행·영혼 해방 폭발과 히노엔마·누라리횬으로 마무리하는 음양도 물량 미드레인지 덱."
 UI_BUG_TITLE,Report a Bug,버그 제보
 UI_BUG_SUBTITLE,Describe what happened. Your recent client log and screenshot will be attached.,발생한 문제를 설명해 주세요. 최근 클라이언트 로그와 스크린샷이 첨부됩니다.
 UI_BUG_ATTACH_SCREENSHOT,Attach Screenshot,스크린샷 첨부
