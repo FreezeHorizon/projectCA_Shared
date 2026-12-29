@@ -3290,8 +3290,9 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 			var existing: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(ally)
 			var existing_name: String = str(existing.get("artifact_name", ""))
 			var existing_turns: int = int(existing.get("artifact_turns", 0))
+			var existing_atk: int = int(existing.get("artifact_attack", 0))
 			var existing_hp: int = int(existing.get("artifact_health", 0))
-			var existing_power: float = float(int(existing.get("artifact_attack", 0))) * 2.2 + float(existing_hp) * 1.4
+			var existing_power: float = float(existing_atk) * 2.2 + float(existing_hp) * 1.4
 			if existing_name == "Vajra":
 				existing_power += 5.0
 			elif existing_name == "Kaumodaki":
@@ -3351,10 +3352,13 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 					if existing_name != "Prickly Robe" and otk_hold_flag:
 						new_power += 85.0
 
-				# Heavily penalize overwriting a fresh undamaged artifact (e.g. Jade Sphere equipped this turn) unless lethal or OTK combo is live now!
+				# Heavily penalize overwriting a fresh undamaged artifact unless it is a strict attack upgrade, lethal, or OTK combo!
 				var overwrite_penalty: float = 0.0
 				if not existing_name.is_empty() and existing_name != "Katar" and existing_turns >= 2 and not pending_emp_buffs.has(card_id) and not robe_combo_live_now and not otk_steps.has(card_id):
-					overwrite_penalty = 12.0
+					if card_id != existing_name and new_atk > existing_atk:
+						overwrite_penalty = 4.5
+					else:
+						overwrite_penalty = 12.0
 
 				var gain: float = new_power - existing_power - overwrite_penalty
 				if gain >= 2.0 or (card_id == "Prickly Robe" and otk_steps.has("Prickly Robe") and ally.is_emperor_card):
@@ -4401,7 +4405,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					continue
 				if target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
 					continue
-				var self_damage: int = 2 + target_unit.base_cost
+				var self_damage: int = 1 + target_unit.base_cost
 				if self_damage >= my_emp_hp_gr:
 					continue
 				var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25

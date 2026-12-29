@@ -1960,7 +1960,7 @@ func apply_unit_enter_or_flip_effect(
 			bonus_value_accum += 3.0
 		"Grendel":
 			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
-				var self_damage: int = 2 + units[target_idx].base_cost
+				var self_damage: int = 1 + units[target_idx].base_cost
 				destroy_unit(target_idx, true)
 				if my_emp_idx >= 0:
 					apply_damage_to_unit(my_emp_idx, self_damage, unit_idx, false, false)

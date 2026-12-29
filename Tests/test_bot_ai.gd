@@ -131,6 +131,7 @@ func run_all_tests() -> void:
 	test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa()
 	test_sprint7_monster_ball_vanth_soul_chariot_sequencing()
 	test_sprint7_offline_explorers_legal_and_live_pools_unchanged()
+	test_sprint8_forensic_ambush_weapon_and_free_death_fixes()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -3634,17 +3635,17 @@ func test_grendel_and_legba_v35_targeting() -> void:
 	var high_ok: bool = gr_high_targets.has(enemy_puadotaci.name) or gr_high_targets.has(str(enemy_puadotaci.name))
 	var legba_ok: bool = float(lg_eval.get("bonus", 0.0)) >= 14.0
 
-	# Verify actual Grendel execution deals 2 + target.ap_cost (2 + 5 = 7 for Kala -> 18 - 7 = 11 HP).
+	# Verify actual Grendel execution deals 1 + target.ap_cost (1 + 5 = 6 for Kala -> 18 - 6 = 12 HP).
 	var p1_hp_before: int = my_emp.current_health
 	var play_ok: bool = bool(host.call("handle_play_card_request", 1, "Grendel", &"B2", false, [enemy_kala.name]))
-	var grendel_dmg_ok: bool = play_ok and my_emp.current_health == (p1_hp_before - (2 + enemy_kala.base_cost))
+	var grendel_dmg_ok: bool = play_ok and my_emp.current_health == (p1_hp_before - (1 + enemy_kala.base_cost))
 
 	record_result(
 		"test_grendel_and_legba_v35_targeting",
 		low_ok and high_ok and legba_ok and grendel_dmg_ok,
 		"low_targets=%s high_targets=%s legba_bonus=%.1f grendel_emp_hp=%d/%d (enemies=%s,%s,%s)" % [
 			str(gr_low_targets), str(gr_high_targets), float(lg_eval.get("bonus", 0.0)),
-			my_emp.current_health, p1_hp_before - (2 + enemy_kala.base_cost),
+			my_emp.current_health, p1_hp_before - (1 + enemy_kala.base_cost),
 			enemy_puadotaci.card_name, enemy_ganesa.card_name, enemy_kala.card_name
 		]
 	)
@@ -4063,6 +4064,8 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 		"onmyodo_charge_jarri",
 		"onmyodo_flood_nurarihyon",
 		"onmyodo_yokotsu_midrange",
+		"onmyodo_charge_shuten",
+		"onmyodo_yokotsu_control",
 	]
 	var all_legal: bool = true
 	var details: Array[String] = []
@@ -4088,10 +4091,11 @@ func test_onmyodo_presets_legal_and_public_display_name() -> void:
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_normal_aggro")
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_token_swarm")
 		and bot_presets_script.NORMAL_RANDOM_PRESET_IDS.has("onmyodo_soul_control")
-		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_full_aggro")
+		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_charge_shuten")
 		and bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has("onmyodo_conservative_aggro")
 		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_flood_nurarihyon")
 		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_yokotsu_midrange")
+		and bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has("onmyodo_yokotsu_control")
 	)
 	record_result(
 		"test_onmyodo_presets_legal_and_public_display_name",
@@ -4706,4 +4710,100 @@ func test_sprint7_offline_explorers_legal_and_live_pools_unchanged() -> void:
 		"test_sprint7_offline_explorers_legal_and_live_pools_unchanged",
 		all_ok,
 		"12/12 offline explorers legal (4/4/4) & live pools strictly 3/9/18/18" if all_ok else "; ".join(issues)
+	)
+
+
+func test_sprint8_forensic_ambush_weapon_and_free_death_fixes() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+
+	# 1. Enemy face-down hero adjacent to Control Emperor raises reply risk & lowers static safety
+	var host: Node = create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p1.max_ap = 8
+	p1.current_ap = 8
+	p2.max_ap = 8
+	p2.current_ap = 8
+	p1.hand_cards.clear()
+
+	var _my_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B2")
+	var _en_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"D4")
+	var ctrl_policy: Dictionary = policy_script.call("get_profile", "meta_control")
+
+	var sim_safe: RefCounted = sim_script.call("capture_from_match_host", host, 1)
+	var risk_safe: float = float(planner.call("compute_hidden_hand_risk_penalty", sim_safe, 1, 2, "meta_control", ctrl_policy, 0, []))
+	var stat_safe: float = float(planner.call("evaluate_state_static", sim_safe, 1, "meta_control", ctrl_policy))
+
+	var enemy_set: BaseCard = place_test_unit_direct(host, "Carvaka", 2, &"B3")
+	enemy_set.is_face_down = true
+	var sim_ambush: RefCounted = sim_script.call("capture_from_match_host", host, 1)
+	var risk_ambush: float = float(planner.call("compute_hidden_hand_risk_penalty", sim_ambush, 1, 2, "meta_control", ctrl_policy, 0, []))
+	var stat_ambush: float = float(planner.call("evaluate_state_static", sim_ambush, 1, "meta_control", ctrl_policy))
+	var fd_ambush_ok: bool = (risk_ambush >= risk_safe + 5.0) and (stat_ambush < stat_safe - 5.0)
+
+	# 2. Mid-HP non-Taunt utility hero standing in lethal enemy reach is penalized vs safe square (deploy-ring symmetric!)
+	var host_fd1: Node = create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	host_fd1.set("current_game_phase", 3)
+	host_fd1.set("current_player_id", 1)
+	host_fd1.set("game_round", 8)
+	place_test_unit_direct(host_fd1, "Emperor of Lost Paradise", 1, &"A1")
+	place_test_unit_direct(host_fd1, "VedaEmperor1", 2, &"D4")
+	place_test_unit_direct(host_fd1, "Carvaka", 2, &"B3")
+	place_test_unit_direct(host_fd1, "Lamastu", 1, &"C2") # 3/3 non-DR hero: dist(C2,B3)=2 (lethal!), dist(C2,A1)=3, dist(C2,D4)=3
+	var sim_danger: RefCounted = sim_script.call("capture_from_match_host", host_fd1, 1)
+	var stat_danger: float = float(planner.call("evaluate_state_static", sim_danger, 1, "meta_control", ctrl_policy))
+	cleanup_host(host_fd1)
+
+	var host_fd2: Node = create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	host_fd2.set("current_game_phase", 3)
+	host_fd2.set("current_player_id", 1)
+	host_fd2.set("game_round", 8)
+	place_test_unit_direct(host_fd2, "Emperor of Lost Paradise", 1, &"A1")
+	place_test_unit_direct(host_fd2, "VedaEmperor1", 2, &"D4")
+	place_test_unit_direct(host_fd2, "Carvaka", 2, &"B3")
+	place_test_unit_direct(host_fd2, "Lamastu", 1, &"D1") # 3/3 non-DR hero: dist(D1,B3)=4 (safe!), dist(D1,A1)=3, dist(D1,D4)=3
+	var sim_out: RefCounted = sim_script.call("capture_from_match_host", host_fd2, 1)
+	var stat_out: float = float(planner.call("evaluate_state_static", sim_out, 1, "meta_control", ctrl_policy))
+	var free_death_ok: bool = stat_out >= stat_danger + 3.0
+	cleanup_host(host_fd2)
+
+	# 3. 100 Evils with 2 Yo Kotsu and a follow-up card in hand is generated even when tokens cannot attack yet
+	var host2: Node = create_headless_host("onmyodo_flood_nurarihyon", "lp_meta_control")
+	host2.set("current_game_phase", 3)
+	host2.set("current_player_id", 1)
+	host2.set("game_round", 5)
+	var p1_o: Player = host2.call("get_player_by_id", 1)
+	p1_o.max_ap = 5
+	p1_o.current_ap = 3
+	p1_o.hand_cards.clear()
+	var _o_emp: BaseCard = place_test_unit_direct(host2, "Emperor of Onmyodo", 1, &"A2")
+	var _e_emp2: BaseCard = place_test_unit_direct(host2, "Emperor of Lost Paradise", 2, &"D3")
+	var _yk1: BaseCard = place_test_unit_direct(host2, "Yo Kotsu", 1, &"B2")
+	var _yk2: BaseCard = place_test_unit_direct(host2, "Yo Kotsu", 1, &"A1")
+	var _evils: BaseCard = add_test_card_to_hand(host2, "100 Evils", 1)
+	var _followup: BaseCard = add_test_card_to_hand(host2, "Befana", 1)
+	var sim_evils: RefCounted = sim_script.call("capture_from_match_host", host2, 1)
+	var onm_policy: Dictionary = policy_script.call("get_profile", "token_swarm")
+	var raw_acts: Array = planner.call("generate_sim_actions_raw", sim_evils, 1, "token_swarm", onm_policy)
+	var found_100_evils: bool = false
+	for act in raw_acts:
+		if str(act.get("type", "")) == "cast_spell" and str(act.get("card_key", "")) == "100 Evils":
+			found_100_evils = true
+			break
+
+	cleanup_host(host)
+	cleanup_host(host2)
+	record_result(
+		"test_sprint8_forensic_ambush_weapon_and_free_death_fixes",
+		fd_ambush_ok and free_death_ok and found_100_evils,
+		"fd_ambush=%s(risk=%.1f->%.1f,stat=%.1f->%.1f) free_death=%s(stat=%.1f->%.1f) 100_evils=%s" % [
+			str(fd_ambush_ok), risk_safe, risk_ambush, stat_safe, stat_ambush,
+			str(free_death_ok), stat_danger, stat_out, str(found_100_evils)
+		]
 	)

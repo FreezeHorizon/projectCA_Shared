@@ -593,9 +593,18 @@ func generate_pruned_sim_actions(
 				var cand_slot_idx: int = sim_state.get_slot_index_by_name(StringName(str(cand.get("slot_name", ""))))
 				if cand_slot_idx >= 0 and sim_state.slot_occupant[cand_slot_idx] >= 0:
 					var occ_unit: BotSimStateScript.SimUnit = sim_state.units[sim_state.slot_occupant[cand_slot_idx]]
+					var cand_art_key: String = str(cand.get("card_key", ""))
 					if occ_unit.artifact_name != "" and occ_unit.artifact_name != "Katar" and occ_unit.artifact_turns >= 2:
-						if not (str(cand.get("card_key", "")) == "Prickly Robe" and archetype == "otk_combo") and float(cand.get("score", 0.0)) < 1500.0:
-							continue # Never overwrite a fresh undamaged artifact (e.g. Vajra -> Jade Sphere)!
+						var is_strict_weapon_upgrade: bool = false
+						if cand_art_key != occ_unit.artifact_name and not (occ_unit.artifact_name == "Prickly Robe" and archetype == "otk_combo"):
+							var cand_name_art: String = str(cand.get("card_name", ""))
+							for hc_art in sim_state.hand_cards:
+								if not hc_art.used and hc_art.node_name == cand_name_art and hc_art.card_type == int(GameConstantsScript.CardType.ARTIFACT):
+									if hc_art.artifact_bonus_attack > occ_unit.artifact_attack or (hc_art.artifact_bonus_attack + hc_art.artifact_bonus_health) >= (occ_unit.artifact_attack + occ_unit.artifact_health + 2):
+										is_strict_weapon_upgrade = true
+									break
+						if not is_strict_weapon_upgrade and not (cand_art_key == "Prickly Robe" and archetype == "otk_combo") and float(cand.get("score", 0.0)) < 1500.0:
+							continue # Never overwrite a fresh undamaged artifact with a sidegrade/downgrade!
 			var clean_cand: Dictionary = cand.duplicate()
 			var sig: String = make_action_signature(clean_cand)
 			if not seen_signatures.has(sig):
@@ -805,9 +814,23 @@ func generate_sim_actions_raw(
 				else:
 					var cur_adj_threat: float = 0.0
 					var dest_adj_threat: float = 0.0
+					var fd_expected_atk: float = 4.0 if sim_state.game_round >= 6 else 2.8
 					for e_idx in enemy_indices:
 						var enemy_u: BotSimStateScript.SimUnit = sim_state.units[e_idx]
-						if enemy_u.alive and not enemy_u.is_face_down and enemy_u.current_attack > 0:
+						if not enemy_u.alive:
+							continue
+						if enemy_u.is_face_down:
+							var cur_fd_dist: int = sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index)
+							var dest_fd_dist: int = sim_state.compute_grid_distance(dest_slot, enemy_u.slot_index)
+							if cur_fd_dist <= 1:
+								cur_adj_threat += fd_expected_atk
+							elif cur_fd_dist == 2:
+								cur_adj_threat += fd_expected_atk * 0.55
+							if dest_fd_dist <= 1:
+								dest_adj_threat += fd_expected_atk
+							elif dest_fd_dist == 2:
+								dest_adj_threat += fd_expected_atk * 0.55
+						elif enemy_u.current_attack > 0:
 							if sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
 								cur_adj_threat += float(enemy_u.current_attack)
 							if sim_state.compute_grid_distance(dest_slot, enemy_u.slot_index) <= enemy_u.attack_range:
@@ -1230,6 +1253,14 @@ func generate_generic_tagged_sim_spell_actions(
 			if tok_cnt <= 0:
 				return
 			b_atk = tok_cnt
+		var has_ramp_followup: bool = false
+		if is_ap_ramp:
+			var cur_ap_ramp: int = int(sim_state.get_player_dict(acting_player_id)["current_ap"])
+			var projected_ap: int = cur_ap_ramp - hand_card.effective_cost + b_atk
+			for other_hc in sim_state.hand_cards:
+				if not other_hc.used and other_hc.node_name != hand_card.node_name and other_hc.effective_cost > 0 and other_hc.effective_cost <= projected_ap:
+					has_ramp_followup = true
+					break
 		var scored_allies: Array[Dictionary] = []
 		for a_idx in ally_indices:
 			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
@@ -1246,10 +1277,16 @@ func generate_generic_tagged_sim_spell_actions(
 					s += 16.0 # Prioritize buffing multi-attackers BEFORE their first swing!
 				if can_atk_now and (ally.has_status_bit(BotSimStateScript.STATUS_CHARGE) or ally.attack_range >= 2):
 					s += 4.5
-				if bool(profile.get("is_temporary_buff", false)) and not can_atk_now:
+				if bool(profile.get("is_temporary_buff", false)) and not can_atk_now and not is_ap_ramp:
 					s -= 14.0 # Never waste a temporary attack buff on a unit that cannot attack this turn!
 				if is_ap_ramp:
-					s += float(b_atk) * 3.0
+					if has_ramp_followup:
+						# Sequence AP-ramp buffs EARLY so the gained AP actually funds follow-up plays instead of leaking!
+						s += float(b_atk) * 5.5 + 8.0
+					elif not can_atk_now and b_atk <= 1:
+						s -= 6.0 # Don't burn 100 Evils for +1/+1 with no attack and no AP follow-up
+					else:
+						s += float(b_atk) * 2.5
 			elif (tags & BotCardTaggerScript.TAG_HEAL) != 0:
 				var missing: int = ally.max_health - ally.current_health
 				if missing >= 2:
@@ -1697,7 +1734,7 @@ func generate_sim_unit_actions(
 			# Never waste 5 AP + self-damage on cheap <=2 AP fodder like Lilith/Diti unless heavily buffed
 			if enemy_gr.base_cost <= 2 and enemy_gr.current_attack < 4:
 				continue
-			var self_damage: int = 2 + enemy_gr.base_cost
+			var self_damage: int = 1 + enemy_gr.base_cost
 			if self_damage >= my_emp_hp_gr:
 				continue
 			var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
@@ -2406,9 +2443,21 @@ func compute_hidden_hand_risk_penalty(
 		if my_hand_left <= enemy_hand - 2:
 			risk += float(enemy_hand - my_hand_left - 1) * 2.5
 
-	# 1e. Set-card cage defense: penalize ending turn with a shrinking deploy ring (<= 3 open tiles) while opponent has 2+ Set cards!
-	if my_emp_idx >= 0 and enemy_fd_heroes >= 2 and my_open_deploy_slots <= 3:
-		risk += float(4 - my_open_deploy_slots) * 5.5
+	# 1e. Set-card cage defense & hidden flip-ambush threat to our Emperor (discovered in live human matches):
+	# Enemy face-down heroes within 1-2 tiles can flip for 1 AP and immediately attack our Emperor for 4-6 burst damage!
+	if my_emp_idx >= 0 and enemy_fd_heroes >= 1:
+		var my_emp_slot_fd: int = reply_state.units[my_emp_idx].slot_index
+		if enemy_fd_heroes >= 2 and my_open_deploy_slots <= 3:
+			risk += float(4 - my_open_deploy_slots) * 5.5
+		if enemy_ap >= 1:
+			var fd_ambush_scale: float = 1.35 if enemy_ap >= 5 else 0.9
+			for fd_u in reply_state.units:
+				if fd_u.alive and fd_u.is_face_down and fd_u.owner_id == enemy_player_id and not fd_u.is_emperor and fd_u.card_type == int(GameConstantsScript.CardType.HERO):
+					var fd_dist: int = reply_state.compute_grid_distance(my_emp_slot_fd, fd_u.slot_index)
+					if fd_dist == 1:
+						risk += 5.5 * fd_ambush_scale
+					elif fd_dist == 2 and not is_aggro_archetype(archetype):
+						risk += 2.6 * fd_ambush_scale
 
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
@@ -2569,9 +2618,18 @@ func evaluate_state_static(
 				var protect_robe_ev: bool = archetype == "otk_combo" and unit.artifact_name == "Prickly Robe"
 				if not is_aggro:
 					var adj_threat: float = 0.0
+					var fd_emp_threat_atk: float = 3.8 if sim_state.game_round >= 6 else 2.5
 					for e_idx in enemy_indices:
 						var enemy_u: BotSimStateScript.SimUnit = sim_state.units[e_idx]
-						if enemy_u.alive and not enemy_u.is_face_down and sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
+						if not enemy_u.alive:
+							continue
+						if enemy_u.is_face_down:
+							var fd_d: int = sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index)
+							if fd_d <= 1:
+								adj_threat += fd_emp_threat_atk * emp_safety_w * 1.4
+							elif fd_d == 2:
+								adj_threat += fd_emp_threat_atk * emp_safety_w * 0.55
+						elif sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
 							adj_threat += float(maxi(1, enemy_u.current_attack)) * emp_safety_w * 2.0
 					score -= adj_threat
 					# Healthy Veda Emperors (or decks holding weapon/buffs) still contest midfield instead of letting LP farm free turns!
@@ -2610,10 +2668,21 @@ func evaluate_state_static(
 				score += 2.8
 				if sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot) < sim_state.compute_grid_distance(my_emp_slot, enemy_emp_slot):
 					score += 1.5
-			if BotCardTaggerScript.is_backline_engine(unit.card_key) and unit.current_attack <= 3:
-				var danger: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
-				if danger >= unit.current_health:
-					score -= 3.5
+			if not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				var is_protected_unit: bool = unit.has_status_bit(BotSimStateScript.STATUS_SHIELD) or unit.has_status_bit(BotSimStateScript.STATUS_INVIS) or unit.has_status_bit(BotSimStateScript.STATUS_TAUNT)
+				if BotCardTaggerScript.is_backline_engine(unit.card_key) and unit.current_attack <= 3:
+					var danger_bl: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
+					if danger_bl >= unit.current_health:
+						score -= 4.5
+				elif (not is_aggro) and (not is_protected_unit) and unit.current_health >= 2 and unit.current_health <= 5 and my_hp >= 9:
+					var unit_profile_fd: Dictionary = BotCardTaggerScript.get_profile_by_id(unit.card_key)
+					var has_dr_fd: bool = (int(unit_profile_fd.get("tags", 0)) & BotCardTaggerScript.TAG_DEATHRATTLE) != 0
+					if not has_dr_fd:
+						var danger_mid: float = compute_slot_enemy_damage(sim_state, unit.slot_index, enemy_indices)
+						if danger_mid >= float(unit.current_health):
+							var emp_guard_dist: int = sim_state.compute_grid_distance(unit.slot_index, my_emp_slot) if my_emp_slot >= 0 else 9
+							if emp_guard_dist >= 2 or my_hp >= 13:
+								score -= 3.8 if unit.current_attack <= 3 else 2.2
 			# Invisible units occupying enemy Emperor's deploy ring deny prime defensive placements (Pani/Nintu) without being attackable!
 			if not unit.is_face_down and unit.has_status_bit(BotSimStateScript.STATUS_INVIS) and enemy_emp_slot >= 0:
 				var invis_dist_en: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot)
