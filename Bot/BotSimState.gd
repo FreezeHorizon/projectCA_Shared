@@ -828,6 +828,10 @@ func spawn_synthetic_unit(
 	unit.max_health = health_val
 	unit.current_attack = attack_val
 	unit.current_health = health_val
+	if card_type_val == int(GameConstantsScript.CardType.HERO) and not is_face_down_val and has_living_unit_key(owner_id, "Soul Chariot"):
+		unit.current_attack += 1
+		unit.current_health += 1
+		unit.max_health += 1
 	unit.move_range = move_range_val
 	unit.attack_range = attack_range_val
 	unit.status_mask = status_mask_val
@@ -1255,6 +1259,10 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				token_unit.can_flip = false
 				token_unit.attacks_remaining = 1 if has_token_charge_aura else 0
 				var token_idx: int = units.size()
+				if has_living_unit_key(acting_player_id, "Soul Chariot"):
+					token_unit.current_attack += 1
+					token_unit.current_health += 1
+					token_unit.max_health += 1
 				units.append(token_unit)
 				slot_occupant[summon_slot_idx] = token_idx
 				return true
@@ -1333,6 +1341,10 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			spawned.summoned_this_turn = true
 			if not is_face_down_play and card.card_type == int(GameConstantsScript.CardType.HERO):
 				faceup_heroes_played_this_turn += 1
+				if has_living_unit_key(acting_player_id, "Soul Chariot"):
+					spawned.current_attack += 1
+					spawned.current_health += 1
+					spawned.max_health += 1
 			var spawned_idx: int = units.size()
 			units.append(spawned)
 			slot_occupant[dest_slot] = spawned_idx
@@ -1629,6 +1641,24 @@ func apply_generic_tagged_spell_effect(
 			return
 		p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + maxi(1, ap_gain))
 		handled = true
+
+	# 2b. Board ally-token transform (e.g., Monster Ball: transform all allied Yo Kotsu into random ~3/3 Onmyodo Heroes)
+	if bool(profile.get("is_board_transform_ally", false)):
+		var transformed_any: bool = false
+		for u in units:
+			if u.alive and u.owner_id == owner_id and not u.is_face_down and (u.card_key == "Yo Kotsu" or (u.card_type == int(GameConstantsScript.CardType.HERO) and u.base_cost <= 1)):
+				u.card_key = "TransformedHero"
+				u.base_cost = 3
+				u.current_attack = 3
+				u.current_health = 3
+				u.max_health = 3
+				u.can_move = false
+				u.can_attack = false
+				u.attacks_remaining = 0
+				transformed_any = true
+		if transformed_any:
+			handled = true
+		return
 
 	# 3. Hard removal (targeted or random enemy hero like Trinity of Souls)
 	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
@@ -2084,6 +2114,16 @@ func apply_generic_tagged_battlecry_effect(
 				units[target_idx].temp_attack_bonus += b_atk
 			units[target_idx].current_health += b_hp
 			units[target_idx].max_health += b_hp
+			handled = true
+		elif bool(profile.get("is_self_buff", false)):
+			var min_allies: int = int(profile.get("self_buff_min_allies", 0))
+			var other_allies: int = maxi(0, count_allied_heroes(owner_id) - 1)
+			if min_allies <= 0 or other_allies >= min_allies:
+				unit.current_attack += b_atk
+				if is_temp:
+					unit.temp_attack_bonus += b_atk
+				unit.current_health += b_hp
+				unit.max_health += b_hp
 			handled = true
 
 	# Draw / add_to_hand battlecry (e.g., Oitekebori)

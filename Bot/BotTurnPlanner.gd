@@ -1360,6 +1360,15 @@ func generate_generic_tagged_sim_spell_actions(
 		if ally_hero_count >= 2:
 			var b_total: int = maxi(1, int(profile.get("buff_attack", 0)) + int(profile.get("buff_health", 0)))
 			pre_val = float(ally_hero_count * b_total) * 3.0
+	elif bool(profile.get("is_board_transform_ally", false)):
+		var upgradeable_tokens: int = 0
+		for a_idx in ally_indices:
+			var au: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+			if au.alive and not au.is_face_down and (au.card_key == "Yo Kotsu" or (au.card_type == int(GameConstantsScript.CardType.HERO) and au.base_cost <= 1)):
+				if (au.current_attack + au.current_health) < 6:
+					upgradeable_tokens += 1
+		if upgradeable_tokens >= 2:
+			pre_val = float(upgradeable_tokens) * 6.5 + (4.0 if upgradeable_tokens >= 3 else 0.0)
 	elif bool(profile.get("is_grant_deathrattle", false)):
 		if ally_hero_count >= 2:
 			pre_val = float(ally_hero_count) * 4.2

@@ -186,7 +186,7 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 	elif swarm_score >= 12.0 and has_token_synergy:
 		win_condition = "token_swarm"
 		inferred_archetype = "token_swarm"
-	elif aggro_score >= 14.5 and avg_ap_cost <= 2.65 and aggro_score > control_score + 2.5:
+	elif aggro_score >= 14.5 and (avg_ap_cost <= 2.65 or (has_charge_burst_package and avg_ap_cost <= 3.25)) and aggro_score > control_score + 2.5:
 		win_condition = "aggro_burst"
 		if emperor_buff_count >= 3 or self_damage_count >= 3:
 			inferred_archetype = "aggro_synergy"
@@ -194,7 +194,7 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 			inferred_archetype = "aggro_meta"
 		else:
 			inferred_archetype = "tempo"
-	elif aggro_score >= 11.0 and avg_ap_cost <= 2.95 and aggro_score >= control_score:
+	elif aggro_score >= 11.0 and avg_ap_cost <= 3.15 and aggro_score >= control_score:
 		win_condition = "midrange_tempo"
 		inferred_archetype = "tempo"
 	elif taunt_defender_count >= 7 and (heal_count >= 3 or artifact_count >= 3) and emperor_skill_kind == "equip_artifact":

@@ -2930,6 +2930,16 @@ func evaluate_generic_tagged_spell(
 				ready_attackers += 1
 		return {"score": float(ally_fu_heroes.size() * b_total) * 3.8 + float(ready_attackers) * 2.5, "targets": []}
 
+	if bool(profile.get("is_board_transform_ally", false)):
+		var upgradeable_tokens: int = 0
+		for a_hero in ally_fu_heroes:
+			if a_hero.get_database_key() == "Yo Kotsu" or a_hero.base_cost <= 1:
+				if (a_hero.current_attack + a_hero.current_health) < 6:
+					upgradeable_tokens += 1
+		if upgradeable_tokens < 2:
+			return {"score": -8.0, "targets": []}
+		return {"score": float(upgradeable_tokens) * 6.8 + (4.0 if upgradeable_tokens >= 3 else 0.0), "targets": []}
+
 	if bool(profile.get("is_grant_deathrattle", false)):
 		if ally_fu_heroes.size() < 2:
 			return {"score": -8.0 if ally_fu_heroes.is_empty() else 2.0, "targets": []}

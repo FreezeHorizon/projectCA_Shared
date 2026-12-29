@@ -178,12 +178,26 @@ func run_from_args() -> void:
 	var deck_map: Dictionary = {}
 	var archetype_map: Dictionary = {}
 	var preset_ids: Array[String] = []
-	var active_specs: Array[Dictionary] = HORIZON_DECK_SPECS if str(cfg["deck_set"]) == "horizon" else LOCKED_DECK_SPECS
-	for spec in active_specs:
-		var pid: String = str(spec["preset_id"])
-		preset_ids.append(pid)
-		deck_map[pid] = bot_presets_script.call("build_deck_data", pid)
-		archetype_map[pid] = str(spec["archetype"])
+	if str(cfg["deck_set"]) == "sprint7_30":
+		for raw_pid in bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS:
+			var pid: String = str(raw_pid)
+			var meta: Dictionary = bot_presets_script.call("get_preset_by_id", pid)
+			preset_ids.append(pid)
+			deck_map[pid] = bot_presets_script.call("build_deck_data", pid)
+			archetype_map[pid] = str(meta.get("archetype", "control"))
+		for raw_exp in bot_presets_script.call("get_offline_explorer_presets"):
+			var exp_meta: Dictionary = raw_exp
+			var eid: String = str(exp_meta.get("preset_id", ""))
+			preset_ids.append(eid)
+			deck_map[eid] = bot_presets_script.call("build_offline_explorer_deck_data", eid)
+			archetype_map[eid] = str(exp_meta.get("archetype", "control"))
+	else:
+		var active_specs: Array[Dictionary] = HORIZON_DECK_SPECS if str(cfg["deck_set"]) == "horizon" else LOCKED_DECK_SPECS
+		for spec in active_specs:
+			var pid: String = str(spec["preset_id"])
+			preset_ids.append(pid)
+			deck_map[pid] = bot_presets_script.call("build_deck_data", pid)
+			archetype_map[pid] = str(spec["archetype"])
 
 	seed(base_seed + worker_idx * 9973)
 

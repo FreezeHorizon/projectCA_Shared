@@ -283,9 +283,14 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		if script_lower.contains("refresh_actions("):
 			tags |= TAG_REFRESH_ACTIONS
 
-		# Damage, removal & AoE
+		# Damage, removal & AoE (exclude ally-transform effects like Monster Ball / Nure Onna from enemy hard removal)
 		var has_damage_call: bool = contains_call(script_lower, "damage(") or contains_call(script_lower, "split_damage(")
-		var has_hard_removal_call: bool = contains_call(script_lower, "destroy(") or contains_call(script_lower, "banish(") or contains_call(script_lower, "transform(")
+		var is_ally_transform_script: bool = contains_call(script_lower, "transform(") and (
+			script_lower.contains("all(ally")
+			or script_lower.contains("select_one(ally")
+			or script_lower.contains("random_one(ally")
+		)
+		var has_hard_removal_call: bool = contains_call(script_lower, "destroy(") or contains_call(script_lower, "banish(") or (contains_call(script_lower, "transform(") and not is_ally_transform_script)
 		var has_aoe_query: bool = (
 			script_lower.contains("all(")
 			or script_lower.contains("around(")
@@ -463,8 +468,24 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 	var is_force_attack: bool = script_lower.contains("force_attack(")
 	var is_grant_deathrattle: bool = script_lower.contains("grant_deathrattle(") or script_lower.contains("copy_deathrattle(")
 	var is_ally_sacrifice: bool = script_lower.contains("destroy(all(ally")
-	var is_transform_ally: bool = script_lower.contains("transform(") and target_team == "ally"
+	var is_board_transform_ally: bool = script_lower.contains("transform(") and script_lower.contains("all(ally")
+	var is_transform_ally: bool = script_lower.contains("transform(") and (target_team == "ally" or is_board_transform_ally)
 	var transform_target_id: String = extract_first_string_arg(script_text, "transform(") if is_transform_ally else ""
+	var is_self_buff: bool = script_lower.contains("buff(self,")
+	var self_buff_min_allies: int = 0
+	if is_self_buff and script_lower.contains("count(ally, hero") and script_lower.contains(">="):
+		var ge_pos: int = script_lower.find(">=", script_lower.find("count(ally, hero"))
+		if ge_pos >= 0:
+			var after_ge: String = script_lower.substr(ge_pos + 2, 8).strip_edges()
+			var digits: String = ""
+			for ch_idx in range(after_ge.length()):
+				var ch: String = after_ge.substr(ch_idx, 1)
+				if ch >= "0" and ch <= "9":
+					digits += ch
+				elif not digits.is_empty():
+					break
+			if not digits.is_empty():
+				self_buff_min_allies = int(digits)
 
 	var burst_damage: int = 0
 	if is_hero and (tags & TAG_CHARGE) != 0 and card_data.attack > 0:
@@ -504,8 +525,11 @@ static func extract_profile(card_data: CardData) -> Dictionary:
 		"is_force_attack": is_force_attack,
 		"is_grant_deathrattle": is_grant_deathrattle,
 		"is_ally_sacrifice": is_ally_sacrifice,
+		"is_board_transform_ally": is_board_transform_ally,
 		"is_transform_ally": is_transform_ally,
 		"transform_target_id": transform_target_id,
+		"is_self_buff": is_self_buff,
+		"self_buff_min_allies": self_buff_min_allies,
 		"emperor_skill_kind": emperor_skill_kind,
 		"emperor_skill_summon_id": emperor_skill_summon_id,
 	}

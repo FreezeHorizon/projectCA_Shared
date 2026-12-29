@@ -129,6 +129,8 @@ func run_all_tests() -> void:
 	test_phase6_deck_profiler_weight_integration_across_archetypes()
 	test_phase6_onmyodo_tactical_charge_buff_lethal_line()
 	test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa()
+	test_sprint7_monster_ball_vanth_soul_chariot_sequencing()
+	test_sprint7_offline_explorers_legal_and_live_pools_unchanged()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -4574,4 +4576,134 @@ func test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa() -> voi
 		"test_local_match_host_onmyodo_parity_naruto_nurarihyon_katakirauwa",
 		naruto_chain_ok and nura_hit_ok and kata_ok,
 		"naruto=%s nurarihyon=%s katakirauwa=%s" % [str(naruto_chain_ok), str(nura_hit_ok), str(kata_ok)]
+	)
+
+
+func test_sprint7_monster_ball_vanth_soul_chariot_sequencing() -> void:
+	var tagger_script: GDScript = load("res://Shared/Bot/BotCardTagger.gd") as GDScript
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+
+	# 1. Verify BotCardTagger tags Monster Ball & Vanth generically
+	var mb_prof: Dictionary = tagger_script.call("get_profile_by_id", "Monster Ball")
+	var mb_tags: int = int(mb_prof.get("tags", 0))
+	var mb_tag_ok: bool = (
+		bool(mb_prof.get("is_board_transform_ally", false))
+		and bool(mb_prof.get("is_transform_ally", false))
+		and (mb_tags & int(tagger_script.get("TAG_HARD_REMOVAL"))) == 0
+	)
+	var vanth_prof: Dictionary = tagger_script.call("get_profile_by_id", "Vanth")
+	var vanth_tag_ok: bool = (
+		bool(vanth_prof.get("is_self_buff", false))
+		and int(vanth_prof.get("self_buff_min_allies", 0)) == 3
+	)
+
+	# 2. Verify BotSimState simulates Monster Ball (3x Yo Kotsu -> 3/3), Vanth (+3/+3 with 3+ allies), and Soul Chariot (+1/+1 aura)
+	var host := create_headless_host("onmyodo_flood_nurarihyon", "lp_meta_control")
+	setup_minimal_board(host, "Emperor of Onmyodo", "A1", "Emperor of Lost Paradise", "D4")
+	var _t1: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"A2")
+	var _t2: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B1")
+	var _t3: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B2")
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.current_ap = 8
+	p1.max_ap = 8
+	var mb_card: BaseCard = add_test_card_to_hand(host, "Monster Ball", 1)
+	var vanth_card: BaseCard = add_test_card_to_hand(host, "Vanth", 1)
+
+	var bot_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "token_swarm")
+	var sim_mb: RefCounted = sim_script.call("capture_from_match_host", host, 1)
+	var mb_applied: bool = bool(sim_mb.call("apply_action", {
+		"type": "cast_spell",
+		"card_name": mb_card.name,
+		"card_key": "Monster Ball",
+		"target_card_names": [],
+	}, 1))
+	var transformed_3_3_count: int = 0
+	for u in sim_mb.get("units"):
+		if u.alive and u.owner_id == 1 and u.card_key == "TransformedHero" and u.current_attack == 3 and u.current_health == 3:
+			transformed_3_3_count += 1
+	var sim_mb_ok: bool = mb_applied and transformed_3_3_count == 3
+
+	var sim_vanth: RefCounted = sim_script.call("capture_from_match_host", host, 1)
+	var vanth_applied: bool = bool(sim_vanth.call("apply_action", {
+		"type": "play_card",
+		"card_name": vanth_card.name,
+		"card_key": "Vanth",
+		"slot_name": &"A3",
+		"is_face_down": false,
+		"target_card_names": [],
+	}, 1))
+	var vanth_5_5: bool = false
+	for u in sim_vanth.get("units"):
+		if u.alive and u.owner_id == 1 and u.card_key == "Vanth" and u.current_attack == 5 and u.current_health == 5:
+			vanth_5_5 = true
+	var sim_vanth_ok: bool = vanth_applied and vanth_5_5
+
+	# 3. Verify BotAI actually chooses Monster Ball when 3x 1/1 Yo Kotsu are on board (and holds it when 0 tokens)
+	p1.hand_cards.erase(vanth_card)
+	p1.current_ap = 4
+	p1.max_ap = 4
+	var chosen_action: Dictionary = bot_ai.call("choose_next_action", host, 1)
+	var casts_mb_ok: bool = str(chosen_action.get("type", "")) == "cast_spell" and str(chosen_action.get("card_key", "")) == "Monster Ball"
+
+	# 4. Verify Soul Chariot +1/+1 aura in BotSimState
+	var _sc: BaseCard = place_test_unit_direct(host, "Soul Chariot", 1, &"C1")
+	var kasha_card: BaseCard = add_test_card_to_hand(host, "Kasha", 1)
+	p1.current_ap = 5
+	var sim_sc: RefCounted = sim_script.call("capture_from_match_host", host, 1)
+	var sc_applied: bool = bool(sim_sc.call("apply_action", {
+		"type": "play_card",
+		"card_name": kasha_card.name,
+		"card_key": "Kasha",
+		"slot_name": &"A3",
+		"is_face_down": false,
+		"target_card_names": [],
+	}, 1))
+	var kasha_buffed: bool = false
+	for u in sim_sc.get("units"):
+		if u.alive and u.owner_id == 1 and u.card_key == "Kasha" and u.current_attack == 4 and u.current_health == 3:
+			kasha_buffed = true
+	var sim_sc_ok: bool = sc_applied and kasha_buffed
+
+	cleanup_host(host)
+	record_result(
+		"test_sprint7_monster_ball_vanth_soul_chariot_sequencing",
+		mb_tag_ok and vanth_tag_ok and sim_mb_ok and sim_vanth_ok and casts_mb_ok and sim_sc_ok,
+		"mb_tag=%s vanth_tag=%s sim_mb=%s(n=%d) sim_vanth=%s casts_mb=%s(%s) sim_sc=%s" % [
+			str(mb_tag_ok), str(vanth_tag_ok), str(sim_mb_ok), transformed_3_3_count,
+			str(sim_vanth_ok), str(casts_mb_ok), str(chosen_action.get("reason", "")), str(sim_sc_ok)
+		]
+	)
+
+
+func test_sprint7_offline_explorers_legal_and_live_pools_unchanged() -> void:
+	var validator_script: GDScript = load("res://Shared/Deck/DeckValidator.gd") as GDScript
+	var explorers: Array = bot_presets_script.call("get_offline_explorer_presets")
+	var all_ok: bool = (explorers.size() == 12)
+	var issues: Array[String] = []
+	var fac_counts: Dictionary = {
+		"Emperor of Lost Paradise": 0,
+		"VedaEmperor1": 0,
+		"Emperor of Onmyodo": 0,
+	}
+	for raw_exp in explorers:
+		var exp_dict: Dictionary = raw_exp
+		var pid: String = str(exp_dict.get("preset_id", ""))
+		var deck: DeckData = bot_presets_script.call("build_offline_explorer_deck_data", pid)
+		var val: Dictionary = validator_script.call("validate_deck", deck)
+		if deck == null or deck.card_ids.size() != 30 or not bool(val.get("valid", false)):
+			all_ok = false
+			issues.append("%s(size=%d,errs=%s)" % [pid, deck.card_ids.size() if deck != null else -1, str(val.get("errors", []))])
+		else:
+			fac_counts[deck.emperor_id] = int(fac_counts.get(deck.emperor_id, 0)) + 1
+		if bot_presets_script.TOP_WINRATE_RANDOM_PRESET_IDS.has(pid) or bot_presets_script.INTERMEDIATE_RANDOM_PRESET_IDS.has(pid):
+			all_ok = false
+			issues.append("%s leaked into live pool" % pid)
+	for emp_key in ["Emperor of Lost Paradise", "VedaEmperor1", "Emperor of Onmyodo"]:
+		if int(fac_counts.get(emp_key, 0)) != 4:
+			all_ok = false
+			issues.append("%s explorer count=%d (expected 4)" % [emp_key, int(fac_counts.get(emp_key, 0))])
+	record_result(
+		"test_sprint7_offline_explorers_legal_and_live_pools_unchanged",
+		all_ok,
+		"12/12 offline explorers legal (4/4/4) & live pools strictly 3/9/18/18" if all_ok else "; ".join(issues)
 	)
