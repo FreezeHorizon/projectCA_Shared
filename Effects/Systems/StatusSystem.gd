@@ -163,12 +163,7 @@ func clear_temporary_on_flip_down(unit: BaseCard) -> void:
 	if not _unit_statuses.has(unit):
 		return
 	var statuses: Dictionary = _unit_statuses[unit]
-	var to_remove: Array = []
-	for s in statuses.keys():
-		if not is_negative_status(s):
-			to_remove.append(s)
-	for s in to_remove:
-		statuses.erase(s)
+	statuses.clear()
 
 
 func clear_unit(unit: BaseCard) -> void:

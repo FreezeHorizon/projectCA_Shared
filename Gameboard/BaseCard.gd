@@ -501,6 +501,9 @@ func sync_state_from_data(data: Dictionary):
 		elif synced_sealed_layers <= 0:
 			synced_sealed_layers = 1
 		update_status_icon_visuals(synced_status_ids)
+	elif flipped_to_face_down:
+		synced_sealed_layers = 0
+		update_status_icon_visuals(synced_status_ids)
 	if data.has("artifact") and data["artifact"] is Dictionary:
 		update_artifact_badge_visuals(synced_artifact_info)
 	update_trait_badge_visuals()

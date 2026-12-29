@@ -117,6 +117,7 @@ func run_all() -> void:
 	run_test("enter_battlecry_targeting_and_artifact_snapshot", test_enter_battlecry_targeting_and_artifact_snapshot)
 	run_test("danava_reflect_damage_non_artifact_and_duration", test_danava_reflect_damage_non_artifact_and_duration)
 	run_test("cleave_reveals_face_down_targets_before_damage", test_cleave_reveals_face_down_targets_before_damage)
+	run_test("vodnik_flip_down_cleanses_curses_and_debuffs", test_vodnik_flip_down_cleanses_curses_and_debuffs)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -2130,3 +2131,81 @@ func test_cleave_reveals_face_down_targets_before_damage() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_emperor, primary_enemy, face_down_neighbor, otso_unit, primary_enemy2, face_down_behind])
+
+
+func test_vodnik_flip_down_cleanses_curses_and_debuffs() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var cursed_unit := MockCard.new("CursedHero", true, 3, 5)
+	var cursed_data := CardData.new()
+	cursed_data.id = "CursedHero"
+	cursed_data.attack = 3
+	cursed_data.health = 5
+	cursed_unit.initialize_from_card_data(cursed_data)
+
+	var vodnik_template := CardCatalog.find_card_template("Vodnik")
+	assert_true(vodnik_template != null, "Vodnik card template must exist in CardCatalog")
+	var vodnik_unit := MockCard.new("VodnikCaster", true, vodnik_template.attack, vodnik_template.health)
+	vodnik_unit.initialize_from_card_data(vodnik_template.clone_for_match())
+
+	test_board.place(cursed_unit, 1, 1)
+	test_board.place(vodnik_unit, 1, 2)
+	effect_manager.register_unit(cursed_unit)
+	effect_manager.register_unit(vodnik_unit)
+
+	# Apply all 4 Lost Paradise Curses + debuffs + a buff to the face-up hero
+	for status_id in [
+		GameConstants.StatusType.BLINDNESS,
+		GameConstants.StatusType.GROUNDED,
+		GameConstants.StatusType.PARALYZED,
+		GameConstants.StatusType.SLUMBER,
+		GameConstants.StatusType.CRIPPLED,
+		GameConstants.StatusType.CANNOT_MOVE,
+		GameConstants.StatusType.TAUNT,
+	]:
+		effect_manager.status_system.apply_status(cursed_unit, status_id)
+	cursed_unit.synced_status_ids = effect_manager.status_system.get_active_status_ids(cursed_unit)
+
+	assert_true(effect_manager.status_system.has_curse(cursed_unit), "Unit must have curses before Vodnik flip-down")
+	assert_true(effect_manager.status_system.has_debuff(cursed_unit), "Unit must have debuffs before Vodnik flip-down")
+	assert_true(cursed_unit.synced_status_ids.size() == 7, "Synced statuses should contain all 7 statuses pre-flip")
+
+	# Trigger Vodnik's Battlecry targeting the cursed unit -> flips it face-down
+	effect_manager.resolve_card_entry_or_flip(
+		vodnik_unit,
+		true,
+		GameConstants.TriggerSource.PLAYER_CHOICE,
+		cursed_unit
+	)
+
+	assert_true(cursed_unit.is_face_down, "Vodnik Battlecry must flip target unit face-down")
+	assert_true(not effect_manager.status_system.has_curse(cursed_unit), "Flipping face-down must cleanse all 4 Curses")
+	assert_true(not effect_manager.status_system.has_debuff(cursed_unit), "Flipping face-down must cleanse all debuffs")
+	var payload_statuses: Array[int] = effect_manager.status_system.get_active_status_ids(cursed_unit)
+	assert_true(payload_statuses.is_empty(), "Flip-down status payload must be empty, got %s" % str(payload_statuses))
+
+	# Verify client state application clears synced_status_ids cleanly (both with and without explicit statuses key)
+	var client_mirror := MockCard.new("CursedHeroClient", true, 3, 5)
+	client_mirror.initialize_from_card_data(cursed_data)
+	client_mirror.synced_status_ids = [
+		int(GameConstants.StatusType.PARALYZED),
+		int(GameConstants.StatusType.BLINDNESS),
+	]
+	client_mirror.sync_state_from_data({
+		"is_face_down": true,
+		"statuses": payload_statuses,
+	})
+	assert_true(client_mirror.is_face_down, "Client mirror must become face-down from flip payload")
+	assert_true(client_mirror.synced_status_ids.is_empty(), "Client synced_status_ids must be empty after flip-down payload")
+
+	# Also verify a partial flip-down payload omitting 'statuses' still clears synced_status_ids
+	client_mirror.is_face_down = false
+	client_mirror.synced_status_ids = [int(GameConstants.StatusType.SLUMBER)]
+	client_mirror.sync_state_from_data({"is_face_down": true})
+	assert_true(client_mirror.synced_status_ids.is_empty(), "Partial flip-down payload must also clear synced_status_ids")
+
+	test_board.cleanup()
+	cleanup_units([cursed_unit, vodnik_unit, client_mirror])
