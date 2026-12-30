@@ -81,6 +81,13 @@ func run_from_args() -> void:
 		deck_map[pid] = bot_presets_script.call("build_deck_data", pid)
 		archetype_map[pid] = str(preset.get("archetype", "control"))
 
+	var offline_explorers: Array = bot_presets_script.call("get_offline_explorer_presets")
+	for exp_preset in offline_explorers:
+		var eid: String = str(exp_preset.get("preset_id", ""))
+		if not deck_map.has(eid):
+			deck_map[eid] = bot_presets_script.call("build_deck_data_from_dict", exp_preset)
+			archetype_map[eid] = str(exp_preset.get("archetype", "control"))
+
 	if mode == "eval_worker_daemon":
 		await run_eval_worker_daemon_mode(str(cfg["daemon_dir"]), preset_ids, deck_map, archetype_map, worker_idx, total_workers)
 		quit(0)
@@ -91,6 +98,10 @@ func run_from_args() -> void:
 		result_payload = await run_tune_mode(preset_ids, deck_map, archetype_map, pairs_per_matchup, worker_idx, total_workers)
 	elif mode == "eval_decks":
 		result_payload = await run_eval_decks_mode(str(cfg["decks_file"]), preset_ids, deck_map, archetype_map, pairs_per_matchup, worker_idx, total_workers)
+	elif mode == "dump_open_pool":
+		result_payload = build_open_pool_catalog_payload(deck_map, archetype_map)
+	elif mode == "open_evolve":
+		result_payload = await run_open_evolve_mode(str(cfg["decks_file"]), deck_map, archetype_map, pairs_per_matchup, base_seed + worker_idx * 9973)
 	else:
 		result_payload = await run_round_robin_mode(preset_ids, deck_map, archetype_map, pairs_per_matchup, worker_idx, total_workers)
 
@@ -301,6 +312,246 @@ func run_tune_mode(
 		"total_matches": total_matches,
 		"candidate_results": results,
 	}
+
+
+func get_legal_open_pool_cards(emperor_id: String) -> Array[Dictionary]:
+	var emperor_res: CardData = DeckValidator.resolve_card(emperor_id)
+	if emperor_res == null:
+		return []
+	var pool: Array[Dictionary] = []
+	for card_item in CardCatalog.load_all_cards():
+		if card_item == null or card_item.is_token:
+			continue
+		if card_item.card_type == game_constants_script.CardType.EMPEROR:
+			continue
+		if card_item.faction != emperor_res.faction and card_item.faction != game_constants_script.Faction.NEUTRAL:
+			continue
+		var max_copies: int = game_constants_script.get_max_copies_for_card(card_item.card_type, card_item.rarity)
+		pool.append({
+			"id": card_item.id,
+			"max_copies": max_copies,
+			"cost": card_item.ap_cost,
+			"card_type": int(card_item.card_type),
+			"faction": int(card_item.faction),
+		})
+	return pool
+
+
+func build_open_pool_catalog_payload(deck_map: Dictionary, archetype_map: Dictionary) -> Dictionary:
+	var pools: Dictionary = {}
+	for emp_id in DeckValidator.VALID_EMPEROR_IDS:
+		pools[emp_id] = get_legal_open_pool_cards(emp_id)
+	var decks_out: Dictionary = {}
+	for did in deck_map.keys():
+		var d: DeckData = deck_map[did]
+		if d == null:
+			continue
+		decks_out[did] = {
+			"emperor_id": d.emperor_id,
+			"archetype": str(archetype_map.get(did, "control")),
+			"curse_queue": d.curse_queue.duplicate(),
+			"card_ids": d.card_ids.duplicate(),
+		}
+	return {
+		"mode": "dump_open_pool",
+		"total_matches": 0,
+		"legal_pools": pools,
+		"decks": decks_out,
+	}
+
+
+func mutate_deck_from_open_pool(
+	base_deck: DeckData,
+	legal_pool: Array[Dictionary],
+	rng: RandomNumberGenerator,
+	swap_count: int
+) -> Dictionary:
+	if base_deck == null or legal_pool.is_empty():
+		return {}
+	for _attempt in range(32):
+		var mut_deck := DeckData.new()
+		mut_deck.deck_id = base_deck.deck_id + "_evo"
+		mut_deck.deck_name = base_deck.deck_name
+		mut_deck.emperor_id = base_deck.emperor_id
+		mut_deck.curse_queue = base_deck.curse_queue.duplicate()
+		var cards: Array[String] = base_deck.card_ids.duplicate()
+		var removed: Array[String] = []
+		var added: Array[String] = []
+		var actual_swaps: int = clampi(swap_count, 1, mini(4, cards.size()))
+		for _s in range(actual_swaps):
+			var rm_idx: int = rng.randi_range(0, cards.size() - 1)
+			removed.append(cards[rm_idx])
+			cards.remove_at(rm_idx)
+		mut_deck.card_ids = cards
+
+		var add_ok: bool = true
+		for _s in range(actual_swaps):
+			var picked_id: String = ""
+			for _pick_try in range(40):
+				var entry: Dictionary = legal_pool[rng.randi_range(0, legal_pool.size() - 1)]
+				var cand_id: String = str(entry["id"])
+				var max_c: int = int(entry["max_copies"])
+				if removed.has(cand_id) and actual_swaps == 1:
+					continue
+				if mut_deck.get_copy_count(cand_id) >= max_c:
+					continue
+				picked_id = cand_id
+				break
+			if picked_id.is_empty():
+				add_ok = false
+				break
+			mut_deck.card_ids.append(picked_id)
+			added.append(picked_id)
+		if not add_ok:
+			continue
+		var validation: Dictionary = DeckValidator.validate_deck(mut_deck)
+		if bool(validation.get("valid", false)):
+			return {
+				"deck": mut_deck,
+				"removed": removed,
+				"added": added,
+			}
+	return {}
+
+
+func run_open_evolve_mode(
+	spec_file: String,
+	deck_map: Dictionary,
+	archetype_map: Dictionary,
+	pairs_per_opponent: int,
+	evo_seed: int
+) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = evo_seed
+	var spec: Dictionary = {}
+	if not spec_file.is_empty() and FileAccess.file_exists(spec_file):
+		var sf := FileAccess.open(spec_file, FileAccess.READ)
+		if sf != null:
+			var parsed: Variant = JSON.parse_string(sf.get_as_text())
+			sf.close()
+			if parsed is Dictionary:
+				spec = parsed
+
+	var seed_ids: Array = spec.get("seed_decks", ["lp_meta_control", "veda_burst_aggro", "onmyodo_conservative_aggro"])
+	var gauntlet_ids: Array = spec.get("opponents", [
+		"onmyodo_flood_nurarihyon",
+		"veda_grendel_tempo",
+		"lp_hyper_aggro",
+		"exp_lp_freeze_turbo_control",
+		"exp_veda_panta_aggro_bell",
+		"exp_onmyodo_spirit_tempo",
+	])
+	var generations: int = maxi(1, int(spec.get("generations", 3)))
+	var children_per_gen: int = maxi(1, int(spec.get("children_per_gen", 4)))
+	var total_matches: int = 0
+	var evolution_report: Dictionary = {}
+	var rising_cards: Dictionary = {}
+	var falling_cards: Dictionary = {}
+
+	for raw_seed_id in seed_ids:
+		var seed_id: String = str(raw_seed_id)
+		if not deck_map.has(seed_id):
+			continue
+		var champion_deck: DeckData = deck_map[seed_id]
+		var champion_arch: String = str(archetype_map.get(seed_id, "control"))
+		var legal_pool: Array[Dictionary] = get_legal_open_pool_cards(champion_deck.emperor_id)
+		var base_eval: Dictionary = evaluate_single_deck_against_gauntlet(champion_deck, champion_arch, gauntlet_ids, deck_map, archetype_map, pairs_per_opponent)
+		total_matches += int(base_eval["games"])
+		var champion_wr: float = float(base_eval["wr"])
+		var history: Array[Dictionary] = [{
+			"generation": 0,
+			"wr": champion_wr,
+			"wins": int(base_eval["wins"]),
+			"games": int(base_eval["games"]),
+			"removed": [],
+			"added": [],
+		}]
+
+		for gen in range(1, generations + 1):
+			var best_child_deck: DeckData = null
+			var best_child_wr: float = champion_wr
+			var best_child_meta: Dictionary = {}
+			for _c in range(children_per_gen):
+				var swap_cnt: int = rng.randi_range(1, 2)
+				var mut: Dictionary = mutate_deck_from_open_pool(champion_deck, legal_pool, rng, swap_cnt)
+				if mut.is_empty():
+					continue
+				var child_deck: DeckData = mut["deck"]
+				var child_eval: Dictionary = evaluate_single_deck_against_gauntlet(child_deck, champion_arch, gauntlet_ids, deck_map, archetype_map, pairs_per_opponent)
+				total_matches += int(child_eval["games"])
+				var child_wr: float = float(child_eval["wr"])
+				if child_wr > best_child_wr:
+					best_child_wr = child_wr
+					best_child_deck = child_deck
+					best_child_meta = {
+						"generation": gen,
+						"wr": child_wr,
+						"wins": int(child_eval["wins"]),
+						"games": int(child_eval["games"]),
+						"removed": mut["removed"],
+						"added": mut["added"],
+					}
+			if best_child_deck != null:
+				champion_deck = best_child_deck
+				champion_wr = best_child_wr
+				history.append(best_child_meta)
+				for cid_add in best_child_meta["added"]:
+					rising_cards[str(cid_add)] = int(rising_cards.get(str(cid_add), 0)) + 1
+				for cid_rm in best_child_meta["removed"]:
+					falling_cards[str(cid_rm)] = int(falling_cards.get(str(cid_rm), 0)) + 1
+			await process_frame
+
+		evolution_report[seed_id] = {
+			"baseline_wr": float(base_eval["wr"]),
+			"final_wr": champion_wr,
+			"final_card_ids": champion_deck.card_ids.duplicate(),
+			"history": history,
+		}
+
+	return {
+		"mode": "open_evolve",
+		"total_matches": total_matches,
+		"evolution_report": evolution_report,
+		"rising_cards": rising_cards,
+		"falling_cards": falling_cards,
+	}
+
+
+func evaluate_single_deck_against_gauntlet(
+	cand_deck: DeckData,
+	cand_arch: String,
+	gauntlet_ids: Array,
+	deck_map: Dictionary,
+	archetype_map: Dictionary,
+	pairs_per_opponent: int
+) -> Dictionary:
+	var wins: int = 0
+	var losses: int = 0
+	var draws: int = 0
+	var games: int = 0
+	for raw_opp in gauntlet_ids:
+		var opp_id: String = str(raw_opp)
+		if not deck_map.has(opp_id):
+			continue
+		for _p in range(pairs_per_opponent):
+			var r1: Dictionary = simulate_match(cand_deck, cand_arch, deck_map[opp_id], archetype_map[opp_id])
+			games += 1
+			if int(r1["winner"]) == 1:
+				wins += 1
+			elif int(r1["winner"]) == 2:
+				losses += 1
+			else:
+				draws += 1
+			var r2: Dictionary = simulate_match(deck_map[opp_id], archetype_map[opp_id], cand_deck, cand_arch)
+			games += 1
+			if int(r2["winner"]) == 2:
+				wins += 1
+			elif int(r2["winner"]) == 1:
+				losses += 1
+			else:
+				draws += 1
+	var wr: float = (float(wins) + 0.5 * float(draws)) / maxf(1.0, float(games))
+	return {"wins": wins, "losses": losses, "draws": draws, "games": games, "wr": wr}
 
 
 func clone_and_swap_deck(original: DeckData, remove_ids: Array, add_ids: Array) -> DeckData:

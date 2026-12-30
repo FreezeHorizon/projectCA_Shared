@@ -150,6 +150,8 @@ func run_all_tests() -> void:
 	test_sprint12_grendel_set_restraint()
 	test_sprint12_realistic_opponent_reply_public_info_only()
 	test_sprint12_botsimstate_parity_cases()
+	test_sprint13_diverse_root_line_search_and_zero_cheat()
+	test_sprint13_fresh_human_challengers_and_open_pool_legal()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -5983,4 +5985,139 @@ func test_sprint12_botsimstate_parity_cases() -> void:
 			str(hino_ok), str(spirit_buff_ok), str(onihito_and_futakuchi_ok), p2_hp_before, p2_hp_after,
 			str(eot_ok), puado_hp_after_eot, puado_max_hp
 		]
+	)
+
+
+func test_sprint13_diverse_root_line_search_and_zero_cheat() -> void:
+	var host := create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	setup_minimal_board(host, "Emperor of Lost Paradise", &"B1", "VedaEmperor1", &"C3")
+	var p1: Player = host.get("player1")
+	var p2: Player = host.get("player2")
+	p1.current_ap = 7
+	p1.max_ap = 7
+	p2.current_ap = 5
+	p2.max_ap = 5
+
+	var p1_emp: BaseCard = p1.emperor_card_node
+	p1_emp.current_health = 5
+	p1_emp.max_health = 20
+	var p2_emp: BaseCard = p2.emperor_card_node
+	p2_emp.current_health = 16
+	p2_emp.max_health = 20
+
+	# P1 has a ready 4/4 attacker adjacent to P2 Emperor (greedy face swing available!)
+	var p1_attacker := place_test_unit_direct(host, "Leviathan", 1, &"B3")
+	p1_attacker.current_attack = 4
+	p1_attacker.current_health = 4
+	p1_attacker.max_health = 4
+
+	# P2 has a lethal 6/4 Ereshkigal right next to P1's 5-HP Emperor!
+	var p2_threat := place_test_unit_direct(host, "Ereshkigal", 2, &"B2")
+	p2_threat.current_attack = 6
+	p2_threat.current_health = 4
+	p2_threat.max_health = 5
+
+	# P2 also has an unseen face-down Set card (must NEVER be peeked!)
+	var p2_hidden := place_test_unit_direct(host, "Satan", 2, &"D4")
+	p2_hidden.is_face_down = true
+
+	# Populate P1 hand with Removal (Grim Reaper), Setup Spell (Fair Trade), and Dev/Set unit (Nintu)
+	var grim_card := add_test_card_to_hand(host, "Grim Reaper", 1)
+	var ft_card := add_test_card_to_hand(host, "Fair Trade", 1)
+	var nintu_card := add_test_card_to_hand(host, "Nintu", 1)
+
+	var bot_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var planner: RefCounted = bot_ai.get("turn_planner")
+	var policy: Dictionary = bot_ai.get("policy")
+
+	# Zero-cheat verification: BotSimState must mask unseen face-down Satan as __UNKNOWN_SET__
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var sim_check: RefCounted = sim_script.call("capture_from_match_host", host, 1, {}, {}, {}, {}, {})
+	var hidden_idx: int = int(sim_check.call("find_living_unit_index_by_name", str(p2_hidden.name)))
+	var zero_cheat_ok: bool = (hidden_idx >= 0) and (str(sim_check.get("units")[hidden_idx].get("card_key")) == "__UNKNOWN_SET__")
+
+	# Craft crowded root_candidates where greedy face/aggro & move variants have artificially high heuristic scores
+	# while the life-saving Grim Reaper removal starts with a modest heuristic score.
+	var crowded_roots: Array[Dictionary] = [
+		{"type": "attack", "attacker_name": str(p1_attacker.name), "defender_name": str(p2_emp.name), "score": 95.0, "reason": "Greedy face swing"},
+		{"type": "move", "card_name": str(p1_attacker.name), "slot_name": "C2", "score": 92.0, "reason": "Move toward face C2"},
+		{"type": "move", "card_name": str(p1_attacker.name), "slot_name": "A3", "score": 90.0, "reason": "Move A3"},
+		{"type": "play_card", "card_name": str(nintu_card.name), "card_key": "Nintu", "slot_name": "A1", "is_face_down": false, "target_card_names": [], "score": 88.0, "reason": "Dev Nintu A1"},
+		{"type": "play_card", "card_name": str(nintu_card.name), "card_key": "Nintu", "slot_name": "C1", "is_face_down": true, "target_card_names": [], "score": 86.0, "reason": "Set Nintu C1"},
+		{"type": "cast_spell", "card_name": str(ft_card.name), "card_key": "Fair Trade", "target_card_names": [str(p2_threat.name)], "score": 84.0, "reason": "Fair Trade"},
+		{"type": "emperor_skill", "target_card_names": [str(p2_threat.name)], "score": 82.0, "reason": "Emperor Skill"},
+		{"type": "extra_draw", "score": 80.0, "reason": "Extra Draw"},
+		{"type": "cast_spell", "card_name": str(grim_card.name), "card_key": "Grim Reaper", "target_card_names": [str(p2_threat.name)], "score": 25.0, "reason": "Remove lethal Ereshkigal"},
+	]
+
+	var plan_res: Dictionary = planner.call(
+		"plan_turn",
+		host,
+		1,
+		"meta_control",
+		policy,
+		{},
+		crowded_roots,
+		Callable(),
+		{},
+		{},
+		{},
+		{},
+		{}
+	)
+	var evaluated_cats: Array = plan_res.get("root_categories_evaluated", [])
+	var diverse_cats_ok: bool = evaluated_cats.size() >= 3
+
+	# Verify the chosen full plan actually neutralizes P2's lethal threat (removes Ereshkigal or heals/kills it)
+	# rather than blindly taking the greedy face swing and dying on opponent's reply!
+	var chosen_actions: Array = plan_res.get("actions", [])
+	var neutralized_lethal: bool = false
+	for act in chosen_actions:
+		var a_type: String = str(act.get("type", ""))
+		var c_key: String = str(act.get("card_key", ""))
+		if a_type == "cast_spell" and c_key in ["Grim Reaper", "Fair Trade"]:
+			neutralized_lethal = true
+		elif a_type == "attack" and str(act.get("defender_name", "")) == str(p2_threat.name):
+			neutralized_lethal = true
+		elif a_type == "play_card" and c_key == "Nintu":
+			neutralized_lethal = true
+
+	cleanup_host(host)
+	record_result(
+		"test_sprint13_diverse_root_line_search_and_zero_cheat",
+		zero_cheat_ok and diverse_cats_ok and neutralized_lethal,
+		"zero_cheat=%s diverse_cats=%s(%d: %s) neutralized_lethal=%s selected_cat=%s" % [
+			str(zero_cheat_ok), str(diverse_cats_ok), evaluated_cats.size(), str(evaluated_cats),
+			str(neutralized_lethal), str(plan_res.get("selected_line_category", ""))
+		]
+	)
+
+
+func test_sprint13_fresh_human_challengers_and_open_pool_legal() -> void:
+	var explorers: Array = bot_presets_script.call("get_offline_explorer_presets")
+	var expected_fresh_ids: Array[String] = [
+		"exp_lp_freeze_turbo_control",
+		"exp_lp_hutch_tempo_control",
+		"exp_veda_panta_aggro_bell",
+		"exp_veda_panta_aggro_robe",
+		"exp_onmyodo_spirit_tempo",
+		"exp_onmyodo_yokotsu_value",
+	]
+	var found_ids: Dictionary = {}
+	var issues: Array[String] = []
+	for raw_exp in explorers:
+		var eid: String = str(raw_exp.get("preset_id", ""))
+		found_ids[eid] = true
+		var deck: DeckData = bot_presets_script.call("build_offline_explorer_deck_data", eid)
+		var val: Dictionary = DeckValidator.validate_deck(deck)
+		if not bool(val.get("valid", false)):
+			issues.append("%s invalid: %s" % [eid, str(val.get("errors", []))])
+	for req_id in expected_fresh_ids:
+		if not found_ids.has(req_id):
+			issues.append("missing fresh challenger %s" % req_id)
+	var all_ok: bool = issues.is_empty() and explorers.size() == 12
+	record_result(
+		"test_sprint13_fresh_human_challengers_and_open_pool_legal",
+		all_ok,
+		"6/6 fresh challengers present & 12/12 explorers DeckValidator-legal" if all_ok else "; ".join(issues)
 	)

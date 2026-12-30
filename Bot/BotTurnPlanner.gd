@@ -30,6 +30,17 @@ const LOOKAHEAD_FUTURE_DEPTH: int = 4
 const LOOKAHEAD_TURN_DISCOUNT: float = 0.55
 const LOOKAHEAD_TIME_BUDGET_MSEC: int = 240
 
+const LINE_FACE_AGGRO: String = "face_aggro"
+const LINE_REMOVAL_TRADE: String = "removal_trade"
+const LINE_DEV_SET_AMBUSH: String = "dev_set_ambush"
+const LINE_SPELL_SKILL_SETUP: String = "spell_skill_setup"
+const STRATEGIC_LINE_ORDER: Array[String] = [
+	LINE_FACE_AGGRO,
+	LINE_REMOVAL_TRADE,
+	LINE_DEV_SET_AMBUSH,
+	LINE_SPELL_SKILL_SETUP,
+]
+
 const SINGLE_TARGET_DAMAGE_SPELLS: Dictionary = {
 	"Fair Trade": 3,
 	"Forbidden Fruit": 4,
@@ -245,7 +256,11 @@ func plan_turn(
 		"static_score": root_static,
 		"is_lethal": false,
 		"has_defensive_play": false,
+		"root_line_category": "",
 	}
+
+	var lookahead_plies: float = get_policy_val(policy, "lookahead_plies", 1.5)
+	var use_diverse_root_lines: bool = lookahead_plies >= 3.0
 
 	var current_beam: Array[Dictionary] = [root_node]
 	var terminal_map: Dictionary = {}
@@ -290,7 +305,8 @@ func plan_turn(
 				is_root,
 				root_candidates,
 				legal_validator_callable,
-				effective_branch_cap
+				effective_branch_cap,
+				use_diverse_root_lines
 			)
 			for action_dict in actions_to_try:
 				var next_state: BotSimStateScript = sim_state.clone_state()
@@ -298,6 +314,10 @@ func plan_turn(
 				var applied: bool = next_state.apply_action(action_dict, bot_player_id)
 				if not applied:
 					continue
+
+				var line_category: String = str(beam_node.get("root_line_category", ""))
+				if is_root:
+					line_category = classify_strategic_line_category(action_dict, sim_state, bot_player_id)
 
 				var new_actions: Array[Dictionary] = (beam_node["actions"] as Array[Dictionary]).duplicate()
 				new_actions.append(action_dict)
@@ -327,6 +347,7 @@ func plan_turn(
 						"static_score": lethal_score,
 						"is_lethal": true,
 						"has_defensive_play": false,
+						"root_line_category": line_category,
 					}
 					if best_lethal_node.is_empty() or lethal_score > float(best_lethal_node["static_score"]):
 						best_lethal_node = lethal_node
@@ -358,6 +379,7 @@ func plan_turn(
 					"beam_score": eval_score + beam_bonus,
 					"is_lethal": false,
 					"has_defensive_play": is_def,
+					"root_line_category": line_category,
 				}
 
 				if (not terminal_map.has(tkey)) or eval_score > float(terminal_map[tkey]["static_score"]) or (is_equal_approx(eval_score, float(terminal_map[tkey]["static_score"])) and new_actions.size() < (terminal_map[tkey]["actions"] as Array).size()):
@@ -372,18 +394,23 @@ func plan_turn(
 		var next_beam: Array[Dictionary] = []
 		for node_val in next_beam_map.values():
 			next_beam.append(node_val)
-		next_beam.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return float(a.get("beam_score", a["static_score"])) > float(b.get("beam_score", b["static_score"]))
-		)
-		if next_beam.size() > BEAM_WIDTH:
-			next_beam.resize(BEAM_WIDTH)
-		current_beam = next_beam
+		if use_diverse_root_lines:
+			var max_per_category: int = 2 if depth == 0 else 3
+			current_beam = select_diverse_beam_nodes(next_beam, BEAM_WIDTH, max_per_category)
+		else:
+			next_beam.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return float(a.get("beam_score", a["static_score"])) > float(b.get("beam_score", b["static_score"]))
+			)
+			if next_beam.size() > BEAM_WIDTH:
+				next_beam.resize(BEAM_WIDTH)
+			current_beam = next_beam
 
 	# Immediate confirmed lethal shortcut!
 	if not best_lethal_node.is_empty():
 		var lethal_actions: Array[Dictionary] = best_lethal_node["actions"]
 		var lethal_fps: Array[String] = best_lethal_node["step_fingerprints"]
 		var elapsed_l: int = Time.get_ticks_msec() - start_msec
+		var lethal_cat: String = str(best_lethal_node.get("root_line_category", ""))
 		return {
 			"actions": lethal_actions,
 			"step_fingerprints": lethal_fps,
@@ -392,6 +419,8 @@ func plan_turn(
 			"elapsed_msec": elapsed_l,
 			"timed_out": timed_out,
 			"top_plans": [summarize_plan_node(best_lethal_node, float(best_lethal_node["static_score"]))],
+			"selected_line_category": lethal_cat,
+			"root_categories_evaluated": [lethal_cat] if not lethal_cat.is_empty() else [],
 		}
 
 	# Select diverse top terminal states for 1-ply opponent reply lookahead
@@ -404,11 +433,30 @@ func plan_turn(
 
 	var reply_candidates: Array[Dictionary] = []
 	var added_keys: Dictionary = {}
+	if use_diverse_root_lines:
+		# Pass 1: Guarantee the strongest completed line from each distinct strategic root category
+		var seen_terminal_cats: Dictionary = {}
+		for candidate in all_terminals:
+			var c_cat: String = str(candidate.get("root_line_category", ""))
+			if c_cat.is_empty() or seen_terminal_cats.has(c_cat):
+				continue
+			var c_key: String = str(candidate["actions"])
+			if added_keys.has(c_key):
+				continue
+			reply_candidates.append(candidate)
+			added_keys[c_key] = true
+			seen_terminal_cats[c_cat] = true
+			if reply_candidates.size() >= MAX_TERMINAL_STATES_FOR_OPPONENT_REPLY - 1:
+				break
+	# Pass 2: Fill remaining slots with highest static_score candidates
 	for candidate in all_terminals:
 		if reply_candidates.size() >= MAX_TERMINAL_STATES_FOR_OPPONENT_REPLY - 1:
 			break
+		var c_key: String = str(candidate["actions"])
+		if added_keys.has(c_key):
+			continue
 		reply_candidates.append(candidate)
-		added_keys[str(candidate["actions"])] = true
+		added_keys[c_key] = true
 
 	# Always include the 0-action "end turn immediately" state for comparison
 	var root_key_str: String = str(root_node["actions"])
@@ -428,7 +476,6 @@ func plan_turn(
 				reply_candidates.append(candidate)
 				break
 
-	var lookahead_plies: float = get_policy_val(policy, "lookahead_plies", 1.5)
 	var evaluated_plans: Array[Dictionary] = []
 	for terminal_node in reply_candidates:
 		var pre_state: BotSimStateScript = terminal_node["state"]
@@ -485,7 +532,26 @@ func plan_turn(
 		var lookahead_deadline: int = start_msec + effective_time_budget_msec + LOOKAHEAD_TIME_BUDGET_MSEC
 		var extra_half_turns: int = int(round((lookahead_plies - 1.5) * 2.0))
 		var top_n: int = mini(LOOKAHEAD_TOP_CANDIDATES, evaluated_plans.size())
-		for cand_idx in range(top_n):
+		var lookahead_indices: Array[int] = []
+		if use_diverse_root_lines:
+			var seen_lk_cats: Dictionary = {}
+			for idx_lk in range(evaluated_plans.size()):
+				var e_cat: String = str(evaluated_plans[idx_lk]["node"].get("root_line_category", ""))
+				if not e_cat.is_empty() and not seen_lk_cats.has(e_cat) and not bool(evaluated_plans[idx_lk].get("opp_lethal", false)):
+					lookahead_indices.append(idx_lk)
+					seen_lk_cats[e_cat] = true
+					if lookahead_indices.size() >= top_n:
+						break
+			for idx_lk in range(evaluated_plans.size()):
+				if lookahead_indices.size() >= top_n:
+					break
+				if not lookahead_indices.has(idx_lk):
+					lookahead_indices.append(idx_lk)
+		else:
+			for idx_lk in range(top_n):
+				lookahead_indices.append(idx_lk)
+
+		for cand_idx in lookahead_indices:
 			if Time.get_ticks_msec() >= lookahead_deadline:
 				timed_out = true
 				break
@@ -533,6 +599,14 @@ func plan_turn(
 		var entry: Dictionary = evaluated_plans[idx]
 		top_summaries.append(summarize_plan_node(entry["node"], float(entry["final_score"])))
 
+	var evaluated_categories: Array[String] = []
+	var seen_eval_cat_set: Dictionary = {}
+	for entry in evaluated_plans:
+		var ec: String = str(entry["node"].get("root_line_category", ""))
+		if not ec.is_empty() and not seen_eval_cat_set.has(ec):
+			seen_eval_cat_set[ec] = true
+			evaluated_categories.append(ec)
+
 	var elapsed_total: int = Time.get_ticks_msec() - start_msec
 	return {
 		"actions": best_node["actions"],
@@ -542,6 +616,8 @@ func plan_turn(
 		"elapsed_msec": elapsed_total,
 		"timed_out": timed_out,
 		"top_plans": top_summaries,
+		"selected_line_category": str(best_node.get("root_line_category", "")),
+		"root_categories_evaluated": evaluated_categories,
 	}
 
 
@@ -851,6 +927,133 @@ func is_defensive_action(action_dict: Dictionary, sim_state: BotSimStateScript) 
 	return false
 
 
+func classify_strategic_line_category(action_dict: Dictionary, sim_state: BotSimStateScript, acting_player_id: int) -> String:
+	var action_type: String = str(action_dict.get("type", ""))
+	var enemy_id: int = sim_state.get_enemy_id(acting_player_id)
+	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(enemy_id)
+	var enemy_emp_slot: int = sim_state.units[enemy_emp_idx].slot_index if enemy_emp_idx >= 0 else -1
+
+	match action_type:
+		"attack":
+			var def_idx: int = sim_state.find_living_unit_index_by_name(str(action_dict.get("defender_name", "")))
+			if def_idx >= 0 and sim_state.units[def_idx].is_emperor:
+				return LINE_FACE_AGGRO
+			return LINE_REMOVAL_TRADE
+		"move":
+			var mover_idx: int = sim_state.find_living_unit_index_by_name(str(action_dict.get("card_name", "")))
+			var dest_slot: int = sim_state.get_slot_index_by_name(StringName(str(action_dict.get("slot_name", ""))))
+			if mover_idx >= 0 and dest_slot >= 0:
+				var mover: BotSimStateScript.SimUnit = sim_state.units[mover_idx]
+				if not mover.is_emperor and sim_state.can_sim_unit_attack_flag(mover) and sim_state.get_effective_attack_damage(mover) > 0:
+					if enemy_emp_slot >= 0:
+						var old_dist: int = sim_state.compute_grid_distance(mover.slot_index, enemy_emp_slot)
+						var new_dist: int = sim_state.compute_grid_distance(dest_slot, enemy_emp_slot)
+						if new_dist <= mover.attack_range or new_dist < old_dist:
+							return LINE_FACE_AGGRO
+					for enemy_unit in sim_state.units:
+						if enemy_unit.alive and enemy_unit.owner_id == enemy_id and not enemy_unit.is_emperor and enemy_unit.slot_index >= 0:
+							if sim_state.compute_grid_distance(dest_slot, enemy_unit.slot_index) <= mover.attack_range:
+								return LINE_REMOVAL_TRADE
+			return LINE_DEV_SET_AMBUSH
+		"cast_spell":
+			var spell_key: String = str(action_dict.get("card_key", ""))
+			var target_names: Array = action_dict.get("target_card_names", [])
+			if spell_key == "Sacrificial Heal":
+				return LINE_FACE_AGGRO
+			if spell_key == "Forbidden Fruit" and not target_names.is_empty():
+				var t_idx: int = sim_state.find_living_unit_index_by_name(str(target_names[0]))
+				if t_idx >= 0 and sim_state.units[t_idx].is_emperor and sim_state.units[t_idx].owner_id == enemy_id:
+					return LINE_FACE_AGGRO
+			var spell_prof: Dictionary = BotCardTaggerScript.get_profile_by_id(spell_key)
+			var spell_tags: int = int(spell_prof.get("tags", 0))
+			if spell_key in SINGLE_TARGET_KILL_SPELLS or SINGLE_TARGET_DAMAGE_SPELLS.has(spell_key) or spell_key in ["Blood Offering", "Calamity", "Naruto", "Mad Nightmare", "Soul Freeze", "Curse"]:
+				return LINE_REMOVAL_TRADE
+			if (spell_tags & (BotCardTaggerScript.TAG_HARD_REMOVAL | BotCardTaggerScript.TAG_DAMAGE_REMOVAL | BotCardTaggerScript.TAG_AOE_CLEAR)) != 0:
+				return LINE_REMOVAL_TRADE
+			if (spell_tags & BotCardTaggerScript.TAG_FACE_BURN) != 0:
+				return LINE_FACE_AGGRO
+			return LINE_SPELL_SKILL_SETUP
+		"emperor_skill", "extra_draw":
+			return LINE_SPELL_SKILL_SETUP
+		"flip":
+			return LINE_DEV_SET_AMBUSH
+		"play_card":
+			if bool(action_dict.get("is_face_down", false)):
+				return LINE_DEV_SET_AMBUSH
+			var card_key: String = str(action_dict.get("card_key", ""))
+			var card_name: String = str(action_dict.get("card_name", ""))
+			var card_type: int = int(GameConstantsScript.CardType.HERO)
+			var has_charge: bool = false
+			for hc in sim_state.hand_cards:
+				if not hc.used and (hc.node_name == card_name or hc.card_key == card_key):
+					card_type = hc.card_type
+					has_charge = (hc.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0
+					break
+			if card_type == int(GameConstantsScript.CardType.ARTIFACT) or card_type == int(GameConstantsScript.CardType.PLOY):
+				return LINE_SPELL_SKILL_SETUP
+			var play_targets: Array = action_dict.get("target_card_names", [])
+			for raw_t in play_targets:
+				var pt_idx: int = sim_state.find_living_unit_index_by_name(str(raw_t))
+				if pt_idx >= 0 and sim_state.units[pt_idx].owner_id == enemy_id and not sim_state.units[pt_idx].is_emperor:
+					return LINE_REMOVAL_TRADE
+			var card_prof: Dictionary = BotCardTaggerScript.get_profile_by_id(card_key)
+			var card_tags: int = int(card_prof.get("tags", 0))
+			if has_charge or card_key in ["Dimme", "Erge", "Jall", "Futakuchi-onna", "Eratemu", "Kasha", "Shuten Douji"] or (card_tags & BotCardTaggerScript.TAG_FACE_BURN) != 0:
+				return LINE_FACE_AGGRO
+			if (card_tags & (BotCardTaggerScript.TAG_HARD_REMOVAL | BotCardTaggerScript.TAG_DAMAGE_REMOVAL | BotCardTaggerScript.TAG_AOE_CLEAR)) != 0 or card_key in ["Sappo Feruso", "Grendel", "Heros", "Befana", "Enma", "Shiva", "Asura"]:
+				return LINE_REMOVAL_TRADE
+			return LINE_DEV_SET_AMBUSH
+	return LINE_DEV_SET_AMBUSH
+
+
+func select_diverse_beam_nodes(candidates: Array[Dictionary], target_width: int, max_per_category: int) -> Array[Dictionary]:
+	if candidates.size() <= target_width:
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a.get("beam_score", a["static_score"])) > float(b.get("beam_score", b["static_score"]))
+		)
+		return candidates
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("beam_score", a["static_score"])) > float(b.get("beam_score", b["static_score"]))
+	)
+	var selected: Array[Dictionary] = []
+	var selected_indices: Dictionary = {}
+	var category_counts: Dictionary = {}
+
+	# Pass 1: Keep the highest-scoring node from each distinct strategic line category
+	for idx in range(candidates.size()):
+		var cat: String = str(candidates[idx].get("root_line_category", ""))
+		if cat.is_empty() or category_counts.has(cat):
+			continue
+		selected.append(candidates[idx])
+		selected_indices[idx] = true
+		category_counts[cat] = 1
+		if selected.size() >= target_width:
+			return selected
+
+	# Pass 2: Fill remaining slots by beam_score while respecting per-category cap
+	for idx in range(candidates.size()):
+		if selected_indices.has(idx):
+			continue
+		var cat: String = str(candidates[idx].get("root_line_category", ""))
+		if int(category_counts.get(cat, 0)) >= max_per_category:
+			continue
+		selected.append(candidates[idx])
+		selected_indices[idx] = true
+		category_counts[cat] = int(category_counts.get(cat, 0)) + 1
+		if selected.size() >= target_width:
+			return selected
+
+	# Pass 3: Fill any leftover slots purely by beam_score
+	for idx in range(candidates.size()):
+		if selected_indices.has(idx):
+			continue
+		selected.append(candidates[idx])
+		if selected.size() >= target_width:
+			break
+	return selected
+
+
 func generate_pruned_sim_actions(
 	sim_state: BotSimStateScript,
 	acting_player_id: int,
@@ -859,7 +1062,8 @@ func generate_pruned_sim_actions(
 	is_root: bool,
 	root_candidates: Array[Dictionary],
 	legal_validator_callable: Callable,
-	branch_cap: int = MAX_BRANCHES_PER_STATE
+	branch_cap: int = MAX_BRANCHES_PER_STATE,
+	use_diverse_root_lines: bool = false
 ) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	var seen_signatures: Dictionary = {}
@@ -877,6 +1081,7 @@ func generate_pruned_sim_actions(
 		sorted_root.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return float(a.get("score", -9999.0)) > float(b.get("score", -9999.0))
 		)
+		var root_seed_limit: int = branch_cap * 2 if use_diverse_root_lines else branch_cap
 		for cand in sorted_root:
 			if str(cand.get("type", "")) == "end_turn":
 				continue
@@ -909,7 +1114,7 @@ func generate_pruned_sim_actions(
 			if not seen_signatures.has(sig):
 				seen_signatures[sig] = true
 				pool.append(clean_cand)
-				if pool.size() >= branch_cap:
+				if pool.size() >= root_seed_limit:
 					break
 
 	# Supplement with pure-data sim generator (discovers sacrificial Taunt clears, alternate slots,
@@ -936,23 +1141,50 @@ func generate_pruned_sim_actions(
 		pool.append(extra)
 
 	if pool.size() > branch_cap:
-		# Always keep highest pre-score plus diversity across action types
 		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return float(a.get("pre_score", a.get("score", 0.0))) > float(b.get("pre_score", b.get("score", 0.0)))
 		)
 		var pruned: Array[Dictionary] = []
 		var picked_sigs: Dictionary = {}
-		var type_counts: Dictionary = {}
-		for act in pool:
-			var atype: String = str(act.get("type", ""))
-			var count_so_far: int = int(type_counts.get(atype, 0))
-			var cap: int = 3 if atype in ["attack", "play_card", "cast_spell"] else 2
-			if count_so_far < cap:
+		if is_root and use_diverse_root_lines:
+			# Partition root candidates by strategic line category so every distinct opening line
+			# (Face/Aggro, Removal/Trade, Dev/Set Ambush, Spell/Skill Setup) survives root pruning.
+			var cat_counts: Dictionary = {}
+			for act in pool:
+				var cat: String = classify_strategic_line_category(act, sim_state, acting_player_id)
+				if cat_counts.has(cat):
+					continue
 				pruned.append(act)
 				picked_sigs[make_action_signature(act)] = true
-				type_counts[atype] = count_so_far + 1
+				cat_counts[cat] = 1
 				if pruned.size() >= branch_cap:
 					break
+			if pruned.size() < branch_cap:
+				for act in pool:
+					var sig: String = make_action_signature(act)
+					if picked_sigs.has(sig):
+						continue
+					var cat: String = classify_strategic_line_category(act, sim_state, acting_player_id)
+					if int(cat_counts.get(cat, 0)) >= 3:
+						continue
+					pruned.append(act)
+					picked_sigs[sig] = true
+					cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
+					if pruned.size() >= branch_cap:
+						break
+		else:
+			# Always keep highest pre-score plus diversity across action types
+			var type_counts: Dictionary = {}
+			for act in pool:
+				var atype: String = str(act.get("type", ""))
+				var count_so_far: int = int(type_counts.get(atype, 0))
+				var cap: int = 3 if atype in ["attack", "play_card", "cast_spell"] else 2
+				if count_so_far < cap:
+					pruned.append(act)
+					picked_sigs[make_action_signature(act)] = true
+					type_counts[atype] = count_so_far + 1
+					if pruned.size() >= branch_cap:
+						break
 		if pruned.size() < branch_cap:
 			for act in pool:
 				var sig: String = make_action_signature(act)
