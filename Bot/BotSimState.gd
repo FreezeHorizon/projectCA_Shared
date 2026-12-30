@@ -74,6 +74,8 @@ class SimUnit extends RefCounted:
 	var artifact_bonus_attacks: int = 0
 	var artifact_turns: int = 0
 	var known_set_cost: int = -1
+	var public_set_ap_spent: int = -1
+	var set_round_placed: int = -1
 	var summoned_this_turn: bool = false
 	var alive: bool = true
 
@@ -110,6 +112,8 @@ class SimUnit extends RefCounted:
 		copy.artifact_bonus_attacks = artifact_bonus_attacks
 		copy.artifact_turns = artifact_turns
 		copy.known_set_cost = known_set_cost
+		copy.public_set_ap_spent = public_set_ap_spent
+		copy.set_round_placed = set_round_placed
 		copy.summoned_this_turn = summoned_this_turn
 		copy.alive = alive
 		return copy
@@ -253,11 +257,23 @@ static func make_player_state_dict(
 	}
 
 
+static func get_set_card_ap_bucket(ap_spent: int) -> String:
+	if ap_spent < 0:
+		return "unknown"
+	if ap_spent <= 3:
+		return "low"
+	if ap_spent <= 5:
+		return "mid"
+	return "high"
+
+
 static func capture_from_match_host(
 	match_host: Node,
 	bot_player_id: int,
 	known_set_costs: Dictionary = {},
-	heuristic_bonuses_by_key: Dictionary = {}
+	heuristic_bonuses_by_key: Dictionary = {},
+	public_set_ap_map: Dictionary = {},
+	set_round_map: Dictionary = {}
 ) -> RefCounted:
 	var sim = new()
 	sim.planning_player_id = bot_player_id
@@ -315,6 +331,10 @@ static func capture_from_match_host(
 				unit.status_mask = build_status_mask_from_card(board_unit, status_system)
 				if known_set_costs.has(unit.node_name):
 					unit.known_set_cost = int(known_set_costs[unit.node_name])
+				if public_set_ap_map.has(unit.node_name):
+					unit.public_set_ap_spent = int(public_set_ap_map[unit.node_name])
+				if set_round_map.has(unit.node_name):
+					unit.set_round_placed = int(set_round_map[unit.node_name])
 
 				var art_snapshot: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(board_unit)
 				unit.artifact_name = str(art_snapshot.get("artifact_name", ""))
@@ -568,6 +588,24 @@ func is_inner_ring_slot(slot_index: int) -> bool:
 	var col: int = slot_index / grid_rows
 	var row: int = slot_index % grid_rows
 	return col > 0 and col < grid_cols - 1 and row > 0 and row < grid_rows - 1
+
+
+func is_corner_slot(slot_index: int) -> bool:
+	if slot_index < 0 or grid_cols <= 1 or grid_rows <= 1:
+		return false
+	@warning_ignore("integer_division")
+	var col: int = slot_index / grid_rows
+	var row: int = slot_index % grid_rows
+	return (col == 0 or col == grid_cols - 1) and (row == 0 or row == grid_rows - 1)
+
+
+func is_edge_slot(slot_index: int) -> bool:
+	if slot_index < 0 or grid_cols <= 1 or grid_rows <= 1:
+		return false
+	@warning_ignore("integer_division")
+	var col: int = slot_index / grid_rows
+	var row: int = slot_index % grid_rows
+	return col == 0 or col == grid_cols - 1 or row == 0 or row == grid_rows - 1
 
 
 func get_emperor_unit_index(owner_id: int) -> int:
@@ -1050,6 +1088,12 @@ func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
 				var victim: SimUnit = units[victim_idx]
 				if victim.alive and victim.current_health > 0 and not victim.is_face_down and victim.card_type == int(GameConstantsScript.CardType.HERO):
 					apply_damage_to_unit(victim_idx, 1, idx, false, false)
+
+	# Camazotz: Deathrattle give all other allied face-up heroes -1 ATK
+	if died_key == "Camazotz" and not died_was_face_down:
+		for ally in units:
+			if ally.alive and ally.current_health > 0 and ally.owner_id == died_owner and not ally.is_face_down and ally.card_type == int(GameConstantsScript.CardType.HERO):
+				ally.current_attack = maxi(0, ally.current_attack - 1)
 
 	# Inguma: Deathrattle draw 1 card
 	if died_key == "Inguma" and not died_was_face_down:

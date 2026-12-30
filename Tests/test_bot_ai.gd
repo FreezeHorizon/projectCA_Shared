@@ -136,6 +136,13 @@ func run_all_tests() -> void:
 	test_sprint9_expert_4_0_lookahead_defaults()
 	test_sprint9_matchup_role_adaptation_and_priors()
 	test_sprint9_proactive_disruptor_dera_buranka_no_hoarding()
+	test_sprint10_four_tier_lookahead_curve()
+	test_sprint10_public_set_ap_tracking_and_buckets()
+	test_sprint10_sappo_feruso_boss_exposure_awareness()
+	test_sprint10_grendel_avoids_sabina_when_alternatives_exist()
+	test_sprint10_r1_belief_crystal_control_discipline()
+	test_sprint10_camazotz_attacks_last_and_active_lane_placement()
+	test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -5043,8 +5050,8 @@ func test_sprint9_expert_4_0_lookahead_defaults() -> void:
 
 	var ok: bool = (
 		absf(easy_la - 1.5) < 0.01
-		and absf(normal_la - 1.5) < 0.01
-		and absf(inter_la - 1.5) < 0.01
+		and absf(normal_la - 2.5) < 0.01
+		and absf(inter_la - 3.0) < 0.01
 		and absf(expert_la - 4.0) < 0.01
 		and absf(override_la - 2.5) < 0.01
 	)
@@ -5148,4 +5155,311 @@ func test_sprint9_proactive_disruptor_dera_buranka_no_hoarding() -> void:
 		"test_sprint9_proactive_disruptor_dera_buranka_no_hoarding",
 		deployed_dera,
 		"deployed_dera_buranka=%s actions=%d" % [str(deployed_dera), actions.size()]
+	)
+
+
+func test_sprint10_four_tier_lookahead_curve() -> void:
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var d0: float = float(policy_script.call("get_default_lookahead_for_difficulty", 0))
+	var d1: float = float(policy_script.call("get_default_lookahead_for_difficulty", 1))
+	var d2: float = float(policy_script.call("get_default_lookahead_for_difficulty", 2))
+	var d3: float = float(policy_script.call("get_default_lookahead_for_difficulty", 3))
+
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 3)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 3
+	p2.current_ap = 3
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C4")
+	var normal_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.NORMAL, "fortress")
+	var inter_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.INTERMEDIATE, "fortress")
+	var expert_ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
+	var act_n: Dictionary = normal_ai.call("choose_next_action", host, 2)
+	var act_i: Dictionary = inter_ai.call("choose_next_action", host, 2)
+	var act_e: Dictionary = expert_ai.call("choose_next_action", host, 2)
+	cleanup_host(host)
+
+	var ok: bool = (
+		absf(d0 - 1.5) < 0.01
+		and absf(d1 - 2.5) < 0.01
+		and absf(d2 - 3.0) < 0.01
+		and absf(d3 - 4.0) < 0.01
+		and not str(act_n.get("type", "")).is_empty()
+		and not str(act_i.get("type", "")).is_empty()
+		and not str(act_e.get("type", "")).is_empty()
+	)
+	record_result(
+		"test_sprint10_four_tier_lookahead_curve",
+		ok,
+		"tiers=%.1f/%.1f/%.1f/%.1f actions=%s/%s/%s" % [d0, d1, d2, d3, str(act_n.get("type", "")), str(act_i.get("type", "")), str(act_e.get("type", ""))]
+	)
+
+
+func test_sprint10_public_set_ap_tracking_and_buckets() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var b_low: String = str(sim_script.call("get_set_card_ap_bucket", 3))
+	var b_mid: String = str(sim_script.call("get_set_card_ap_bucket", 5))
+	var b_high: String = str(sim_script.call("get_set_card_ap_bucket", 8))
+	var b_unk: String = str(sim_script.call("get_set_card_ap_bucket", -1))
+
+	var host: Node = create_headless_host("lp_meta_control", "lp_hyper_aggro")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p1.max_ap = 8
+	p1.current_ap = 0 # Spent 8 AP publicly on 1 new Set card!
+	p2.max_ap = 8
+	p2.current_ap = 2
+	p2.hand_cards.clear()
+	add_test_card_to_hand(host, "Aesma", 2)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"D2")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"B3")
+	var corner_set: BaseCard = place_test_unit_direct(host, "Ereshkigal", 1, &"A1")
+	corner_set.is_face_down = true
+	var blocker: BaseCard = place_test_unit_direct(host, "Moloch", 2, &"B1")
+	blocker.has_attack_action_available = false
+	blocker.has_move_action_available = false
+	host.effect_manager.status_system.apply_status(blocker, GameConstants.StatusType.GROUNDED, -1)
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var tracked_ap: int = int(ai.call("get_effective_public_set_cost", str(corner_set.name)))
+	var deployed_aesma: bool = (str(action.get("type", "")) == "play_card" and str(action.get("card_key", "")) == "Aesma" and str(action.get("slot_name", "")) == "A2")
+	cleanup_host(host)
+
+	var ok: bool = (
+		b_low == "low"
+		and b_mid == "mid"
+		and b_high == "high"
+		and b_unk == "unknown"
+		and tracked_ap == 8
+		and deployed_aesma
+	)
+	record_result(
+		"test_sprint10_public_set_ap_tracking_and_buckets",
+		ok,
+		"buckets=%s/%s/%s/%s tracked_ap=%d action=%s(%s@%s)" % [b_low, b_mid, b_high, b_unk, tracked_ap, str(action.get("type", "")), str(action.get("card_key", "")), str(action.get("slot_name", ""))]
+	)
+
+
+func test_sprint10_sappo_feruso_boss_exposure_awareness() -> void:
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+	var ctrl_policy: Dictionary = policy_script.call("get_profile", "meta_control")
+
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 6)
+	var p1: Player = host.call("get_player_by_id", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p1.max_ap = 5
+	p1.current_ap = 5
+	p1.hand_cards.clear()
+	add_test_card_to_hand(host, "Sappo Feruso", 1)
+	add_test_card_to_hand(host, "Curse", 1)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C4")
+	place_test_unit_direct(host, "Puadotaci", 2, &"C3")
+
+	var sim_naked: RefCounted = sim_script.call("capture_from_match_host", host, 2)
+	var risk_naked: float = float(planner.call("compute_hidden_hand_risk_penalty", sim_naked, 2, 1, "fortress", ctrl_policy, 0, []))
+
+	# Cover Puadotaci with 2 other allied face-up heroes -> Sappo exposure drops to 0!
+	place_test_unit_direct(host, "Diti", 2, &"B3")
+	place_test_unit_direct(host, "Nintu", 2, &"D3")
+	var sim_covered: RefCounted = sim_script.call("capture_from_match_host", host, 2)
+	var risk_covered: float = float(planner.call("compute_hidden_hand_risk_penalty", sim_covered, 2, 1, "fortress", ctrl_policy, 0, []))
+	cleanup_host(host)
+
+	var ok: bool = risk_naked >= 13.0 and risk_covered < risk_naked - 10.0
+	record_result(
+		"test_sprint10_sappo_feruso_boss_exposure_awareness",
+		ok,
+		"risk_naked=%.1f risk_covered=%.1f" % [risk_naked, risk_covered]
+	)
+
+
+func test_sprint10_grendel_avoids_sabina_when_alternatives_exist() -> void:
+	var host: Node = create_headless_host("lp_sabina_control", "lp_meta_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 6)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 6
+	p2.current_ap = 6
+	p2.hand_cards.clear()
+	add_test_card_to_hand(host, "Grendel", 2)
+	add_test_card_to_hand(host, "Mutating Poison", 2)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 2, &"C4")
+	place_test_unit_direct(host, "Sabina", 1, &"B2")
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var avoided_grendel_on_sabina: bool = not (str(action.get("type", "")) == "play_card" and str(action.get("card_key", "")) == "Grendel" and not bool(action.get("is_face_down", false)))
+	cleanup_host(host)
+
+	record_result(
+		"test_sprint10_grendel_avoids_sabina_when_alternatives_exist",
+		avoided_grendel_on_sabina,
+		"chosen=%s(%s)" % [str(action.get("type", "")), str(action.get("card_key", ""))]
+	)
+
+
+func test_sprint10_r1_belief_crystal_control_discipline() -> void:
+	var host: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 1)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 1
+	p2.current_ap = 1
+	p2.hand_cards.clear()
+	add_test_card_to_hand(host, "Belief Crystal", 2)
+	add_test_card_to_hand(host, "Diti", 2)
+	add_test_card_to_hand(host, "Blood Offering", 2)
+	add_test_card_to_hand(host, "Ereshkigal", 2)
+	place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"C4")
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
+	var action: Dictionary = ai.call("choose_next_action", host, 2)
+	var held_crystal: bool = str(action.get("card_key", "")) != "Belief Crystal"
+	cleanup_host(host)
+
+	record_result(
+		"test_sprint10_r1_belief_crystal_control_discipline",
+		held_crystal,
+		"r1_action=%s(%s)" % [str(action.get("type", "")), str(action.get("card_key", ""))]
+	)
+
+
+func test_sprint10_camazotz_attacks_last_and_active_lane_placement() -> void:
+	# Part A: Attack ordering — buffed ally must attack BEFORE Camazotz (so Camazotz deathrattle doesn't strip +1 ATK!)
+	var host_atk: Node = create_headless_host("veda_robe_control", "lp_hyper_aggro")
+	host_atk.set("current_game_phase", 3)
+	host_atk.set("current_player_id", 2)
+	host_atk.set("game_round", 4)
+	host_atk.get("effect_manager").active_turn_player_id = 2
+	var p2_atk: Player = host_atk.call("get_player_by_id", 2)
+	p2_atk.max_ap = 4
+	p2_atk.current_ap = 0
+	p2_atk.hand_cards.clear()
+	var en_emp: BaseCard = place_test_unit_direct(host_atk, "VedaEmperor1", 1, &"B3")
+	en_emp.current_attack = 2
+	en_emp.current_health = 6
+	var my_emp_atk: BaseCard = place_test_unit_direct(host_atk, "Emperor of Lost Paradise", 2, &"C4")
+	my_emp_atk.has_attack_action_available = false
+	my_emp_atk.has_move_action_available = false
+	var cam: BaseCard = place_test_unit_direct(host_atk, "Camazotz", 2, &"A3")
+	cam.reset_action()
+	cam.has_move_action_available = false
+	var ally_hit: BaseCard = place_test_unit_direct(host_atk, "Ashmodai", 2, &"C3")
+	ally_hit.current_attack = 4 # Buffed by Camazotz +1 ATK (4+2=6 lethal ONLY if Ashmodai attacks before Camazotz dies!)
+	ally_hit.current_health = 3
+	ally_hit.reset_action()
+	ally_hit.has_move_action_available = false
+
+	var ai_atk: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var first_atk: Dictionary = ai_atk.call("choose_next_action", host_atk, 2)
+	var ally_attacked_first: bool = (str(first_atk.get("type", "")) == "attack" and str(first_atk.get("attacker_name", "")) == str(ally_hit.name))
+	cleanup_host(host_atk)
+
+	# Part B: Placement — Camazotz prefers active lane over stranded back corner (D4)
+	var host_pos: Node = create_headless_host("lp_meta_control", "lp_hyper_aggro")
+	host_pos.set("current_game_phase", 3)
+	host_pos.set("current_player_id", 2)
+	host_pos.set("game_round", 3)
+	var p2_pos: Player = host_pos.call("get_player_by_id", 2)
+	p2_pos.max_ap = 3
+	p2_pos.current_ap = 2
+	p2_pos.hand_cards.clear()
+	add_test_card_to_hand(host_pos, "Camazotz", 2)
+	place_test_unit_direct(host_pos, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host_pos, "Emperor of Lost Paradise", 2, &"C3")
+	var ready_ally: BaseCard = place_test_unit_direct(host_pos, "Karuhaimu", 2, &"B2")
+	ready_ally.has_attack_action_available = true
+	ready_ally.has_move_action_available = false
+
+	var ai_pos: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var play_cam: Dictionary = ai_pos.call("choose_next_action", host_pos, 2)
+	var cam_slot: String = str(play_cam.get("slot_name", ""))
+	var not_back_corner: bool = (str(play_cam.get("card_key", "")) == "Camazotz" and cam_slot != "D4" and cam_slot != "A4")
+	cleanup_host(host_pos)
+
+	record_result(
+		"test_sprint10_camazotz_attacks_last_and_active_lane_placement",
+		ally_attacked_first and not_back_corner,
+		"ally_first=%s first_atk=%s cam_slot=%s" % [str(ally_attacked_first), str(first_atk.get("attacker_name", "")), cam_slot]
+	)
+
+
+func test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda() -> void:
+	# Part A: Vodnik must NOT self-flip allied Jarri when all enemy units are face-down!
+	var host_v: Node = create_headless_host("lp_meta_control", "veda_control_jarri_elel")
+	host_v.set("current_game_phase", 3)
+	host_v.set("current_player_id", 2)
+	host_v.set("game_round", 5)
+	var p2_v: Player = host_v.call("get_player_by_id", 2)
+	p2_v.max_ap = 5
+	p2_v.current_ap = 4
+	p2_v.hand_cards.clear()
+	add_test_card_to_hand(host_v, "Vodnik", 2)
+	place_test_unit_direct(host_v, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host_v, "VedaEmperor1", 2, &"C4")
+	var enemy_fd: BaseCard = place_test_unit_direct(host_v, "Moloch", 1, &"B2")
+	enemy_fd.is_face_down = true
+	var ally_jarri: BaseCard = place_test_unit_direct(host_v, "Jarri", 2, &"C3")
+	ally_jarri.current_health = 1 # Injured Jarri still provides board-clear passive!
+	ally_jarri.has_attack_action_available = false
+	ally_jarri.has_move_action_available = false
+
+	var ai_v: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "fortress")
+	var act_v: Dictionary = ai_v.call("choose_next_action", host_v, 2)
+	var flipped_jarri: bool = (
+		str(act_v.get("type", "")) == "play_card"
+		and str(act_v.get("card_key", "")) == "Vodnik"
+		and not bool(act_v.get("is_face_down", false))
+		and (act_v.get("target_card_names", []) as Array).has(ally_jarri.name)
+	)
+	cleanup_host(host_v)
+
+	# Part B: Lamastu must NOT target healthy allied Kunda when no ally is injured!
+	var host_l: Node = create_headless_host("lp_meta_control", "lp_meta_control")
+	host_l.set("current_game_phase", 3)
+	host_l.set("current_player_id", 2)
+	host_l.set("game_round", 5)
+	var p2_l: Player = host_l.call("get_player_by_id", 2)
+	p2_l.max_ap = 5
+	p2_l.current_ap = 3
+	p2_l.hand_cards.clear()
+	add_test_card_to_hand(host_l, "Lamastu", 2)
+	place_test_unit_direct(host_l, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host_l, "Emperor of Lost Paradise", 2, &"C4")
+	var ally_kunda: BaseCard = place_test_unit_direct(host_l, "Kunda", 2, &"C3")
+	ally_kunda.has_attack_action_available = false
+	ally_kunda.has_move_action_available = false
+
+	var ai_l: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var act_l: Dictionary = ai_l.call("choose_next_action", host_l, 2)
+	var targeted_healthy_kunda: bool = (
+		str(act_l.get("type", "")) == "play_card"
+		and str(act_l.get("card_key", "")) == "Lamastu"
+		and not bool(act_l.get("is_face_down", false))
+		and ((act_l.get("target_card_names", []) as Array).is_empty() or (act_l.get("target_card_names", []) as Array).has(ally_kunda.name))
+	)
+	cleanup_host(host_l)
+
+	record_result(
+		"test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda",
+		(not flipped_jarri) and (not targeted_healthy_kunda),
+		"vodnik=%s(fd=%s) lamastu=%s(fd=%s)" % [str(act_v.get("type", "")), str(act_v.get("is_face_down", false)), str(act_l.get("type", "")), str(act_l.get("is_face_down", false))]
 	)

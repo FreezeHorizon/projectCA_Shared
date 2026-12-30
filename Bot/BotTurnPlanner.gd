@@ -41,6 +41,47 @@ const SINGLE_TARGET_KILL_SPELLS: Array[String] = [
 	"Grim Reaper", "Moksha", "Wrath of God", "Mutating Poison"
 ]
 
+const SAPPO_EXPOSED_BOSS_KEYS: Array[String] = [
+	"Puadotaci", "Elel", "Ereshkigal", "Lucifer", "Satan", "Shuten Douji"
+]
+
+const VODNIK_PROTECTED_ALLY_ENGINES: Array[String] = [
+	"Jarri", "Elel", "Dera Buranka", "Agas", "Blacksmith: Engel", "Hinoenma", "Alaksmi", "Kubera"
+]
+
+const GRENDEL_FREE_CYCLE_TOKENS: Array[String] = [
+	"Sabina", "Yo Kotsu"
+]
+
+
+func get_effective_public_set_cost(unit: BotSimStateScript.SimUnit) -> int:
+	if unit == null:
+		return -1
+	if unit.known_set_cost >= 0:
+		return unit.known_set_cost
+	return unit.public_set_ap_spent
+
+
+func evaluate_isolated_high_cost_set_threat(sim_state: BotSimStateScript, unit: BotSimStateScript.SimUnit, bot_player_id: int) -> Dictionary:
+	if unit == null or not unit.alive or not unit.is_face_down or unit.slot_index < 0:
+		return {"is_threat": false, "grounded_blocker_nearby": false, "ap_spent": -1}
+	var pub_cost: int = get_effective_public_set_cost(unit)
+	if pub_cost < 7:
+		return {"is_threat": false, "grounded_blocker_nearby": false, "ap_spent": pub_cost}
+	var is_corner: bool = sim_state.is_corner_slot(unit.slot_index)
+	var enemy_emp_idx: int = sim_state.get_emperor_unit_index(unit.owner_id)
+	var enemy_emp_dist: int = sim_state.compute_grid_distance(unit.slot_index, sim_state.units[enemy_emp_idx].slot_index) if enemy_emp_idx >= 0 else 2
+	var is_isolated: bool = is_corner or enemy_emp_dist >= 2
+	if not is_isolated:
+		return {"is_threat": false, "grounded_blocker_nearby": false, "ap_spent": pub_cost}
+	var grounded_nearby: bool = false
+	for ally in sim_state.units:
+		if ally.alive and ally.owner_id == bot_player_id and ally.slot_index >= 0 and ally.has_status_bit(BotSimStateScript.STATUS_GROUNDED):
+			if sim_state.compute_grid_distance(ally.slot_index, unit.slot_index) <= 2:
+				grounded_nearby = true
+				break
+	return {"is_threat": true, "grounded_blocker_nearby": grounded_nearby, "ap_spent": pub_cost}
+
 
 func is_aggro_archetype(archetype: String) -> bool:
 	return archetype in ["aggro_meta", "tempo", "aggro_synergy"]
@@ -96,7 +137,9 @@ func plan_turn(
 	root_candidates: Array[Dictionary],
 	legal_validator_callable: Callable,
 	heuristic_bonuses_by_key: Dictionary = {},
-	matchup_profile: Dictionary = {}
+	matchup_profile: Dictionary = {},
+	public_set_ap_map: Dictionary = {},
+	set_round_map: Dictionary = {}
 ) -> Dictionary:
 	var start_msec: int = Time.get_ticks_msec()
 	active_matchup_profile = matchup_profile if not matchup_profile.is_empty() else BotMatchupAdvisorScript.get_neutral_profile(archetype)
@@ -104,7 +147,9 @@ func plan_turn(
 		match_host,
 		bot_player_id,
 		known_set_costs,
-		heuristic_bonuses_by_key
+		heuristic_bonuses_by_key,
+		public_set_ap_map,
+		set_round_map
 	)
 	var enemy_player_id: int = root_state.get_enemy_id(bot_player_id)
 	var root_static: float = evaluate_state_static(root_state, bot_player_id, archetype, policy)
@@ -712,11 +757,18 @@ func generate_sim_actions_raw(
 				board_taunts_exist = true
 
 	# 1. Attacks (including sacrificial Taunt clears for lethal setups!)
+	var other_ready_hero_count: int = 0
+	for a_cnt_idx in ally_indices:
+		var a_cnt_u: BotSimStateScript.SimUnit = sim_state.units[a_cnt_idx]
+		if not a_cnt_u.is_emperor and not a_cnt_u.is_face_down and a_cnt_u.card_type == int(GameConstantsScript.CardType.HERO):
+			if sim_state.can_sim_unit_attack_flag(a_cnt_u) and sim_state.get_effective_attack_damage(a_cnt_u) > 0:
+				other_ready_hero_count += 1
 	for atk_idx in ally_indices:
 		var attacker: BotSimStateScript.SimUnit = sim_state.units[atk_idx]
 		if not sim_state.can_sim_unit_attack_flag(attacker) or sim_state.get_effective_attack_damage(attacker) <= 0:
 			continue
 		var atk_dmg: int = sim_state.get_effective_attack_damage(attacker)
+		var is_aura_buffer_with_ready_allies: bool = (attacker.card_key == "Camazotz" and other_ready_hero_count >= 2)
 		for def_idx in enemy_indices:
 			if not sim_state.can_unit_attack_target(atk_idx, def_idx):
 				continue
@@ -751,6 +803,11 @@ func generate_sim_actions_raw(
 					pre_s += 10.0
 			elif defender.is_face_down:
 				pre_s = 10.0 + (6.0 if attacker.card_key == "Aesma" else 0.0)
+				var high_set_info: Dictionary = evaluate_isolated_high_cost_set_threat(sim_state, defender, acting_player_id)
+				if bool(high_set_info.get("is_threat", false)):
+					pre_s += 12.0 + (10.0 if attacker.card_key == "Aesma" else 0.0)
+					if bool(high_set_info.get("grounded_blocker_nearby", false)):
+						pre_s += 8.0
 			else:
 				var kills: bool = (not defender.has_status_bit(BotSimStateScript.STATUS_SHIELD)) and atk_dmg >= defender.current_health
 				var def_val: float = estimate_sim_unit_value(defender, false)
@@ -759,6 +816,8 @@ func generate_sim_actions_raw(
 					pre_s -= pani_board_loss * 1.35
 				if defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 					pre_s += 10.0 # Always evaluate Taunt clears (even sacrificial!)
+			if is_aura_buffer_with_ready_allies and pre_s < 500.0:
+				pre_s -= 8.0 # Attack last with board-aura buffers (Camazotz) after buffed allies attack!
 			results.append({
 				"type": "attack",
 				"attacker_name": attacker.node_name,
@@ -1057,6 +1116,22 @@ func generate_sim_spell_actions(
 	if key == "Belief Crystal" or key == "BeliefCrystal":
 		var p_dict: Dictionary = sim_state.get_player_dict(acting_player_id)
 		if int(p_dict["current_ap"]) < BotSimStateScript.OVERALL_MAX_AP:
+			# R1 Belief Crystal discipline: in Control/Value matchups, never burn Belief Crystal on Turn 1
+			# merely to park a passive non-Charge unit in a back corner!
+			if (not is_aggro) and sim_state.game_round <= 1 and int(p_dict["max_ap"]) <= 1 and int(p_dict["hand_count"]) < 9:
+				var has_r1_charge_target: bool = false
+				var has_enemy_fd: bool = false
+				for e_idx_bc in enemy_indices:
+					if sim_state.units[e_idx_bc].is_face_down:
+						has_enemy_fd = true
+						break
+				if has_enemy_fd:
+					for hc_bc in sim_state.hand_cards:
+						if not hc_bc.used and hc_bc.card_key == "Aesma" and hc_bc.effective_cost == int(p_dict["current_ap"]) + 1:
+							has_r1_charge_target = true
+							break
+				if not has_r1_charge_target:
+					return
 			results.append({
 				"type": "cast_spell",
 				"card_name": hand_card.node_name,
@@ -1513,7 +1588,11 @@ func generate_sim_unit_actions(
 				var occ_ch: int = sim_state.slot_occupant[n_slot]
 				if occ_ch >= 0 and sim_state.units[occ_ch].owner_id != acting_player_id and sim_state.units[occ_ch].alive:
 					if sim_state.units[occ_ch].is_face_down:
-						slot_score += 14.0 if key == "Aesma" else 7.0
+						var set_threat_ch: Dictionary = evaluate_isolated_high_cost_set_threat(sim_state, sim_state.units[occ_ch], acting_player_id)
+						var set_scout_bonus: float = 14.0 if key == "Aesma" else 7.0
+						if bool(set_threat_ch.get("is_threat", false)):
+							set_scout_bonus += 18.0 + (8.0 if bool(set_threat_ch.get("grounded_blocker_nearby", false)) else 0.0)
+						slot_score += set_scout_bonus
 					elif not sim_state.units[occ_ch].is_emperor:
 						slot_score += 8.0
 		elif is_invis:
@@ -1521,6 +1600,13 @@ func generate_sim_unit_actions(
 			slot_score = float(6 - mini(dist_emp, 6)) * 3.2 + (10.0 if dist_emp == 1 else (4.0 if dist_emp == 2 else 0.0)) - zone_dmg * 1.4
 		elif is_taunt:
 			slot_score = (10.0 if dist_my_emp == 1 else 0.0) + float(5 - mini(dist_emp, 5))
+		elif key == "Camazotz":
+			# Place aggro board-aura buffers in active lanes instead of stranded back corners!
+			slot_score = float(5 - mini(dist_emp, 5)) * 2.4 - (zone_dmg * 0.85 if zone_dmg >= hand_card.base_health else 0.0)
+			if sim_state.is_inner_ring_slot(slot_idx):
+				slot_score += 3.5
+			elif sim_state.is_corner_slot(slot_idx) and dist_emp >= 3:
+				slot_score -= 6.5
 		elif is_backline:
 			slot_score = -zone_dmg * 1.4 + float(dist_emp) * 1.2
 		else:
@@ -1624,6 +1710,12 @@ func generate_sim_unit_actions(
 			var bef_val: float = 0.0
 			if eu_bef.known_set_cost >= 0:
 				bef_val = 18.0 if eu_bef.known_set_cost <= 4 else (4.0 if board_pressure_forces_gamble else -12.0)
+			elif eu_bef.public_set_ap_spent >= 0:
+				# Legitimate public AP-spent tracking (never reads hidden identity!)
+				if eu_bef.public_set_ap_spent <= 4:
+					bef_val = 16.0
+				else:
+					bef_val = 4.0 if board_pressure_forces_gamble else -10.0
 			else:
 				# Blind Befana flip into unknown enemy Set card:
 				# On T4+/high-AP turns, enemy Set cards are frequently 5+ AP threats (e.g., Kunda) that punish blind flips!
@@ -1685,18 +1777,40 @@ func generate_sim_unit_actions(
 			target_names = [sim_state.units[best_e].node_name]
 			bc_bonus = 10.0
 	elif key == "Lamastu":
+		var best_lam_idx: int = -1
+		var best_lam_score: float = 0.0
 		for a_idx in ally_indices:
 			var ally: BotSimStateScript.SimUnit = sim_state.units[a_idx]
-			if ally.current_health <= ally.max_health - 2:
-				target_names = [ally.node_name]
-				bc_bonus = 8.0 * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
-				break
-		if target_names.is_empty():
-			var enemy_hero_count_lam: int = 0
-			for e_lam_idx in enemy_indices:
-				if not sim_state.units[e_lam_idx].is_emperor:
-					enemy_hero_count_lam += 1
-			bc_bonus = -14.0 if enemy_hero_count_lam == 0 else -6.0
+			var missing_lam: int = ally.max_health - ally.current_health
+			if missing_lam >= 2:
+				var lam_s: float = float(mini(3, missing_lam)) * (3.2 if ally.is_emperor else 2.2)
+				if lam_s > best_lam_score:
+					best_lam_score = lam_s
+					best_lam_idx = a_idx
+		if best_lam_idx >= 0:
+			target_names = [sim_state.units[best_lam_idx].node_name]
+			bc_bonus = best_lam_score * float(active_matchup_profile.get("heal_urgency_mult", 1.0))
+		else:
+			# No injured ally: avoid wasting Lamastu's battlecry on healthy allies (e.g. Kunda) or enemies!
+			var my_emp_lam_idx: int = sim_state.get_emperor_unit_index(acting_player_id)
+			var my_emp_lam_hp: int = sim_state.units[my_emp_lam_idx].current_health if my_emp_lam_idx >= 0 else 20
+			if my_emp_lam_hp <= 11 and my_emp_lam_idx >= 0:
+				target_names = [sim_state.units[my_emp_lam_idx].node_name]
+				bc_bonus = -4.0
+			else:
+				if not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
+					results.append({
+						"type": "play_card",
+						"card_key": key,
+						"card_name": hand_card.node_name,
+						"slot_name": best_slot_name,
+						"is_face_down": true,
+						"target_card_names": [],
+						"pre_score": 5.5 + float(hand_card.base_health) * 0.7,
+						"score": 5.5 + float(hand_card.base_health) * 0.7,
+						"reason": "Set Lamastu face-down at %s" % str(best_slot_name),
+					})
+				return
 	elif key == "Alaksmi":
 		var my_emp_hp_al: int = sim_state.get_emperor_hp(acting_player_id)
 		var robe_pkg_al: bool = has_robe_combo_package(sim_state, acting_player_id, archetype)
@@ -1780,6 +1894,12 @@ func generate_sim_unit_actions(
 			bc_bonus = -7.0
 	elif key == "Grendel":
 		var my_emp_hp_gr: int = sim_state.get_emperor_hp(acting_player_id)
+		var cur_ap_gr: int = int(sim_state.get_player_dict(acting_player_id)["current_ap"])
+		var has_transform_or_strip_gr: bool = false
+		for hc_gr in sim_state.hand_cards:
+			if not hc_gr.used and hc_gr.card_key in ["Mutating Poison", "Chonchon"] and hc_gr.effective_cost <= cur_ap_gr:
+				has_transform_or_strip_gr = true
+				break
 		var best_gr_idx: int = -1
 		var best_gr_score: float = 5.5
 		var has_any_enemy_fu_hero_gr: bool = false
@@ -1798,6 +1918,27 @@ func generate_sim_unit_actions(
 				continue
 			var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
 			var gr_score: float = estimate_sim_unit_value(enemy_gr, false) - float(self_damage) * cost_penalty_weight
+			# Strongly penalize spending Grendel on free-cycle tokens (Sabina/Yo Kotsu), especially when transform/Chonchon/combat trades exist!
+			if enemy_gr.card_key in GRENDEL_FREE_CYCLE_TOKENS and enemy_gr.current_attack < 6 and not enemy_gr.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				var has_combat_trade_gr: bool = false
+				for a_tr_idx in ally_indices:
+					var ally_tr: BotSimStateScript.SimUnit = sim_state.units[a_tr_idx]
+					if not ally_tr.alive or ally_tr.is_emperor or ally_tr.is_face_down:
+						continue
+					if sim_state.can_sim_unit_attack_flag(ally_tr) and sim_state.get_effective_attack_damage(ally_tr) >= enemy_gr.current_health:
+						if sim_state.can_unit_attack_target(a_tr_idx, e_idx):
+							has_combat_trade_gr = true
+							break
+						if sim_state.can_sim_unit_move(ally_tr):
+							for mv_s in sim_state.get_reachable_move_slots(a_tr_idx):
+								if sim_state.compute_grid_distance(mv_s, enemy_gr.slot_index) <= ally_tr.attack_range:
+									has_combat_trade_gr = true
+									break
+						if has_combat_trade_gr:
+							break
+				if has_transform_or_strip_gr or has_combat_trade_gr:
+					continue
+				gr_score -= 12.0
 			if gr_score > best_gr_score:
 				best_gr_score = gr_score
 				best_gr_idx = e_idx
@@ -2206,6 +2347,9 @@ func pick_best_vodnik_target_idx(sim_state: BotSimStateScript, acting_player_id:
 			continue
 		if ally.card_key == "Vodnik":
 			continue
+		# Never self-flip allied persistent value/board-clear units (e.g. Jarri, Elel) unless Silenced!
+		if (ally.card_key in VODNIK_PROTECTED_ALLY_ENGINES) and not ally.has_status_bit(BotSimStateScript.STATUS_SILENCED):
+			continue
 		if ally.has_status_bit(BotSimStateScript.STATUS_TAUNT) or ally.has_status_bit(BotSimStateScript.STATUS_SHIELD):
 			continue
 		if ally.artifact_name != "" and ally.artifact_turns >= 2:
@@ -2536,6 +2680,34 @@ func compute_hidden_hand_risk_penalty(
 	if exposed_naked_boss_count > 0 and enemy_has_hard_removal_mana:
 		risk += float(exposed_naked_boss_count) * (10.5 if enemy_emp_id == "Emperor of Lost Paradise" else 7.5)
 
+	# 1a1. Sappo Feruso boss exposure awareness: penalize leaving high-value bosses isolated/naked on board
+	# against LP/Neutral when opponent has 3+ AP and cards in hand, unless threatening lethal or covered.
+	var enemy_hp_sappo: int = reply_state.units[enemy_emp_idx_risk].current_health if enemy_emp_idx_risk >= 0 else 20
+	if enemy_ap >= 3 and enemy_hand >= 1 and enemy_hp_sappo > 6:
+		var exposed_sappo_bosses: int = 0
+		for u_sp in reply_state.units:
+			if u_sp.alive and u_sp.owner_id == bot_player_id and not u_sp.is_emperor and not u_sp.is_face_down:
+				if (u_sp.card_key in SAPPO_EXPOSED_BOSS_KEYS) and not u_sp.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) and not u_sp.has_status_bit(BotSimStateScript.STATUS_INVIS):
+					exposed_sappo_bosses += 1
+		if exposed_sappo_bosses > 0:
+			var is_lp_opp_sp: bool = enemy_emp_id == "Emperor of Lost Paradise"
+			if my_fu_heroes == 1:
+				risk += (14.0 if is_lp_opp_sp else 9.5) * float(exposed_sappo_bosses)
+			elif my_fu_heroes == 2:
+				risk += (4.0 if is_lp_opp_sp else 2.5) * float(exposed_sappo_bosses)
+
+	# 1a1b. R1 Belief Crystal discipline: penalize burning Belief Crystal on Turn 1 merely to park a passive non-Charge unit!
+	if (not is_aggro_archetype(archetype)) and used_belief_crystal_this_turn and reply_state.game_round <= 1 and int(my_p_risk["max_ap"]) <= 1:
+		var played_r1_charge: bool = false
+		for act_r1 in plan_actions:
+			if str(act_r1.get("type", "")) == "play_card":
+				var r1_prof: Dictionary = BotCardTaggerScript.get_profile_by_id(str(act_r1.get("card_key", "")))
+				if (int(r1_prof.get("tags", 0)) & BotCardTaggerScript.TAG_CHARGE) != 0:
+					played_r1_charge = true
+					break
+		if not played_r1_charge:
+			risk += 16.0
+
 	# 1a2. Respect opponent's T4+ Befana punish: Setting a <= 4 AP hero face-down right before opponent's >= 4 AP turn,
 	# especially after burning Belief Crystal just to Set a Befana-vulnerable hero!
 	if set_befana_vulnerable_count > 0 and enemy_ap >= 4 and enemy_hand >= 2:
@@ -2578,11 +2750,21 @@ func compute_hidden_hand_risk_penalty(
 			var fd_ambush_scale: float = 1.35 if enemy_ap >= 5 else 0.9
 			for fd_u in reply_state.units:
 				if fd_u.alive and fd_u.is_face_down and fd_u.owner_id == enemy_player_id and not fd_u.is_emperor and fd_u.card_type == int(GameConstantsScript.CardType.HERO):
+					var fd_pub_ap: int = get_effective_public_set_cost(fd_u)
+					var fd_bucket: String = BotSimStateScript.get_set_card_ap_bucket(fd_pub_ap)
+					var bucket_mult: float = 1.0
+					if fd_bucket == "low":
+						bucket_mult = 0.65
+					elif fd_bucket == "mid":
+						var turns_sitting: int = maxi(0, reply_state.game_round - fd_u.set_round_placed) if fd_u.set_round_placed > 0 else 0
+						bucket_mult = 0.62 if turns_sitting >= 2 else 0.80
+					elif fd_bucket == "high":
+						bucket_mult = 1.30
 					var fd_dist: int = reply_state.compute_grid_distance(my_emp_slot_fd, fd_u.slot_index)
 					if fd_dist == 1:
-						risk += 5.5 * fd_ambush_scale
+						risk += 5.5 * fd_ambush_scale * bucket_mult
 					elif fd_dist == 2 and not is_aggro_archetype(archetype):
-						risk += 2.6 * fd_ambush_scale
+						risk += 2.6 * fd_ambush_scale * bucket_mult
 
 	# 2. Veda Prickly Robe + Alaksmi/Kubera OTK danger penalty
 	if enemy_emp_id != "Emperor of Lost Paradise" and enemy_ap >= 4 and enemy_hand >= 2 and enemy_has_robe and enemy_has_alaksmi_or_kubera:
@@ -2751,10 +2933,20 @@ func evaluate_state_static(
 							continue
 						if enemy_u.is_face_down:
 							var fd_d: int = sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index)
+							var emp_fd_pub_ap: int = get_effective_public_set_cost(enemy_u)
+							var emp_fd_bucket: String = BotSimStateScript.get_set_card_ap_bucket(emp_fd_pub_ap)
+							var eff_fd_atk: float = fd_emp_threat_atk
+							if emp_fd_bucket == "low":
+								eff_fd_atk = 2.0
+							elif emp_fd_bucket == "mid":
+								var turns_sat_e: int = maxi(0, sim_state.game_round - enemy_u.set_round_placed) if enemy_u.set_round_placed > 0 else 0
+								eff_fd_atk = 2.3 if turns_sat_e >= 2 else 2.8
+							elif emp_fd_bucket == "high":
+								eff_fd_atk = 4.6
 							if fd_d <= 1:
-								adj_threat += fd_emp_threat_atk * emp_safety_w * 1.4
+								adj_threat += eff_fd_atk * emp_safety_w * 1.4
 							elif fd_d == 2:
-								adj_threat += fd_emp_threat_atk * emp_safety_w * 0.55
+								adj_threat += eff_fd_atk * emp_safety_w * 0.55
 						elif sim_state.compute_grid_distance(unit.slot_index, enemy_u.slot_index) <= enemy_u.attack_range:
 							adj_threat += float(maxi(1, enemy_u.current_attack)) * emp_safety_w * 2.0
 					score -= adj_threat
@@ -2819,6 +3011,10 @@ func evaluate_state_static(
 		else:
 			if not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
 				enemy_fu_heroes += 1
+			elif unit.is_face_down and not unit.is_emperor:
+				var high_set_eval: Dictionary = evaluate_isolated_high_cost_set_threat(sim_state, unit, bot_player_id)
+				if bool(high_set_eval.get("is_threat", false)):
+					score -= 24.0 if bool(high_set_eval.get("grounded_blocker_nearby", false)) else 14.0
 			score -= estimate_sim_unit_value(unit, true)
 
 	# Placement-slot economy: Defensive Anti-Cage & Offensive Space-Denial / Board Lock!

@@ -42,6 +42,7 @@ var game_constants_script: GDScript = null
 var policy_profiles_script: GDScript = null
 
 var candidate_accepts_policy_arg: bool = false
+var target_difficulty: int = 3
 
 
 func _init() -> void:
@@ -62,6 +63,7 @@ func parse_user_args() -> Dictionary:
 		"dump_replays": "",
 		"max_replays": 12,
 		"deck_set": "locked",
+		"difficulty": 3,
 	}
 	for raw_arg in OS.get_cmdline_user_args():
 		var arg := str(raw_arg)
@@ -89,6 +91,8 @@ func parse_user_args() -> Dictionary:
 			config["max_replays"] = maxi(0, int(arg.substr(14)))
 		elif arg.begins_with("--deck_set="):
 			config["deck_set"] = arg.substr(11).strip_edges().to_lower()
+		elif arg.begins_with("--difficulty="):
+			config["difficulty"] = clampi(int(arg.substr(13)), 0, 3)
 	return config
 
 
@@ -155,6 +159,7 @@ func run_from_args() -> void:
 	candidate_accepts_policy_arg = detect_policy_arg_support(bot_ai_script)
 
 	var cfg := parse_user_args()
+	target_difficulty = int(cfg["difficulty"])
 	var mode: String = str(cfg["mode"])
 	var worker_idx: int = int(cfg["worker"])
 	var total_workers: int = int(cfg["workers"])
@@ -767,8 +772,8 @@ func simulate_match(
 	var p2_script: GDScript = bot_ai_script if p2_is_cand else baseline_ai_script
 	var p1_diff_dict: Variant = p1_script.get("Difficulty")
 	var p2_diff_dict: Variant = p2_script.get("Difficulty")
-	var p1_diff: int = int(p1_diff_dict["EXPERT"]) if (p1_diff_dict is Dictionary and p1_diff_dict.has("EXPERT")) else 1
-	var p2_diff: int = int(p2_diff_dict["EXPERT"]) if (p2_diff_dict is Dictionary and p2_diff_dict.has("EXPERT")) else 1
+	var p1_diff: int = target_difficulty if (p1_diff_dict is Dictionary and p1_diff_dict.has("EXPERT")) else 1
+	var p2_diff: int = target_difficulty if (p2_diff_dict is Dictionary and p2_diff_dict.has("EXPERT")) else 1
 	var p1_ai: RefCounted = create_bot_instance(
 		p1_script,
 		p1_diff,
