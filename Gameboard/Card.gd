@@ -68,6 +68,7 @@ func apply_owner_bar_color() -> void:
 		var bar_style: StyleBoxFlat = base_style.duplicate() as StyleBoxFlat if base_style is StyleBoxFlat else StyleBoxFlat.new()
 		bar_style.bg_color = ALLY_OWNER_BAR_COLOR if is_player_card else ENEMY_OWNER_BAR_COLOR
 		owner_bar.add_theme_stylebox_override("panel", bar_style)
+		owner_bar.visible = is_instance_valid(card_is_in_slot) and not is_face_down
 	var outline := get_node_or_null("CardOutline") as Sprite2D
 	if is_instance_valid(outline):
 		if is_instance_valid(card_is_in_slot):

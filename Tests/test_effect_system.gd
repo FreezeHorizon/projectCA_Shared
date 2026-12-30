@@ -118,6 +118,11 @@ func run_all() -> void:
 	run_test("danava_reflect_damage_non_artifact_and_duration", test_danava_reflect_damage_non_artifact_and_duration)
 	run_test("cleave_reveals_face_down_targets_before_damage", test_cleave_reveals_face_down_targets_before_damage)
 	run_test("vodnik_flip_down_cleanses_curses_and_debuffs", test_vodnik_flip_down_cleanses_curses_and_debuffs)
+	run_test("spec_rule1_between_hop_death_and_token_hit", test_spec_rule1_between_hop_death_and_token_hit)
+	run_test("spec_rule2_atomic_multi_death_jarri_individual_pings", test_spec_rule2_atomic_multi_death_jarri_individual_pings)
+	run_test("spec_rule3_instant_emperor_lethal_before_heal", test_spec_rule3_instant_emperor_lethal_before_heal)
+	run_test("spec_rule4_simultaneous_double_emperor_draw", test_spec_rule4_simultaneous_double_emperor_draw)
+	run_test("spec_rule5_deterministic_trigger_order", test_spec_rule5_deterministic_trigger_order)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -2209,3 +2214,251 @@ func test_vodnik_flip_down_cleanses_curses_and_debuffs() -> void:
 
 	test_board.cleanup()
 	cleanup_units([cursed_unit, vodnik_unit, client_mirror])
+
+
+func test_spec_rule1_between_hop_death_and_token_hit() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var spawned_units: Array = []
+
+	effect_manager.summon_handler = func(template_data: CardData, slot_node: Variant, owner_player_id: int) -> BaseCard:
+		var token_unit := MockCard.new(template_data.id, owner_player_id == 1, template_data.attack, template_data.health)
+		token_unit.initialize_from_card_data(template_data.clone_for_match())
+		token_unit.is_player_card = (owner_player_id == 1)
+		slot_node.is_occupied = true
+		slot_node.card_in_slot = token_unit
+		token_unit.card_is_in_slot = slot_node
+		effect_manager.register_unit(token_unit)
+		spawned_units.append(token_unit)
+		return token_unit
+
+	# Enemy unit at (1, 1) with 2 HP and Deathrattle: summon a 1/2 token adjacent to death slot.
+	var compiler := CardScriptCompiler.new()
+	var spawner_data := CardData.new()
+	spawner_data.id = "TokenSpawner"
+	spawner_data.card_type = GameConstants.CardType.HERO
+	spawner_data.attack = 1
+	spawner_data.health = 2
+	spawner_data.card_script = "on_death():\n    summon(\"Yo Kotsu\", atk=1, hp=2, adjacent=true)\n"
+	assert_true(compiler.compile_into_card(spawner_data.card_script, spawner_data, true).success, "Rule 1: TokenSpawner script must compile")
+	var enemy_spawner := MockCard.new("TokenSpawner", false, 1, 2)
+	enemy_spawner.initialize_from_card_data(spawner_data)
+	enemy_spawner.is_player_card = false
+	test_board.place(enemy_spawner, 1, 1)
+	effect_manager.register_unit(enemy_spawner)
+
+	# Real Naruto multi-hop spell: deal 3 damage; while target dies, bounce to a random surrounding enemy.
+	var hop_spell := CardCatalog.find_card_template("Naruto")
+	assert_true(hop_spell != null, "Rule 1: Naruto card template must exist in CardCatalog")
+
+	effect_manager.trigger_spell_activation(hop_spell.clone_for_match(), 1, enemy_spawner)
+
+	assert_true(enemy_spawner.current_health <= 0, "Rule 1: Initial target must die on hop 1")
+	assert_true(spawned_units.size() == 1, "Rule 1: Deathrattle must spawn 1 token between hops, got %d" % spawned_units.size())
+	if spawned_units.size() == 1:
+		var freshly_spawned: BaseCard = spawned_units[0] as BaseCard
+		assert_true(freshly_spawned.current_health <= 0, "Rule 1: Hop 2 must target and kill freshly spawned token, got HP=%d" % freshly_spawned.current_health)
+
+	test_board.cleanup()
+	var to_free: Array = [enemy_spawner]
+	to_free.append_array(spawned_units)
+	cleanup_units(to_free)
+
+
+func test_spec_rule2_atomic_multi_death_jarri_individual_pings() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var jarri_template := CardCatalog.find_card_template("Jarri")
+	assert_true(jarri_template != null, "Jarri template must exist in CardCatalog")
+
+	# Allied Jarri (4 HP, survives) + Allied ShieldedHero (5 HP + SacredShield) + Dying Enemy Jarri (2 HP, dies in AoE)
+	var allied_jarri := MockCard.new("AlliedJarri", true, 2, 4)
+	allied_jarri.initialize_from_card_data(jarri_template.clone_for_match())
+	allied_jarri.is_player_card = true
+
+	var shielded_hero := MockCard.new("ShieldedHero", true, 2, 5)
+	var shielded_data := CardData.new()
+	shielded_data.id = "ShieldedHero"
+	shielded_data.card_type = GameConstants.CardType.HERO
+	shielded_data.attack = 2
+	shielded_data.health = 5
+	shielded_hero.initialize_from_card_data(shielded_data)
+	shielded_hero.is_player_card = true
+
+	var enemy_a := MockCard.new("EnemyA", false, 1, 2)
+	var enemy_b := MockCard.new("EnemyB", false, 1, 2)
+	var enemy_dying_jarri := MockCard.new("EnemyDyingJarri", false, 2, 2)
+	enemy_dying_jarri.initialize_from_card_data(jarri_template.clone_for_match())
+	enemy_dying_jarri.is_player_card = false
+	enemy_dying_jarri.current_health = 2
+	enemy_dying_jarri.base_health = 2
+
+	test_board.place(allied_jarri, 0, 0)
+	test_board.place(shielded_hero, 1, 0)
+	test_board.place(enemy_a, 0, 2)
+	test_board.place(enemy_b, 1, 2)
+	test_board.place(enemy_dying_jarri, 2, 2)
+
+	for unit in [allied_jarri, shielded_hero, enemy_a, enemy_b, enemy_dying_jarri]:
+		effect_manager.register_unit(unit)
+	effect_manager.status_system.apply_status(shielded_hero, GameConstants.StatusType.SACRED_SHIELD)
+
+	# Track each individual HP loss event on ShieldedHero
+	var hp_deltas: Array[int] = []
+	shielded_hero.health_changed.connect(func(new_hp: int, old_hp: int, _card: BaseCard) -> void:
+		hp_deltas.append(old_hp - new_hp)
+	)
+
+	# AoE spell kills all 3 enemies simultaneously (including EnemyDyingJarri)
+	var compiler := CardScriptCompiler.new()
+	var aoe_spell := CardData.new()
+	aoe_spell.id = "AtomicAoETest"
+	aoe_spell.card_type = GameConstants.CardType.SPELL
+	aoe_spell.card_script = "on_activate():\n    damage(all(ENEMY, HERO), 3)\n"
+	assert_true(compiler.compile_into_card(aoe_spell.card_script, aoe_spell, true).success, "Rule 2: AtomicAoETest script must compile")
+
+	effect_manager.trigger_spell_activation(aoe_spell, 1)
+
+	assert_true(enemy_a.current_health <= 0 and enemy_b.current_health <= 0 and enemy_dying_jarri.current_health <= 0, "Rule 2: All 3 enemy units must die in the atomic AoE tick")
+	assert_true(not effect_manager.status_system.has_status(shielded_hero, GameConstants.StatusType.SACRED_SHIELD), "Rule 2: First -1 Jarri ping must pop SacredShield")
+	# 3 deaths -> AlliedJarri queues 3 separate -1 pings: ping #1 popped SacredShield, pings #2 & #3 dealt 1 damage each -> 5 - 2 = 3 HP!
+	# Dying EnemyDyingJarri died in the same atomic tick so it must NOT fire any pings!
+	assert_true(shielded_hero.current_health == 3, "Rule 2: ShieldedHero must end at 3 HP (1st ping blocked by SacredShield, 2nd & 3rd hit for -1 each; dying Jarri must not fire), got %d" % shielded_hero.current_health)
+	assert_true(hp_deltas == [1, 1], "Rule 2: HP damage must arrive as individual -1 pings [1, 1], got %s" % str(hp_deltas))
+
+	test_board.cleanup()
+	cleanup_units([allied_jarri, shielded_hero, enemy_a, enemy_b, enemy_dying_jarri])
+
+
+func test_spec_rule3_instant_emperor_lethal_before_heal() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var p1_emperor := MockCard.new("P1Emperor", true, 3, 10, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("P2Emperor", false, 3, 5, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 3)
+	test_board.place(p2_emperor, 0, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	# Multi-line script: line 1 kills enemy Emperor, line 2 attempts to heal enemy Emperor
+	var compiler := CardScriptCompiler.new()
+	var lethal_then_heal_spell := CardData.new()
+	lethal_then_heal_spell.id = "LethalThenHealTest"
+	lethal_then_heal_spell.card_type = GameConstants.CardType.SPELL
+	lethal_then_heal_spell.card_script = "on_activate():\n    damage(all(ENEMY, EMPEROR), 5)\n    heal(all(ENEMY, EMPEROR), 4)\n"
+	assert_true(compiler.compile_into_card(lethal_then_heal_spell.card_script, lethal_then_heal_spell, true).success, "Rule 3: LethalThenHealTest script must compile")
+
+	effect_manager.trigger_spell_activation(lethal_then_heal_spell, 1)
+
+	assert_true(p2_emperor.current_health <= 0, "Rule 3: Emperor reaching <= 0 HP must die immediately before subsequent heal line, got HP=%d" % p2_emperor.current_health)
+	assert_true(effect_manager.has_lethal_emperor(), "Rule 3: EffectManager must flag lethal Emperor")
+	assert_true(effect_manager.get_match_outcome() == 1, "Rule 3: Match outcome must be P1 win (1), got %d" % effect_manager.get_match_outcome())
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor])
+
+
+func test_spec_rule4_simultaneous_double_emperor_draw() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var p1_emperor := MockCard.new("P1EmperorDraw", true, 3, 5, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("P2EmperorDraw", false, 3, 5, GameConstants.CardType.EMPEROR)
+	test_board.place(p1_emperor, 0, 3)
+	test_board.place(p2_emperor, 0, 0)
+	effect_manager.register_unit(p1_emperor)
+	effect_manager.register_unit(p2_emperor)
+
+	var compiler := CardScriptCompiler.new()
+	var double_lethal_spell := CardData.new()
+	double_lethal_spell.id = "DoubleEmperorLethalTest"
+	double_lethal_spell.card_type = GameConstants.CardType.SPELL
+	double_lethal_spell.card_script = "on_activate():\n    damage(all(ANY, EMPEROR), 10)\n"
+	assert_true(compiler.compile_into_card(double_lethal_spell.card_script, double_lethal_spell, true).success, "Rule 4: DoubleEmperorLethalTest script must compile")
+
+	effect_manager.trigger_spell_activation(double_lethal_spell, 1)
+
+	assert_true(p1_emperor.current_health <= 0 and p2_emperor.current_health <= 0, "Rule 4: Both Emperors must reach <= 0 HP in the same atomic AoE tick")
+	assert_true(effect_manager.get_match_outcome() == 0, "Rule 4: Simultaneous double-Emperor lethal must resolve as Draw (0), got %d" % effect_manager.get_match_outcome())
+
+	test_board.cleanup()
+	cleanup_units([p1_emperor, p2_emperor])
+
+
+func test_spec_rule5_deterministic_trigger_order() -> void:
+	_tests_run += 1
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	# Create 4 watchers with distinct damage amounts (1, 2, 3, 4) placed intentionally OUT of registration order:
+	# P1 at (2, 1) -> dmg 1, P1 at (0, 0) -> dmg 2, P2 at (1, 0) -> dmg 3, P2 at (0, 2) -> dmg 4
+	var compiler := CardScriptCompiler.new()
+	var make_watcher := func(watcher_id: String, is_p1: bool, ping_dmg: int) -> MockCard:
+		var data := CardData.new()
+		data.id = watcher_id
+		data.card_type = GameConstants.CardType.HERO
+		data.attack = 1
+		data.health = 5
+		data.card_script = "on_death(ANY, UNIT, exclude(self)):\n    damage(all(ENEMY, EMPEROR), %d)\n" % ping_dmg
+		assert_true(compiler.compile_into_card(data.card_script, data, true).success, "Rule 5: Watcher script must compile")
+		var card := MockCard.new(watcher_id, is_p1, 1, 5)
+		card.initialize_from_card_data(data)
+		card.is_player_card = is_p1
+		return card
+
+	var p1_bottom_right: MockCard = make_watcher.call("P1_BR", true, 1)
+	var p1_top_left: MockCard = make_watcher.call("P1_TL", true, 2)
+	var p2_top_mid: MockCard = make_watcher.call("P2_TM", false, 3)
+	var p2_bottom_left: MockCard = make_watcher.call("P2_BL", false, 4)
+
+	var p1_emperor := MockCard.new("P1EmpOrder", true, 2, 50, GameConstants.CardType.EMPEROR)
+	var p2_emperor := MockCard.new("P2EmpOrder", false, 2, 50, GameConstants.CardType.EMPEROR)
+	var victim := MockCard.new("OrderVictim", false, 1, 1)
+
+	test_board.place(p1_bottom_right, 2, 1)
+	test_board.place(p1_top_left, 0, 0)
+	test_board.place(p2_top_mid, 1, 0)
+	test_board.place(p2_bottom_left, 0, 2)
+	test_board.place(p1_emperor, 3, 3)
+	test_board.place(p2_emperor, 3, 0)
+	test_board.place(victim, 2, 2)
+
+	# Register deliberately in scrambled order (P2 bottom-left first, then P1 bottom-right, P2 top-mid, P1 top-left)
+	for unit in [p2_bottom_left, p1_bottom_right, p2_top_mid, p1_top_left, p1_emperor, p2_emperor, victim]:
+		effect_manager.register_unit(unit)
+
+	var observed_order: Array[int] = []
+	p1_emperor.health_changed.connect(func(new_hp: int, old_hp: int, _card: BaseCard) -> void:
+		observed_order.append(old_hp - new_hp)
+	)
+	p2_emperor.health_changed.connect(func(new_hp: int, old_hp: int, _card: BaseCard) -> void:
+		observed_order.append(old_hp - new_hp)
+	)
+
+	# When P1 is active player: P1 (0,0)[2] -> P1 (2,1)[1] -> P2 (1,0)[3] -> P2 (0,2)[4]
+	effect_manager.active_turn_player_id = 1
+	effect_manager.damage_system.apply_effect_damage(p1_emperor, victim, 5, effect_manager.build_context(p1_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(observed_order == [2, 1, 3, 4], "Rule 5 (P1 active): Expected trigger order [2, 1, 3, 4], got %s" % str(observed_order))
+
+	# Now test when P2 is active player: P2 (1,0)[3] -> P2 (0,2)[4] -> P1 (0,0)[2] -> P1 (2,1)[1]
+	observed_order.clear()
+	var victim_two := MockCard.new("OrderVictim2", true, 1, 1)
+	test_board.place(victim_two, 2, 2)
+	effect_manager.register_unit(victim_two)
+	effect_manager.active_turn_player_id = 2
+	effect_manager.damage_system.apply_effect_damage(p2_emperor, victim_two, 5, effect_manager.build_context(p2_emperor, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(observed_order == [3, 4, 2, 1], "Rule 5 (P2 active): Expected trigger order [3, 4, 2, 1], got %s" % str(observed_order))
+
+	test_board.cleanup()
+	cleanup_units([p1_bottom_right, p1_top_left, p2_top_mid, p2_bottom_left, p1_emperor, p2_emperor, victim, victim_two])

@@ -31,6 +31,9 @@ func execute(effect_context: EffectContext, targets: Array) -> void:
 		unit._update_attack_visual()
 		unit._update_health_visual()
 		unit._update_visual_state()
+		unit.apply_board_indicator_pose()
+		if unit.has_method("apply_owner_bar_color"):
+			unit.call("apply_owner_bar_color")
 		if effect_context.effect_manager != null:
 			effect_context.effect_manager.apply_innate_statuses(unit)
 		if CardVFXController.is_visual_runtime():

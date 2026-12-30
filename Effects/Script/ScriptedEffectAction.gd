@@ -111,6 +111,9 @@ func find_targeting_in_expr(expr: Variant, effect_context: EffectContext) -> Dic
 
 func execute_block(block: Array, effect_context: EffectContext, scope: Dictionary) -> void:
 	for stmt in block:
+		# Official Rule 3: Instant Emperor Lethal — abort remaining statements immediately.
+		if effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager.has_lethal_emperor():
+			return
 		if not (stmt is Dictionary):
 			continue
 		var stmt_dict: Dictionary = stmt
@@ -131,25 +134,43 @@ func execute_block(block: Array, effect_context: EffectContext, scope: Dictionar
 				var items_val: Variant = eval_expr(stmt_dict.get("iter"), effect_context, scope)
 				var items: Array = items_val if items_val is Array else ([items_val] if items_val != null else [])
 				for item in items:
+					if effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager.has_lethal_emperor():
+						return
 					scope[iter_name] = item
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
+					# Official Rule 1: Between-hop death & trigger resolution.
+					if effect_context != null and effect_context.effect_manager != null:
+						effect_context.effect_manager.resolve_pending_lethals(effect_context)
+						effect_context.effect_manager.flush_pending_triggers()
+						if effect_context.effect_manager.has_lethal_emperor():
+							return
 			"repeat":
 				var count_val: int = int(eval_expr(stmt_dict.get("count"), effect_context, scope))
 				for _idx in range(maxi(0, mini(count_val, 32))):
+					if effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager.has_lethal_emperor():
+						return
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
+					# Official Rule 1: Between-hop death & trigger resolution.
+					if effect_context != null and effect_context.effect_manager != null:
+						effect_context.effect_manager.resolve_pending_lethals(effect_context)
+						effect_context.effect_manager.flush_pending_triggers()
+						if effect_context.effect_manager.has_lethal_emperor():
+							return
 			"while":
 				if effect_context != null and effect_context.effect_manager != null:
+					effect_context.effect_manager.resolve_pending_lethals(effect_context)
 					effect_context.effect_manager.flush_pending_triggers()
 					if effect_context.effect_manager.has_lethal_emperor():
-						continue
+						return
 				var guard: int = 0
 				while guard < 32 and to_bool(eval_expr(stmt_dict.get("cond"), effect_context, scope)):
 					guard += 1
 					execute_block(stmt_dict.get("body", []), effect_context, scope)
 					if effect_context != null and effect_context.effect_manager != null:
+						effect_context.effect_manager.resolve_pending_lethals(effect_context)
 						effect_context.effect_manager.flush_pending_triggers()
 						if effect_context.effect_manager.has_lethal_emperor():
-							break
+							return
 			"match":
 				var subject_val: Variant = eval_expr(stmt_dict.get("subject"), effect_context, scope)
 				var matched := false
@@ -782,6 +803,9 @@ func exec_damage(raw_args: Array, effect_context: EffectContext, scope: Dictiona
 	var dmg_amount: int = int(eval_expr(raw_args[1], effect_context, scope))
 	var is_attack_cleave: bool = (effect_context.trigger == GameConstants.EffectTrigger.ON_ATTACK)
 	var dealt_total := 0
+	# Official Rule 2 & 4: Apply all damage in this statement atomically before resolving deaths/triggers.
+	if effect_context.effect_manager != null:
+		effect_context.effect_manager.begin_atomic_tick()
 	for unit in targets:
 		var revealed_now := false
 		if is_attack_cleave and is_instance_valid(unit) and unit.is_face_down and effect_context.effect_manager != null:
@@ -796,6 +820,8 @@ func exec_damage(raw_args: Array, effect_context: EffectContext, scope: Dictiona
 			revealed_now
 		)
 		dealt_total += evt.hp_damage_dealt
+	if effect_context.effect_manager != null:
+		effect_context.effect_manager.end_atomic_tick(effect_context)
 	scope["total_damage_dealt"] = int(scope.get("total_damage_dealt", 0)) + dealt_total
 	return dealt_total
 
@@ -805,6 +831,8 @@ func exec_split_damage(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 	var total_hits: int = int(eval_expr(raw_args[1], effect_context, scope))
 	var damaged: Array = []
 	for _i in range(total_hits):
+		if effect_context.effect_manager != null and effect_context.effect_manager.has_lethal_emperor():
+			break
 		# Filter to living units before picking each random 1-damage bounce.
 		var alive: Array = targets.filter(func(candidate: BaseCard) -> bool: return is_instance_valid(candidate) and candidate.current_health > 0)
 		if alive.is_empty():
@@ -813,6 +841,8 @@ func exec_split_damage(raw_args: Array, kwargs: Dictionary, effect_context: Effe
 		var damage_event: DamageEvent = effect_context.damage_system.apply_effect_damage(effect_context.source_card, picked, 1, effect_context)
 		if damage_event.hp_damage_dealt > 0 and not damaged.has(picked):
 			damaged.append(picked)
+		if effect_context.effect_manager != null:
+			effect_context.effect_manager.flush_pending_triggers()
 	if kwargs.has("apply_lp_curse") and to_bool(eval_expr(kwargs["apply_lp_curse"], effect_context, scope)) and not damaged.is_empty():
 		var curse_action := ApplyStatusAction.new()
 		curse_action.use_lp_queue = true
@@ -831,7 +861,7 @@ func exec_heal(raw_args: Array, effect_context: EffectContext, scope: Dictionary
 	var healed_total := 0
 	if amount > 0:
 		for unit in targets:
-			if is_instance_valid(unit):
+			if is_instance_valid(unit) and unit.current_health > 0 and not unit.has_meta("lethal_handled"):
 				unit.heal(amount)
 				healed_total += amount
 	if healed_total > 0 and effect_context != null and effect_context.effect_manager != null and effect_context.effect_manager.has_method("refresh_continuous_auras"):

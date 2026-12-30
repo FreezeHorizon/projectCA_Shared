@@ -68,6 +68,9 @@ static var runtime_audio_enabled: bool = true
 static var cached_audio_presets: Dictionary = {}
 static var audio_presets_loaded: bool = false
 static var cached_audio_streams: Dictionary = {}
+static var cached_shaders: Dictionary = {}
+static var cached_textures: Dictionary = {}
+static var cached_fonts: Dictionary = {}
 
 const SHADER_HIT_SLASH := "res://Assets/Shaders/Spells/attack_slash_arc.gdshader"
 const SHADER_HIT_CRACK := "res://Assets/Shaders/Spells/attack_hit_crack.gdshader"
@@ -116,15 +119,55 @@ static func is_visual_runtime() -> bool:
 
 
 static func load_shader_safe(path: String) -> Shader:
+	if path.is_empty():
+		return null
+	if cached_shaders.has(path):
+		return cached_shaders[path] as Shader
 	if not ResourceLoader.exists(path):
 		return null
-	return load(path) as Shader
+	var loaded_shader := load(path) as Shader
+	if loaded_shader != null:
+		cached_shaders[path] = loaded_shader
+	return loaded_shader
 
 
 static func load_texture_safe(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if cached_textures.has(path):
+		return cached_textures[path] as Texture2D
 	if not ResourceLoader.exists(path):
 		return null
-	return load(path) as Texture2D
+	var loaded_texture := load(path) as Texture2D
+	if loaded_texture != null:
+		cached_textures[path] = loaded_texture
+	return loaded_texture
+
+
+static func load_font_safe(path: String) -> Font:
+	if path.is_empty():
+		return null
+	if cached_fonts.has(path):
+		return cached_fonts[path] as Font
+	if not ResourceLoader.exists(path):
+		return null
+	var loaded_font := load(path) as Font
+	if loaded_font != null:
+		cached_fonts[path] = loaded_font
+	return loaded_font
+
+
+static func load_audio_safe(path: String) -> AudioStream:
+	if path.is_empty():
+		return null
+	if cached_audio_streams.has(path):
+		return cached_audio_streams[path] as AudioStream
+	if not ResourceLoader.exists(path):
+		return null
+	var loaded_stream := load(path) as AudioStream
+	if loaded_stream != null:
+		cached_audio_streams[path] = loaded_stream
+	return loaded_stream
 
 
 static func reload_audio_presets() -> void:
@@ -155,13 +198,7 @@ static func play_sfx_preset(host_node: Node, preset_id: String, force_play: bool
 	if fname.is_empty():
 		return
 	var sfx_path := PROJECT_SFX_DIR.path_join(fname)
-	var stream: AudioStream = null
-	if cached_audio_streams.has(sfx_path):
-		stream = cached_audio_streams[sfx_path]
-	elif ResourceLoader.exists(sfx_path):
-		stream = load(sfx_path) as AudioStream
-		if stream != null:
-			cached_audio_streams[sfx_path] = stream
+	var stream := load_audio_safe(sfx_path)
 	if stream == null:
 		return
 	var clip_len := stream.get_length()
@@ -197,19 +234,21 @@ static func play_sfx_preset(host_node: Node, preset_id: String, force_play: bool
 			var out_start := maxf(0.0, wall_dur - fade_out_off - fade_out)
 			ftw.parallel().tween_property(player, "volume_db", -48.0, fade_out).set_delay(out_start).set_ease(Tween.EASE_IN)
 
+	var player_ref: WeakRef = weakref(player)
 	parent_tree.create_timer(wall_dur).timeout.connect(func() -> void:
-		if is_instance_valid(player):
-			if player.playing:
-				player.stop()
-			player.queue_free()
+		var live_player := player_ref.get_ref() as AudioStreamPlayer
+		if is_instance_valid(live_player):
+			if live_player.playing:
+				live_player.stop()
+			live_player.queue_free()
 	)
 
 
 ## Plays Orphidon's signature electric guitar chord at -15 dB on placement!
 static func play_orphidon_guitar_sfx(host_node: Node) -> void:
-	if not is_visual_runtime() or not is_instance_valid(host_node) or not ResourceLoader.exists(ORPHIDON_GUITAR_WAV):
+	if not is_visual_runtime() or not is_instance_valid(host_node):
 		return
-	var stream := load(ORPHIDON_GUITAR_WAV) as AudioStream
+	var stream := load_audio_safe(ORPHIDON_GUITAR_WAV)
 	if stream == null or host_node.get_tree() == null:
 		return
 	var player := AudioStreamPlayer.new()
@@ -464,13 +503,9 @@ static func sync_sealed_diamond_layer(card: BaseCard, over: Node2D, has_sealed: 
 				mat.set_shader_parameter("crack_flash", 1.0)
 				var tw := existing.create_tween()
 				tw.tween_method(func(v: float) -> void:
-					if is_instance_valid(existing) and existing.material is ShaderMaterial:
-						(existing.material as ShaderMaterial).set_shader_parameter("crack_flash", v)
+					mat.set_shader_parameter("crack_flash", v)
 				, 1.0, 0.0, 0.36).set_ease(Tween.EASE_OUT)
-				tw.tween_callback(func() -> void:
-					if is_instance_valid(existing):
-						existing.queue_free()
-				)
+				tw.tween_callback(existing.queue_free)
 			else:
 				existing.queue_free()
 		return
@@ -638,18 +673,25 @@ static func sync_grounded_layer(card: BaseCard, over: Node2D, active: bool) -> v
 	tw.tween_property(stake, "modulate:a", 1.0, 0.14)
 	tw.parallel().tween_property(stake, "position:y", stake.position.y + 16.0, 0.16).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.10)
+	var stake_ref: WeakRef = weakref(stake)
+	var stake_root_ref: WeakRef = weakref(stake_root)
+	var card_ref: WeakRef = weakref(card)
+	var over_ref: WeakRef = weakref(over)
 	tw.tween_callback(func() -> void:
-		if is_instance_valid(stake) and tex_smear != null:
-			stake.texture = tex_smear
-			stake.scale = Vector2(0.56, 0.64)
+		var live_stake := stake_ref.get_ref() as Sprite2D
+		if is_instance_valid(live_stake) and tex_smear != null:
+			live_stake.texture = tex_smear
+			live_stake.scale = Vector2(0.56, 0.64)
 	)
 	tw.tween_property(stake, "position:y", -44.0, 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
-		if is_instance_valid(stake):
-			stake.texture = tex_emb
-			stake.scale = Vector2(0.56, 0.56)
-			stake.position = Vector2(0.0, -38.0)
-		if is_instance_valid(stake_root) and wisps_shader != null:
+		var live_stake := stake_ref.get_ref() as Sprite2D
+		if is_instance_valid(live_stake):
+			live_stake.texture = tex_emb
+			live_stake.scale = Vector2(0.56, 0.56)
+			live_stake.position = Vector2(0.0, -38.0)
+		var live_root := stake_root_ref.get_ref() as Node2D
+		if is_instance_valid(live_root) and wisps_shader != null:
 			var wisps := ColorRect.new()
 			wisps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			wisps.size = Vector2(290.0, 200.0)
@@ -658,10 +700,12 @@ static func sync_grounded_layer(card: BaseCard, over: Node2D, active: bool) -> v
 			gmat.shader = wisps_shader
 			gmat.set_shader_parameter("intensity", 1.18)
 			wisps.material = gmat
-			stake_root.add_child(wisps)
-			stake_root.move_child(wisps, 0)
-		if is_instance_valid(card):
-			play_spritesheet_burst_on_node(over, TEX_EXPL_PURPLE, 2, 3, false, Color(1, 1, 1, 0.85), Vector2(250, 250), 0.34, 0.0)
+			live_root.add_child(wisps)
+			live_root.move_child(wisps, 0)
+		var live_card := card_ref.get_ref() as BaseCard
+		var live_over := over_ref.get_ref() as Node2D
+		if is_instance_valid(live_card) and is_instance_valid(live_over):
+			play_spritesheet_burst_on_node(live_over, TEX_EXPL_PURPLE, 2, 3, false, Color(1, 1, 1, 0.85), Vector2(250, 250), 0.34, 0.0)
 	)
 
 
@@ -749,9 +793,11 @@ static func sync_sleeping_layer(over: Node2D, active: bool) -> void:
 			ztw.tween_callback(z_sp.queue_free)
 		)
 		root.add_child(z_timer)
+		var z_timer_ref: WeakRef = weakref(z_timer)
 		tw.tween_callback(func() -> void:
-			if is_instance_valid(z_timer):
-				z_timer.start()
+			var live_timer := z_timer_ref.get_ref() as Timer
+			if is_instance_valid(live_timer):
+				live_timer.start()
 		)
 
 
@@ -790,14 +836,18 @@ static func sync_sacred_shield_layer(over: Node2D, active: bool) -> void:
 	pop_tw.tween_property(shield_root, "modulate:a", 1.0, 0.16)
 	pop_tw.parallel().tween_property(shield_root, "scale", Vector2(1.08, 1.08), 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	pop_tw.tween_property(shield_root, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_IN_OUT)
+	var shield_root_ref: WeakRef = weakref(shield_root)
+	var crest_ref: WeakRef = weakref(crest)
 	pop_tw.tween_callback(func() -> void:
-		if not is_instance_valid(shield_root) or not is_instance_valid(crest):
+		var live_root := shield_root_ref.get_ref() as Node2D
+		var live_crest := crest_ref.get_ref() as Sprite2D
+		if not is_instance_valid(live_root) or not is_instance_valid(live_crest):
 			return
-		var b_tw := shield_root.create_tween().set_loops()
-		b_tw.tween_property(crest, "modulate:a", 0.90, 0.95).set_trans(Tween.TRANS_SINE)
-		b_tw.parallel().tween_property(shield_root, "scale", Vector2(1.03, 1.03), 0.95).set_trans(Tween.TRANS_SINE)
-		b_tw.tween_property(crest, "modulate:a", 0.68, 0.95).set_trans(Tween.TRANS_SINE)
-		b_tw.parallel().tween_property(shield_root, "scale", Vector2(0.99, 0.99), 0.95).set_trans(Tween.TRANS_SINE)
+		var b_tw := live_root.create_tween().set_loops()
+		b_tw.tween_property(live_crest, "modulate:a", 0.90, 0.95).set_trans(Tween.TRANS_SINE)
+		b_tw.parallel().tween_property(live_root, "scale", Vector2(1.03, 1.03), 0.95).set_trans(Tween.TRANS_SINE)
+		b_tw.tween_property(live_crest, "modulate:a", 0.68, 0.95).set_trans(Tween.TRANS_SINE)
+		b_tw.parallel().tween_property(live_root, "scale", Vector2(0.99, 0.99), 0.95).set_trans(Tween.TRANS_SINE)
 	)
 
 
@@ -1228,9 +1278,11 @@ static func play_curse_application_vfx(card: BaseCard, on_complete: Callable = C
 		if aura_mat != null:
 			aura_mat.set_shader_parameter("intensity", (1.0 - smoothstep(0.30, 1.0, v)) * 1.05)
 	, 0.0, 1.0, 0.58)
+	var root_ref: WeakRef = weakref(root)
 	tw.tween_callback(func() -> void:
-		if is_instance_valid(root):
-			root.queue_free()
+		var live_root := root_ref.get_ref() as Node
+		if is_instance_valid(live_root):
+			live_root.queue_free()
 		if on_complete.is_valid():
 			on_complete.call()
 	)
@@ -1327,7 +1379,7 @@ static func play_heal_vfx(card: BaseCard, amount: int, is_max_hp_boost: bool = f
 	play_sfx_preset(card, "util_heal_cyan" if is_max_hp_boost else "util_heal_green")
 	var accent := Color(0.45, 0.95, 1.0, 1.0) if is_max_hp_boost else Color(0.32, 1.0, 0.66, 1.0)
 	var glow_col := Color(0.55, 0.98, 1.0, 0.42) if is_max_hp_boost else Color(0.34, 1.0, 0.58, 0.38)
-	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var ca_font := load_font_safe(FONT_CA_REGULAR)
 
 	# 1. Soft radiant card glow flash
 	var wash := ColorRect.new()
@@ -1418,7 +1470,7 @@ static func play_heal_vfx(card: BaseCard, amount: int, is_max_hp_boost: bool = f
 static func play_atk_buff_vfx(card: BaseCard, increase_amount: int) -> void:
 	if not is_visual_runtime() or not is_instance_valid(card) or increase_amount <= 0:
 		return
-	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var ca_font := load_font_safe(FONT_CA_REGULAR)
 	var buff_label := Label.new()
 	buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buff_label.text = "+%d" % increase_amount
@@ -1451,7 +1503,7 @@ static func play_atk_debuff_vfx(card: BaseCard, decrease_amount: int) -> void:
 	if not is_visual_runtime() or not is_instance_valid(card) or decrease_amount <= 0:
 		return
 	play_sfx_preset(card, "util_atk_debuff")
-	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var ca_font := load_font_safe(FONT_CA_REGULAR)
 	var lbl := Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.text = "-%d" % decrease_amount
@@ -1667,15 +1719,17 @@ static func play_death_vfx(card: BaseCard, style_idx: int = -1, hit_origin: Vect
 				tw.parallel().tween_property(card, "modulate", Color(1.5, 1.9, 2.2, 1.0) if (i % 2 == 0) else Color(0.85, 1.25, 1.5, 1.0), 0.04)
 			tw.tween_property(card, "position", rest_pos, 0.03)
 			tw.parallel().tween_property(card, "scale", rest_scale * 1.10, 0.06).set_ease(Tween.EASE_OUT)
+			var card_ref: WeakRef = weakref(card)
 			tw.tween_callback(func() -> void:
-				if not is_instance_valid(card):
+				var live_card := card_ref.get_ref() as BaseCard
+				if not is_instance_valid(live_card):
 					return
 				# Spawn crisp cyan supernova spark burst OVER card center (never replace card material!)
-				if spark_shader != null and is_instance_valid(card.get_parent()):
+				if spark_shader != null and is_instance_valid(live_card.get_parent()):
 					var srect := ColorRect.new()
 					srect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 					srect.size = Vector2(380.0, 380.0)
-					srect.z_index = card.z_index + 10
+					srect.z_index = live_card.z_index + 10
 					var smat := ShaderMaterial.new()
 					smat.shader = spark_shader
 					smat.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0, 1.0))
@@ -1683,12 +1737,11 @@ static func play_death_vfx(card: BaseCard, style_idx: int = -1, hit_origin: Vect
 					smat.set_shader_parameter("ray_count", 14.0)
 					smat.set_shader_parameter("progress", 0.0)
 					srect.material = smat
-					card.get_parent().add_child(srect)
-					srect.global_position = card.global_position - srect.size * 0.5
+					live_card.get_parent().add_child(srect)
+					srect.global_position = live_card.global_position - srect.size * 0.5
 					var stw := srect.create_tween()
 					stw.tween_method(func(v: float) -> void:
-						if is_instance_valid(srect):
-							smat.set_shader_parameter("progress", v)
+						smat.set_shader_parameter("progress", v)
 					, 0.0, 1.0, 0.62)
 					stw.tween_callback(srect.queue_free)
 			)
@@ -2176,7 +2229,7 @@ static func play_transform_vfx(card: BaseCard, is_demon: bool = false) -> void:
 static func play_cleanse_vfx(card: BaseCard) -> void:
 	if not is_visual_runtime() or not is_instance_valid(card):
 		return
-	var ca_font := load(FONT_CA_REGULAR) as Font if ResourceLoader.exists(FONT_CA_REGULAR) else null
+	var ca_font := load_font_safe(FONT_CA_REGULAR)
 	var bright_lavender := Color(0.95, 0.80, 1.0, 1.0)
 	var deep_purple_outline := Color(0.26, 0.04, 0.44, 1.0)
 	var sparkle_specs: Array[Dictionary] = [
@@ -2281,11 +2334,13 @@ static func play_chonchon_syringe_vfx(target_card: BaseCard) -> void:
 	tw.set_parallel(true)
 	tw.tween_property(root, "global_position", entry_pos, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(root, "modulate:a", 1.0, 0.24)
+	var target_card_ref: WeakRef = weakref(target_card)
 	tw.chain().tween_callback(func() -> void:
-		if is_instance_valid(target_card) and not target_card.has_meta("dying"):
-			target_card.modulate = Color(1.45, 0.82, 0.90, 1.0)
-			var ftw := target_card.create_tween()
-			ftw.tween_property(target_card, "modulate", Color.WHITE, 0.30)
+		var live_target := target_card_ref.get_ref() as BaseCard
+		if is_instance_valid(live_target) and not live_target.is_queued_for_deletion() and not live_target.has_meta("dying"):
+			live_target.modulate = Color(1.45, 0.82, 0.90, 1.0)
+			var ftw := live_target.create_tween()
+			ftw.tween_property(live_target, "modulate", Color.WHITE, 0.30)
 	)
 	tw.chain().tween_interval(0.15)
 	# 2. Slowly pull plunger all the way back while crimson blood fills 100% of the barrel (1.35s)
@@ -2338,16 +2393,20 @@ static func play_sabina_bomb_battlecry_vfx(caster_card: BaseCard, emperor_cards:
 			if glow_tex != null and progress_val > 0.62:
 				bomb.texture = glow_tex if (int(progress_val * 20.0) % 2 == 0) else bomb_tex
 		, 0.0, 1.0, 0.56)
+		var bomb_ref: WeakRef = weakref(bomb)
+		var emp_card_ref: WeakRef = weakref(emp_card)
 		btw.tween_callback(func() -> void:
-			if is_instance_valid(bomb):
-				bomb.queue_free()
-			if is_instance_valid(emp_card):
-				play_sfx_preset(emp_card, "util_ping_orange")
-				play_spritesheet_burst_on_node(emp_card, TEX_EXPL_AMBER, 2, 3, false, Color.WHITE, Vector2(300.0, 300.0), 0.42, 0.0)
-				if not emp_card.has_meta("dying"):
-					emp_card.modulate = Color(1.75, 1.15, 0.85, 1.0)
-					var ftw := emp_card.create_tween()
-					ftw.tween_property(emp_card, "modulate", Color.WHITE, 0.22)
+			var live_bomb := bomb_ref.get_ref() as Sprite2D
+			if is_instance_valid(live_bomb):
+				live_bomb.queue_free()
+			var live_emp := emp_card_ref.get_ref() as BaseCard
+			if is_instance_valid(live_emp) and not live_emp.is_queued_for_deletion():
+				play_sfx_preset(live_emp, "util_ping_orange")
+				play_spritesheet_burst_on_node(live_emp, TEX_EXPL_AMBER, 2, 3, false, Color.WHITE, Vector2(300.0, 300.0), 0.42, 0.0)
+				if not live_emp.has_meta("dying"):
+					live_emp.modulate = Color(1.75, 1.15, 0.85, 1.0)
+					var ftw := live_emp.create_tween()
+					ftw.tween_property(live_emp, "modulate", Color.WHITE, 0.22)
 		)
 
 
@@ -2416,7 +2475,7 @@ static func play_sabina_deathrattle_vfx_at(parent_node: Node, world_pos: Vector2
 	var sabina_tex: Texture2D = null
 	var sabina_res := CardCatalog.find_card_template("Sabina")
 	if sabina_res != null and not sabina_res.atlas_path.is_empty():
-		var atlas_res := ResourceLoader.load(sabina_res.atlas_path)
+		var atlas_res := load_texture_safe(sabina_res.atlas_path)
 		if atlas_res is AtlasTexture:
 			var sabina_atlas := (atlas_res as AtlasTexture).duplicate() as AtlasTexture
 			sabina_atlas.region = Rect2(sabina_res.atlas_region)
@@ -2485,14 +2544,19 @@ static func play_tawiskala_carve_vfx(target_card: BaseCard, deck_world_pos: Vect
 			# Cock handle back (raise blade up), then chop wide sharp blade straight down into board center!
 			ctw.tween_property(axe_pivot, "rotation", 0.48, 0.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			ctw.tween_property(axe_pivot, "rotation", -0.18, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			var host_parent_ref: WeakRef = weakref(host_parent)
+			var board_sprite_ref: WeakRef = weakref(board_sprite)
 			ctw.tween_callback(func() -> void:
-				play_sfx_preset(host_parent, "hit_slam")
-				if is_instance_valid(board_sprite):
-					var rest_bp: Vector2 = board_sprite.global_position
-					var stw := board_sprite.create_tween()
-					stw.tween_property(board_sprite, "global_position", rest_bp + Vector2(-4.0, 3.0), 0.03)
-					stw.tween_property(board_sprite, "global_position", rest_bp + Vector2(3.0, -2.0), 0.03)
-					stw.tween_property(board_sprite, "global_position", rest_bp, 0.04)
+				var live_host := host_parent_ref.get_ref() as Node
+				if is_instance_valid(live_host):
+					play_sfx_preset(live_host, "hit_slam")
+				var live_board := board_sprite_ref.get_ref() as Sprite2D
+				if is_instance_valid(live_board):
+					var rest_bp: Vector2 = live_board.global_position
+					var stw := live_board.create_tween()
+					stw.tween_property(live_board, "global_position", rest_bp + Vector2(-4.0, 3.0), 0.03)
+					stw.tween_property(live_board, "global_position", rest_bp + Vector2(3.0, -2.0), 0.03)
+					stw.tween_property(live_board, "global_position", rest_bp, 0.04)
 			)
 			ctw.tween_property(axe_pivot, "rotation", 0.06, 0.11).set_ease(Tween.EASE_OUT)
 			await ctw.finished

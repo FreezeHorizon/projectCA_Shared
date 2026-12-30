@@ -238,9 +238,7 @@ func resolve_damage(
 		if is_combat and damage_event.excess_damage > 0 and is_instance_valid(source):
 			effect_manager.notify_excess_damage(source, actual_target, damage_event.excess_damage)
 		if damage_event.target_died:
-			if is_instance_valid(source) and source != actual_target:
-				effect_manager.notify_unit_killed(source, actual_target)
-			effect_manager.handle_unit_lethal(actual_target, effect_context, source)
+			effect_manager.record_unit_lethal(actual_target, effect_context, source)
 
 	# 6. Damage Reflection (non-artifact timed/permanent REFLECT_DAMAGE status, e.g. Danava)
 	var total_damage_taken := damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact

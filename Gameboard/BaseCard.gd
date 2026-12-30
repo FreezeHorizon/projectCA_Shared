@@ -386,9 +386,10 @@ func _die() -> void: # This is the base implementation, can be overridden
 
 func sync_state_from_data(data: Dictionary):
 	# 1. LOAD BASELINE FROM DATABASE (.tres resource first, legacy CARDS fallback)
+	var needs_reload: bool = false
 	if data.has("db_key"):
 		var incoming_key := str(data.db_key)
-		var needs_reload := (self.db_key != incoming_key) or (self.card_data == null)
+		needs_reload = (self.db_key != incoming_key) or (self.card_data == null)
 		self.db_key = incoming_key
 		var database_entry: Dictionary = {}
 		if needs_reload:
@@ -488,8 +489,12 @@ func sync_state_from_data(data: Dictionary):
 	if data.has("artifact") and data["artifact"] is Dictionary:
 		synced_artifact_info = data["artifact"]
 	_update_visuals_from_data()
-	if face_down_changed:
+	if face_down_changed or needs_reload:
 		_update_visual_state()
+	if is_instance_valid(card_is_in_slot):
+		apply_board_indicator_pose()
+		if has_method("apply_owner_bar_color"):
+			call("apply_owner_bar_color")
 	if data.has("sealed_layers"):
 		synced_sealed_layers = int(data["sealed_layers"])
 	if data.has("statuses"):
@@ -603,6 +608,20 @@ func _update_attack_visual() -> void:
 			if attack_label.has_theme_color_override("default_color"):
 				attack_label.remove_theme_color_override("default_color")
 
+func apply_board_indicator_pose() -> void:
+	if not is_instance_valid(card_is_in_slot):
+		return
+	var owner_panel := get_node_or_null("CardImage/Stats/Panel") as CanvasItem
+	if is_instance_valid(owner_panel):
+		owner_panel.visible = not is_face_down
+	var type_img := get_node_or_null("TypeImage") as Node2D
+	if is_instance_valid(type_img):
+		# In Card.tscn, TypeImage and its child Type label are both rotated PI so the icon/text renders upright.
+		type_img.rotation = PI
+		type_img.skew = 0.0
+		type_img.visible = not is_face_down
+
+
 func _update_visual_state() -> void:
 	# Base implementation handles BOARD STATE only
 	if not is_instance_valid(card_is_in_slot): return
@@ -624,6 +643,7 @@ func _update_visual_state() -> void:
 		if ap_cost: ap_cost.visible = false 
 		if type_img: type_img.visible = true
 		update_trait_badge_visuals()
+	apply_board_indicator_pose()
 
 func update_health_display(new_hp: int, is_lethal: bool = false):
 	current_health = new_hp

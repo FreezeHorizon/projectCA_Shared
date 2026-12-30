@@ -205,12 +205,15 @@ func place_card_in_slot(card: Node2D, slot: Node2D, skip_place_animation: bool =
 		anim.stop() # Stop any previous hand/hover animations
 		if skip_place_animation:
 			# Ensure no leftover perspective skew from hand/flip/place tracks when skipping sky-drop.
+			# Keep TypeImage at its upright board rotation (PI) and ensure owner indicator bar is visible.
 			card.skew = 0.0
-			for part_name in ["CardImage", "CardOutline", "CardBackImage", "TypeImage"]:
+			for part_name in ["CardImage", "CardOutline", "CardBackImage"]:
 				var part_node := card.get_node_or_null(part_name) as Node2D
 				if part_node != null:
 					part_node.skew = 0.0
 					part_node.rotation = 0.0
+			if card.has_method("apply_board_indicator_pose"):
+				card.apply_board_indicator_pose()
 		elif anim.has_animation("CardAnimations/place_on_board"):
 			anim.play("CardAnimations/place_on_board")
 		else:

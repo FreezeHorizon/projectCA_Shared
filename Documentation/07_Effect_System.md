@@ -70,7 +70,19 @@ This document covers the Phase 1 Step 1 "Lego Brick" Effect System, modular Reso
 
 ---
 
-## 5. Headless Unit Tests (`Shared/Tests/`)
+## 5. Official 5-Rule Effect Resolution Spec
+
+All gameplay resolution across `EffectManager.gd`, `DamageSystem.gd`, `ScriptedEffectAction.gd`, `DamageAction.gd`, `DestroyAction.gd`, `HealAction.gd`, and `BattleManager.gd` enforces these five locked-in rules:
+
+1. **Between-Hop Death Checks (`Naruto` / `Pipe Dream`):** Multi-hop spells and loops (`while`, `repeat`, `for`, and sequential `split_damage`) resolve pending deaths (`resolve_pending_lethals()`) and Deathrattles (`flush_pending_triggers()`) *between* hops so subsequent hops can target freshly spawned tokens (e.g., `Yō Kotsu` spawned on a death slot).
+2. **Atomic Multi-Death Tick + Individual Queued Triggers (`Wrath of God` / `Jarri` / Combat Trades / End-of-Turn):** Depth-counted `begin_atomic_tick()` / `end_atomic_tick()` wraps AoE damage (`exec_damage`, `DamageAction`), multi-target destroys (`DestroyAction`), simultaneous combat trades (`BattleManager.execute_attack`), and End-of-Turn batches (`on_turn_end`). All damage in a tick applies first → all `<= 0 HP` units in that tick are marked dead and removed from their slots together (so a dying watcher cannot trigger during the tick it dies in) → living death watchers like `Jarri` queue **one separate `-1` trigger per death** (`-1, -1, -1`, never merged `-3`), preserving `SacredShield`, `Tear`, and dual-`Jarri` math.
+3. **Instant Emperor Lethal (`<= 0 HP` = Dead):** If an Emperor reaches `<= 0 HP` at *any* line of a multi-line effect, they immediately die (`has_lethal_emperor()` aborts `ScriptedEffectAction.execute_block()`, `EffectManager.execute_single_effect()`, and `flush_pending_triggers()`, and dead units cannot be healed). No subsequent heal line in the same card can save them.
+4. **Simultaneous Double-Emperor Lethal = Draw:** When both Emperors reach `<= 0 HP` in the same atomic action/tick (AoE or simultaneous combat trade), both fallen player IDs are recorded before halting resolution, and `EffectManager.get_match_outcome()` / `BattleManager.check_for_game_over()` always resolves the match as a **Draw (`0`)**.
+5. **Deterministic Trigger Order:** All simultaneous deaths, Deathrattles, bystander watchers (`enqueue_bystander_effects()`), and turn start/end triggers sort units via `EffectManager.get_sorted_units_for_triggers()` in **Active Player First → Board Slot Order** (top-to-bottom `y`, left-to-right `x`, queried dynamically from `slot.data.grid_position` / `last_known_grid_position`).
+
+---
+
+## 6. Headless Unit Tests (`Shared/Tests/`)
 
 - Run via:
   ```powershell

@@ -16,6 +16,9 @@ var _registered_units: Array[BaseCard] = []
 var _effect_queue: Array = []
 var _is_resolving: bool = false
 var _emperor_fell: bool = false
+var _fallen_emperor_player_ids: Array[int] = []
+var _death_batch_depth: int = 0
+var _pending_lethal_entries: Array[Dictionary] = []
 var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
 var summon_handler: Callable = Callable()
@@ -1158,8 +1161,10 @@ func enqueue_bystander_effects(
 ) -> void:
 	if not is_instance_valid(subject_unit):
 		return
-	for watcher in _registered_units.duplicate():
+	for watcher in get_sorted_units_for_triggers(_registered_units):
 		if not is_instance_valid(watcher) or watcher.current_health <= 0 or watcher.is_face_down:
+			continue
+		if watcher.has_meta("lethal_handled"):
 			continue
 		if status_system != null and status_system.has_status(watcher, GameConstants.StatusType.SILENCED):
 			continue
@@ -1459,66 +1464,183 @@ func aura_entries_equal(entry_a: Dictionary, entry_b: Dictionary) -> bool:
 	return false
 
 
-func handle_unit_lethal(dead_unit: BaseCard, _parent_context: EffectContext, killer_unit: BaseCard = null) -> void:
+## Official Rule 5: Deterministic Trigger Order — Active Player First -> Board Slot Order (top-to-bottom, left-to-right).
+func get_unit_sort_grid_position(unit: BaseCard) -> Vector2i:
+	if not is_instance_valid(unit):
+		return Vector2i(9999, 9999)
+	if is_instance_valid(unit.card_is_in_slot) and unit.card_is_in_slot.data != null:
+		return unit.card_is_in_slot.data.grid_position
+	if unit.last_known_grid_position != Vector2i(-1, -1):
+		return unit.last_known_grid_position
+	return Vector2i(9999, 9999)
+
+
+func compare_units_deterministic(unit_a: BaseCard, unit_b: BaseCard) -> bool:
+	var active_pid: int = active_turn_player_id if active_turn_player_id > 0 else 1
+	var priority_a: int = 0 if unit_a.get_owner_player_id() == active_pid else 1
+	var priority_b: int = 0 if unit_b.get_owner_player_id() == active_pid else 1
+	if priority_a != priority_b:
+		return priority_a < priority_b
+	var pos_a: Vector2i = get_unit_sort_grid_position(unit_a)
+	var pos_b: Vector2i = get_unit_sort_grid_position(unit_b)
+	if pos_a.y != pos_b.y:
+		return pos_a.y < pos_b.y
+	if pos_a.x != pos_b.x:
+		return pos_a.x < pos_b.x
+	return str(unit_a.name) < str(unit_b.name)
+
+
+func get_sorted_units_for_triggers(units: Array) -> Array[BaseCard]:
+	var sorted_units: Array[BaseCard] = []
+	for candidate in units:
+		if candidate is BaseCard and is_instance_valid(candidate):
+			sorted_units.append(candidate as BaseCard)
+	sorted_units.sort_custom(compare_units_deterministic)
+	return sorted_units
+
+
+## Official Rule 2 & 4: Depth-counted atomic damage/death tick batching.
+func begin_atomic_tick() -> void:
+	_death_batch_depth += 1
+
+
+func end_atomic_tick(parent_context: EffectContext = null) -> void:
+	_death_batch_depth = maxi(0, _death_batch_depth - 1)
+	if _death_batch_depth == 0:
+		resolve_pending_lethals(parent_context)
+
+
+func record_unit_lethal(dead_unit: BaseCard, parent_context: EffectContext, killer_unit: BaseCard = null) -> void:
 	if not is_instance_valid(dead_unit) or dead_unit.has_meta("lethal_handled"):
 		return
-	dead_unit.set_meta("lethal_handled", true)
-	if dead_unit.is_emperor_card:
-		_emperor_fell = true
-	var death_slot: Variant = dead_unit.card_is_in_slot
-	if is_instance_valid(death_slot) and death_slot.data != null:
-		dead_unit.last_known_grid_position = death_slot.data.grid_position
-		# Free the slot immediately before Deathrattle executes so on_death_slot summons (Ghost Curse, Momijigari)
-		# spawn right in the dying unit's place in exact death order.
-		if death_slot.card_in_slot == dead_unit:
-			death_slot.is_occupied = false
-			death_slot.card_in_slot = null
-		dead_unit.card_is_in_slot = null
-	var suppress_deathrattle := (
-		is_instance_valid(killer_unit)
-		and status_system != null
-		and status_system.has_status(killer_unit, GameConstants.StatusType.NO_DEATHRATTLE_KILL)
-		and not status_system.has_status(killer_unit, GameConstants.StatusType.SILENCED)
-	)
-	# BasicRule: Deathrattle executes whether the unit dies face-up OR face-down (unless suppressed by e.g. Kalma or an Emperor has already fallen).
+	for existing_entry in _pending_lethal_entries:
+		if existing_entry.get("unit") == dead_unit:
+			return
+	_pending_lethal_entries.append({
+		"unit": dead_unit,
+		"killer": killer_unit,
+		"context": parent_context,
+	})
+	if _death_batch_depth == 0:
+		resolve_pending_lethals(parent_context)
+
+
+func resolve_pending_lethals(_parent_context: EffectContext = null) -> void:
+	if _pending_lethal_entries.is_empty():
+		return
+	var raw_batch: Array[Dictionary] = _pending_lethal_entries.duplicate()
+	_pending_lethal_entries.clear()
+
+	# Filter valid, unhandled dying units and sort in deterministic trigger order (Rule 5).
+	var batch_by_unit: Dictionary = {}
+	var dying_units: Array[BaseCard] = []
+	for entry in raw_batch:
+		var candidate: Variant = entry.get("unit", null)
+		if candidate is BaseCard and is_instance_valid(candidate):
+			var dead_unit := candidate as BaseCard
+			if not dead_unit.has_meta("lethal_handled") and not batch_by_unit.has(dead_unit):
+				batch_by_unit[dead_unit] = entry
+				dying_units.append(dead_unit)
+	if dying_units.is_empty():
+		return
+	dying_units.sort_custom(compare_units_deterministic)
+
+	# Phase A: Mark all dying units atomically & free their board slots together so dead watchers
+	# cannot trigger during the tick they die in and simultaneous double-Emperor lethal is captured.
+	var death_slots: Dictionary = {}
+	for dead_unit in dying_units:
+		dead_unit.set_meta("lethal_handled", true)
+		if dead_unit.is_emperor_card:
+			_emperor_fell = true
+			var fallen_pid: int = dead_unit.get_owner_player_id()
+			if not _fallen_emperor_player_ids.has(fallen_pid):
+				_fallen_emperor_player_ids.append(fallen_pid)
+		var death_slot: Variant = dead_unit.card_is_in_slot
+		death_slots[dead_unit] = death_slot
+		if is_instance_valid(death_slot) and death_slot.data != null:
+			dead_unit.last_known_grid_position = death_slot.data.grid_position
+			if death_slot.card_in_slot == dead_unit:
+				death_slot.is_occupied = false
+				death_slot.card_in_slot = null
+			dead_unit.card_is_in_slot = null
+
 	var match_already_decided := _emperor_fell or has_lethal_emperor()
-	var has_card_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
-	var has_artifact_deathrattle := (not match_already_decided) and (not suppress_deathrattle) and dead_unit.equipped_artifact != null and artifact_has_trigger_effects(dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH)
-	var has_deathrattle := has_card_deathrattle or has_artifact_deathrattle
-	if has_deathrattle:
-		var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
-		if death_animation_defer_handler.is_valid():
-			var execute_deathrattle := func() -> void:
-				if _emperor_fell or has_lethal_emperor() or not is_instance_valid(dead_unit):
-					return
-				var previous_slot: Variant = dead_unit.card_is_in_slot
-				dead_unit.card_is_in_slot = death_slot
+	if match_already_decided:
+		_effect_queue.clear()
+		for dead_unit in dying_units:
+			damage_system.clear_redirections_for(dead_unit)
+			damage_system.clear_min_hp_clamps_from(dead_unit)
+			unregister_unit(dead_unit)
+		if is_instance_valid(card_manager) and "board_state" in card_manager and is_instance_valid(card_manager.board_state):
+			card_manager.board_state.precompute_all_movement_maps()
+		return
+
+	# Phase B: Enqueue ON_KILL, Deathrattles, and individual bystander ON_DEATH triggers per death
+	# (Rule 2: never merge multi-death pings; Rule 5: Active Player First -> Board Slot Order).
+	for dead_unit in dying_units:
+		var entry: Dictionary = batch_by_unit[dead_unit]
+		var killer_unit: BaseCard = entry.get("killer", null) as BaseCard
+		var death_slot: Variant = death_slots.get(dead_unit, null)
+
+		if is_instance_valid(killer_unit) and killer_unit != dead_unit and killer_unit.current_health > 0 and not killer_unit.has_meta("lethal_handled"):
+			var kill_context := build_context(killer_unit, GameConstants.EffectTrigger.ON_KILL, dead_unit, {
+				"trigger_unit": dead_unit,
+			})
+			if killer_unit.card_data != null:
+				enqueue_card_data_effects(killer_unit, killer_unit.card_data, GameConstants.EffectTrigger.ON_KILL, kill_context)
+			if killer_unit.equipped_artifact != null:
+				enqueue_artifact_effects(killer_unit, killer_unit.equipped_artifact, GameConstants.EffectTrigger.ON_KILL, kill_context)
+
+		var suppress_deathrattle := (
+			is_instance_valid(killer_unit)
+			and status_system != null
+			and status_system.has_status(killer_unit, GameConstants.StatusType.NO_DEATHRATTLE_KILL)
+			and not status_system.has_status(killer_unit, GameConstants.StatusType.SILENCED)
+		)
+		var has_card_deathrattle := (not suppress_deathrattle) and dead_unit.card_data != null and has_trigger_effects(dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH)
+		var has_artifact_deathrattle := (not suppress_deathrattle) and dead_unit.equipped_artifact != null and artifact_has_trigger_effects(dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH)
+		var has_deathrattle := has_card_deathrattle or has_artifact_deathrattle
+		if has_deathrattle:
+			var effect_context := build_context(dead_unit, GameConstants.EffectTrigger.ON_DEATH)
+			if death_animation_defer_handler.is_valid():
+				var execute_deathrattle := func() -> void:
+					if _emperor_fell or has_lethal_emperor() or not is_instance_valid(dead_unit):
+						return
+					var previous_slot: Variant = dead_unit.card_is_in_slot
+					dead_unit.card_is_in_slot = death_slot
+					if has_card_deathrattle and dead_unit.card_data != null:
+						enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+					if has_artifact_deathrattle and dead_unit.equipped_artifact != null:
+						enqueue_artifact_effects(dead_unit, dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH, effect_context)
+					drain_queue()
+					dead_unit.card_is_in_slot = previous_slot
+				death_animation_defer_handler.call(dead_unit, execute_deathrattle)
+			else:
 				if has_card_deathrattle and dead_unit.card_data != null:
 					enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
 				if has_artifact_deathrattle and dead_unit.equipped_artifact != null:
 					enqueue_artifact_effects(dead_unit, dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH, effect_context)
-				drain_queue()
-				dead_unit.card_is_in_slot = previous_slot
-			death_animation_defer_handler.call(dead_unit, execute_deathrattle)
-		else:
-			if has_card_deathrattle and dead_unit.card_data != null:
-				enqueue_card_data_effects(dead_unit, dead_unit.card_data, GameConstants.EffectTrigger.ON_DEATH, effect_context)
-			if has_artifact_deathrattle and dead_unit.equipped_artifact != null:
-				enqueue_artifact_effects(dead_unit, dead_unit.equipped_artifact, GameConstants.EffectTrigger.ON_DEATH, effect_context)
-			drain_queue()
-	# Notify bystander watchers (e.g., Citipati watching allied set cards destroyed) while face-down state is intact.
-	if not _emperor_fell and not has_lethal_emperor():
+
+		# Queue one separate bystander trigger per dying unit (e.g., Jarri pings -1, -1, -1).
 		enqueue_bystander_effects(GameConstants.EffectTrigger.ON_DEATH, dead_unit, {"trigger_unit": dead_unit})
-		drain_queue()
-	if is_instance_valid(dead_unit.card_is_in_slot):
-		dead_unit.card_is_in_slot.is_occupied = false
-		dead_unit.card_is_in_slot.card_in_slot = null
-		dead_unit.card_is_in_slot = null
-	damage_system.clear_redirections_for(dead_unit)
-	damage_system.clear_min_hp_clamps_from(dead_unit)
-	unregister_unit(dead_unit)
+
+	for dead_unit in dying_units:
+		if is_instance_valid(dead_unit.card_is_in_slot):
+			dead_unit.card_is_in_slot.is_occupied = false
+			dead_unit.card_is_in_slot.card_in_slot = null
+			dead_unit.card_is_in_slot = null
+		damage_system.clear_redirections_for(dead_unit)
+		damage_system.clear_min_hp_clamps_from(dead_unit)
+		unregister_unit(dead_unit)
+
 	if is_instance_valid(card_manager) and "board_state" in card_manager and is_instance_valid(card_manager.board_state):
 		card_manager.board_state.precompute_all_movement_maps()
+
+	drain_queue()
+
+
+func handle_unit_lethal(dead_unit: BaseCard, parent_context: EffectContext, killer_unit: BaseCard = null) -> void:
+	record_unit_lethal(dead_unit, parent_context, killer_unit)
 
 
 func has_trigger_effects(card_data: CardData, trigger: GameConstants.EffectTrigger) -> bool:
@@ -1547,16 +1669,18 @@ func on_turn_start(player_id: int) -> void:
 	tick_artifact_durations("turn_start", player_id)
 	process_delayed_turn_effects("turn_start", player_id)
 	refresh_continuous_auras()
-	for unit in _registered_units.duplicate():
+	for unit in get_sorted_units_for_triggers(_registered_units):
 		if is_instance_valid(unit) and unit.get_owner_player_id() == player_id:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_START_TURN)
 
 
 func on_turn_end(player_id: int) -> void:
-	for unit in _registered_units.duplicate():
+	begin_atomic_tick()
+	for unit in get_sorted_units_for_triggers(_registered_units):
 		if is_instance_valid(unit) and unit.get_owner_player_id() == player_id:
 			trigger_card_effects(unit, GameConstants.EffectTrigger.ON_END_TURN)
 	process_delayed_turn_effects("turn_end", player_id)
+	end_atomic_tick()
 	expire_temporary_stat_buffs("turn_end", player_id)
 	tick_artifact_durations("turn_end", player_id)
 	tick_timed_ploys(player_id)
@@ -1738,7 +1862,7 @@ func flush_pending_triggers() -> void:
 
 
 func has_lethal_emperor() -> bool:
-	if _emperor_fell:
+	if _emperor_fell or not _fallen_emperor_player_ids.is_empty():
 		return true
 	for unit in _registered_units:
 		if is_instance_valid(unit) and unit.is_emperor_card and unit.current_health <= 0:
@@ -1746,10 +1870,31 @@ func has_lethal_emperor() -> bool:
 	return false
 
 
+## Official Rules 3 & 4: Returns -1 (ongoing), 0 (Draw — both Emperors fell), 1 (P1 wins), 2 (P2 wins).
+func get_match_outcome() -> int:
+	var p1_dead: bool = _fallen_emperor_player_ids.has(1)
+	var p2_dead: bool = _fallen_emperor_player_ids.has(2)
+	for unit in _registered_units:
+		if is_instance_valid(unit) and unit.is_emperor_card and unit.current_health <= 0:
+			if unit.get_owner_player_id() == 1:
+				p1_dead = true
+			elif unit.get_owner_player_id() == 2:
+				p2_dead = true
+	if p1_dead and p2_dead:
+		return 0
+	if p1_dead:
+		return 2
+	if p2_dead:
+		return 1
+	return -1
+
+
 func execute_single_effect(card_effect: CardEffect, effect_context: EffectContext) -> void:
 	effect_context.extra_units = _registered_units.duplicate()
 	if card_effect.target_selector == null:
 		for action in card_effect.actions:
+			if has_lethal_emperor():
+				return
 			if action is ScriptedEffectAction:
 				action.execute(effect_context, [])
 		return
@@ -1772,5 +1917,7 @@ func execute_single_effect(card_effect: CardEffect, effect_context: EffectContex
 		return
 
 	for action in card_effect.actions:
+		if has_lethal_emperor():
+			return
 		if action != null:
 			action.execute(effect_context, valid_targets)
