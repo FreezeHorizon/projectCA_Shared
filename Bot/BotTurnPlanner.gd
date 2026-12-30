@@ -84,7 +84,89 @@ func evaluate_isolated_high_cost_set_threat(sim_state: BotSimStateScript, unit: 
 
 
 func is_aggro_archetype(archetype: String) -> bool:
-	return archetype in ["aggro_meta", "tempo", "aggro_synergy"]
+	return archetype in ["aggro_meta", "tempo", "aggro_synergy", "aggro_burst", "midrange_tempo", "token_swarm"]
+
+
+func is_emperor_lane_blocker(sim_state: BotSimStateScript, enemy_unit: BotSimStateScript.SimUnit, enemy_emp_slot: int) -> bool:
+	if enemy_unit == null or not enemy_unit.alive or enemy_unit.is_emperor or enemy_unit.is_face_down:
+		return false
+	if enemy_unit.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+		return true
+	if enemy_emp_slot >= 0 and enemy_unit.slot_index >= 0 and sim_state.compute_grid_distance(enemy_unit.slot_index, enemy_emp_slot) == 1:
+		return true
+	if enemy_unit.card_key in ["Nintu", "Alaksmi", "Carvaka", "Kala", "Vetehinen", "Grendel"]:
+		return true
+	return false
+
+
+func count_ready_emperor_lane_followups(
+	sim_state: BotSimStateScript,
+	acting_player_id: int,
+	blocker_slot: int,
+	enemy_emp_slot: int,
+	excluded_unit_idx: int = -1
+) -> int:
+	if enemy_emp_slot < 0:
+		return 0
+	var count: int = 0
+	for idx in range(sim_state.units.size()):
+		if idx == excluded_unit_idx:
+			continue
+		var ally: BotSimStateScript.SimUnit = sim_state.units[idx]
+		if not ally.alive or ally.owner_id != acting_player_id or ally.is_face_down:
+			continue
+		if not sim_state.can_sim_unit_attack_flag(ally) or sim_state.get_effective_attack_damage(ally) <= 0:
+			continue
+		var cur_dist_emp: int = sim_state.compute_grid_distance(ally.slot_index, enemy_emp_slot)
+		if cur_dist_emp <= ally.attack_range:
+			count += 1
+			continue
+		if sim_state.can_sim_unit_move(ally):
+			var move_budget: int = 1 if ally.is_emperor else maxi(0, ally.move_range)
+			if blocker_slot >= 0 and sim_state.compute_grid_distance(ally.slot_index, blocker_slot) <= move_budget:
+				if sim_state.compute_grid_distance(blocker_slot, enemy_emp_slot) <= ally.attack_range:
+					count += 1
+					continue
+			if cur_dist_emp <= move_budget + ally.attack_range:
+				count += 1
+	var my_ap: int = int(sim_state.get_player_dict(acting_player_id)["current_ap"])
+	for hand_card in sim_state.hand_cards:
+		if hand_card.used or hand_card.effective_cost > my_ap:
+			continue
+		if (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0:
+			count += 1
+	return count
+
+
+func estimate_hand_burn_and_charge_reach(sim_state: BotSimStateScript, acting_player_id: int, available_ap: int) -> int:
+	var reach: int = 0
+	var remaining_ap: int = maxi(0, available_ap)
+	var reach_cards: Array[Dictionary] = []
+	for hand_card in sim_state.hand_cards:
+		if hand_card.used:
+			continue
+		var dmg: int = 0
+		if hand_card.card_key == "Forbidden Fruit":
+			dmg = 4
+		elif hand_card.card_key == "Sacrificial Heal":
+			dmg = 5
+		elif hand_card.card_key == "Dimme":
+			dmg = 3
+		elif hand_card.card_key == "Erge" or hand_card.card_key == "Jall":
+			dmg = 2
+		elif (hand_card.innate_status_mask & BotSimStateScript.status_bit(BotSimStateScript.STATUS_CHARGE)) != 0:
+			dmg = maxi(0, hand_card.base_attack)
+		if dmg > 0 and hand_card.effective_cost <= remaining_ap:
+			reach_cards.append({"cost": hand_card.effective_cost, "dmg": dmg})
+	reach_cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["dmg"]) / maxf(0.5, float(a["cost"])) > float(b["dmg"]) / maxf(0.5, float(b["cost"]))
+	)
+	for item in reach_cards:
+		var cost: int = int(item["cost"])
+		if cost <= remaining_ap:
+			remaining_ap -= cost
+			reach += int(item["dmg"])
+	return reach
 
 
 func has_robe_combo_package(sim_state: BotSimStateScript, bot_player_id: int, archetype: String) -> bool:
@@ -249,6 +331,21 @@ func plan_turn(
 					continue
 
 				var eval_score: float = evaluate_state_static(next_state, bot_player_id, archetype, policy)
+				# Intermediate beam retention: if this state has ready allied attacker(s) ALREADY in range of
+				# the enemy Emperor (e.g. after clearing a blocker and stepping into an orthogonal Emperor lane!),
+				# retain it in the beam so the next depth can execute the lethal/face swing without being evicted!
+				var beam_bonus: float = 0.0
+				var rem_emp_idx: int = next_state.get_emperor_unit_index(enemy_player_id)
+				if rem_emp_idx >= 0:
+					var ready_emp_dmg: int = 0
+					for u_idx_b in range(next_state.units.size()):
+						var u_b: BotSimStateScript.SimUnit = next_state.units[u_idx_b]
+						if u_b.alive and u_b.owner_id == bot_player_id and next_state.can_unit_attack_target(u_idx_b, rem_emp_idx):
+							ready_emp_dmg += next_state.get_effective_attack_damage(u_b)
+					if ready_emp_dmg >= next_state.units[rem_emp_idx].current_health:
+						beam_bonus = 500.0
+					elif ready_emp_dmg > 0 and (is_aggro_archetype(archetype) or next_state.units[rem_emp_idx].current_health <= 12):
+						beam_bonus = float(ready_emp_dmg) * 4.5
 				var tkey: String = next_state.compute_transposition_key()
 				var is_def: bool = bool(beam_node["has_defensive_play"]) or is_defensive_action(action_dict, sim_state)
 				var child_node := {
@@ -256,6 +353,7 @@ func plan_turn(
 					"actions": new_actions,
 					"step_fingerprints": new_fps,
 					"static_score": eval_score,
+					"beam_score": eval_score + beam_bonus,
 					"is_lethal": false,
 					"has_defensive_play": is_def,
 				}
@@ -263,7 +361,7 @@ func plan_turn(
 				if (not terminal_map.has(tkey)) or eval_score > float(terminal_map[tkey]["static_score"]) or (is_equal_approx(eval_score, float(terminal_map[tkey]["static_score"])) and new_actions.size() < (terminal_map[tkey]["actions"] as Array).size()):
 					terminal_map[tkey] = child_node
 
-				if (not next_beam_map.has(tkey)) or eval_score > float(next_beam_map[tkey]["static_score"]):
+				if (not next_beam_map.has(tkey)) or float(child_node["beam_score"]) > float(next_beam_map[tkey].get("beam_score", next_beam_map[tkey]["static_score"])):
 					next_beam_map[tkey] = child_node
 
 		if next_beam_map.is_empty():
@@ -273,7 +371,7 @@ func plan_turn(
 		for node_val in next_beam_map.values():
 			next_beam.append(node_val)
 		next_beam.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return float(a["static_score"]) > float(b["static_score"])
+			return float(a.get("beam_score", a["static_score"])) > float(b.get("beam_score", b["static_score"]))
 		)
 		if next_beam.size() > BEAM_WIDTH:
 			next_beam.resize(BEAM_WIDTH)
@@ -354,10 +452,10 @@ func plan_turn(
 		# Archetype-calibrated reply blend: Aggro races face harder instead of over-respecting defensive counter-swings,
 		# while Control/Fortress/OTK prioritize post-reply board stability (0.30/0.70).
 		var pre_weight: float = 0.30
-		if archetype in ["aggro_meta", "aggro_synergy"]:
+		if archetype in ["aggro_meta", "aggro_synergy", "aggro_burst"]:
 			pre_weight = 0.62
-		elif archetype == "tempo":
-			pre_weight = 0.48
+		elif archetype in ["tempo", "midrange_tempo", "token_swarm"]:
+			pre_weight = 0.52
 		pre_weight = clampf(pre_weight + float(active_matchup_profile.get("reply_pre_weight_shift", 0.0)), 0.22, 0.72)
 		var post_weight: float = 1.0 - pre_weight
 		var final_score: float = pre_weight * pre_eval + post_weight * post_eval - hidden_risk - wasted_temp_buff_penalty - float((terminal_node["actions"] as Array).size()) * 0.06
@@ -405,6 +503,18 @@ func plan_turn(
 				lookahead_deadline
 			)
 			entry["final_score"] = float(entry["final_score"]) + future_bonus
+			# Expert 4.0 lightweight 3-world determinization (wipe, single-target removal, tempo/heal counter-push)
+			if lookahead_plies >= 3.5:
+				var world_delta: float = evaluate_three_world_determinization(
+					entry["node"]["state"],
+					r_state,
+					float(entry["post_eval"]),
+					bot_player_id,
+					enemy_player_id,
+					archetype,
+					policy
+				)
+				entry["final_score"] = float(entry["final_score"]) + world_delta
 
 		evaluated_plans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var score_a: float = float(a["final_score"])
@@ -469,9 +579,21 @@ func evaluate_future_lookahead(
 			)
 			future_state = rollout_res["state"]
 			if bool(rollout_res["is_lethal"]) or future_state.get_emperor_hp(enemy_player_id) <= 0:
-				# Discounted lethal bonus: T1 (100k) > T2 > T3 > T4 > T5
-				var lethal_base: float = 28000.0 if is_aggro else 25000.0
-				return lethal_base * discount
+				# Bounded, opponent-hand-discounted tactical clock bonus for unopposed rollout lethals!
+				# Never return +15400/+4658 here because simulate_opponent_greedy_reply does not play hand cards,
+				# which previously swamped real Turn-1 board/HP decisions (e.g. dropping opp from 3 HP to 1 HP).
+				var opp_p_lk: Dictionary = future_state.get_player_dict(enemy_player_id)
+				var opp_hand_lk: int = int(opp_p_lk["hand_count"])
+				var opp_ap_lk: int = int(opp_p_lk["max_ap"])
+				var hand_discount: float = clampf(1.0 - float(opp_hand_lk) * 0.08, 0.45, 1.0) if opp_ap_lk >= 3 else 1.0
+				var base_clock: float = 65.0 if is_aggro else 50.0
+				if future_turn_index == 2:
+					base_clock = 28.0 if is_aggro else 22.0
+				elif future_turn_index >= 3:
+					base_clock = 12.0 if is_aggro else 10.0
+				var post_r1_enemy_hp: int = maxi(0, post_r1_state.get_emperor_hp(enemy_player_id))
+				var hp_pressure_tiebreak: float = float(20 - mini(20, post_r1_enemy_hp)) * (1.6 if is_aggro else 0.9)
+				return (base_clock * hand_discount + hp_pressure_tiebreak) * discount
 			last_my_turn_eval = float(rollout_res["score"])
 			has_my_turn_eval = true
 			terminal_eval = last_my_turn_eval
@@ -486,7 +608,8 @@ func evaluate_future_lookahead(
 					# Soften speculative R2/R3 death penalty for Aggro (R1 lethal is already guarded at -50,000)
 					# so Aggro keeps racing face instead of panicking over unmodeled future-turn replies.
 					return (-120.0 - float(enemy_hp_left) * 8.0) * discount
-				return -18000.0 * discount
+				var non_aggro_death_pen: float = -18000.0 if future_turn_index == 1 else -350.0
+				return non_aggro_death_pen * discount
 			var after_opp_eval: float = evaluate_state_static(future_state, bot_player_id, archetype, policy)
 			# For Aggro on opponent-ending horizons (2.5/3.5/4.5), blend with our preceding turn's pressure
 			# just like 1.5 blends pre_eval/post_eval, preventing odd-horizon defensive paralysis.
@@ -563,6 +686,135 @@ func simulate_my_future_turn_rollout(
 		current_beam = next_beam
 
 	return {"state": best_state, "score": best_score, "is_lethal": false}
+
+
+func evaluate_three_world_determinization(
+	pre_state: BotSimStateScript,
+	reply_state: BotSimStateScript,
+	base_post_eval: float,
+	bot_player_id: int,
+	enemy_player_id: int,
+	archetype: String,
+	policy: Dictionary
+) -> float:
+	var enemy_p: Dictionary = reply_state.get_player_dict(enemy_player_id)
+	var enemy_hand: int = int(enemy_p["hand_count"])
+	var enemy_ap: int = int(enemy_p["current_ap"])
+	if enemy_hand <= 0 or enemy_ap < 3:
+		return 0.0
+
+	var is_aggro: bool = is_aggro_archetype(archetype)
+	var enemy_emp_id: String = str(enemy_p["emperor_id"])
+	var spells_locked: bool = reply_state.is_spell_casting_locked()
+	var game_round_w: int = reply_state.game_round
+	var my_next_ap: int = mini(BotSimStateScript.OVERALL_MAX_AP, int(pre_state.get_player_dict(bot_player_id)["max_ap"]) + 1)
+	var hand_reach_next_turn: int = estimate_hand_burn_and_charge_reach(pre_state, bot_player_id, my_next_ap)
+
+	var weighted_delta_sum: float = 0.0
+	var total_weight: float = 0.0
+
+	# World 1: Board-Wipe / AoE World (T7+ LP Blood Offering / Wrath of God / Elel / Jarri)
+	# T1-T4: almost no full-board wipes exist -> weight = 0.0 so Aggro pushes clean board pressure!
+	var w1_weight: float = 0.0
+	if not spells_locked and enemy_hand >= 2:
+		if game_round_w >= 7 and enemy_ap >= 7:
+			w1_weight = 0.35 if enemy_emp_id == "Emperor of Lost Paradise" else 0.22
+		elif game_round_w >= 5 and enemy_ap >= 5 and enemy_emp_id != "Emperor of Lost Paradise":
+			w1_weight = 0.08
+	if w1_weight > 0.0:
+		var w1_state: BotSimStateScript = reply_state.clone_state()
+		var wiped_any: bool = false
+		if enemy_emp_id == "Emperor of Lost Paradise" and enemy_ap >= 7:
+			var bo_victims: Array[int] = []
+			for idx in range(w1_state.units.size()):
+				var u: BotSimStateScript.SimUnit = w1_state.units[idx]
+				if u.alive and not u.is_face_down and not u.is_emperor and u.card_type == int(GameConstantsScript.CardType.HERO) and not u.has_any_debuff():
+					bo_victims.append(idx)
+			if bo_victims.size() >= 2:
+				for v_idx in bo_victims:
+					w1_state.destroy_unit(v_idx, true)
+				wiped_any = true
+		else:
+			# Veda / Onmyodo AoE / Wrath of God: remove top exposed hero or deal 2 AoE
+			var top_u_idx: int = -1
+			var top_u_val: float = -1.0
+			var my_exposed_cnt: int = 0
+			for idx in range(w1_state.units.size()):
+				var u: BotSimStateScript.SimUnit = w1_state.units[idx]
+				if u.alive and u.owner_id == bot_player_id and not u.is_face_down and not u.is_emperor and u.card_type == int(GameConstantsScript.CardType.HERO):
+					my_exposed_cnt += 1
+					if not u.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) and not u.has_status_bit(BotSimStateScript.STATUS_INVIS):
+						var uv: float = estimate_sim_unit_value(u, false)
+						if uv > top_u_val:
+							top_u_val = uv
+							top_u_idx = idx
+			if my_exposed_cnt >= 3 and game_round_w >= 7:
+				for idx in range(w1_state.units.size()):
+					var u2: BotSimStateScript.SimUnit = w1_state.units[idx]
+					if u2.alive and u2.owner_id == bot_player_id and not u2.is_face_down and not u2.is_emperor and u2.card_type == int(GameConstantsScript.CardType.HERO):
+						w1_state.apply_damage_to_unit(idx, 2, -1, false, false)
+				wiped_any = true
+			elif top_u_idx >= 0:
+				w1_state.destroy_unit(top_u_idx, true)
+				wiped_any = true
+		if wiped_any:
+			var w1_eval: float = evaluate_state_static(w1_state, bot_player_id, archetype, policy)
+			# Reward forcing lethal THROUGH a board wipe via remaining hand burn/Charge reach!
+			var enemy_hp_w1: int = w1_state.get_emperor_hp(enemy_player_id)
+			if is_aggro and enemy_hp_w1 > 0 and hand_reach_next_turn >= enemy_hp_w1:
+				w1_eval += 32.0
+			weighted_delta_sum += (w1_eval - base_post_eval) * w1_weight
+			total_weight += w1_weight
+
+	# World 2: Single-Target Removal World (Sappo Feruso / Grendel / Heros / Grim Reaper / Naruto)
+	var w2_weight: float = 0.22 if game_round_w <= 4 else 0.30
+	if enemy_hand >= 1 and enemy_ap >= 3:
+		var w2_state: BotSimStateScript = reply_state.clone_state()
+		var best_victim_idx: int = -1
+		var best_victim_val: float = -1.0
+		for idx in range(w2_state.units.size()):
+			var u: BotSimStateScript.SimUnit = w2_state.units[idx]
+			if u.alive and u.owner_id == bot_player_id and not u.is_face_down and not u.is_emperor and u.card_type == int(GameConstantsScript.CardType.HERO):
+				if u.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or u.has_status_bit(BotSimStateScript.STATUS_INVIS):
+					continue
+				var uv: float = estimate_sim_unit_value(u, false)
+				if uv > best_victim_val:
+					best_victim_val = uv
+					best_victim_idx = idx
+		if best_victim_idx >= 0:
+			if enemy_ap >= 5 and not spells_locked:
+				w2_state.destroy_unit(best_victim_idx, true)
+			else:
+				w2_state.apply_damage_to_unit(best_victim_idx, 3, -1, false, false)
+			var w2_eval: float = evaluate_state_static(w2_state, bot_player_id, archetype, policy)
+			weighted_delta_sum += (w2_eval - base_post_eval) * w2_weight
+			total_weight += w2_weight
+
+	# World 3: Tempo / Heal Counter-Push World (Nintu +4 heal + blocker, Lamastu +3 heal, Ereshkigal)
+	var w3_weight: float = 0.18 if game_round_w <= 4 else 0.30
+	if enemy_hand >= 1 and enemy_ap >= 4:
+		var w3_state: BotSimStateScript = reply_state.clone_state()
+		var en_emp_idx_w3: int = w3_state.get_emperor_unit_index(enemy_player_id)
+		var modified_w3: bool = false
+		if en_emp_idx_w3 >= 0:
+			var en_emp_w3: BotSimStateScript.SimUnit = w3_state.units[en_emp_idx_w3]
+			if en_emp_w3.current_health < en_emp_w3.max_health:
+				var heal_amt_w3: int = 4 if en_emp_w3.current_health <= 16 else 3
+				w3_state.heal_unit(en_emp_idx_w3, heal_amt_w3)
+				modified_w3 = true
+			var blocker_slot_w3: int = w3_state.find_first_empty_slot_near(en_emp_idx_w3)
+			if blocker_slot_w3 >= 0:
+				w3_state.spawn_synthetic_unit("SimulatedBlocker", enemy_player_id, blocker_slot_w3, 3, 4, 0, false, int(GameConstantsScript.CardType.HERO), 1, 1, 4)
+				modified_w3 = true
+		if modified_w3:
+			var w3_eval: float = evaluate_state_static(w3_state, bot_player_id, archetype, policy)
+			weighted_delta_sum += (w3_eval - base_post_eval) * w3_weight
+			total_weight += w3_weight
+
+	if total_weight <= 0.0:
+		return 0.0
+	var blend_scale: float = 0.24 if is_aggro else 0.18
+	return clampf((weighted_delta_sum / total_weight) * blend_scale, -28.0, 28.0)
 
 
 func summarize_plan_node(plan_node: Dictionary, score_value: float) -> Dictionary:
@@ -660,15 +912,25 @@ func generate_pruned_sim_actions(
 
 	# Supplement with pure-data sim generator (discovers sacrificial Taunt clears, alternate slots,
 	# post-spell/post-move follow-ups, and multi-card combos!)
+	var pool_idx_by_sig: Dictionary = {}
+	for p_i in range(pool.size()):
+		pool_idx_by_sig[make_action_signature(pool[p_i])] = p_i
 	var extra_actions: Array[Dictionary] = generate_sim_actions_raw(sim_state, acting_player_id, archetype, policy)
 	for extra in extra_actions:
 		var sig: String = make_action_signature(extra)
 		if seen_signatures.has(sig):
+			if pool_idx_by_sig.has(sig):
+				var existing_act: Dictionary = pool[int(pool_idx_by_sig[sig])]
+				var existing_pre: float = float(existing_act.get("pre_score", existing_act.get("score", 0.0)))
+				var extra_pre: float = float(extra.get("pre_score", extra.get("score", 0.0)))
+				if extra_pre > existing_pre:
+					existing_act["pre_score"] = extra_pre
 			continue
 		if is_root and legal_validator_callable.is_valid():
 			if not bool(legal_validator_callable.call(extra)):
 				continue
 		seen_signatures[sig] = true
+		pool_idx_by_sig[sig] = pool.size()
 		pool.append(extra)
 
 	if pool.size() > branch_cap:
@@ -816,6 +1078,17 @@ func generate_sim_actions_raw(
 					pre_s -= pani_board_loss * 1.35
 				if defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 					pre_s += 10.0 # Always evaluate Taunt clears (even sacrificial!)
+				# Tactical Blocker-Clear & Lethal-Lane Search: in Aggro/Tempo modes or when enemy Emperor HP <= 12,
+				# boost clearing Taunt / orthogonal Emperor blockers (including small-unit sacrifices) that unlock
+				# ready or Charge face swings!
+				var en_emp_hp_atk: int = sim_state.units[enemy_emp_idx].current_health if enemy_emp_idx >= 0 else 20
+				if (is_aggro or en_emp_hp_atk <= 12) and is_emperor_lane_blocker(sim_state, defender, enemy_emp_slot):
+					var ready_followups: int = count_ready_emperor_lane_followups(sim_state, acting_player_id, defender.slot_index, enemy_emp_slot, atk_idx)
+					if ready_followups > 0:
+						if kills:
+							pre_s += 20.0 + (8.0 if en_emp_hp_atk <= 12 else 0.0)
+						elif atk_dmg > 0 and defender.current_health - atk_dmg <= 4:
+							pre_s += 10.0 # Chip blocker into finishable range for a follow-up attack or burn spell!
 			if is_aura_buffer_with_ready_allies and pre_s < 500.0:
 				pre_s -= 8.0 # Attack last with board-aura buffers (Camazotz) after buffed allies attack!
 			results.append({
@@ -1149,6 +1422,9 @@ func generate_sim_spell_actions(
 		var base_dmg: int = int(SINGLE_TARGET_DAMAGE_SPELLS.get(key, 0))
 		if key == "Calamity" and my_emp_idx >= 0:
 			base_dmg = maxi(0, sim_state.units[my_emp_idx].max_health - sim_state.units[my_emp_idx].current_health)
+		var enemy_emp_idx_sp: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
+		var enemy_emp_slot_sp: int = sim_state.units[enemy_emp_idx_sp].slot_index if enemy_emp_idx_sp >= 0 else -1
+		var enemy_emp_hp_sp: int = sim_state.units[enemy_emp_idx_sp].current_health if enemy_emp_idx_sp >= 0 else 20
 		for def_idx in enemy_indices:
 			var enemy: BotSimStateScript.SimUnit = sim_state.units[def_idx]
 			if enemy.is_face_down or enemy.has_status_bit(BotSimStateScript.STATUS_INVIS) or enemy.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE):
@@ -1156,7 +1432,13 @@ func generate_sim_spell_actions(
 			if is_kill and enemy.is_emperor:
 				continue
 			if key == "Forbidden Fruit" and enemy.is_emperor:
-				target_scores.append({"idx": def_idx, "val": 26.0 if is_aggro else 10.0})
+				if not enemy.has_status_bit(BotSimStateScript.STATUS_SHIELD) and enemy.current_health <= 4:
+					target_scores.append({"idx": def_idx, "val": 1000.0})
+				elif enemy.current_health <= 10 or (sim_state.game_round >= 5 and enemy.current_health <= 12):
+					target_scores.append({"idx": def_idx, "val": 26.0 if is_aggro else 14.0})
+				else:
+					# Conservative burn discipline: avoid wasting Forbidden Fruit on a healthy Emperor early.
+					target_scores.append({"idx": def_idx, "val": 3.0})
 				continue
 			if enemy.is_emperor and key != "Forbidden Fruit":
 				continue
@@ -1166,10 +1448,18 @@ func generate_sim_spell_actions(
 			elif key == "Piety Test" and enemy.current_health < enemy.max_health:
 				dmg = 5
 			var val: float = estimate_sim_unit_value(enemy, false)
-			if is_kill or dmg >= enemy.current_health:
+			var kills_sp: bool = is_kill or ((not enemy.has_status_bit(BotSimStateScript.STATUS_SHIELD)) and dmg >= enemy.current_health)
+			if kills_sp:
 				val += 10.0
 			if enemy.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 				val += 8.0
+			# High-value blocker removal unlocking face attacks from existing board units or Charge!
+			if (is_aggro or enemy_emp_hp_sp <= 12) and kills_sp and is_emperor_lane_blocker(sim_state, enemy, enemy_emp_slot_sp):
+				var ready_followups_sp: int = count_ready_emperor_lane_followups(sim_state, acting_player_id, enemy.slot_index, enemy_emp_slot_sp)
+				if ready_followups_sp > 0:
+					val += 18.0
+				else:
+					val += 8.0
 			target_scores.append({"idx": def_idx, "val": val})
 		target_scores.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return float(a["val"]) > float(b["val"])
@@ -2866,10 +3156,21 @@ func evaluate_state_static(
 	var my_emp_slot: int = sim_state.units[my_emp_idx].slot_index
 	var enemy_emp_slot: int = sim_state.units[enemy_emp_idx].slot_index
 
-	# 1. Emperor HP & non-linear danger curve
+	# 1. Emperor HP & non-linear danger curve + Turn-Phase Aggro Awareness (T1-T4 vs T5-T10)
 	var face_w: float = get_policy_val(policy, "emperor_face_weight", 6.5 if is_aggro else 3.8)
 	var hp_mult: float = float(active_matchup_profile.get("emperor_hp_mult", 1.0))
 	var face_mult: float = float(active_matchup_profile.get("enemy_face_mult", 1.0))
+	var aggro_phase_face_mult: float = 1.0
+	var aggro_early_board_mult: float = 1.0
+	if is_aggro:
+		if sim_state.game_round <= 4:
+			# Turn 1-4: keep full face pressure while rewarding clean board presence & lane occupation
+			# (premature burn spells are already disciplined separately in BotSimState & World 3).
+			aggro_phase_face_mult = 1.0
+			aggro_early_board_mult = 1.08
+		elif sim_state.game_round <= 10:
+			# Turn 5-10: shift strongly toward pushing enemy Emperor into exact lethal range before Control stabilizes!
+			aggro_phase_face_mult = 1.35 if enemy_hp <= 10 else 1.22
 	var my_hp_score: float = float(my_hp) * (1.4 if is_aggro else 3.1) * hp_mult
 	if my_hp <= 10:
 		my_hp_score -= float(11 - my_hp) * 2.2
@@ -2879,10 +3180,12 @@ func evaluate_state_static(
 		my_hp_score -= float(4 - my_hp) * 12.0
 
 	var passive_punish_mult: float = float(active_matchup_profile.get("passive_punish_face_mult", 1.0))
-	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult * passive_punish_mult
+	var enemy_hp_cost: float = float(enemy_hp) * (face_w * 0.9 if is_aggro else 2.2) * face_mult * passive_punish_mult * aggro_phase_face_mult
 	var score: float = my_hp_score - enemy_hp_cost
 	if enemy_hp <= 10:
-		score += float(11 - enemy_hp) * (2.8 if is_aggro else 1.8)
+		score += float(11 - enemy_hp) * (3.2 if is_aggro else 1.8)
+	if is_aggro and sim_state.game_round >= 5 and sim_state.game_round <= 10 and enemy_hp <= 12:
+		score += float(13 - enemy_hp) * 1.8
 
 	# Gentle late-game closing pressure so Control converts wins instead of stalling to cap
 	if sim_state.game_round >= 14:
@@ -2970,7 +3273,17 @@ func evaluate_state_static(
 			continue
 
 		if unit.owner_id == bot_player_id:
-			score += estimate_sim_unit_value(unit, false)
+			var my_unit_ev: float = estimate_sim_unit_value(unit, false)
+			if is_aggro and aggro_early_board_mult > 1.0 and not unit.is_face_down and unit.current_attack >= 2:
+				my_unit_ev *= aggro_early_board_mult
+			score += my_unit_ev
+			# Turn 1-4 Aggro lane occupation bonus: reward occupying pressure lanes near enemy Emperor!
+			if is_aggro and sim_state.game_round <= 4 and not unit.is_face_down and enemy_emp_slot >= 0 and unit.current_attack >= 2:
+				var lane_dist_en: int = sim_state.compute_grid_distance(unit.slot_index, enemy_emp_slot)
+				if lane_dist_en == 1:
+					score += 2.2
+				elif lane_dist_en == 2:
+					score += 1.0
 			if unit.is_face_down and not is_aggro:
 				# Patient Set discipline: value spell/curse-proof hidden units in non-aggro archetypes!
 				score += maxf(0.5, 2.6 + float(active_matchup_profile.get("set_patience_bonus", 0.0)))
@@ -3066,9 +3379,12 @@ func evaluate_state_static(
 		if open_en_adj == 0:
 			score -= float(my_fu_heroes - maxi(3, flood_thr_eval)) * 4.5 * flood_scale_eval
 
-	# 2-turn clock bonus
-	if my_board_atk * 2 >= enemy_hp and not sim_state.has_living_unit_key(enemy_id, "Indrajit") and not sim_state.has_living_unit_key(enemy_id, "Preta"):
-		score += get_policy_val(policy, "two_turn_clock_bonus", 6.0) * 0.5
+	# 2-turn clock bonus (factoring hand burn/Charge reach for Aggro T5-T10 closing!)
+	var next_turn_ap_ev: int = mini(BotSimStateScript.OVERALL_MAX_AP, int(sim_state.get_player_dict(bot_player_id)["max_ap"]) + 1)
+	var hand_reach_ev: int = estimate_hand_burn_and_charge_reach(sim_state, bot_player_id, next_turn_ap_ev) if is_aggro else 0
+	var clock_mult_ev: float = 0.80 if (is_aggro and sim_state.game_round >= 5 and sim_state.game_round <= 10) else 0.50
+	if (my_board_atk * 2 >= enemy_hp or (is_aggro and (my_board_atk + hand_reach_ev) >= enemy_hp)) and not sim_state.has_living_unit_key(enemy_id, "Indrajit") and not sim_state.has_living_unit_key(enemy_id, "Preta"):
+		score += get_policy_val(policy, "two_turn_clock_bonus", 6.0) * clock_mult_ev
 
 	# 3. Hand retention, card advantage, combo assembly, and fatigue awareness
 	var my_p: Dictionary = sim_state.get_player_dict(bot_player_id)

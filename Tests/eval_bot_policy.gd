@@ -27,9 +27,11 @@ const HORIZON_DECK_SPECS: Array[Dictionary] = [
 	{"preset_id": "lp_meta_control", "archetype": "meta_control"},
 	{"preset_id": "lp_hyper_aggro", "archetype": "tempo"},
 	{"preset_id": "veda_robe_control", "archetype": "fortress"},
-	{"preset_id": "veda_aggro_meta", "archetype": "aggro_meta"},
 	{"preset_id": "veda_grendel_tempo", "archetype": "fortress"},
-	{"preset_id": "onmyodo_full_aggro", "archetype": "aggro_meta"},
+	{"preset_id": "veda_burst_aggro", "archetype": "aggro_meta"},
+	{"preset_id": "veda_aggro_meta", "archetype": "aggro_meta"},
+	{"preset_id": "onmyodo_charge_shuten", "archetype": "aggro_meta"},
+	{"preset_id": "onmyodo_charge_jarri", "archetype": "aggro_meta"},
 	{"preset_id": "onmyodo_conservative_aggro", "archetype": "aggro_meta"},
 	{"preset_id": "onmyodo_flood_nurarihyon", "archetype": "token_swarm"},
 ]

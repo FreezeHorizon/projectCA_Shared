@@ -245,7 +245,7 @@ func refresh_matchup_profile(match_host: Node, bot_player_id: int, is_new_turn: 
 
 
 func is_aggro_archetype() -> bool:
-	return deck_archetype in ["aggro_meta", "tempo", "aggro_synergy"]
+	return deck_archetype in ["aggro_meta", "tempo", "aggro_synergy", "aggro_burst", "midrange_tempo", "token_swarm"]
 
 
 func has_robe_combo_package(match_host: Node, bot_player_id: int) -> bool:
@@ -2651,25 +2651,34 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 			var ff_threat_units: Dictionary = current_enemy_threat_info.get("threatening_units", {})
 			var ff_is_aggro: bool = is_aggro_archetype()
 			var ff_emp_protected: bool = is_emperor_protected_from_lethal(match_host, enemy_id)
+			var ff_enemy_emp: BaseCard = get_emperor_on_board(match_host, enemy_id)
+			var ff_enemy_emp_slot: Node2D = ff_enemy_emp.card_is_in_slot if is_instance_valid(ff_enemy_emp) else null
 			for cand in valid_candidates:
 				var unit := cand as BaseCard
 				var s: float = -10.0
 				if unit.get_owner_player_id() == enemy_id:
 					if ff_lethal and unit.is_emperor_card:
 						s = 2000.0
-					elif ff_is_aggro and unit.is_emperor_card and not ff_emp_protected and not status_sys.has_status(unit, GameConstantsScript.StatusType.SACRED_SHIELD):
+					elif unit.is_emperor_card and not ff_emp_protected and not status_sys.has_status(unit, GameConstantsScript.StatusType.SACRED_SHIELD):
 						if unit.current_health <= 4:
 							s = 2100.0
+						elif ff_is_aggro and (unit.current_health <= 10 or (match_host.game_round >= 5 and unit.current_health <= 12)):
+							# Closing lethal / 1-2 turn lethal range push.
+							s = 30.0 + float(13 - unit.current_health) * 2.5
+						elif ff_is_aggro:
+							# Conservative burn discipline: hold Forbidden Fruit instead of firing early face burn at a healthy Emperor.
+							s = 2.0
 						else:
-							# Aggro decks strongly prefer 4 direct face damage to race a 2-3 turn lethal clock.
-							s = 42.0 + (10.0 if unit.current_health <= 14 else 0.0)
+							s = score_spell_damage_target(match_host, unit, 4)
 					elif ff_is_aggro and not unit.is_emperor_card:
 						var target_id: String = unit.get_database_key()
-						var stops_lethal: bool = ff_in_danger and ff_threat_units.has(str(unit.name)) and 4 >= unit.current_health
-						var must_remove: bool = stops_lethal or status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(target_id)
+						var kills_blocker: bool = (not status_sys.has_status(unit, GameConstantsScript.StatusType.SACRED_SHIELD)) and 4 >= unit.current_health
+						var stops_lethal: bool = ff_in_danger and ff_threat_units.has(str(unit.name)) and kills_blocker
+						var blocks_emp_lane: bool = is_instance_valid(ff_enemy_emp_slot) and is_instance_valid(unit.card_is_in_slot) and calculate_grid_distance(unit.card_is_in_slot, ff_enemy_emp_slot) == 1
+						var is_high_val_wall: bool = status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT) or target_id in ["Nintu", "Alaksmi", "Carvaka", "Kala", "Vetehinen", "Grendel"] or BotCardTaggerScript.is_high_threat_engine(target_id)
 						s = score_spell_damage_target(match_host, unit, 4)
-						if not must_remove and not ff_emp_protected:
-							s -= 14.0
+						if kills_blocker and (stops_lethal or is_high_val_wall or blocks_emp_lane):
+							s += 14.0
 					else:
 						s = score_spell_damage_target(match_host, unit, 4)
 				else:
@@ -5261,6 +5270,8 @@ func collect_move_candidates(match_host: Node, bot_player_id: int, candidates: A
 		for slot_name in reachable_dict.keys():
 			var dest_slot: Node2D = match_host.game_board.get_slot_by_name(slot_name)
 			if not is_instance_valid(dest_slot):
+				continue
+			if dest_slot.is_occupied and is_instance_valid(dest_slot.card_in_slot) and dest_slot.card_in_slot.card_type_enum == GameConstantsScript.CardType.PLOY:
 				continue
 			if not match_host.action_validator.validate_move(bot_player, unit, dest_slot):
 				continue

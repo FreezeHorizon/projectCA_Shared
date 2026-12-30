@@ -143,6 +143,9 @@ func run_all_tests() -> void:
 	test_sprint10_r1_belief_crystal_control_discipline()
 	test_sprint10_camazotz_attacks_last_and_active_lane_placement()
 	test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda()
+	test_sprint11_burn_discipline_hold_early_face_vs_clear_blocker()
+	test_sprint11_blocker_clear_sacrifice_unlocks_emperor_lethal()
+	test_sprint11_turn_phase_and_three_world_determinization()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -5462,4 +5465,212 @@ func test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda() -> void:
 		"test_sprint10_self_target_guards_vodnik_jarri_and_lamastu_kunda",
 		(not flipped_jarri) and (not targeted_healthy_kunda),
 		"vodnik=%s(fd=%s) lamastu=%s(fd=%s)" % [str(act_v.get("type", "")), str(act_v.get("is_face_down", false)), str(act_l.get("type", "")), str(act_l.get("is_face_down", false))]
+	)
+
+
+func test_sprint11_burn_discipline_hold_early_face_vs_clear_blocker() -> void:
+	# Part A: On Round 4 against a healthy 20 HP Veda Emperor, LP Aggro must NOT burn Forbidden Fruit face!
+	# It should develop a board unit (Dimme) or hold Forbidden Fruit instead.
+	var host_a: Node = create_headless_host("veda_robe_control", "lp_hyper_aggro")
+	host_a.set("current_game_phase", 3)
+	host_a.set("current_player_id", 2)
+	host_a.set("game_round", 4)
+	var p1_a: Player = host_a.call("get_player_by_id", 1)
+	p1_a.max_ap = 4
+	p1_a.current_ap = 4
+	var p2_a: Player = host_a.call("get_player_by_id", 2)
+	p2_a.max_ap = 4
+	p2_a.current_ap = 4
+	p2_a.hand_cards.clear()
+	add_test_card_to_hand(host_a, "Forbidden Fruit", 2)
+	add_test_card_to_hand(host_a, "Dimme", 2)
+	var en_emp_a: BaseCard = place_test_unit_direct(host_a, "VedaEmperor1", 1, &"B3")
+	en_emp_a.current_health = 20
+	var my_emp_a: BaseCard = place_test_unit_direct(host_a, "Emperor of Lost Paradise", 2, &"C3")
+	my_emp_a.has_attack_action_available = false
+	my_emp_a.has_move_action_available = false
+
+	var ai_a: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var act_a: Dictionary = ai_a.call("choose_next_action", host_a, 2)
+	var fired_early_face_burn: bool = (
+		str(act_a.get("type", "")) == "cast_spell"
+		and str(act_a.get("card_key", "")) == "Forbidden Fruit"
+		and (act_a.get("target_card_names", []) as Array).has(en_emp_a.name)
+	)
+	cleanup_host(host_a)
+
+	# Part B: When enemy Nintu (4/4) blocks the orthogonal lane next to a 4-HP enemy Emperor and we have a ready
+	# Eratemu (4/3) at A3, Forbidden Fruit MUST clear Nintu to unlock the Emperor lethal swing!
+	var host_b: Node = create_headless_host("veda_robe_control", "lp_hyper_aggro")
+	host_b.set("current_game_phase", 3)
+	host_b.set("current_player_id", 2)
+	host_b.set("game_round", 6)
+	var p2_b: Player = host_b.call("get_player_by_id", 2)
+	p2_b.max_ap = 6
+	p2_b.current_ap = 4
+	p2_b.hand_cards.clear()
+	add_test_card_to_hand(host_b, "Forbidden Fruit", 2)
+	var en_emp_b: BaseCard = place_test_unit_direct(host_b, "VedaEmperor1", 1, &"C3")
+	en_emp_b.current_health = 4
+	var blocker_nintu: BaseCard = place_test_unit_direct(host_b, "Nintu", 1, &"B3")
+	blocker_nintu.current_health = 4
+	var my_emp_b: BaseCard = place_test_unit_direct(host_b, "Emperor of Lost Paradise", 2, &"D1")
+	my_emp_b.has_attack_action_available = false
+	my_emp_b.has_move_action_available = false
+	var erate_b: BaseCard = place_test_unit_direct(host_b, "Eratemu", 2, &"A3")
+	erate_b.reset_action()
+	# Block alternate approach slots so B3 (occupied by Nintu) is the only lane for Eratemu (move=1) -> B3 -> hit C3!
+	var wall_b2: BaseCard = place_test_unit_direct(host_b, "Alaksmi", 1, &"B2")
+	wall_b2.current_health = 5
+	var wall_b4: BaseCard = place_test_unit_direct(host_b, "Alaksmi", 1, &"B4")
+	wall_b4.current_health = 5
+
+	var ai_b: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "tempo")
+	var act_b: Dictionary = ai_b.call("choose_next_action", host_b, 2)
+	var cleared_blocker_or_lethal: bool = (
+		str(act_b.get("type", "")) == "cast_spell"
+		and str(act_b.get("card_key", "")) == "Forbidden Fruit"
+		and (
+			(act_b.get("target_card_names", []) as Array).has(blocker_nintu.name)
+			or (act_b.get("target_card_names", []) as Array).has(en_emp_b.name)
+		)
+	)
+	cleanup_host(host_b)
+
+	record_result(
+		"test_sprint11_burn_discipline_hold_early_face_vs_clear_blocker",
+		(not fired_early_face_burn) and cleared_blocker_or_lethal,
+		"early_act=%s(%s) blocker_act=%s(%s)" % [
+			str(act_a.get("type", "")), str(act_a.get("card_key", "")),
+			str(act_b.get("type", "")), str(act_b.get("target_card_names", []))
+		]
+	)
+
+
+func test_sprint11_blocker_clear_sacrifice_unlocks_emperor_lethal() -> void:
+	# Small unit (Aesma 2/1 at B2) must sacrifice into a 2-HP blocker (Diti 1/2 at B3) occupying the ONLY
+	# orthogonal approach lane to a 4-HP enemy Emperor at C3, so ready Eratemu (4/3 at A3, move=1) can step onto B3
+	# and swing face for exact lethal!
+	var host: Node = create_headless_host("veda_robe_control", "veda_aggro_meta")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 6)
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 6
+	p2.current_ap = 0
+	p2.hand_cards.clear()
+	var en_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 1, &"C3")
+	en_emp.current_health = 4
+	var diti_blocker: BaseCard = place_test_unit_direct(host, "Diti", 1, &"B3")
+	diti_blocker.current_health = 2
+	var my_emp: BaseCard = place_test_unit_direct(host, "VedaEmperor1", 2, &"D1")
+	my_emp.has_attack_action_available = false
+	my_emp.has_move_action_available = false
+	var small_sac: BaseCard = place_test_unit_direct(host, "Aesma", 2, &"B2")
+	small_sac.reset_action()
+	small_sac.has_move_action_available = false
+	var big_finisher: BaseCard = place_test_unit_direct(host, "Eratemu", 2, &"A3")
+	big_finisher.reset_action()
+	# Block A2/A4 so A3 -> B3 -> attack C3 is the unique lethal line!
+	var wall_a2: BaseCard = place_test_unit_direct(host, "Alaksmi", 1, &"A2")
+	wall_a2.current_health = 5
+	var wall_a4: BaseCard = place_test_unit_direct(host, "Alaksmi", 1, &"A4")
+	wall_a4.current_health = 5
+
+	var ai: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "aggro_meta")
+	var first_act: Dictionary = ai.call("choose_next_action", host, 2)
+	var plan_steps: Array = [first_act] + (ai.get("cached_turn_plan") as Array)
+	var sac_cleared_diti: bool = false
+	var finisher_hit_emp: bool = false
+	for step in plan_steps:
+		if str(step.get("type", "")) == "attack":
+			if str(step.get("attacker_name", "")) == str(small_sac.name) and str(step.get("defender_name", "")) == str(diti_blocker.name):
+				sac_cleared_diti = true
+			elif str(step.get("attacker_name", "")) == str(big_finisher.name) and str(step.get("defender_name", "")) == str(en_emp.name):
+				finisher_hit_emp = true
+	cleanup_host(host)
+
+	record_result(
+		"test_sprint11_blocker_clear_sacrifice_unlocks_emperor_lethal",
+		sac_cleared_diti and finisher_hit_emp,
+		"sac_diti=%s finisher_emp=%s first=%s" % [str(sac_cleared_diti), str(finisher_hit_emp), str(first_act.get("reason", ""))]
+	)
+
+
+func test_sprint11_turn_phase_and_three_world_determinization() -> void:
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+	var policy: Dictionary = policy_script.call("get_profile", "aggro_meta")
+
+	# Scenario 1: Turn 3 vs LP (AP=3, hand=4) — NO full-board wipe world yet (W1 weight=0)!
+	var host_early: Node = create_headless_host("lp_meta_control", "veda_aggro_meta")
+	host_early.set("current_game_phase", 3)
+	host_early.set("current_player_id", 2)
+	host_early.set("game_round", 3)
+	var p1_e: Player = host_early.call("get_player_by_id", 1)
+	p1_e.max_ap = 3
+	p1_e.current_ap = 3
+	for _i in range(4):
+		add_test_card_to_hand(host_early, "Irad", 1)
+	var p2_e: Player = host_early.call("get_player_by_id", 2)
+	p2_e.max_ap = 3
+	p2_e.current_ap = 0
+	p2_e.hand_cards.clear()
+	place_test_unit_direct(host_early, "Emperor of Lost Paradise", 1, &"B1")
+	place_test_unit_direct(host_early, "VedaEmperor1", 2, &"C4")
+	place_test_unit_direct(host_early, "Irad", 2, &"B2")
+	place_test_unit_direct(host_early, "Lilith", 2, &"C2")
+	place_test_unit_direct(host_early, "Aesma", 2, &"B3")
+	var pre_early: RefCounted = sim_script.call("capture_from_match_host", host_early, 2, {})
+	var rep_early: RefCounted = pre_early.call("clone_state")
+	rep_early.call("advance_to_opponent_turn", 2)
+	var base_early: float = float(planner.call("evaluate_state_static", rep_early, 2, "aggro_meta", policy))
+	var delta_early: float = float(planner.call("evaluate_three_world_determinization", pre_early, rep_early, base_early, 2, 1, "aggro_meta", policy))
+	cleanup_host(host_early)
+
+	# Scenario 2: Turn 8 vs LP (AP=8, hand=4) with 3 uncursed face-up heroes — T7+ Blood Offering wipe world active!
+	# Compare NO hand reach (gets punished heavily by wipe world) vs lethal-through-wipe reach (Dimme + Forbidden Fruit vs 6 HP LP)!
+	var host_late: Node = create_headless_host("lp_meta_control", "lp_hyper_aggro")
+	host_late.set("current_game_phase", 3)
+	host_late.set("current_player_id", 2)
+	host_late.set("game_round", 8)
+	var p1_l: Player = host_late.call("get_player_by_id", 1)
+	p1_l.max_ap = 8
+	p1_l.current_ap = 8
+	for _j in range(4):
+		add_test_card_to_hand(host_late, "Irad", 1)
+	var p2_l: Player = host_late.call("get_player_by_id", 2)
+	p2_l.max_ap = 8
+	p2_l.current_ap = 0
+	p2_l.hand_cards.clear()
+	var en_emp_l: BaseCard = place_test_unit_direct(host_late, "Emperor of Lost Paradise", 1, &"B1")
+	en_emp_l.current_health = 6
+	place_test_unit_direct(host_late, "Emperor of Lost Paradise", 2, &"C4")
+	place_test_unit_direct(host_late, "Irad", 2, &"B2")
+	place_test_unit_direct(host_late, "Camazotz", 2, &"C2")
+	place_test_unit_direct(host_late, "Dimme", 2, &"B3")
+	var pre_no_reach: RefCounted = sim_script.call("capture_from_match_host", host_late, 2, {})
+	var rep_no_reach: RefCounted = pre_no_reach.call("clone_state")
+	rep_no_reach.call("advance_to_opponent_turn", 2)
+	var base_late: float = float(planner.call("evaluate_state_static", rep_no_reach, 2, "tempo", policy))
+	var delta_late_no_reach: float = float(planner.call("evaluate_three_world_determinization", pre_no_reach, rep_no_reach, base_late, 2, 1, "tempo", policy))
+
+	# Now give P2 Forbidden Fruit + Dimme in hand (7 reach >= 6 HP lethal through Blood Offering wipe!)
+	add_test_card_to_hand(host_late, "Forbidden Fruit", 2)
+	add_test_card_to_hand(host_late, "Dimme", 2)
+	var pre_with_reach: RefCounted = sim_script.call("capture_from_match_host", host_late, 2, {})
+	var rep_with_reach: RefCounted = pre_with_reach.call("clone_state")
+	rep_with_reach.call("advance_to_opponent_turn", 2)
+	var base_late_reach: float = float(planner.call("evaluate_state_static", rep_with_reach, 2, "tempo", policy))
+	var delta_late_with_reach: float = float(planner.call("evaluate_three_world_determinization", pre_with_reach, rep_with_reach, base_late_reach, 2, 1, "tempo", policy))
+	cleanup_host(host_late)
+
+	var wipe_hurts_more_late: bool = delta_late_no_reach < delta_early
+	var reach_improves_wipe_world: bool = delta_late_with_reach > delta_late_no_reach
+	record_result(
+		"test_sprint11_turn_phase_and_three_world_determinization",
+		wipe_hurts_more_late and reach_improves_wipe_world,
+		"early=%.2f late_no_reach=%.2f late_with_reach=%.2f" % [delta_early, delta_late_no_reach, delta_late_with_reach]
 	)

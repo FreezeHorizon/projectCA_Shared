@@ -53,6 +53,7 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 	var curse_synergy_count: int = 0
 	var self_damage_count: int = 0
 	var reflect_otk_count: int = 0
+	var reflect_otk_artifact_count: int = 0
 	var summon_token_count: int = 0
 	var token_buff_count: int = 0
 	var deathrattle_count: int = 0
@@ -118,6 +119,8 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 			self_damage_count += 1
 		if (tags & BotCardTaggerScript.TAG_REFLECT_OTK) != 0:
 			reflect_otk_count += 1
+			if card_type == int(GameConstantsScript.CardType.ARTIFACT):
+				reflect_otk_artifact_count += 1
 		if (tags & BotCardTaggerScript.TAG_SUMMON_TOKEN) != 0:
 			summon_token_count += 1
 		if (tags & BotCardTaggerScript.TAG_TOKEN_BUFF) != 0:
@@ -180,7 +183,7 @@ static func profile_card_ids(emperor_id: String, card_ids: Array) -> Dictionary:
 	var win_condition: String = "value_control"
 	var inferred_archetype: String = "control"
 
-	if otk_score >= 9.0 and reflect_otk_count >= 2:
+	if otk_score >= 9.0 and reflect_otk_count >= 2 and (reflect_otk_artifact_count >= 1 or reflect_otk_count >= 4):
 		win_condition = "reflect_otk"
 		inferred_archetype = "otk_combo"
 	elif swarm_score >= 12.0 and has_token_synergy:

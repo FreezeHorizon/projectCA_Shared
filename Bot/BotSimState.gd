@@ -1528,7 +1528,15 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 				if tgt.owner_id == owner_id:
 					heal_unit(target_idx, 4)
 				else:
+					var pre_hp_ff: int = tgt.current_health
 					apply_damage_to_unit(target_idx, 4, -1, false, false)
+					# Conservative burn discipline: discourage firing direct-damage burn spells at a healthy enemy
+					# Emperor early when it will just be healed back without setting up lethal!
+					# (Confirmed lethal plans bypass bonus_value_accum via the 100000.0 lethal shortcut.)
+					if tgt.is_emperor and tgt.alive and pre_hp_ff > 12 and tgt.current_health > 8:
+						var enemy_p_ff: Dictionary = player_states[enemy_id - 1]
+						var early_pen_ff: float = 34.0 if (game_round <= 5 and int(enemy_p_ff["hand_count"]) >= 1) else 24.0
+						bonus_value_accum -= early_pen_ff
 		"Soul Smasher":
 			if target_idx >= 0:
 				var dmg_amt: int = 4 if units[target_idx].has_any_debuff() else 2
