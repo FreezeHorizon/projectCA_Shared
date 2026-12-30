@@ -221,7 +221,8 @@ func plan_turn(
 	heuristic_bonuses_by_key: Dictionary = {},
 	matchup_profile: Dictionary = {},
 	public_set_ap_map: Dictionary = {},
-	set_round_map: Dictionary = {}
+	set_round_map: Dictionary = {},
+	observed_known_unit_id_map: Dictionary = {}
 ) -> Dictionary:
 	var start_msec: int = Time.get_ticks_msec()
 	active_matchup_profile = matchup_profile if not matchup_profile.is_empty() else BotMatchupAdvisorScript.get_neutral_profile(archetype)
@@ -231,7 +232,8 @@ func plan_turn(
 		known_set_costs,
 		heuristic_bonuses_by_key,
 		public_set_ap_map,
-		set_round_map
+		set_round_map,
+		observed_known_unit_id_map
 	)
 	var enemy_player_id: int = root_state.get_enemy_id(bot_player_id)
 	var root_static: float = evaluate_state_static(root_state, bot_player_id, archetype, policy)
@@ -433,7 +435,7 @@ func plan_turn(
 		var pre_eval: float = float(terminal_node["static_score"])
 		var reply_state: BotSimStateScript = pre_state.clone_state()
 		reply_state.advance_to_opponent_turn(bot_player_id)
-		var opp_found_lethal: bool = simulate_opponent_greedy_reply(reply_state, enemy_player_id)
+		var opp_found_lethal: bool = simulate_opponent_greedy_reply(reply_state, enemy_player_id, lookahead_plies >= 3.0)
 		var post_eval: float = evaluate_state_static(reply_state, bot_player_id, archetype, policy)
 		if opp_found_lethal or reply_state.get_emperor_hp(bot_player_id) <= 0:
 			var enemy_hp_left: int = maxi(0, reply_state.get_emperor_hp(enemy_player_id))
@@ -1065,6 +1067,11 @@ func generate_sim_actions_raw(
 					pre_s += 10.0
 			elif defender.is_face_down:
 				pre_s = 10.0 + (6.0 if attacker.card_key == "Aesma" else 0.0)
+				if defender.observed_known_card_key == "Ereshkigal":
+					# Combat-reveal flips remembered face-down Ereshkigal without triggering Battlecry, breaking Vodnik loop!
+					pre_s += 32.0
+				elif not defender.observed_known_card_key.is_empty() and BotCardTaggerScript.is_high_threat_engine(defender.observed_known_card_key):
+					pre_s += 10.0
 				var high_set_info: Dictionary = evaluate_isolated_high_cost_set_threat(sim_state, defender, acting_player_id)
 				if bool(high_set_info.get("is_threat", false)):
 					pre_s += 12.0 + (10.0 if attacker.card_key == "Aesma" else 0.0)
@@ -1074,6 +1081,8 @@ func generate_sim_actions_raw(
 				var kills: bool = (not defender.has_status_bit(BotSimStateScript.STATUS_SHIELD)) and atk_dmg >= defender.current_health
 				var def_val: float = estimate_sim_unit_value(defender, false)
 				pre_s = (16.0 + def_val * 1.1) if kills else (6.0 + float(atk_dmg) * 1.4)
+				if defender.card_key == "Ereshkigal":
+					pre_s += 14.0
 				if pani_board_loss > 0.0:
 					pre_s -= pani_board_loss * 1.35
 				if defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
@@ -1123,7 +1132,11 @@ func generate_sim_actions_raw(
 					if dist <= unit.attack_range:
 						if not defender.is_face_down and defender.card_key == "Pani" and ally_indices.size() >= 3:
 							continue
-						var strike_val: float = 50.0 if defender.is_emperor else (12.0 + estimate_sim_unit_value(defender, false) * 0.5)
+						var strike_val: float = 50.0 if defender.is_emperor else (12.0 + estimate_sim_unit_value(defender, true) * 0.5)
+						if defender.is_face_down and defender.observed_known_card_key == "Ereshkigal":
+							strike_val += 28.0
+						elif not defender.is_face_down and defender.card_key == "Ereshkigal":
+							strike_val += 14.0
 						if not defender.is_face_down and defender.has_status_bit(BotSimStateScript.STATUS_TAUNT):
 							strike_val += 8.0
 						if strike_val > best_atk_val:
@@ -2193,6 +2206,7 @@ func generate_sim_unit_actions(
 		var best_gr_idx: int = -1
 		var best_gr_score: float = 5.5
 		var has_any_enemy_fu_hero_gr: bool = false
+		var has_non_self_lethal_enemy_target_gr: bool = false
 		for e_idx in enemy_indices:
 			var enemy_gr: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 			if not enemy_gr.alive or enemy_gr.is_emperor or enemy_gr.is_face_down or enemy_gr.card_type != int(GameConstantsScript.CardType.HERO):
@@ -2200,10 +2214,12 @@ func generate_sim_unit_actions(
 			has_any_enemy_fu_hero_gr = true
 			if enemy_gr.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or enemy_gr.has_status_bit(BotSimStateScript.STATUS_INVIS):
 				continue
+			var self_damage: int = 1 + enemy_gr.base_cost
+			if self_damage < my_emp_hp_gr:
+				has_non_self_lethal_enemy_target_gr = true
 			# Never waste 5 AP + self-damage on cheap <=2 AP fodder like Lilith/Diti unless heavily buffed
 			if enemy_gr.base_cost <= 2 and enemy_gr.current_attack < 4:
 				continue
-			var self_damage: int = 1 + enemy_gr.base_cost
 			if self_damage >= my_emp_hp_gr:
 				continue
 			var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
@@ -2243,8 +2259,9 @@ func generate_sim_unit_actions(
 			bc_bonus = best_gr_score
 		elif has_allied_fu_hero_gr or has_any_enemy_fu_hero_gr:
 			# NEVER play Grendel face-up when an allied face-up Hero would be executed (or only bad targets exist)!
-			# Allow Setting Grendel face-down as a 4/5 Befana-safe (5 AP) blocker or holding it instead.
-			if not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
+			# Grendel Set Restraint: ONLY allow Setting Grendel face-down when playing it face-up would self-lethal our Emperor
+			# OR zero legal enemy face-up Hero targets exist (otherwise hold Grendel in hand!).
+			if (not has_non_self_lethal_enemy_target_gr) and not is_aggro_archetype(archetype) and not sim_state.is_face_down_hero_locked():
 				results.append({
 					"type": "play_card",
 					"card_key": key,
@@ -2726,7 +2743,11 @@ func count_empty_slots_within_distance(sim_state: BotSimStateScript, center_slot
 	return count
 
 
-func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player_id: int) -> bool:
+func simulate_opponent_greedy_reply(
+	reply_state: BotSimStateScript,
+	enemy_player_id: int,
+	enable_public_hand_reply: bool = false
+) -> bool:
 	var target_player_id: int = reply_state.get_enemy_id(enemy_player_id)
 	var actions_taken: int = 0
 
@@ -2831,7 +2852,127 @@ func simulate_opponent_greedy_reply(reply_state: BotSimStateScript, enemy_player
 			break
 		actions_taken += 1
 
+	if enable_public_hand_reply and reply_state.get_emperor_hp(target_player_id) > 0:
+		simulate_public_info_hand_reply(reply_state, enemy_player_id, target_player_id)
+
 	return reply_state.get_emperor_hp(target_player_id) <= 0
+
+
+func simulate_public_info_hand_reply(
+	reply_state: BotSimStateScript,
+	enemy_player_id: int,
+	target_player_id: int
+) -> String:
+	## Simulates at most ONE realistic, deterministic, 100% cheat-free opponent hand response
+	## using ONLY public information: remaining AP, hand count, Emperor HP/faction, and inferred matchup role.
+	var opp_player: Dictionary = reply_state.get_player_dict(enemy_player_id)
+	var opp_ap: int = int(opp_player.get("current_ap", 0))
+	var opp_hand: int = int(opp_player.get("hand_count", 0))
+	if opp_ap < 2 or opp_hand <= 0:
+		return "none"
+
+	var opp_emp_idx: int = reply_state.get_emperor_unit_index(enemy_player_id)
+	if opp_emp_idx < 0:
+		return "none"
+	var opp_emp: BotSimStateScript.SimUnit = reply_state.units[opp_emp_idx]
+	if not opp_emp.alive or opp_emp.current_health <= 0:
+		return "none"
+
+	var opp_emp_id: String = str(opp_player.get("emperor_id", ""))
+	var opp_emp_hp: int = opp_emp.current_health
+	var inferred_enemy_arch: String = str(active_matchup_profile.get("inferred_enemy_archetype", "balanced"))
+	var opp_is_control_or_otk: bool = inferred_enemy_arch in ["control", "meta_control", "fortress", "otk_combo", "fatigue"]
+
+	# Find highest-threat targetable face-up Bot Hero on board (never peeks at hidden/face-down/untargetable units)
+	var top_threat_idx: int = -1
+	var top_threat_val: float = 0.0
+	var top_threat_slot: int = -1
+	var target_emp_idx: int = reply_state.get_emperor_unit_index(target_player_id)
+	var target_emp_slot: int = reply_state.units[target_emp_idx].slot_index if target_emp_idx >= 0 else -1
+	for idx in range(reply_state.units.size()):
+		var unit: BotSimStateScript.SimUnit = reply_state.units[idx]
+		if not unit.alive or unit.owner_id != target_player_id or unit.is_emperor or unit.is_face_down:
+			continue
+		if unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE) or unit.has_status_bit(BotSimStateScript.STATUS_INVIS):
+			continue
+		var dist_to_opp_emp: int = reply_state.compute_grid_distance(unit.slot_index, opp_emp.slot_index)
+		var threat_val: float = estimate_sim_unit_value(unit, false) + (6.0 if dist_to_opp_emp <= 2 else 0.0)
+		if threat_val > top_threat_val:
+			top_threat_val = threat_val
+			top_threat_idx = idx
+			top_threat_slot = unit.slot_index
+
+	# Find best open orthogonal lane around opponent Emperor facing our highest threat (or Bot Emperor)
+	var best_blocker_slot: int = -1
+	var best_blocker_score: float = -999.0
+	var anchor_slot: int = top_threat_slot if top_threat_slot >= 0 else target_emp_slot
+	for neighbor_slot in reply_state.get_orthogonal_neighbors(opp_emp.slot_index):
+		if reply_state.slot_occupant[neighbor_slot] != -1:
+			continue
+		var lane_score: float = 10.0
+		if anchor_slot >= 0:
+			lane_score -= float(reply_state.compute_grid_distance(neighbor_slot, anchor_slot)) * 2.5
+		if reply_state.is_inner_ring_slot(neighbor_slot):
+			lane_score += 1.0
+		if lane_score > best_blocker_score:
+			best_blocker_score = lane_score
+			best_blocker_slot = neighbor_slot
+
+	# 1. Defensive Heal response when opponent Emperor HP <= 12 and AP >= 3
+	var can_realistic_heal: bool = opp_emp_hp <= 12 and opp_ap >= 3 and (
+		opp_emp_hp <= 9
+		or opp_is_control_or_otk
+		or opp_emp_id in ["VedaEmperor1", "Emperor of Lost Paradise"]
+	)
+	if can_realistic_heal:
+		var heal_amount: int = 4 if opp_ap >= 5 else 3
+		reply_state.heal_unit(opp_emp_idx, heal_amount)
+		var ap_cost_heal: int = 4 if opp_ap >= 4 else 3
+		opp_player["current_ap"] = maxi(0, opp_ap - ap_cost_heal)
+		opp_player["hand_count"] = maxi(0, opp_hand - 1)
+		if opp_ap >= 4 and best_blocker_slot >= 0:
+			reply_state.spawn_synthetic_unit("__SYNTH_HEAL_BLOCKER__", enemy_player_id, best_blocker_slot, 2, 3, 0, false, int(GameConstantsScript.CardType.HERO), 2, 1, 1)
+		return "heal"
+
+	# 2. Single-target removal on highest-threat face-up attacker (respects spells lock, untargetable, shield, Deathrattle)
+	if top_threat_idx >= 0 and opp_ap >= 3:
+		var top_unit: BotSimStateScript.SimUnit = reply_state.units[top_threat_idx]
+		var dist_top: int = reply_state.compute_grid_distance(top_unit.slot_index, opp_emp.slot_index)
+		var deserves_removal: bool = top_threat_val >= 11.0 or top_unit.current_attack >= 4 or (dist_top <= 1 and top_unit.current_attack >= 3)
+		if deserves_removal:
+			if opp_ap >= 5 and (opp_is_control_or_otk or opp_emp_id == "Emperor of Lost Paradise" or top_threat_val >= 14.0):
+				opp_player["current_ap"] = maxi(0, opp_ap - 5)
+				opp_player["hand_count"] = maxi(0, opp_hand - 1)
+				if top_unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+					top_unit.clear_status_bit(BotSimStateScript.STATUS_SHIELD)
+				else:
+					reply_state.destroy_unit(top_threat_idx, true)
+				return "hard_removal"
+			elif not reply_state.is_spell_casting_locked():
+				opp_player["current_ap"] = maxi(0, opp_ap - 3)
+				opp_player["hand_count"] = maxi(0, opp_hand - 1)
+				reply_state.apply_damage_to_unit(top_threat_idx, 3, -1, false, true)
+				return "damage_removal"
+
+	# 3. Representative blocker in an open Emperor lane scaled by remaining AP
+	if best_blocker_slot >= 0:
+		var blk_cost: int = 2
+		var blk_atk: int = 2
+		var blk_hp: int = 3
+		if opp_ap >= 5:
+			blk_cost = 5
+			blk_atk = 3
+			blk_hp = 5
+		elif opp_ap >= 3:
+			blk_cost = 3
+			blk_atk = 3
+			blk_hp = 4
+		opp_player["current_ap"] = maxi(0, opp_ap - blk_cost)
+		opp_player["hand_count"] = maxi(0, opp_hand - 1)
+		reply_state.spawn_synthetic_unit("__SYNTH_OPP_BLOCKER__", enemy_player_id, best_blocker_slot, blk_atk, blk_hp, 0, false, int(GameConstantsScript.CardType.HERO), blk_cost, 1, 1)
+		return "blocker"
+
+	return "none"
 
 
 func is_slot_taunt_blocked(sim_state: BotSimStateScript, attacker: BotSimStateScript.SimUnit, from_slot: int, defender: BotSimStateScript.SimUnit) -> bool:
@@ -3092,6 +3233,13 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 	if not unit.alive or unit.current_health <= 0:
 		return 0.0
 	if unit.is_face_down:
+		if is_enemy_perspective and not unit.observed_known_card_key.is_empty():
+			if unit.observed_known_card_key == "Ereshkigal":
+				# Remembered face-down Ereshkigal is 1 AP away from doubling enemy Emperor HP — top kill/flip-on-sight priority!
+				return 42.0
+			var known_fd_eng: float = BotCardTaggerScript.get_threat_bonus(unit.observed_known_card_key)
+			if known_fd_eng > 0.0:
+				return 5.8 + known_fd_eng * 0.95
 		if (not is_enemy_perspective) and BotCardTaggerScript.is_non_battlecry_boss(unit.card_key):
 			# Own face-down boss (Satan / Lucifer / Shiva / future high-cost engine bosses) retains strong hidden threat + spell-immunity value!
 			return float(unit.base_attack) * 1.35 + float(unit.base_health) * 1.0 + BotCardTaggerScript.get_threat_bonus(unit.card_key) * 0.72
@@ -3102,6 +3250,9 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 	var eng_bonus: float = BotCardTaggerScript.get_threat_bonus(unit.card_key)
 	if eng_bonus > 0.0:
 		val += eng_bonus * (1.15 if is_enemy_perspective else 1.0)
+	if is_enemy_perspective and unit.card_key == "Ereshkigal":
+		# Ereshkigal kill-on-sight even after Battlecry resolves so opponent cannot Vodnik/Hallucination-loop her!
+		val += 14.0 + float(unit.current_health) * 1.4
 	if is_enemy_perspective and bool(active_matchup_profile.get("robe_otk_caution", false)) and unit.card_key in ["Alaksmi", "Kubera"]:
 		val += 6.5
 	if unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
@@ -3205,6 +3356,8 @@ func evaluate_state_static(
 		if not unit.alive or unit.current_health <= 0:
 			continue
 		if unit.is_emperor:
+			if unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+				score += 5.0 if unit.owner_id == bot_player_id else -5.0
 			if unit.artifact_name != "":
 				var art_val: float = float(unit.artifact_attack) * 2.0 + float(unit.artifact_health) * 1.3
 				if unit.artifact_name == "Prickly Robe" and archetype == "otk_combo":

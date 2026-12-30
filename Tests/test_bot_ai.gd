@@ -146,6 +146,10 @@ func run_all_tests() -> void:
 	test_sprint11_burn_discipline_hold_early_face_vs_clear_blocker()
 	test_sprint11_blocker_clear_sacrifice_unlocks_emperor_lethal()
 	test_sprint11_turn_phase_and_three_world_determinization()
+	test_sprint12_public_flip_down_memory_ereshkigal_and_no_cheating()
+	test_sprint12_grendel_set_restraint()
+	test_sprint12_realistic_opponent_reply_public_info_only()
+	test_sprint12_botsimstate_parity_cases()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -5673,4 +5677,310 @@ func test_sprint11_turn_phase_and_three_world_determinization() -> void:
 		"test_sprint11_turn_phase_and_three_world_determinization",
 		wipe_hurts_more_late and reach_improves_wipe_world,
 		"early=%.2f late_no_reach=%.2f late_with_reach=%.2f" % [delta_early, delta_late_no_reach, delta_late_with_reach]
+	)
+
+
+func test_sprint12_public_flip_down_memory_ereshkigal_and_no_cheating() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+
+	# Part A: Opponent plays Ereshkigal face-up at C1 -> Bot observes -> Opponent flips Ereshkigal face-down via Vodnik.
+	# Bot's Grendel@C2 MUST remember Ereshkigal@C1 and attack it to combat-reveal & break the Vodnik loop!
+	var host: Node = create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 2)
+	host.set("game_round", 9)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 9
+	p1.current_ap = 5
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 9
+	p2.current_ap = 0
+	p2.hand_cards.clear()
+
+	var p1_emp: BaseCard = place_test_unit_direct(host, "Emperor of Lost Paradise", 1, &"A1")
+	p1_emp.current_health = 32
+	p1_emp.max_health = 40
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"D4")
+	var eresh: BaseCard = place_test_unit_direct(host, "Ereshkigal", 1, &"C1")
+	var grendel: BaseCard = place_test_unit_direct(host, "Grendel", 2, &"C2")
+	# Also place a generic face-up 2/3 hero at D2 so Grendel has an alternative adjacent target
+	place_test_unit_direct(host, "Irad", 1, &"D2")
+
+	var bot: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "midrange_tempo")
+	# Step 1: Bot legitimately observes Ereshkigal while face-up on board
+	bot.call("observe_public_enemy_cards", host, 1, false)
+	var remembered_before_flip: String = str((bot.get("observed_known_unit_id") as Dictionary).get(str(eresh.name), ""))
+	# Step 2: Opponent Vodnik flips Ereshkigal face-down
+	eresh.is_face_down = true
+	var sim_remembered: RefCounted = sim_script.call(
+		"capture_from_match_host",
+		host,
+		2,
+		{},
+		{},
+		{},
+		{},
+		bot.get("observed_known_unit_id")
+	)
+	var sim_eresh_known_key: String = ""
+	for su in sim_remembered.get("units"):
+		if str(su.get("node_name")) == str(eresh.name):
+			sim_eresh_known_key = str(su.get("observed_known_card_key"))
+			break
+
+	var decision: Dictionary = bot.call("choose_next_action", host, 2)
+	var attacked_remembered_eresh: bool = (
+		str(decision.get("type", "")) == "attack"
+		and str(decision.get("attacker_name", "")) == str(grendel.name)
+		and str(decision.get("defender_name", "")) == str(eresh.name)
+	)
+	cleanup_host(host)
+
+	# Part B: ZERO cheating on unknown Set cards played face-down from hand (never observed face-up)!
+	var host_hidden: Node = create_headless_host("lp_meta_control", "veda_grendel_tempo")
+	host_hidden.set("current_game_phase", 3)
+	host_hidden.set("current_player_id", 2)
+	host_hidden.set("game_round", 9)
+	place_test_unit_direct(host_hidden, "Emperor of Lost Paradise", 1, &"A1")
+	place_test_unit_direct(host_hidden, "VedaEmperor1", 2, &"D4")
+	var hidden_eresh: BaseCard = place_test_unit_direct(host_hidden, "Ereshkigal", 1, &"C1")
+	hidden_eresh.is_face_down = true
+	var bot_hidden: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "midrange_tempo")
+	bot_hidden.call("observe_public_enemy_cards", host_hidden, 1, true)
+	var leaked_in_memory: bool = (bot_hidden.get("observed_known_unit_id") as Dictionary).has(str(hidden_eresh.name))
+	var sim_hidden: RefCounted = sim_script.call(
+		"capture_from_match_host",
+		host_hidden,
+		2,
+		{},
+		{},
+		{},
+		{},
+		bot_hidden.get("observed_known_unit_id")
+	)
+	var sim_hidden_card_key: String = ""
+	var sim_hidden_known_key: String = ""
+	for su_h in sim_hidden.get("units"):
+		if str(su_h.get("node_name")) == str(hidden_eresh.name):
+			sim_hidden_card_key = str(su_h.get("card_key"))
+			sim_hidden_known_key = str(su_h.get("observed_known_card_key"))
+			break
+	cleanup_host(host_hidden)
+
+	var ok: bool = (
+		remembered_before_flip == "Ereshkigal"
+		and sim_eresh_known_key == "Ereshkigal"
+		and attacked_remembered_eresh
+		and (not leaked_in_memory)
+		and sim_hidden_card_key == "__UNKNOWN_SET__"
+		and sim_hidden_known_key.is_empty()
+	)
+	record_result(
+		"test_sprint12_public_flip_down_memory_ereshkigal_and_no_cheating",
+		ok,
+		"rem=%s sim_known=%s atk=%s leaked=%s hidden_key=%s" % [
+			remembered_before_flip, sim_eresh_known_key, str(attacked_remembered_eresh), str(leaked_in_memory), sim_hidden_card_key
+		]
+	)
+
+
+func test_sprint12_grendel_set_restraint() -> void:
+	# Case 1: Control Bot at 15 HP with Grendel in hand and a non-self-lethal 2-cost enemy Hero on board.
+	# Even if Bot prefers to hold Grendel over spending it on a 2-cost hero, it MUST NOT Set Grendel face-down!
+	var host_safe: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host_safe.set("current_game_phase", 3)
+	host_safe.set("current_player_id", 2)
+	host_safe.set("game_round", 6)
+	var p2_safe: Player = host_safe.call("get_player_by_id", 2)
+	p2_safe.max_ap = 6
+	p2_safe.current_ap = 6
+	p2_safe.hand_cards.clear()
+	place_test_unit_direct(host_safe, "Emperor of Lost Paradise", 1, &"A1")
+	var emp_safe: BaseCard = place_test_unit_direct(host_safe, "VedaEmperor1", 2, &"D4")
+	emp_safe.current_health = 15
+	place_test_unit_direct(host_safe, "Diti", 1, &"B2")
+	add_test_card_to_hand(host_safe, "Grendel", 2)
+	var bot_safe: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var dec_safe: Dictionary = bot_safe.call("choose_next_action", host_safe, 2)
+	var set_grendel_when_safe: bool = (
+		str(dec_safe.get("type", "")) == "play_card"
+		and str(dec_safe.get("card_key", "")) == "Grendel"
+		and bool(dec_safe.get("is_face_down", false))
+	)
+	cleanup_host(host_safe)
+
+	# Case 2: Control Bot at 4 HP with Grendel in hand and enemy's ONLY face-up hero is 6-cost Elel (1+6=7 >= 4 self-lethal!).
+	# Playing Grendel face-up would self-lethal, so Setting Grendel face-down IS allowed (and never plays face-up!).
+	var host_lethal: Node = create_headless_host("lp_meta_control", "veda_robe_control")
+	host_lethal.set("current_game_phase", 3)
+	host_lethal.set("current_player_id", 2)
+	host_lethal.set("game_round", 7)
+	var p2_l: Player = host_lethal.call("get_player_by_id", 2)
+	p2_l.max_ap = 7
+	p2_l.current_ap = 6
+	p2_l.hand_cards.clear()
+	place_test_unit_direct(host_lethal, "Emperor of Lost Paradise", 1, &"A1")
+	var emp_l: BaseCard = place_test_unit_direct(host_lethal, "VedaEmperor1", 2, &"D4")
+	emp_l.current_health = 4
+	place_test_unit_direct(host_lethal, "Elel", 1, &"B2")
+	add_test_card_to_hand(host_lethal, "Grendel", 2)
+	var bot_l: RefCounted = bot_ai_script.new(bot_ai_script.Difficulty.EXPERT, "meta_control")
+	var dec_l: Dictionary = bot_l.call("choose_next_action", host_lethal, 2)
+	var played_grendel_face_up_self_lethal: bool = (
+		str(dec_l.get("type", "")) == "play_card"
+		and str(dec_l.get("card_key", "")) == "Grendel"
+		and not bool(dec_l.get("is_face_down", false))
+	)
+	var set_grendel_on_self_lethal: bool = (
+		str(dec_l.get("type", "")) == "play_card"
+		and str(dec_l.get("card_key", "")) == "Grendel"
+		and bool(dec_l.get("is_face_down", false))
+	)
+	cleanup_host(host_lethal)
+
+	record_result(
+		"test_sprint12_grendel_set_restraint",
+		(not set_grendel_when_safe) and (not played_grendel_face_up_self_lethal) and set_grendel_on_self_lethal,
+		"safe_act=%s:%s lethal_act=%s:fd=%s" % [
+			str(dec_safe.get("type", "")), str(dec_safe.get("card_key", "")),
+			str(dec_l.get("type", "")), str(dec_l.get("is_face_down", false))
+		]
+	)
+
+
+func test_sprint12_realistic_opponent_reply_public_info_only() -> void:
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+
+	# Subtest 1: Opponent Emperor at 10 HP with 5 AP + 3 cards in hand -> realistic reply heals Emperor (+4) & drops blocker
+	var host_heal: Node = create_headless_host("veda_robe_control", "lp_hyper_aggro")
+	host_heal.set("current_game_phase", 3)
+	host_heal.set("current_player_id", 2)
+	host_heal.set("game_round", 5)
+	var p1_h: Player = host_heal.call("get_player_by_id", 1)
+	p1_h.max_ap = 5
+	p1_h.current_ap = 5
+	for _i in range(3):
+		add_test_card_to_hand(host_heal, "Irad", 1)
+	var p1_emp_h: BaseCard = place_test_unit_direct(host_heal, "VedaEmperor1", 1, &"B2")
+	p1_emp_h.current_health = 10
+	place_test_unit_direct(host_heal, "Emperor of Lost Paradise", 2, &"D4")
+	place_test_unit_direct(host_heal, "Camazotz", 2, &"C3")
+	var sim_h: RefCounted = sim_script.call("capture_from_match_host", host_heal, 2, {})
+	sim_h.call("advance_to_opponent_turn", 2)
+	var hp_before: int = int(sim_h.call("get_emperor_hp", 1))
+	var units_before: int = (sim_h.get("units") as Array).size()
+	planner.call("simulate_opponent_greedy_reply", sim_h, 1, true)
+	var hp_after: int = int(sim_h.call("get_emperor_hp", 1))
+	var units_after: int = (sim_h.get("units") as Array).size()
+	cleanup_host(host_heal)
+
+	# Subtest 2: Healthy opponent Emperor (20 HP) with 3 AP + 2 cards & no high-threat Bot hero -> spawns lane blocker
+	var host_blk: Node = create_headless_host("onmyodo_charge_shuten", "lp_meta_control")
+	host_blk.set("current_game_phase", 3)
+	host_blk.set("current_player_id", 2)
+	host_blk.set("game_round", 3)
+	var p1_b: Player = host_blk.call("get_player_by_id", 1)
+	p1_b.max_ap = 3
+	p1_b.current_ap = 3
+	for _j in range(2):
+		add_test_card_to_hand(host_blk, "Irad", 1)
+	place_test_unit_direct(host_blk, "Emperor of Onmyodo", 1, &"B2")
+	place_test_unit_direct(host_blk, "Emperor of Lost Paradise", 2, &"D4")
+	var sim_b: RefCounted = sim_script.call("capture_from_match_host", host_blk, 2, {})
+	sim_b.call("advance_to_opponent_turn", 2)
+	var blk_before: int = (sim_b.get("units") as Array).size()
+	planner.call("simulate_opponent_greedy_reply", sim_b, 1, true)
+	var blk_after: int = (sim_b.get("units") as Array).size()
+	cleanup_host(host_blk)
+
+	var ok: bool = (hp_after > hp_before) and (units_after > units_before) and (blk_after > blk_before)
+	record_result(
+		"test_sprint12_realistic_opponent_reply_public_info_only",
+		ok,
+		"heal=%d->%d units=%d->%d blk_units=%d->%d" % [hp_before, hp_after, units_before, units_after, blk_before, blk_after]
+	)
+
+
+func test_sprint12_botsimstate_parity_cases() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var host: Node = create_headless_host("onmyodo_flood_nurarihyon", "veda_robe_control")
+	host.set("current_game_phase", 3)
+	host.set("current_player_id", 1)
+	host.set("game_round", 8)
+	var p1: Player = host.call("get_player_by_id", 1)
+	p1.max_ap = 10
+	p1.current_ap = 10
+	p1.hand_cards.clear()
+	var p2: Player = host.call("get_player_by_id", 2)
+	p2.max_ap = 10
+	p2.current_ap = 10
+	p2.hand_cards.clear()
+
+	place_test_unit_direct(host, "Emperor of Onmyodo", 1, &"A1")
+	place_test_unit_direct(host, "VedaEmperor1", 2, &"D4")
+	var futakuchi: BaseCard = place_test_unit_direct(host, "Futakuchi-onna", 1, &"B2")
+	var onihito: BaseCard = place_test_unit_direct(host, "Onihitokuchi", 2, &"C2")
+	var puado: BaseCard = place_test_unit_direct(host, "Puadotaci", 1, &"A3")
+	puado.current_health = 3
+	var yk: BaseCard = place_test_unit_direct(host, "Yo Kotsu", 1, &"B1")
+	var hino_hand: BaseCard = add_test_card_to_hand(host, "Hinoenma", 1)
+	var spirit_hand: BaseCard = add_test_card_to_hand(host, "Spirit Liberation", 1)
+
+	var sim: RefCounted = sim_script.call("capture_from_match_host", host, 1, {})
+
+	# 1. Hinoenma buffs living Yo Kotsu +1/+1 AND increments yokotsu_bonus for future tokens
+	var yk_idx: int = int(sim.call("find_living_unit_index_by_name", str(yk.name)))
+	var yk_atk_before: int = int(sim.get("units")[yk_idx].get("current_attack"))
+	sim.call("apply_action", {
+		"type": "play_card",
+		"card_key": "Hinoenma",
+		"card_name": str(hino_hand.name),
+		"slot_name": &"A2",
+		"is_face_down": false,
+		"target_card_names": [],
+	}, 1)
+	var yk_atk_after: int = int(sim.get("units")[yk_idx].get("current_attack"))
+	var hino_ok: bool = (yk_atk_after == yk_atk_before + 1)
+
+	# 2. Spirit Liberation gives +3 ATK and deals 3 self-damage at end of turn
+	var puado_idx: int = int(sim.call("find_living_unit_index_by_name", str(puado.name)))
+	var puado_atk_before: int = int(sim.get("units")[puado_idx].get("current_attack"))
+	sim.call("apply_action", {
+		"type": "cast_spell",
+		"card_key": "Spirit Liberation",
+		"card_name": str(spirit_hand.name),
+		"target_card_names": [str(puado.name)],
+	}, 1)
+	var puado_atk_after: int = int(sim.get("units")[puado_idx].get("current_attack"))
+	var spirit_buff_ok: bool = (puado_atk_after == puado_atk_before + 3)
+
+	# 3. Futakuchi-onna attacks Onihitokuchi -> Onihitokuchi destroys attacking Hero -> Futakuchi Deathrattle deals 2 dmg to P2 Emperor!
+	var p2_hp_before: int = int(sim.call("get_emperor_hp", 2))
+	sim.call("apply_action", {
+		"type": "attack",
+		"attacker_name": str(futakuchi.name),
+		"defender_name": str(onihito.name),
+	}, 1)
+	var futakuchi_idx: int = int(sim.call("find_living_unit_index_by_name", str(futakuchi.name)))
+	var p2_hp_after: int = int(sim.call("get_emperor_hp", 2))
+	var onihito_and_futakuchi_ok: bool = (futakuchi_idx == -1) and (p2_hp_after == p2_hp_before - 2)
+
+	# 4. End of turn: Puadotaci takes 3 Spirit Liberation damage (3->0? Wait: let's heal Puadotaci to 5 first, or check EOT self-dmg + Puadotaci heal!)
+	# Set Puadotaci HP to 4 before turn end: takes 3 Spirit Liberation dmg (-> 1 HP), then Puadotaci heals to max_health!
+	sim.get("units")[puado_idx].set("current_health", 4)
+	sim.call("advance_to_opponent_turn", 1)
+	var puado_hp_after_eot: int = int(sim.get("units")[puado_idx].get("current_health"))
+	var puado_max_hp: int = int(sim.get("units")[puado_idx].get("max_health"))
+	var eot_ok: bool = (puado_hp_after_eot == puado_max_hp) and (int(sim.get("units")[puado_idx].get("end_of_turn_self_damage")) == 0)
+
+	cleanup_host(host)
+	record_result(
+		"test_sprint12_botsimstate_parity_cases",
+		hino_ok and spirit_buff_ok and onihito_and_futakuchi_ok and eot_ok,
+		"hino=%s spirit=%s oni_futa=%s(p2hp=%d->%d) eot=%s(hp=%d/%d)" % [
+			str(hino_ok), str(spirit_buff_ok), str(onihito_and_futakuchi_ok), p2_hp_before, p2_hp_after,
+			str(eot_ok), puado_hp_after_eot, puado_max_hp
+		]
 	)

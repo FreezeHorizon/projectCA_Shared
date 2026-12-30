@@ -76,6 +76,9 @@ class SimUnit extends RefCounted:
 	var known_set_cost: int = -1
 	var public_set_ap_spent: int = -1
 	var set_round_placed: int = -1
+	var observed_known_card_key: String = ""
+	var end_of_turn_self_damage: int = 0
+	var injured_passive_triggered: bool = false
 	var summoned_this_turn: bool = false
 	var alive: bool = true
 
@@ -114,9 +117,17 @@ class SimUnit extends RefCounted:
 		copy.known_set_cost = known_set_cost
 		copy.public_set_ap_spent = public_set_ap_spent
 		copy.set_round_placed = set_round_placed
+		copy.observed_known_card_key = observed_known_card_key
+		copy.end_of_turn_self_damage = end_of_turn_self_damage
+		copy.injured_passive_triggered = injured_passive_triggered
 		copy.summoned_this_turn = summoned_this_turn
 		copy.alive = alive
 		return copy
+
+	func get_public_known_card_key(viewer_player_id: int) -> String:
+		if owner_id == viewer_player_id or not is_face_down:
+			return card_key
+		return observed_known_card_key
 
 	func has_status_bit(status_type: int) -> bool:
 		if status_type <= 0 or status_type >= 30:
@@ -254,6 +265,7 @@ static func make_player_state_dict(
 		"virtual_cards_drawn": 0,
 		"curse_queue_order": order_packed,
 		"curse_queue_index": int(queue_snapshot.get("index", 0)),
+		"yokotsu_bonus": 0,
 	}
 
 
@@ -273,7 +285,8 @@ static func capture_from_match_host(
 	known_set_costs: Dictionary = {},
 	heuristic_bonuses_by_key: Dictionary = {},
 	public_set_ap_map: Dictionary = {},
-	set_round_map: Dictionary = {}
+	set_round_map: Dictionary = {},
+	observed_known_unit_id_map: Dictionary = {}
 ) -> RefCounted:
 	var sim = new()
 	sim.planning_player_id = bot_player_id
@@ -329,19 +342,48 @@ static func capture_from_match_host(
 				unit.has_flipped_up_this_turn = board_unit.has_flipped_up_this_turn
 				unit.can_retaliate = board_unit.can_retaliate
 				unit.status_mask = build_status_mask_from_card(board_unit, status_system)
+				unit.injured_passive_triggered = unit.current_health < unit.max_health
 				if known_set_costs.has(unit.node_name):
 					unit.known_set_cost = int(known_set_costs[unit.node_name])
 				if public_set_ap_map.has(unit.node_name):
 					unit.public_set_ap_spent = int(public_set_ap_map[unit.node_name])
 				if set_round_map.has(unit.node_name):
 					unit.set_round_placed = int(set_round_map[unit.node_name])
+				if unit.owner_id != bot_player_id and unit.is_face_down:
+					if observed_known_unit_id_map.has(unit.node_name):
+						unit.observed_known_card_key = str(observed_known_unit_id_map[unit.node_name])
+						unit.card_key = unit.observed_known_card_key
+						unit.current_attack = unit.base_attack
+						unit.current_health = unit.base_health
+						unit.max_health = unit.base_health
+					else:
+						# NEVER peek at hidden card_id or stats of unknown enemy Set cards played face-down from hand!
+						unit.observed_known_card_key = ""
+						unit.card_key = "__UNKNOWN_SET__"
+						var owner_p_for_fd: Player = match_host.get_player_by_id(unit.owner_id)
+						var owner_public_cap: int = maxi(1, owner_p_for_fd.max_ap) if owner_p_for_fd != null else 3
+						var inferred_cost: int = unit.known_set_cost if unit.known_set_cost >= 0 else (unit.public_set_ap_spent if unit.public_set_ap_spent >= 0 else mini(3, owner_public_cap))
+						unit.base_cost = clampi(inferred_cost, 1, 10)
+						unit.base_attack = 1 if unit.base_cost <= 2 else 2
+						unit.base_health = 3 if unit.base_cost <= 3 else 4
+						unit.max_health = unit.base_health
+						unit.current_attack = unit.base_attack
+						unit.current_health = unit.base_health
+						unit.status_mask = 0
 
 				var art_snapshot: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(board_unit)
-				unit.artifact_name = str(art_snapshot.get("artifact_name", ""))
-				unit.artifact_attack = int(art_snapshot.get("artifact_attack", 0))
-				unit.artifact_health = int(art_snapshot.get("artifact_health", 0))
-				unit.artifact_bonus_attacks = board_unit.equipped_artifact.bonus_attacks_per_turn if board_unit.equipped_artifact != null else 0
-				unit.artifact_turns = int(art_snapshot.get("artifact_turns", 0))
+				if unit.owner_id != bot_player_id and unit.is_face_down:
+					unit.artifact_name = ""
+					unit.artifact_attack = 0
+					unit.artifact_health = 0
+					unit.artifact_bonus_attacks = 0
+					unit.artifact_turns = 0
+				else:
+					unit.artifact_name = str(art_snapshot.get("artifact_name", ""))
+					unit.artifact_attack = int(art_snapshot.get("artifact_attack", 0))
+					unit.artifact_health = int(art_snapshot.get("artifact_health", 0))
+					unit.artifact_bonus_attacks = board_unit.equipped_artifact.bonus_attacks_per_turn if board_unit.equipped_artifact != null else 0
+					unit.artifact_turns = int(art_snapshot.get("artifact_turns", 0))
 
 				var unit_index: int = sim.units.size()
 				sim.units.append(unit)
@@ -413,15 +455,21 @@ static func compute_live_fingerprint(match_host: Node, bot_player_id: int) -> St
 			var art_snap: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(unit)
 			var can_mv: int = 1 if status_system.can_unit_move(unit) else 0
 			var can_atk: int = 1 if status_system.can_unit_attack(unit) else 0
+			var is_enemy_fd: bool = unit.is_face_down and unit.get_owner_player_id() != bot_player_id
+			var fp_key: String = "__FD__" if is_enemy_fd else unit.get_database_key()
+			var fp_atk: int = 0 if is_enemy_fd else unit.current_attack
+			var fp_hp: int = 0 if is_enemy_fd else unit.current_health
+			var fp_art: String = "" if is_enemy_fd else str(art_snap.get("artifact_name", ""))
+			var fp_art_hp: int = 0 if is_enemy_fd else int(art_snap.get("artifact_health", 0))
 			unit_tokens.append("%s:%d:%s:%d:%d:%d:%s:%d:%d:%d" % [
 				str(slot_node.data.slot_name),
 				unit.get_owner_player_id(),
-				unit.get_database_key(),
+				fp_key,
 				1 if unit.is_face_down else 0,
-				unit.current_attack,
-				unit.current_health,
-				str(art_snap.get("artifact_name", "")),
-				int(art_snap.get("artifact_health", 0)),
+				fp_atk,
+				fp_hp,
+				fp_art,
+				fp_art_hp,
 				can_mv,
 				can_atk,
 			])
@@ -447,15 +495,21 @@ func compute_state_fingerprint() -> String:
 		var sname: String = str(slot_names[unit.slot_index]) if unit.slot_index < slot_names.size() else ""
 		var can_mv: int = 1 if can_sim_unit_move(unit) else 0
 		var can_atk: int = 1 if can_sim_unit_attack_flag(unit) else 0
+		var is_enemy_fd_sim: bool = unit.is_face_down and unit.owner_id != planning_player_id
+		var fp_key_sim: String = "__FD__" if is_enemy_fd_sim else unit.card_key
+		var fp_atk_sim: int = 0 if is_enemy_fd_sim else unit.current_attack
+		var fp_hp_sim: int = 0 if is_enemy_fd_sim else unit.current_health
+		var fp_art_sim: String = "" if is_enemy_fd_sim else unit.artifact_name
+		var fp_art_hp_sim: int = 0 if is_enemy_fd_sim else unit.artifact_health
 		unit_tokens.append("%s:%d:%s:%d:%d:%d:%s:%d:%d:%d" % [
 			sname,
 			unit.owner_id,
-			unit.card_key,
+			fp_key_sim,
 			1 if unit.is_face_down else 0,
-			unit.current_attack,
-			unit.current_health,
-			unit.artifact_name,
-			unit.artifact_health,
+			fp_atk_sim,
+			fp_hp_sim,
+			fp_art_sim,
+			fp_art_hp_sim,
 			can_mv,
 			can_atk,
 		])
@@ -1053,6 +1107,17 @@ func apply_damage_to_unit(
 				if ally.alive and ally.current_health > 0 and ally.owner_id == target.owner_id and not ally.is_face_down and ally.card_key == "Kubera" and ally != target:
 					heal_unit(target_index, 1)
 					break
+		# Injured passives: Hariti (+1 ATK & Taunt when injured), Alambusa (+2 ATK when injured), Andhaka (+1 ATK per HP lost)
+		if not target.is_face_down and target.alive and target.current_health < target.max_health:
+			if target.card_key == "Hariti" and not target.injured_passive_triggered:
+				target.injured_passive_triggered = true
+				target.current_attack += 1
+				target.add_status_bit(STATUS_TAUNT, false)
+			elif target.card_key == "Alambusa" and not target.injured_passive_triggered:
+				target.injured_passive_triggered = true
+				target.current_attack += 2
+		if not target.is_face_down and target.alive and target.card_key == "Andhaka" and hp_dealt > 0:
+			target.current_attack += hp_dealt
 		effect_chain_depth -= 1
 
 	return result
@@ -1108,6 +1173,41 @@ func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
 		player_states[0]["deck_count"] = int(player_states[0]["deck_count"]) + 1
 		player_states[1]["deck_count"] = int(player_states[1]["deck_count"]) + 1
 
+	# Futakuchi-onna: Deathrattle deal 2 damage to the enemy emperor
+	if died_key == "Futakuchi-onna" and not died_was_face_down:
+		var futakuchi_enemy_emp_idx: int = get_emperor_unit_index(get_enemy_id(died_owner))
+		if futakuchi_enemy_emp_idx >= 0:
+			apply_damage_to_unit(futakuchi_enemy_emp_idx, 2, target_index, false, false)
+
+	# Loco: Deathrattle restore 4 HP to the allied emperor
+	if died_key == "Loco" and not died_was_face_down:
+		var loco_ally_emp_idx: int = get_emperor_unit_index(died_owner)
+		if loco_ally_emp_idx >= 0:
+			heal_unit(loco_ally_emp_idx, 4)
+
+	# Kunda: Deathrattle restore 5 HP to the enemy emperor
+	if died_key == "Kunda" and not died_was_face_down:
+		var kunda_enemy_emp_idx: int = get_emperor_unit_index(get_enemy_id(died_owner))
+		if kunda_enemy_emp_idx >= 0:
+			heal_unit(kunda_enemy_emp_idx, 5)
+
+	# Kiyohime: whenever an allied face-up Yo Kotsu dies, deal 1 damage to a face-up enemy unit
+	if died_key == "Yo Kotsu" and not died_was_face_down:
+		var kiyo_enemy_id: int = get_enemy_id(died_owner)
+		for kiyo_idx in range(units.size()):
+			var kiyo: SimUnit = units[kiyo_idx]
+			if kiyo.alive and kiyo.current_health > 0 and kiyo.owner_id == died_owner and not kiyo.is_face_down and kiyo.card_key == "Kiyohime":
+				var best_ping_idx: int = -1
+				var best_ping_hp: int = 999
+				for e_idx in range(units.size()):
+					var eu: SimUnit = units[e_idx]
+					if eu.alive and eu.current_health > 0 and eu.owner_id == kiyo_enemy_id and not eu.is_face_down:
+						if eu.current_health < best_ping_hp:
+							best_ping_hp = eu.current_health
+							best_ping_idx = e_idx
+				if best_ping_idx >= 0:
+					apply_damage_to_unit(best_ping_idx, 1, kiyo_idx, false, false)
+
 	# Citipati: Whenever any Set card is flipped or destroyed, both players draw a card
 	if died_was_face_down:
 		trigger_citipati_both_draw(target_index)
@@ -1121,6 +1221,8 @@ func reset_unit_to_face_down(target_index: int) -> void:
 	var target: SimUnit = units[target_index]
 	if not target.alive or target.is_emperor:
 		return
+	if not target.is_face_down and not target.card_key.is_empty() and target.card_key != "__UNKNOWN_SET__":
+		target.observed_known_card_key = target.card_key
 	target.known_set_cost = target.base_cost
 	target.is_face_down = true
 	target.current_attack = target.base_attack
@@ -1303,6 +1405,12 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				token_unit.can_flip = false
 				token_unit.attacks_remaining = 1 if has_token_charge_aura else 0
 				var token_idx: int = units.size()
+				if token_id == "Yo Kotsu":
+					var yk_bonus: int = int(p_dict.get("yokotsu_bonus", 0))
+					if yk_bonus > 0:
+						token_unit.current_attack += yk_bonus
+						token_unit.current_health += yk_bonus
+						token_unit.max_health += yk_bonus
 				if has_living_unit_key(acting_player_id, "Soul Chariot"):
 					token_unit.current_attack += 1
 					token_unit.current_health += 1
@@ -1448,6 +1556,9 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 		defender.current_attack = defender.base_attack
 		defender.current_health = defender.base_health
 		defender.max_health = defender.base_health
+		if attacker.owner_id == planning_player_id and defender.owner_id != planning_player_id:
+			# Combat-reveal strips spell-immunity and denies the opponent's On-Faceup / Ambush trigger!
+			bonus_value_accum += 4.0
 
 	var atk_damage: int = get_effective_attack_damage(attacker)
 	var cleave_hit: bool = (attacker.artifact_name == "Kaumodaki")
@@ -1478,6 +1589,10 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 		return true
 
 	apply_damage_to_unit(def_idx, atk_damage, atk_idx, true, false)
+
+	# Onihitokuchi: after taking combat damage from an attacking Hero, destroy the attacking Hero!
+	if not def_was_face_down and def_key_before == "Onihitokuchi" and atk_damage > 0 and attacker.alive and not attacker.is_emperor and attacker.card_type == int(GameConstantsScript.CardType.HERO):
+		destroy_unit(atk_idx, true)
 
 	if cleave_hit and def_slot_before >= 0:
 		var neighbors: PackedInt32Array = get_orthogonal_neighbors(def_slot_before)
@@ -1646,6 +1761,64 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 					heroes += 1
 			if heroes > 0:
 				bonus_value_accum += fallback_bonus * 0.25 + float(heroes) * 2.5
+		"Heart Devourer":
+			if my_emp_idx >= 0:
+				units[my_emp_idx].current_attack += 4
+				units[my_emp_idx].temp_attack_bonus += 4
+		"Monsters Blood":
+			for unit in units:
+				if unit.alive and unit.owner_id == owner_id and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+					unit.current_attack += 1
+					unit.current_health += 1
+					unit.max_health += 1
+		"100 Evils":
+			var yk_count: int = count_allied_tokens_or_heroes(owner_id, "Yo Kotsu")
+			if yk_count > 0:
+				p_dict["current_ap"] = mini(OVERALL_MAX_AP, int(p_dict["current_ap"]) + yk_count)
+				if target_idx >= 0 and units[target_idx].alive:
+					units[target_idx].current_attack += yk_count
+					units[target_idx].current_health += yk_count
+					units[target_idx].max_health += yk_count
+		"Naruto":
+			if target_idx >= 0:
+				var naruto_slot: int = units[target_idx].slot_index
+				var naruto_res: Dictionary = apply_damage_to_unit(target_idx, 3, -1, false, true)
+				if bool(naruto_res.get("died", false)) and naruto_slot >= 0:
+					for n_slot in get_orthogonal_neighbors(naruto_slot):
+						var n_occ: int = slot_occupant[n_slot]
+						if n_occ >= 0 and units[n_occ].alive and units[n_occ].owner_id == enemy_id and not units[n_occ].is_face_down:
+							apply_damage_to_unit(n_occ, 3, -1, false, true)
+							break
+		"Heavenly Pass":
+			if target_idx >= 0:
+				var hp_dmg: int = count_allied_heroes(owner_id)
+				if hp_dmg > 0:
+					apply_damage_to_unit(target_idx, hp_dmg, -1, false, true)
+		"Grim Reaper":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				destroy_unit(target_idx, true)
+		"Mad Nightmare":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				if units[target_idx].has_any_curse():
+					destroy_unit(target_idx, true)
+				else:
+					apply_damage_to_unit(target_idx, 4, -1, false, true)
+		"Moksha":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down and units[target_idx].current_health < units[target_idx].max_health:
+				destroy_unit(target_idx, true)
+		"Wrath of God":
+			if target_idx >= 0 and my_emp_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				if units[target_idx].current_attack <= units[my_emp_idx].current_attack:
+					destroy_unit(target_idx, true)
+		"Spirit Liberation":
+			if target_idx >= 0 and units[target_idx].alive:
+				units[target_idx].current_attack += 3
+				units[target_idx].end_of_turn_self_damage += 3
+		"Gospel":
+			var gospel_draw: int = mini(2, int(p_dict["deck_count"]))
+			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - gospel_draw)
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + gospel_draw
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + gospel_draw
 		_:
 			apply_generic_tagged_spell_effect(card_key, owner_id, enemy_id, target_idx, my_emp_idx, fallback_bonus)
 
@@ -2063,6 +2236,123 @@ func apply_unit_enter_or_flip_effect(
 				bonus_value_accum += 7.5 if enemy_hand_disrupt >= 4 else 5.0
 			elif enemy_hand_disrupt >= 2:
 				bonus_value_accum += 2.5
+		"Asura":
+			if my_emp_idx >= 0 and units[my_emp_idx].alive:
+				var emp_asura: SimUnit = units[my_emp_idx]
+				emp_asura.card_key = "King Ashura"
+				emp_asura.base_attack = 3
+				emp_asura.current_attack = 3
+				emp_asura.base_health = 10
+				emp_asura.max_health = 10
+				emp_asura.current_health = 10
+				emp_asura.temp_attack_bonus = 0
+				player_states[owner_id - 1]["emperor_id"] = "King Ashura"
+		"Hinoenma":
+			player_states[owner_id - 1]["yokotsu_bonus"] = int(player_states[owner_id - 1].get("yokotsu_bonus", 0)) + 1
+			for ally_yk in units:
+				if ally_yk.alive and ally_yk.owner_id == owner_id and not ally_yk.is_face_down and ally_yk.card_key == "Yo Kotsu":
+					ally_yk.current_attack += 1
+					ally_yk.current_health += 1
+					ally_yk.max_health += 1
+		"Nure Onna":
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id and units[target_idx].card_key == "Yo Kotsu":
+				var oni_t: SimUnit = units[target_idx]
+				oni_t.card_key = "Goriki Oni"
+				oni_t.base_attack = 5
+				oni_t.current_attack = 5
+				oni_t.base_health = 5
+				oni_t.max_health = 5
+				oni_t.current_health = 5
+				oni_t.status_mask = 0
+		"Enma":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				units[target_idx].current_health = 1
+				units[target_idx].max_health = 1
+		"Vanth":
+			var other_allied_heroes: int = 0
+			for u_idx_v in range(units.size()):
+				if u_idx_v == unit_idx:
+					continue
+				var u_v: SimUnit = units[u_idx_v]
+				if u_v.alive and u_v.owner_id == owner_id and not u_v.is_face_down and u_v.card_type == int(GameConstantsScript.CardType.HERO):
+					other_allied_heroes += 1
+			if other_allied_heroes >= 3:
+				unit.current_attack += 3
+				unit.current_health += 3
+				unit.max_health += 3
+		"Aghora":
+			var injured_allies_ag: int = 0
+			for u_ag in units:
+				if u_ag.alive and u_ag.owner_id == owner_id and not u_ag.is_face_down and u_ag.card_type == int(GameConstantsScript.CardType.HERO) and u_ag.current_health < u_ag.max_health:
+					injured_allies_ag += 1
+			if injured_allies_ag > 0:
+				unit.current_attack += injured_allies_ag
+				unit.current_health += injured_allies_ag
+				unit.max_health += injured_allies_ag
+		"Raka":
+			if target_idx >= 0 and units[target_idx].alive:
+				var injured_allies_rk: int = 0
+				for u_rk in units:
+					if u_rk.alive and u_rk.owner_id == owner_id and not u_rk.is_face_down and u_rk.current_health < u_rk.max_health:
+						injured_allies_rk += 1
+				apply_damage_to_unit(target_idx, 1 + injured_allies_rk, unit_idx, false, false)
+		"Tunda":
+			if my_emp_idx >= 0 and units[my_emp_idx].alive:
+				apply_status_to_unit(my_emp_idx, STATUS_SHIELD, false)
+		"Aoandon":
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id:
+				units[target_idx].current_attack += 2
+				units[target_idx].temp_attack_bonus += 2
+		"Nurarihyon":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_face_down:
+				for yk_idx in range(units.size()):
+					if not units[target_idx].alive:
+						break
+					var yk_u: SimUnit = units[yk_idx]
+					if yk_u.alive and yk_u.owner_id == owner_id and not yk_u.is_face_down and yk_u.card_key == "Yo Kotsu":
+						var yk_dmg: int = get_effective_attack_damage(yk_u)
+						if yk_dmg > 0:
+							var def_retal_ok: bool = can_unit_retaliate(yk_u, units[target_idx])
+							var def_retal_atk: int = units[target_idx].current_attack
+							apply_damage_to_unit(target_idx, yk_dmg, yk_idx, true, false)
+							if def_retal_ok and yk_u.alive and units[target_idx].alive and def_retal_atk > 0:
+								apply_damage_to_unit(yk_idx, def_retal_atk, target_idx, true, false)
+		"Abadon":
+			if unit.slot_index >= 0:
+				for n_slot_ab in get_orthogonal_neighbors(unit.slot_index):
+					var occ_ab: int = slot_occupant[n_slot_ab]
+					if occ_ab >= 0:
+						var ally_ab: SimUnit = units[occ_ab]
+						if ally_ab.alive and ally_ab.owner_id == owner_id and not ally_ab.is_face_down and ally_ab.card_type == int(GameConstantsScript.CardType.HERO):
+							ally_ab.status_mask &= ~CURSE_MASK
+							ally_ab.current_attack += 1
+							ally_ab.current_health += 1
+							ally_ab.max_health += 1
+		"Belial":
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id and not units[target_idx].is_emperor and units[target_idx].has_any_curse():
+				var bel_t: SimUnit = units[target_idx]
+				bel_t.card_key = "Demon"
+				bel_t.base_attack = 6
+				bel_t.current_attack = 6
+				bel_t.base_health = 6
+				bel_t.max_health = 6
+				bel_t.current_health = 6
+				bel_t.status_mask = status_bit(STATUS_TAUNT)
+		"Beelzebub":
+			for bz_idx in range(units.size()):
+				if bz_idx == unit_idx:
+					continue
+				var bz_u: SimUnit = units[bz_idx]
+				if bz_u.alive and bz_u.current_health > 0 and not bz_u.is_face_down:
+					var bz_dmg: int = 2 if bz_u.has_any_curse() else 1
+					apply_damage_to_unit(bz_idx, bz_dmg, unit_idx, false, false)
+		"Daagon":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_face_down:
+				var cursed_total: int = 0
+				for dg_u in units:
+					if dg_u.alive and not dg_u.is_face_down and dg_u.has_any_curse():
+						cursed_total += 1
+				apply_damage_to_unit(target_idx, 1 + cursed_total, unit_idx, false, false)
 		_:
 			apply_generic_tagged_battlecry_effect(unit_idx, owner_id, enemy_id, target_idx, my_emp_idx, enemy_emp_idx, fallback_bonus)
 
@@ -2265,10 +2555,20 @@ func find_first_empty_slot_near(anchor_unit_idx: int) -> int:
 
 
 func advance_to_opponent_turn(ending_player_id: int) -> void:
-	# 1. Deterministic end-of-turn triggers (Elel: damage 4 outer enemy, heal 4 inner ally)
+	# 1. Deterministic end-of-turn triggers (Elel, Puadotaci, Lucifer, Belphegor, King Ashura, Spirit Liberation)
 	for idx in range(units.size()):
 		var unit: SimUnit = units[idx]
-		if unit.alive and unit.current_health > 0 and unit.owner_id == ending_player_id and not unit.is_face_down and unit.card_key == "Elel":
+		if not unit.alive or unit.current_health <= 0 or unit.owner_id != ending_player_id:
+			continue
+		if unit.end_of_turn_self_damage > 0:
+			var self_dmg_eot: int = unit.end_of_turn_self_damage
+			unit.end_of_turn_self_damage = 0
+			apply_damage_to_unit(idx, self_dmg_eot, -1, false, false)
+			if not unit.alive:
+				continue
+		if unit.is_face_down:
+			continue
+		if unit.card_key == "Elel":
 			var best_inner_ally_idx: int = -1
 			for ally_idx in range(units.size()):
 				var ally: SimUnit = units[ally_idx]
@@ -2284,6 +2584,23 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 				var enemy: SimUnit = units[enemy_idx]
 				if enemy.alive and not enemy.is_face_down and enemy.owner_id != ending_player_id and not is_inner_ring_slot(enemy.slot_index):
 					apply_damage_to_unit(enemy_idx, 4, idx, false, false)
+					break
+		elif unit.card_key == "Puadotaci":
+			if unit.current_health < unit.max_health:
+				heal_unit(idx, unit.max_health - unit.current_health)
+		elif unit.card_key == "Lucifer":
+			unit.current_attack += 1
+			unit.current_health += 1
+			unit.max_health += 1
+		elif unit.card_key == "Belphegor":
+			var bel_emp_idx: int = get_emperor_unit_index(ending_player_id)
+			if bel_emp_idx >= 0:
+				heal_unit(bel_emp_idx, 1)
+		elif unit.card_key == "King Ashura" and unit.slot_index >= 0:
+			for ka_slot in get_orthogonal_neighbors(unit.slot_index):
+				var ka_occ: int = slot_occupant[ka_slot]
+				if ka_occ >= 0 and units[ka_occ].alive and units[ka_occ].owner_id != ending_player_id and not units[ka_occ].is_face_down:
+					apply_damage_to_unit(ka_occ, 3, idx, false, false)
 					break
 
 	# Reset per-turn tracking counters on turn end

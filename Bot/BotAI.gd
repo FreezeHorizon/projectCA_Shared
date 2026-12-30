@@ -59,6 +59,8 @@ var known_set_card_costs: Dictionary = {}
 ## Tracks legitimate public AP spent when opponent plays a card face-down (never reads hidden IDs).
 var observed_set_card_ap_spent: Dictionary = {}
 var observed_set_card_round_placed: Dictionary = {}
+## Remembers public card_id of enemy units previously seen face-up on board (persists across moves & flip-downs).
+var observed_known_unit_id: Dictionary = {}
 var seen_enemy_unit_names: Dictionary = {}
 ## Tracks allied unit instance names summoned during the current turn so Vodnik never self-flips them.
 var summoned_unit_names_this_turn: Dictionary = {}
@@ -134,6 +136,14 @@ func get_effective_public_set_cost(unit_name: String) -> int:
 	return -1
 
 
+func get_public_known_unit_id(unit: BaseCard, viewer_player_id: int) -> String:
+	if not is_instance_valid(unit):
+		return ""
+	if unit.get_owner_player_id() == viewer_player_id or not unit.is_face_down:
+		return unit.get_database_key()
+	return str(observed_known_unit_id.get(str(unit.name), ""))
+
+
 func is_slot_corner(match_host: Node, slot_node: Node2D) -> bool:
 	if not is_instance_valid(slot_node) or slot_node.data == null or match_host.game_board == null:
 		return false
@@ -184,6 +194,7 @@ func observe_public_enemy_cards(match_host: Node, enemy_player_id: int, is_new_t
 		var db_key: String = unit.get_database_key()
 		if not db_key.is_empty():
 			seen_enemy_card_keys[db_key] = true
+			observed_known_unit_id[u_name] = db_key
 		if unit.equipped_artifact != null:
 			var artifact_name: String = str(unit.equipped_artifact.artifact_name)
 			if not artifact_name.is_empty():
@@ -409,6 +420,14 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 		for stale_o in stale_obs:
 			observed_set_card_ap_spent.erase(stale_o)
 			observed_set_card_round_placed.erase(stale_o)
+	if not observed_known_unit_id.is_empty():
+		var stale_known_ids: Array[String] = []
+		for known_id_name in observed_known_unit_id.keys():
+			var known_id_node: BaseCard = find_card_node_safe(match_host, str(known_id_name))
+			if not is_instance_valid(known_id_node) or not is_instance_valid(known_id_node.card_is_in_slot):
+				stale_known_ids.append(str(known_id_name))
+		for stale_kid in stale_known_ids:
+			observed_known_unit_id.erase(stale_kid)
 
 	var candidates: Array[Dictionary] = []
 
@@ -477,7 +496,8 @@ func choose_next_action(match_host: Node, bot_player_id: int) -> Dictionary:
 			heuristic_bonuses,
 			current_matchup_profile,
 			observed_set_card_ap_spent,
-			observed_set_card_round_placed
+			observed_set_card_round_placed,
+			observed_known_unit_id
 		)
 		last_plan_elapsed_msec = int(plan_result.get("elapsed_msec", 0))
 		var planned_actions: Array = plan_result.get("actions", [])
@@ -620,6 +640,10 @@ func record_post_selection_side_effects(match_host: Node, enemy_player_id: int, 
 			var set_target: BaseCard = find_card_node_safe(match_host, str(vodnik_targets[0]))
 			if is_instance_valid(set_target) and set_target.get_owner_player_id() == enemy_player_id:
 				known_set_card_costs[str(set_target.name)] = set_target.base_cost
+				if not set_target.is_face_down:
+					var set_key: String = set_target.get_database_key()
+					if not set_key.is_empty():
+						observed_known_unit_id[str(set_target.name)] = set_key
 
 
 func is_action_nondeterministic(match_host: Node, action: Dictionary) -> bool:
@@ -1068,6 +1092,13 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 	if not is_instance_valid(unit) or unit.current_health <= 0:
 		return 0.0
 	if unit.is_face_down:
+		var known_fd_id: String = get_public_known_unit_id(unit, active_decision_bot_id)
+		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id and not known_fd_id.is_empty():
+			if known_fd_id == "Ereshkigal":
+				return 42.0
+			var known_fd_threat: float = BotCardTaggerScript.get_threat_bonus(known_fd_id)
+			if known_fd_threat > 0.0:
+				return 5.5 + known_fd_threat * 0.9
 		return 5.5
 	var status_sys: StatusSystem = match_host.effect_manager.status_system
 	var value: float = float(unit.current_attack) * 1.6 + float(unit.current_health) * 1.15
@@ -1077,6 +1108,9 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 	var eng_threat_bonus: float = BotCardTaggerScript.get_threat_bonus(card_id)
 	if eng_threat_bonus > 0.0:
 		value += eng_threat_bonus
+	if card_id == "Ereshkigal" and active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
+		# Ereshkigal kill-on-sight even after Battlecry resolves so opponent cannot Vodnik/Hallucination-loop her!
+		value += 14.0 + float(unit.current_health) * 1.4
 	if bool(current_matchup_profile.get("robe_otk_caution", false)) and card_id in ["Alaksmi", "Kubera"]:
 		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
 			value += 6.0
@@ -1216,7 +1250,11 @@ func is_emperor_attack_profitable_with_bonus(
 	var ignores_retal: bool = status_sys.has_status(my_emperor, GameConstantsScript.StatusType.IGNORE_RETALIATION) or status_sys.has_status(my_emperor, GameConstantsScript.StatusType.SACRED_SHIELD) or get_unit_artifact_name(match_host, my_emperor) == "Jade Sphere"
 	var retal_dmg: int = 0
 	if not ignores_retal and status_sys.can_unit_retaliate(my_emperor, enemy):
-		retal_dmg = enemy.base_attack if enemy.is_face_down else maxi(0, enemy.current_attack)
+		if enemy.is_face_down:
+			var known_emp_enemy_id: String = get_public_known_unit_id(enemy, my_emperor.get_owner_player_id())
+			retal_dmg = enemy.base_attack if not known_emp_enemy_id.is_empty() else 2
+		else:
+			retal_dmg = maxi(0, enemy.current_attack)
 	var art_hp: int = int(match_host.effect_manager.get_artifact_sync_snapshot(my_emperor).get("artifact_health", 0))
 	var emp_hp_after: int = my_emperor.current_health - maxi(0, retal_dmg - art_hp)
 	if emp_hp_after <= 0:
@@ -2268,6 +2306,7 @@ func score_attack_pair(
 	enemy_emp_protected: bool
 ) -> float:
 	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	var known_def_id: String = get_public_known_unit_id(defender, attacker.get_owner_player_id())
 	var def_id: String = defender.get_database_key() if not defender.is_face_down else ""
 	var atk_damage: int = get_effective_attack_damage(match_host, attacker)
 	var ignores_shield: bool = status_sys.has_status(attacker, GameConstantsScript.StatusType.IGNORE_SACRED_SHIELD)
@@ -2295,9 +2334,16 @@ func score_attack_pair(
 			return 2250.0 if atk_damage == smallest_atk else 1400.0
 		return 2050.0 + float(atk_damage) * 10.0
 
-	# Check retaliation damage
+	# Check retaliation damage (never peek at hidden stats of unknown face-down Set cards!)
 	var can_retaliate: bool = status_sys.can_unit_retaliate(attacker, defender)
-	var expected_retaliation: int = defender.current_attack if (can_retaliate and not defender.is_face_down) else (2 if (can_retaliate and defender.is_face_down) else 0)
+	var expected_retaliation: int = 0
+	if can_retaliate:
+		if not defender.is_face_down:
+			expected_retaliation = defender.current_attack
+		elif not known_def_id.is_empty():
+			expected_retaliation = defender.base_attack
+		else:
+			expected_retaliation = 2
 	if attacker_has_shield:
 		expected_retaliation = 0
 	# Kala triggers on_attacked BEFORE combat damage and deals its current HP to the attacker!
@@ -2308,7 +2354,8 @@ func score_attack_pair(
 		if expected_retaliation >= attacker.current_health:
 			return -500.0 if attacker.is_emperor_card else -45.0
 
-	var defender_dies: bool = (not def_has_shield) and effective_damage >= defender.current_health
+	var estimated_def_hp: int = defender.current_health if not defender.is_face_down else (defender.base_health if not known_def_id.is_empty() else 4)
+	var defender_dies: bool = (not def_has_shield) and effective_damage >= estimated_def_hp
 	var attacker_dies: bool = expected_retaliation >= attacker.current_health
 
 	# Never suicide our own Emperor!
@@ -2358,7 +2405,7 @@ func score_attack_pair(
 				if defender_dies:
 					score += 2000.0
 		else:
-			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_id)
+			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_id) or known_def_id == "Ereshkigal"
 			# Don't suicide 1 ATK non-Alaksmi units into healthy Taunt walls for zero value!
 			if status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) and atk_damage <= 1 and attacker.get_database_key() != "Alaksmi" and defender.current_health > 1 and not has_board_lethal:
 				return -20.0
@@ -2373,15 +2420,22 @@ func score_attack_pair(
 						score -= get_policy_weight("mutual_trade_penalty", 2.0)
 			else:
 				score += float(effective_damage) * 1.7 + defender_value * 0.25
-				var remaining_def_hp: int = defender.current_health - effective_damage
-				if remaining_def_hp == 1 and defender.base_cost >= 3 and not is_priority_blocker:
+				var remaining_def_hp: int = estimated_def_hp - effective_damage
+				if remaining_def_hp == 1 and defender.base_cost >= 3 and not is_priority_blocker and not defender.is_face_down:
 					score -= get_policy_weight("survive_ping_penalty", 3.0)
 			if defender.is_face_down:
+				if known_def_id == "Ereshkigal":
+					# Combat-reveal flips Ereshkigal face-up WITHOUT triggering her Battlecry, breaking the Vodnik loop!
+					score += 36.0
+				elif not known_def_id.is_empty() and BotCardTaggerScript.is_high_threat_engine(known_def_id):
+					score += 10.0
 				var high_set_atk: Dictionary = evaluate_isolated_high_cost_set_threat_live(match_host, attacker.get_owner_player_id(), defender)
 				if bool(high_set_atk.get("is_threat", false)):
 					score += 14.0 + (10.0 if attacker.get_database_key() == "Aesma" else 0.0)
 					if bool(high_set_atk.get("grounded_blocker_nearby", false)):
 						score += 8.0
+			elif def_id == "Ereshkigal":
+				score += 14.0
 
 	# Defensive danger override: if opponent threatens lethal on our Emperor next turn, prioritize clearing threatening attackers!
 	if bool(current_enemy_threat_info.get("is_in_danger", false)) and not defender.is_emperor_card:
@@ -3700,6 +3754,9 @@ func collect_play_unit_candidates(match_host: Node, bot_player_id: int, candidat
 			var is_otk_step_now: bool = otk_steps_unit.has(card_id)
 			var is_otk_burst_now: bool = otk_burst_unit.has(card_id)
 			var allow_set_face_down: bool = (not match_host.effect_manager.is_face_down_hero_placement_locked()) and (not is_otk_step_now) and (not is_otk_burst_now) and (not BotCardTaggerScript.is_no_set_face_down_card(card_id)) and not (hand_card.base_health <= 3 and effective_cost >= 4) and not (hand_card.base_health <= 2 and card_id != "Diti")
+			if card_id == "Grendel":
+				# Grendel Set Restraint: only allow Setting Grendel face-down if playing it face-up would self-lethal our Emperor or zero legal enemy targets exist.
+				allow_set_face_down = (not match_host.effect_manager.is_face_down_hero_placement_locked()) and (not is_otk_step_now) and (not is_otk_burst_now) and bool(bc_eval.get("allow_grendel_set", false))
 			var enemy_emp_for_set := get_emperor_on_board(match_host, enemy_id_for_board)
 			var enemy_is_lp: bool = is_instance_valid(enemy_emp_for_set) and enemy_emp_for_set.get_database_key() == "Emperor of Lost Paradise"
 			var enemy_p_for_set: Player = match_host.get_player_by_id(enemy_id_for_board)
@@ -4615,6 +4672,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			var best_gr_target: BaseCard = null
 			var best_gr_score: float = 4.0
 			var has_any_fu_hero_on_board: bool = false
+			var has_non_self_lethal_enemy_target: bool = false
 			for cand in valid_candidates:
 				var target_unit := cand as BaseCard
 				if not is_instance_valid(target_unit) or target_unit.is_emperor_card or target_unit.is_face_down or target_unit.card_type_enum != GameConstantsScript.CardType.HERO:
@@ -4622,9 +4680,11 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				has_any_fu_hero_on_board = true
 				if target_unit.get_owner_player_id() != enemy_id:
 					continue
+				var self_damage: int = 1 + target_unit.base_cost
+				if self_damage < my_emp_hp_gr:
+					has_non_self_lethal_enemy_target = true
 				if target_unit.base_cost <= 2 and target_unit.current_attack < 4:
 					continue
-				var self_damage: int = 1 + target_unit.base_cost
 				if self_damage >= my_emp_hp_gr:
 					continue
 				var cost_penalty_weight: float = 2.2 if my_emp_hp_gr <= 12 else 1.25
@@ -4645,12 +4705,13 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					best_gr_score = gr_score
 					best_gr_target = target_unit
 			if best_gr_target != null:
-				return {"bonus": best_gr_score, "targets": [best_gr_target.name], "hold_face_up": false}
+				return {"bonus": best_gr_score, "targets": [best_gr_target.name], "hold_face_up": false, "allow_grendel_set": false}
 			if has_any_fu_hero_on_board:
 				# Never play Grendel face-up when it would be forced to execute an allied Hero or bad target!
-				return {"bonus": -40.0, "targets": [], "hold_face_up": true}
+				# Only allow Setting Grendel face-down if every legal enemy target would self-lethal our Emperor or zero legal enemy targets exist.
+				return {"bonus": -40.0, "targets": [], "hold_face_up": true, "allow_grendel_set": not has_non_self_lethal_enemy_target}
 			# Completely empty Hero board: playing Grendel first (no target = 0 self-damage) is safe!
-			return {"bonus": -1.5, "targets": [], "hold_face_up": false}
+			return {"bonus": -1.5, "targets": [], "hold_face_up": false, "allow_grendel_set": false}
 
 		"Legba":
 			var my_emp_hp_lg: int = my_emperor.current_health if is_instance_valid(my_emperor) else 20
@@ -4693,7 +4754,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				var target_unit := cand as BaseCard
 				if not is_instance_valid(target_unit) or target_unit.get_owner_player_id() != enemy_id or not target_unit.is_face_down:
 					continue
-				if known_set_card_costs.has(str(target_unit.name)) and target_unit.get_database_key() in ["Pani", "Kala"]:
+				if get_public_known_unit_id(target_unit, bot_player_id) in ["Pani", "Kala"]:
 					continue
 				var sf_score: float = 10.0
 				if known_set_card_costs.has(str(target_unit.name)):
