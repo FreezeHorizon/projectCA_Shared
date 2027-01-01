@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_3xb02"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_7n4fm"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_ovi1y"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_eitpg"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/Selectors/BoardTargetSelector.gd" id="5_e5ebs"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_aqdnc"]
+
+[sub_resource type="Resource" id="Resource_t2myp"]
+script = ExtResource("3_ovi1y")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "ALLY"
+}, {
+"kind": "ident",
+"name": "HERO"
+}, {
+"kind": "ident",
+"name": "FACE_UP"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "select_one"
+},
+"kind": "assign",
+"name": "target"
+}, {
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "target"
+}, {
+"kind": "literal",
+"value": "Tear"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "equip_artifact"
+},
+"kind": "call"
+}]
+source_script = "on_enter(self):
+    target = select_one(ALLY, HERO, FACE_UP)
+    equip_artifact(target, \"Tear\")
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_i75bj"]
+script = ExtResource("5_e5ebs")
+team = 1
+target_type = 1
+state_filter = 1
+selection_mode = 1
+
+[sub_resource type="Resource" id="Resource_ffkcy"]
+script = ExtResource("1_3xb02")
+effect_name = "on_enter"
+target_selector = SubResource("Resource_i75bj")
+actions = Array[ExtResource("2_7n4fm")]([SubResource("Resource_t2myp")])
+
+[resource]
+script = ExtResource("6_aqdnc")
+id = "Ispusteke"
+display_name = "Ispusteke"
+character_name = "Carol"
+rarity = 1
+ap_cost = 4
+attack = 3
+health = 3
+atlas_path = "res://Assets/CardAtlas/Neutral2UnitAtlas.tres"
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+full_art_path = "res://Assets/CardFullArt/Ispusteke.png"
+description = "Battlecry: Equip the artifact Tear to an allied Hero. The equipped hero deals 2 damage to the enemy emperor whenever it destroys a unit."
+effects = Array[ExtResource("1_3xb02")]([SubResource("Resource_ffkcy")])

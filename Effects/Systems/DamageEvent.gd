@@ -19,3 +19,4 @@ var excess_damage: int = 0
 var target_died: bool = false
 var woke_from_sleep: bool = false
 var revealed_from_face_down: bool = false
+var tick_id: int = 0

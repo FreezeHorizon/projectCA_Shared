@@ -23,6 +23,7 @@ func run_all() -> void:
 	run_test("culsu_citipati_bystanders_and_orphidon_cost_aura", test_bystanders_and_cost_aura)
 	run_test("otso_behind_cain_move_jehu_step_sappo_swap", test_board_positioning_and_team_swap)
 	run_test("mahr_randa_waillepen_erzulie_heros_ereshkigal_puadotaci", test_utility_and_stat_mechanics)
+	run_test("ispusteke_and_tear_artifact_on_kill", test_ispusteke_and_tear)
 	print("=== Neutral Faction Suite: %d run, %d failed ===" % [tests_run, tests_failed])
 	quit(1 if tests_failed > 0 else 0)
 
@@ -68,7 +69,7 @@ func test_all_neutral_cards() -> void:
 		"Dullahan", "Erge", "Etemmu", "Cherufe", "Drug", "Eratemu", "Kalma", "Legba",
 		"Culsu", "Mulla", "Citipati", "Vanth", "Erzulie Dantor", "Buruke", "Befana",
 		"Orphidon", "Ljubi", "Grendel", "Heros", "Otso", "Zu", "Mot", "Ereshkigal",
-		"Cain", "Puadotaci",
+		"Cain", "Puadotaci", "Ispusteke", "Tear",
 	]
 	var compiler := CardScriptCompiler.new()
 	var test_script := preload("res://Shared/Tests/test_effect_system.gd")
@@ -529,5 +530,101 @@ func test_utility_and_stat_mechanics() -> void:
 
 	test_board.cleanup()
 	for unit in [emp, eresh, ally_small, mahr, randa, waillepen, puado, erzulie, heros, mot]:
+		if is_instance_valid(unit):
+			unit.free()
+
+
+func test_ispusteke_and_tear() -> void:
+	tests_run += 1
+	var test_script := preload("res://Shared/Tests/test_effect_system.gd")
+	var test_board = test_script.MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var ispusteke_data := CardCatalog.find_card_template("Ispusteke")
+	var tear_data := CardCatalog.find_card_template("Tear")
+	assert_true(ispusteke_data != null and tear_data != null, "Ispusteke and Tear templates must exist")
+	assert_true(ispusteke_data.ap_cost == 4 and ispusteke_data.attack == 3 and ispusteke_data.health == 3, "Ispusteke must be 4 AP 3/3")
+	assert_true(ispusteke_data.rarity == GameConstants.Rarity.R and ispusteke_data.character_name == "Carol", "Ispusteke must be R rarity with character Carol")
+	assert_true(tear_data.card_type == GameConstants.CardType.ARTIFACT and tear_data.is_token and tear_data.ap_cost == 2, "Tear must be 2 AP token Artifact")
+	assert_true(tear_data.artifact_data != null and tear_data.artifact_data.allowed_target_type == GameConstants.TargetType.HERO, "Tear must be Hero-only")
+	assert_true(tear_data.artifact_data.get_effective_duration() == 3, "Tear duration must be 3 turns")
+
+	var player1_emperor = test_script.MockCard.new("EmpP1", true, 0, 20, GameConstants.CardType.EMPEROR)
+	var player2_emperor = test_script.MockCard.new("EmpP2", false, 0, 20, GameConstants.CardType.EMPEROR)
+	var ally_hero = test_script.MockCard.new("AllyHero", true, 4, 5, GameConstants.CardType.HERO)
+	var enemy_hero = test_script.MockCard.new("EnemyHero", false, 4, 5, GameConstants.CardType.HERO)
+	var enemy_victim_combat = test_script.MockCard.new("EnemyVictimCombat", false, 1, 3, GameConstants.CardType.HERO)
+	var enemy_victim_destroy = test_script.MockCard.new("EnemyVictimDestroy", false, 1, 5, GameConstants.CardType.HERO)
+	var ally_victim = test_script.MockCard.new("AllyVictim", true, 1, 2, GameConstants.CardType.HERO)
+	var ispusteke := make_mock_card("Ispusteke", true)
+
+	test_board.place(player1_emperor, 0, 0)
+	test_board.place(player2_emperor, 3, 3)
+	test_board.place(ally_hero, 0, 1)
+	test_board.place(enemy_hero, 3, 1)
+	test_board.place(enemy_victim_combat, 1, 1)
+	test_board.place(enemy_victim_destroy, 2, 1)
+	test_board.place(ally_victim, 3, 2)
+	test_board.place(ispusteke, 0, 2)
+	for unit in [player1_emperor, player2_emperor, ally_hero, enemy_hero, enemy_victim_combat, enemy_victim_destroy, ally_victim, ispusteke]:
+		effect_manager.register_unit(unit)
+
+	# 1. Tear is Hero-only: cannot be equipped on Emperor
+	assert_true(not effect_manager.equip_artifact(player1_emperor, tear_data.artifact_data), "Tear must NOT equip to Emperor")
+
+	# 2. Ispusteke Battlecry equips Tear onto selected allied face-up Hero (and selector is ALLY-only)
+	var isp_selector: BoardTargetSelector = ispusteke_data.effects[0].target_selector as BoardTargetSelector
+	assert_true(isp_selector != null and isp_selector.team == GameConstants.TargetTeam.ALLY, "Ispusteke Battlecry selector must target ALLY heroes only")
+	assert_true("allied Hero" in ispusteke_data.description, "Ispusteke description must specify allied Hero")
+	effect_manager.resolve_card_entry_or_flip(ispusteke, true, GameConstants.TriggerSource.PLAYER_CHOICE, ally_hero)
+	assert_true(ally_hero.equipped_artifact != null and ally_hero.equipped_artifact.artifact_name == "Tear", "Ispusteke Battlecry must equip Tear to selected Hero")
+	var snap := effect_manager.get_artifact_sync_snapshot(ally_hero)
+	assert_true(int(snap.get("artifact_turns", 0)) == 3, "Tear must start with 3 turns remaining, got %d" % int(snap.get("artifact_turns", 0)))
+
+	# 3. Damage/combat kill by equipped Hero deals 2 damage to enemy emperor
+	var damage_ctx := effect_manager.build_context(ally_hero, GameConstants.EffectTrigger.ON_ATTACK, enemy_victim_combat)
+	effect_manager.damage_system.apply_combat_damage(ally_hero, enemy_victim_combat, 4, damage_ctx)
+	assert_true(enemy_victim_combat.current_health <= 0, "Combat victim should be destroyed")
+	assert_true(player2_emperor.current_health == 18, "Tear must deal 2 damage to P2 emperor on damage kill, got %d" % player2_emperor.current_health)
+
+	# 4. Non-damage instant DestroyAction attributed to alive equipped Hero also triggers ON_KILL
+	var destroy_ctx := effect_manager.build_context(ally_hero, GameConstants.EffectTrigger.ON_ATTACK, enemy_victim_destroy)
+	var destroy_action := DestroyAction.new()
+	destroy_action.execute(destroy_ctx, [enemy_victim_destroy])
+	assert_true(enemy_victim_destroy.current_health <= 0, "DestroyAction victim should be destroyed")
+	assert_true(player2_emperor.current_health == 16, "Tear must deal 2 damage to P2 emperor on non-damage destroy, got %d" % player2_emperor.current_health)
+
+	# 5. If Tear is equipped to an enemy Hero, kills by that hero damage P1 emperor (enemy relative to holder)
+	effect_manager.equip_artifact(enemy_hero, tear_data.artifact_data)
+	var enemy_kill_ctx := effect_manager.build_context(enemy_hero, GameConstants.EffectTrigger.ON_ATTACK, ally_victim)
+	effect_manager.damage_system.apply_combat_damage(enemy_hero, ally_victim, 4, enemy_kill_ctx)
+	assert_true(player1_emperor.current_health == 18, "Enemy Hero with Tear must damage P1 emperor on kill, got %d" % player1_emperor.current_health)
+
+	# 6. Mutual lethal (equipped Hero dies in same batch): ON_KILL must NOT fire
+	var mutual_ally = test_script.MockCard.new("MutualAlly", true, 3, 2, GameConstants.CardType.HERO)
+	var mutual_enemy = test_script.MockCard.new("MutualEnemy", false, 3, 2, GameConstants.CardType.HERO)
+	test_board.place(mutual_ally, 1, 2)
+	test_board.place(mutual_enemy, 2, 2)
+	effect_manager.register_unit(mutual_ally)
+	effect_manager.register_unit(mutual_enemy)
+	effect_manager.equip_artifact(mutual_ally, tear_data.artifact_data)
+	var mutual_ctx := effect_manager.build_context(mutual_ally, GameConstants.EffectTrigger.ON_ATTACK, mutual_enemy)
+	effect_manager.begin_atomic_tick()
+	effect_manager.damage_system.apply_combat_damage(mutual_ally, mutual_enemy, 3, mutual_ctx)
+	effect_manager.damage_system.apply_combat_damage(mutual_enemy, mutual_ally, 3, mutual_ctx)
+	effect_manager.end_atomic_tick(mutual_ctx)
+	assert_true(player2_emperor.current_health == 16, "Mutual lethal must NOT trigger Tear ON_KILL, got %d" % player2_emperor.current_health)
+
+	# 7. Tear expires after 3 turns of its owner
+	effect_manager.on_turn_end(1)
+	assert_true(ally_hero.equipped_artifact != null, "Tear should remain after 1 owner turn")
+	effect_manager.on_turn_end(1)
+	assert_true(ally_hero.equipped_artifact != null, "Tear should remain after 2 owner turns")
+	effect_manager.on_turn_end(1)
+	assert_true(ally_hero.equipped_artifact == null, "Tear should expire after 3 owner turns")
+
+	test_board.cleanup()
+	for unit in [player1_emperor, player2_emperor, ally_hero, enemy_hero, enemy_victim_combat, enemy_victim_destroy, ally_victim, ispusteke, mutual_ally, mutual_enemy]:
 		if is_instance_valid(unit):
 			unit.free()

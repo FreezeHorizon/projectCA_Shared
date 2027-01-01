@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardEffect.gd" id="1_e2tpu"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectAction.gd" id="2_dyr2g"]
+[ext_resource type="Script" path="res://Shared/Effects/Script/ScriptedEffectAction.gd" id="3_w031m"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/EffectCondition.gd" id="4_uj1ko"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/ArtifactData.gd" id="5_l5ml3"]
+[ext_resource type="Script" path="res://Shared/Effects/Resources/CardData.gd" id="6_n2d7b"]
+
+[sub_resource type="Resource" id="Resource_qs5pf"]
+script = ExtResource("3_w031m")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_kill(self):
+    damage(enemy_emperor, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_16w1j"]
+script = ExtResource("1_e2tpu")
+effect_name = "on_kill"
+trigger = 24
+actions = Array[ExtResource("2_dyr2g")]([SubResource("Resource_qs5pf")])
+
+[sub_resource type="Resource" id="Resource_0kiy4"]
+script = ExtResource("5_l5ml3")
+artifact_name = "Tear"
+allowed_target_type = 1
+effects = Array[ExtResource("1_e2tpu")]([SubResource("Resource_16w1j")])
+
+[sub_resource type="Resource" id="Resource_s7pp6"]
+script = ExtResource("3_w031m")
+statements = [{
+"expr": {
+"args": [{
+"kind": "ident",
+"name": "enemy_emperor"
+}, {
+"kind": "literal",
+"value": 2
+}],
+"kind": "call",
+"kwargs": {},
+"name": "damage"
+},
+"kind": "call"
+}]
+source_script = "on_kill(self):
+    damage(enemy_emperor, 2)
+"
+watch_filters = Array[String](["self"])
+
+[sub_resource type="Resource" id="Resource_tqjku"]
+script = ExtResource("1_e2tpu")
+effect_name = "on_kill"
+trigger = 24
+actions = Array[ExtResource("2_dyr2g")]([SubResource("Resource_s7pp6")])
+
+[resource]
+script = ExtResource("6_n2d7b")
+id = "Tear"
+display_name = "Tear"
+card_type = 3
+rarity = 4
+is_token = true
+ap_cost = 2
+health = 0
+can_retaliate = false
+atlas_path = "res://Assets/CardAtlas/ArtifactAtlas.tres"
+small_atlas_path = "res://Assets/CardSmallAtlas/NeutralSmallAtlas.tres"
+full_art_path = "res://Assets/CardFullArt/Tear.png"
+description = "After destroying a unit, deal 2 damage to the enemy emperor."
+effects = Array[ExtResource("1_e2tpu")]([SubResource("Resource_tqjku")])
+artifact_data = SubResource("Resource_0kiy4")

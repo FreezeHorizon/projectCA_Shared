@@ -17,6 +17,14 @@ statements = [{
 }, {
 "kind": "ident",
 "name": "FACE_UP"
+}, {
+"args": [{
+"kind": "ident",
+"name": "self"
+}],
+"kind": "call",
+"kwargs": {},
+"name": "exclude"
 }],
 "kind": "call",
 "kwargs": {},
@@ -42,7 +50,7 @@ statements = [{
 }]
 source_script = "
 on_enter(self):
-    target = select_one(HERO, FACE_UP)
+    target = select_one(HERO, FACE_UP, exclude(self))
     add_to_deck(target.id)
 "
 watch_filters = Array[String](["self"])
@@ -51,6 +59,7 @@ watch_filters = Array[String](["self"])
 script = ExtResource("5_twsk5")
 target_type = 1
 state_filter = 1
+exclude_self = true
 selection_mode = 1
 
 [sub_resource type="Resource" id="Resource_gab2e"]
@@ -77,7 +86,7 @@ full_art_path = "res://Assets/CardFullArt/Tawiskala.png"
 description = "Battlecry: Choose a {face_up} Face Up hero and add a copy of it to your deck."
 card_script = "
 on_enter(self):
-    target = select_one(HERO, FACE_UP)
+    target = select_one(HERO, FACE_UP, exclude(self))
     add_to_deck(target.id)
 "
 effects = Array[ExtResource("1_twsk1")]([SubResource("Resource_gab2e")])

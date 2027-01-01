@@ -123,6 +123,8 @@ func run_all() -> void:
 	run_test("spec_rule3_instant_emperor_lethal_before_heal", test_spec_rule3_instant_emperor_lethal_before_heal)
 	run_test("spec_rule4_simultaneous_double_emperor_draw", test_spec_rule4_simultaneous_double_emperor_draw)
 	run_test("spec_rule5_deterministic_trigger_order", test_spec_rule5_deterministic_trigger_order)
+	run_test("source_filtered_immunity_and_shiva_variants", test_source_filtered_immunity_and_shiva_variants)
+	run_test("atomic_tick_batching_cain_and_jarri_ticks", test_atomic_tick_batching_cain_and_jarri_ticks)
 
 	print("=== Effect System Tests: %d run, %d failed ===" % [_tests_run, _failures.size()])
 	for failure_message in _failures:
@@ -2462,3 +2464,177 @@ func test_spec_rule5_deterministic_trigger_order() -> void:
 
 	test_board.cleanup()
 	cleanup_units([p1_bottom_right, p1_top_left, p2_top_mid, p2_bottom_left, p1_emperor, p2_emperor, victim, victim_two])
+
+
+func test_source_filtered_immunity_and_shiva_variants() -> void:
+	const ShivaVariantsScript = preload("res://Shared/Effects/Variants/ShivaVariants.gd")
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+
+	var weak_enemy := MockCard.new("WeakEnemy", false, 3, 5)
+	var strong_enemy := MockCard.new("StrongEnemy", false, 5, 5)
+	var set_enemy := MockCard.new("SetEnemy", false, 6, 5)
+	set_enemy.is_face_down = true
+	var destroy_action := DestroyAction.new()
+
+	# 1. Control (live Shiva.tres): blocks < ATK combat only; pings & destroy still hit
+	var control_data: CardData = ShivaVariantsScript.get_variant(ShivaVariantsScript.VARIANT_CONTROL)
+	var shiva_control := MockCard.new("ShivaControl", true, control_data.attack, control_data.health)
+	shiva_control.initialize_from_card_data(control_data)
+	test_board.place(shiva_control, 0, 0)
+	effect_manager.register_unit(shiva_control)
+	var ctx_ctrl := effect_manager.build_context(strong_enemy, GameConstants.EffectTrigger.ON_ATTACK)
+	var ctrl_weak_evt := effect_manager.damage_system.apply_combat_damage(weak_enemy, shiva_control, 3, ctx_ctrl)
+	assert_true(ctrl_weak_evt.prevented and shiva_control.current_health == 2, "Control Shiva must block face-up < ATK combat attack")
+	var ctrl_ping_evt := effect_manager.damage_system.apply_effect_damage(weak_enemy, shiva_control, 1, ctx_ctrl)
+	assert_true(not ctrl_ping_evt.prevented and shiva_control.current_health == 1, "Control Shiva must still take non-combat ping damage (2 -> 1)")
+	destroy_action.execute(ctx_ctrl, [shiva_control])
+	assert_true(shiva_control.current_health == 0, "Control Shiva must still be destroyed by DestroyAction")
+
+	# 2. Version A (damage-only): HIGH_ATK_COMBAT_ONLY blocks pings/spells/AoE/weak/face-down attacks; DestroyAction still kills
+	var var_a_data: CardData = ShivaVariantsScript.get_variant(ShivaVariantsScript.VARIANT_A)
+	var shiva_a := MockCard.new("ShivaA", true, var_a_data.attack, var_a_data.health)
+	shiva_a.initialize_from_card_data(var_a_data)
+	test_board.place(shiva_a, 1, 0)
+	effect_manager.register_unit(shiva_a)
+	effect_manager.apply_innate_statuses(shiva_a)
+	var ctx_a := effect_manager.build_context(strong_enemy, GameConstants.EffectTrigger.ON_ATTACK)
+	var a_ping_evt := effect_manager.damage_system.apply_effect_damage(strong_enemy, shiva_a, 10, ctx_a)
+	var a_weak_evt := effect_manager.damage_system.apply_combat_damage(weak_enemy, shiva_a, 3, ctx_a)
+	var a_set_evt := effect_manager.damage_system.apply_combat_damage(set_enemy, shiva_a, 6, ctx_a)
+	assert_true(
+		a_ping_evt.prevented and a_ping_evt.prevent_reason == "HIGH_ATK_COMBAT_ONLY"
+		and a_weak_evt.prevented and a_weak_evt.prevent_reason == "HIGH_ATK_COMBAT_ONLY"
+		and a_set_evt.prevented and a_set_evt.prevent_reason == "HIGH_ATK_COMBAT_ONLY"
+		and shiva_a.current_health == 2,
+		"Shiva Version A must block pings/spells/AoE, < ATK combat, and face-down combat"
+	)
+	var a_strong_evt := effect_manager.damage_system.apply_combat_damage(strong_enemy, shiva_a, 1, ctx_a)
+	assert_true(not a_strong_evt.prevented and shiva_a.current_health == 1, "Shiva Version A must take face-up >= ATK combat damage (2 -> 1)")
+	destroy_action.execute(ctx_a, [shiva_a])
+	assert_true(shiva_a.current_health == 0, "Shiva Version A (damage-only) must still be destroyed by DestroyAction")
+
+	# 3. Version B (damage + destroy immunity): blocks pings/weak/face-down combat AND DestroyAction; Silence strips both
+	var var_b_data: CardData = ShivaVariantsScript.get_variant(ShivaVariantsScript.VARIANT_B)
+	var shiva_b := MockCard.new("ShivaB", true, var_b_data.attack, var_b_data.health)
+	shiva_b.initialize_from_card_data(var_b_data)
+	test_board.place(shiva_b, 2, 0)
+	effect_manager.register_unit(shiva_b)
+	effect_manager.apply_innate_statuses(shiva_b)
+	var ctx_b := effect_manager.build_context(strong_enemy, GameConstants.EffectTrigger.ON_ATTACK)
+	var b_ping_evt := effect_manager.damage_system.apply_effect_damage(strong_enemy, shiva_b, 10, ctx_b)
+	assert_true(b_ping_evt.prevented and shiva_b.current_health == 2, "Shiva Version B must block non-combat ping damage")
+	destroy_action.execute(ctx_b, [shiva_b])
+	assert_true(shiva_b.current_health == 2, "Shiva Version B must block instant DestroyAction while face-up")
+	# Silence strips both HIGH_ATK_COMBAT_ONLY and DESTROY_IMMUNE
+	effect_manager.status_system.apply_status(shiva_b, GameConstants.StatusType.SILENCED, GameConstants.EffectDuration.PERMANENT, 1, ctx_b)
+	var b_silenced_ping := effect_manager.damage_system.apply_effect_damage(weak_enemy, shiva_b, 1, ctx_b)
+	assert_true(not b_silenced_ping.prevented and shiva_b.current_health == 1, "Silencing Shiva Version B must allow ping damage again")
+	destroy_action.execute(ctx_b, [shiva_b])
+	assert_true(shiva_b.current_health == 0, "Silencing Shiva Version B must allow DestroyAction again")
+
+	# 4. Generic composability: non-Shiva unit using HIGH_ATK_COMBAT_ONLY + DESTROY_IMMUNE behaves identically
+	var generic_unit := MockCard.new("GenericTank", true, 4, 4)
+	test_board.place(generic_unit, 3, 0)
+	effect_manager.register_unit(generic_unit)
+	effect_manager.status_system.apply_status(generic_unit, GameConstants.StatusType.HIGH_ATK_COMBAT_ONLY)
+	effect_manager.status_system.apply_status(generic_unit, GameConstants.StatusType.DESTROY_IMMUNE)
+	var g_ping := effect_manager.damage_system.apply_effect_damage(strong_enemy, generic_unit, 4, ctx_b)
+	destroy_action.execute(ctx_b, [generic_unit])
+	assert_true(g_ping.prevented and generic_unit.current_health == 4, "Generic non-Shiva unit must benefit from HIGH_ATK_COMBAT_ONLY and DESTROY_IMMUNE")
+	# Flipping face-down disables DESTROY_IMMUNE protection
+	generic_unit.is_face_down = true
+	destroy_action.execute(ctx_b, [generic_unit])
+	assert_true(generic_unit.current_health == 0, "Face-down unit must not be protected by DESTROY_IMMUNE")
+
+	test_board.cleanup()
+	cleanup_units([weak_enemy, strong_enemy, set_enemy, shiva_control, shiva_a, shiva_b, generic_unit])
+
+
+func test_atomic_tick_batching_cain_and_jarri_ticks() -> void:
+	var test_board := MockBoard.new(4, 4)
+	var effect_manager := EffectManager.new()
+	effect_manager.game_board = test_board
+	var compiler := CardScriptCompiler.new()
+
+	var recorded_steps: Array[Dictionary] = []
+	effect_manager.split_damage_step_handler = func(target_unit: BaseCard, damage_event: DamageEvent) -> void:
+		recorded_steps.append({
+			"target": str(target_unit.name),
+			"dmg": damage_event.hp_damage_dealt + damage_event.absorbed_by_artifact,
+			"dead": damage_event.target_died,
+			"tick_id": damage_event.tick_id,
+		})
+
+	var cain_data: CardData = load("res://Shared/CardResources/Cain.tres") as CardData
+	var cain := MockCard.new("Cain", true, cain_data.attack, cain_data.health)
+	cain.initialize_from_card_data(cain_data)
+
+	var p1_emp := MockCard.new("P1EmpTick", true, 1, 20, GameConstants.CardType.EMPEROR)
+	var p2_emp := MockCard.new("P2EmpTick", false, 1, 20, GameConstants.CardType.EMPEROR)
+
+	var jarri_data := CardData.new()
+	jarri_data.id = "JarriTick"
+	jarri_data.card_type = GameConstants.CardType.HERO
+	jarri_data.attack = 1
+	jarri_data.health = 5
+	jarri_data.card_script = "on_death(ANY, UNIT, exclude(self)):\n    damage(all(ENEMY, EMPEROR), 1)\n"
+	assert_true(compiler.compile_into_card(jarri_data.card_script, jarri_data, true).success, "Jarri tick watcher script must compile")
+	var jarri := MockCard.new("JarriTick", true, 1, 5)
+	jarri.initialize_from_card_data(jarri_data)
+
+	var victim_one := MockCard.new("TickVictim1", false, 1, 1)
+	var victim_two := MockCard.new("TickVictim2", false, 1, 1)
+	var victim_three := MockCard.new("TickVictim3", false, 1, 1)
+
+	test_board.place(cain, 0, 2)
+	test_board.place(p1_emp, 0, 3)
+	test_board.place(jarri, 1, 3)
+	test_board.place(p2_emp, 3, 0)
+	test_board.place(victim_one, 1, 1)
+	test_board.place(victim_two, 2, 1)
+	test_board.place(victim_three, 3, 1)
+
+	for unit in [cain, p1_emp, jarri, p2_emp, victim_one, victim_two, victim_three]:
+		effect_manager.register_unit(unit)
+
+	# Move Cain -> hits all 4 enemy face-up units (3 victims + P2 emperor) in ONE atomic tick,
+	# then Jarri fires 3 SEPARATE death-watcher pings (one per dead victim).
+	effect_manager.notify_unit_moved(cain)
+
+	var cain_aoe_steps: Array[Dictionary] = []
+	var jarri_ping_steps: Array[Dictionary] = []
+	for step in recorded_steps:
+		if str(step["target"]) == str(p2_emp.name) and not bool(step["dead"]):
+			if cain_aoe_steps.size() < 3:
+				cain_aoe_steps.append(step)
+			else:
+				jarri_ping_steps.append(step)
+		else:
+			cain_aoe_steps.append(step)
+
+	assert_true(cain_aoe_steps.size() == 4, "Cain move AoE must emit 4 steps (3 victims + P2 emp), got %d" % cain_aoe_steps.size())
+	var aoe_tick_id: int = int(cain_aoe_steps[0]["tick_id"]) if not cain_aoe_steps.is_empty() else 0
+	assert_true(aoe_tick_id > 0, "Cain move AoE tick_id must be > 0, got %d" % aoe_tick_id)
+	for step in cain_aoe_steps:
+		assert_true(int(step["tick_id"]) == aoe_tick_id, "All Cain AoE hits must share tick_id %d, got %d" % [aoe_tick_id, int(step["tick_id"])])
+
+	assert_true(jarri_ping_steps.size() == 3, "Jarri must fire 3 separate death-watcher pings, got %d" % jarri_ping_steps.size())
+	var seen_jarri_ticks: Dictionary = {}
+	for step in jarri_ping_steps:
+		var j_tick: int = int(step["tick_id"])
+		assert_true(j_tick > 0 and j_tick != aoe_tick_id, "Jarri ping tick_id must differ from AoE tick_id %d, got %d" % [aoe_tick_id, j_tick])
+		assert_true(not seen_jarri_ticks.has(j_tick), "Each Jarri ping must have a unique tick_id, duplicate %d" % j_tick)
+		seen_jarri_ticks[j_tick] = true
+
+	# Direct damage outside an atomic tick must remain unbatched (tick_id == 0).
+	recorded_steps.clear()
+	var solo_target := MockCard.new("SoloTickTarget", false, 1, 5)
+	test_board.place(solo_target, 0, 0)
+	effect_manager.register_unit(solo_target)
+	effect_manager.damage_system.apply_effect_damage(cain, solo_target, 1, effect_manager.build_context(cain, GameConstants.EffectTrigger.ON_ACTIVATE))
+	assert_true(recorded_steps.size() == 1 and int(recorded_steps[0]["tick_id"]) == 0, "Single ping outside atomic tick must keep tick_id == 0")
+
+	test_board.cleanup()
+	cleanup_units([cain, p1_emp, jarri, p2_emp, victim_one, victim_two, victim_three, solo_target])

@@ -53,6 +53,11 @@ var base_attacks_per_turn: int = 1
 var attacks_remaining: int = 1
 var revealed_to_players: Array[int] = []
 const BOARD_SHADOW_SHADER_PATH := "res://Assets/Shaders/Card/board_card_shadow.gdshader"
+static var cached_board_shadow_shader: Shader = null
+const CLIENT_ASSET_PRELOADER_PATH := "res://Scripts/CardAssetPreloader.gd"
+static var client_preloader_checked: bool = false
+static var cached_client_preloader_script: Variant = null
+static var cached_client_resources: Dictionary = {}
 const BADGE_MOVE_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI01_01_A.png"
 const BADGE_ATTACK_RANGE_PATH := "res://Assets/Battle/VFX/EF_UI02_01_A.png"
 const BADGE_DOUBLE_ATTACK_PATH := "res://Assets/Battle/VFX/EF_UI03_01_A.png"
@@ -136,7 +141,7 @@ func _ready() -> void:
 #-----------------------------------------------------------------------------
 # PUBLIC METHODS - DATA & STATE MANAGEMENT
 #-----------------------------------------------------------------------------
-func initialize_card_from_database(database_key: String, card_data_dict: Dictionary) -> void:
+func initialize_card_from_database(database_key: String, card_data_dict: Dictionary, apply_visuals: bool = true) -> void:
 	self.db_key = database_key
 	self.card_name = card_data_dict.get("displayName", database_key) 
 	
@@ -160,7 +165,8 @@ func initialize_card_from_database(database_key: String, card_data_dict: Diction
 	if has_meta("lethal_handled"):
 		remove_meta("lethal_handled")
 	reset_dynamic_stats_to_base()
-	_update_visuals_from_data()
+	if apply_visuals:
+		_update_visuals_from_data()
 
 func reset_dynamic_stats_to_base() -> void:
 	current_attack = base_attack
@@ -172,11 +178,31 @@ func reset_dynamic_stats_to_base() -> void:
 	_update_health_visual(false)
 	_update_attack_visual()
 
-func initialize_from_card_data(data: CardData) -> void:
+func initialize_from_card_data(data: CardData, apply_visuals: bool = true) -> void:
 	if data == null:
 		return
 	card_data = data.clone_for_match()
-	initialize_card_from_database(card_data.id, card_data.to_legacy_dict())
+	initialize_card_from_database(card_data.id, card_data.to_legacy_dict(), apply_visuals)
+
+
+static func load_cached_client_resource(res_path: String) -> Resource:
+	if res_path.is_empty():
+		return null
+	if not OS.has_feature("server"):
+		if not client_preloader_checked:
+			client_preloader_checked = true
+			if ResourceLoader.exists(CLIENT_ASSET_PRELOADER_PATH):
+				cached_client_preloader_script = load(CLIENT_ASSET_PRELOADER_PATH)
+		if cached_client_preloader_script != null:
+			return cached_client_preloader_script.get_cached_resource(res_path) as Resource
+	if cached_client_resources.has(res_path):
+		return cached_client_resources[res_path] as Resource
+	if not ResourceLoader.exists(res_path):
+		cached_client_resources[res_path] = null
+		return null
+	var loaded_res := load(res_path)
+	cached_client_resources[res_path] = loaded_res
+	return loaded_res
 
 
 func get_owner_player_id() -> int:
@@ -517,7 +543,7 @@ func _update_visuals_from_data() -> void:
 	var card_image_node = get_node_or_null("CardImage")
 	if is_instance_valid(card_image_node) and atlas_path_info != "" and atlas_region_info.size() == 4:
 		var new_atlas = AtlasTexture.new()
-		var atlas_res = load(atlas_path_info)
+		var atlas_res = load_cached_client_resource(atlas_path_info)
 		if atlas_res is AtlasTexture: new_atlas.atlas = atlas_res.atlas
 		elif atlas_res is Texture2D: new_atlas.atlas = atlas_res
 		else: return
@@ -726,7 +752,9 @@ func ensure_board_shadow_node() -> ColorRect:
 		return board_shadow_rect
 	if not ResourceLoader.exists(BOARD_SHADOW_SHADER_PATH):
 		return null
-	var shadow_shader := load(BOARD_SHADOW_SHADER_PATH) as Shader
+	if cached_board_shadow_shader == null:
+		cached_board_shadow_shader = load_cached_client_resource(BOARD_SHADOW_SHADER_PATH) as Shader
+	var shadow_shader := cached_board_shadow_shader
 	if shadow_shader == null:
 		return null
 	var shadow_material := ShaderMaterial.new()
@@ -815,7 +843,7 @@ func update_trait_badge_visuals() -> void:
 	var additive_mat := CanvasItemMaterial.new()
 	additive_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	for badge_index in range(active_paths.size()):
-		var badge_texture := load(active_paths[badge_index]) as Texture2D
+		var badge_texture := load_cached_client_resource(active_paths[badge_index]) as Texture2D
 		if badge_texture == null:
 			continue
 		var badge_sprite := Sprite2D.new()
@@ -867,7 +895,7 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 	var turns_left: int = incoming_turns if has_artifact else ploy_turns
 	var bonus_atk: int = int(artifact_info.get("artifact_attack", 0)) if has_artifact else 0
 	var bonus_hp: int = int(artifact_info.get("artifact_health", 0)) if has_artifact else 0
-	var badge_font: Font = load(ARTIFACT_BADGE_FONT_PATH) as Font if ResourceLoader.exists(ARTIFACT_BADGE_FONT_PATH) else null
+	var badge_font: Font = load_cached_client_resource(ARTIFACT_BADGE_FONT_PATH) as Font
 
 	# 1. Top-left duration pill using real battle_btn_time.png sprite (leaves top-right Type badge uncovered)
 	if turns_left > 0:
@@ -889,7 +917,7 @@ func update_artifact_badge_visuals(artifact_info: Dictionary) -> void:
 		timer_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 		if ResourceLoader.exists(ARTIFACT_TIMER_ICON_PATH):
-			var clock_texture := load(ARTIFACT_TIMER_ICON_PATH) as Texture2D
+			var clock_texture := load_cached_client_resource(ARTIFACT_TIMER_ICON_PATH) as Texture2D
 			if clock_texture != null:
 				var clock_rect := TextureRect.new()
 				clock_rect.texture = clock_texture
@@ -984,7 +1012,7 @@ func update_status_icon_visuals(active_status_ids: Array) -> void:
 	var spacing := 44.0
 	var start_x := -((active_paths.size() - 1) * spacing * 0.5)
 	for icon_index in range(active_paths.size()):
-		var icon_texture := load(active_paths[icon_index]) as Texture2D
+		var icon_texture := load_cached_client_resource(active_paths[icon_index]) as Texture2D
 		if icon_texture == null:
 			continue
 		var icon_sprite := Sprite2D.new()

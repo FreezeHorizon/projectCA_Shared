@@ -528,7 +528,7 @@ func test_veda_damage_interceptors() -> void:
 	effect_manager.register_unit(high_atk_enemy)
 	effect_manager.register_unit(cheap_ally)
 
-	# 1. Vala: applies 50% continuous dodge aura on allied Emperor while alive, and clears when Vala dies
+	# 1. Vala: additive continuous dodge aura (+50% per active face-up Vala, clamped at 100%)
 	var vala_data := CardData.new()
 	vala_data.id = "Vala"
 	compiler.compile_into_card(scripts["Vala"], vala_data)
@@ -537,13 +537,58 @@ func test_veda_damage_interceptors() -> void:
 	effect_manager.register_unit(vala_unit)
 	assert_true(
 		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 50,
-		"Vala should grant 50% continuous dodge aura on allied Emperor"
+		"1 Vala should grant 50% continuous dodge aura on allied Emperor"
+	)
+	var vala_unit_2 = test_script.MockCard.new("Vala_2", true, 2, 3)
+	vala_unit_2.initialize_from_card_data(vala_data)
+	effect_manager.register_unit(vala_unit_2)
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 100,
+		"2 Valas should stack additively to 100% dodge aura on allied Emperor"
+	)
+	# With 2 Valas (100% dodge), combat attacks, pings, and self-damage must ALL be dodged
+	var emperor_hp_before_dodge: int = player1_emperor.current_health
+	var vala_dmg_ctx := effect_manager.build_context(high_atk_enemy, GameConstants.EffectTrigger.ON_ATTACK)
+	var combat_evt := effect_manager.damage_system.apply_combat_damage(high_atk_enemy, player1_emperor, 5, vala_dmg_ctx)
+	var ping_evt := effect_manager.damage_system.apply_effect_damage(high_atk_enemy, player1_emperor, 3, vala_dmg_ctx)
+	var self_dmg_evt := effect_manager.damage_system.apply_effect_damage(player1_emperor, player1_emperor, 2, vala_dmg_ctx)
+	assert_true(
+		combat_evt.prevented and combat_evt.prevent_reason == "DODGE_AURA"
+		and ping_evt.prevented and ping_evt.prevent_reason == "DODGE_AURA"
+		and self_dmg_evt.prevented and self_dmg_evt.prevent_reason == "DODGE_AURA"
+		and player1_emperor.current_health == emperor_hp_before_dodge,
+		"2 Valas (100% dodge) must block combat attacks, pings, and self-damage"
+	)
+	# Flipping 1 Vala face-down drops dodge from 100% -> 50%
+	vala_unit_2.is_face_down = true
+	effect_manager.refresh_continuous_auras()
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 50,
+		"Flipping 1 of 2 Valas face-down should drop dodge aura from 100% to 50%"
+	)
+	# Restoring face-up brings it back to 100%, silencing 1 drops it to 50%
+	vala_unit_2.is_face_down = false
+	effect_manager.refresh_continuous_auras()
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 100,
+		"Restoring 2nd Vala face-up should return dodge aura to 100%"
+	)
+	effect_manager.status_system.apply_status(vala_unit_2, GameConstants.StatusType.SILENCED, GameConstants.EffectDuration.PERMANENT, 1, vala_dmg_ctx)
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 50,
+		"Silencing 1 of 2 Valas should drop dodge aura from 100% to 50%"
+	)
+	effect_manager.unregister_unit(vala_unit_2)
+	assert_true(
+		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 50,
+		"Removing 1 of 2 Valas should leave dodge aura at 50%"
 	)
 	effect_manager.unregister_unit(vala_unit)
 	assert_true(
 		effect_manager.damage_system.get_dodge_aura_chance(player1_emperor) == 0,
-		"Vala dodge aura should detach when Vala leaves the board"
+		"Removing both Valas should drop dodge aura to 0%"
 	)
+	vala_unit_2.free()
 
 	# 2. Indrajit: clamps allied Emperor HP >= 1; clears when Indrajit dies
 	var indrajit_data := CardData.new()

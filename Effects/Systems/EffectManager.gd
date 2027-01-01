@@ -18,6 +18,8 @@ var _is_resolving: bool = false
 var _emperor_fell: bool = false
 var _fallen_emperor_player_ids: Array[int] = []
 var _death_batch_depth: int = 0
+var _next_tick_id: int = 1
+var _current_tick_id: int = 0
 var _pending_lethal_entries: Array[Dictionary] = []
 var _depth_counter: int = 0
 var _last_hero_battlecry_by_player: Dictionary = {}
@@ -358,6 +360,8 @@ func equip_artifact(unit: BaseCard, artifact_template: ArtifactData, artifact_in
 	if not is_instance_valid(unit) or artifact_template == null:
 		return false
 	if artifact_template.allowed_target_type == GameConstants.TargetType.EMPEROR and not unit.is_emperor_card:
+		return false
+	if artifact_template.allowed_target_type == GameConstants.TargetType.HERO and unit.card_type_enum != GameConstants.CardType.HERO:
 		return false
 
 	if unit.equipped_artifact != null:
@@ -1500,13 +1504,21 @@ func get_sorted_units_for_triggers(units: Array) -> Array[BaseCard]:
 
 
 ## Official Rule 2 & 4: Depth-counted atomic damage/death tick batching.
+func get_current_tick_id() -> int:
+	return _current_tick_id
+
+
 func begin_atomic_tick() -> void:
+	if _death_batch_depth == 0:
+		_current_tick_id = _next_tick_id
+		_next_tick_id += 1
 	_death_batch_depth += 1
 
 
 func end_atomic_tick(parent_context: EffectContext = null) -> void:
 	_death_batch_depth = maxi(0, _death_batch_depth - 1)
 	if _death_batch_depth == 0:
+		_current_tick_id = 0
 		resolve_pending_lethals(parent_context)
 
 

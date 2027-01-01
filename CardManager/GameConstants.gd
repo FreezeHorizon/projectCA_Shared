@@ -141,7 +141,9 @@ enum StatusType {
 	IGNORE_TAUNT = 22,        # Ignores Taunt when choosing attack targets
 	IGNORE_SACRED_SHIELD = 23,# Damage dealt by this card bypasses Sacred Shield
 	IGNORE_INVISIBILITY = 24, # Can attack units with Invisibility
-	REFLECT_DAMAGE = 25       # Reflects incoming damage back to the damaging unit (non-artifact)
+	REFLECT_DAMAGE = 25,      # Reflects incoming damage back to the damaging unit (non-artifact)
+	DESTROY_IMMUNE = 26,      # Blocks non-combat instant-destroy / removal effects (DestroyAction)
+	HIGH_ATK_COMBAT_ONLY = 27 # Only combat attacks from face-up units with ATK >= self.current_attack deal damage
 }
 
 enum TargetTeam {

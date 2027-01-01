@@ -15,6 +15,7 @@ var game_over_queued: bool = false
 var game_over_started: bool = false
 var pending_befana_caster: BaseCard = null
 var pending_mastema_caster: BaseCard = null
+var pending_flip_battlecry_card: BaseCard = null
 
 # --- PUBLIC API (Called by ClientEventHandler) ---
 
@@ -25,13 +26,14 @@ func queue_combat_sequence(data: Dictionary):
 	combat_queue.append(data)
 	_process_queue()
 
-func queue_flip(card_name: String, is_face_down: bool):
+func queue_flip(card_name: String, is_face_down: bool, reveal_data: Dictionary = {}):
 	if game_over_queued or game_over_started:
 		return
 	combat_queue.append({
 		"type": "flip",
 		"card": card_name,
-		"face_down": is_face_down
+		"face_down": is_face_down,
+		"reveal_data": reveal_data,
 	})
 	_process_queue()
 
@@ -69,7 +71,7 @@ func queue_board_sync(units_snapshot: Array) -> void:
 	_process_queue()
 
 
-func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
+func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool, tick_id: int = 0) -> void:
 	if game_over_queued or game_over_started:
 		return
 	combat_queue.append({
@@ -79,6 +81,7 @@ func queue_effect_damage_step(target_name: String, damage_amount: int, new_hp: i
 		"new_hp": new_hp,
 		"is_dead": is_dead,
 		"shield_popped": shield_popped,
+		"tick_id": tick_id,
 	})
 	_process_queue()
 
@@ -135,17 +138,32 @@ func _process_queue():
 		"combat":
 			await _play_combat_sequence(event)
 		"flip":
-			await _play_flip_animation(event.card, event.face_down)
+			await _play_flip_animation(event.card, event.face_down, event.get("reveal_data", {}), true)
 		"board_sync":
+			play_pending_flip_battlecry_vfx()
 			await apply_board_units_sync(event["units_snapshot"])
 		"effect_damage_step":
-			await play_effect_damage_step(
-				str(event["target_name"]),
-				int(event["damage_amount"]),
-				int(event["new_hp"]),
-				bool(event["is_dead"]),
-				bool(event["shield_popped"])
-			)
+			var batch_tick_id: int = int(event.get("tick_id", 0))
+			var step_batch: Array[Dictionary] = [event]
+			if batch_tick_id > 0:
+				while not combat_queue.is_empty():
+					var next_ev: Dictionary = combat_queue[0]
+					if str(next_ev.get("type", "")) == "effect_damage_step" and int(next_ev.get("tick_id", 0)) == batch_tick_id:
+						step_batch.append(combat_queue.pop_front())
+					else:
+						break
+			if step_batch.size() > 1:
+				await play_effect_damage_batch(step_batch)
+			else:
+				await play_effect_damage_step(
+					str(event["target_name"]),
+					int(event["damage_amount"]),
+					int(event["new_hp"]),
+					bool(event["is_dead"]),
+					bool(event["shield_popped"])
+				)
+			if not next_queued_event_is_effect_damage_step():
+				play_pending_flip_battlecry_vfx()
 		"spell_cast":
 			if is_instance_valid(client_event_handler) and client_event_handler.has_method("play_spell_cast_sequence"):
 				await client_event_handler.play_spell_cast_sequence(
@@ -166,6 +184,8 @@ func _process_queue():
 			return
 	
 	processing_paused = false
+	if event.type != "flip" and not next_queued_event_is_effect_damage_step():
+		play_pending_flip_battlecry_vfx()
 	_process_queue() # Next!
 
 # --- ANIMATION LOGIC ---
@@ -1076,11 +1096,35 @@ func spawn_flip_border_vfx(world_position: Vector2, use_gold_variant: bool, tota
 	frame_tween.tween_callback(flip_sprite.queue_free)
 
 
-func _play_flip_animation(card_name: String, target_is_face_down: bool):
+func next_queued_event_is_effect_damage_step() -> bool:
+	return not combat_queue.is_empty() and str((combat_queue[0] as Dictionary).get("type", "")) == "effect_damage_step"
+
+
+func play_pending_flip_battlecry_vfx() -> void:
+	var target_card: BaseCard = pending_flip_battlecry_card
+	pending_flip_battlecry_card = null
+	if not is_instance_valid(target_card) or target_card.is_queued_for_deletion() or target_card.has_meta("death_vfx_started"):
+		return
+	if target_card.card_data == null:
+		return
+	if CardVFXController.has_battlecry_trigger(target_card.card_data):
+		CardVFXController.play_battlecry_for_card(target_card)
+	elif target_card.card_data.rarity == GameConstants.Rarity.SSR:
+		CardVFXController.play_ssr_entrance_vfx(target_card)
+
+
+func _play_flip_animation(card_name: String, target_is_face_down: bool, reveal_data: Dictionary = {}, is_active_flip: bool = false):
 	var card = _find_card(card_name)
 	if not card: 
 		print("CombatUtil: Flip failed. Card not found: ", card_name)
 		return
+	
+	# Apply queued reveal payload right as this flip executes so stats/art never pop early.
+	if not target_is_face_down and not reveal_data.is_empty() and reveal_data.has("db_key"):
+		var preserved_face_down: bool = card.is_face_down
+		card.sync_state_from_data(reveal_data)
+		if preserved_face_down and not target_is_face_down:
+			card.is_face_down = true
 	
 	print("CombatUtil: Playing 3D flip animation on ", card.name, " -> face_down=", target_is_face_down)
 	if card.has_method("set_board_lift_visual"):
@@ -1138,7 +1182,10 @@ func _play_flip_animation(card_name: String, target_is_face_down: bool):
 				pending_befana_caster = card
 			elif card.db_key == "Mastema":
 				pending_mastema_caster = card
-			if CardVFXController.has_battlecry_trigger(card.card_data):
+			if is_active_flip and next_queued_event_is_effect_damage_step():
+				# Defer Battlecry / On-Faceup VFX until after queued reactive on-flip-up effect steps finish.
+				pending_flip_battlecry_card = card
+			elif CardVFXController.has_battlecry_trigger(card.card_data):
 				CardVFXController.play_battlecry_for_card(card)
 			elif card.card_data.rarity == GameConstants.Rarity.SSR:
 				CardVFXController.play_ssr_entrance_vfx(card)
@@ -1167,6 +1214,46 @@ func play_effect_damage_step(target_name: String, damage_amount: int, new_hp: in
 	await get_tree().create_timer(0.24).timeout
 	if is_dead and is_instance_valid(target_card):
 		await _kill_unit(target_card)
+	if card_manager.board_state != null:
+		card_manager.board_state.precompute_all_movement_maps()
+
+
+func play_effect_damage_batch(batch: Array[Dictionary]) -> void:
+	if not is_instance_valid(card_manager) or batch.is_empty():
+		return
+	var dead_units: Array[BaseCard] = []
+	var saw_any_target: bool = false
+	for step in batch:
+		var target_name: String = str(step.get("target_name", ""))
+		var damage_amount: int = int(step.get("damage_amount", 0))
+		var new_hp: int = int(step.get("new_hp", 0))
+		var is_dead: bool = bool(step.get("is_dead", false))
+		var shield_popped: bool = bool(step.get("shield_popped", false))
+		var target_card := _find_card(target_name)
+		if not is_instance_valid(target_card):
+			continue
+		saw_any_target = true
+		if shield_popped:
+			spawn_floating_damage_text(target_card, 0, "BLOCKED")
+			continue
+		target_card.update_health_display(new_hp, is_dead)
+		if damage_amount > 0:
+			CardVFXController.play_ping_damage_vfx(target_card)
+			spawn_floating_damage_text(target_card, damage_amount)
+		if is_dead and not dead_units.has(target_card):
+			dead_units.append(target_card)
+	if not saw_any_target:
+		return
+	await get_tree().create_timer(0.24).timeout
+	var valid_dead_units: Array[BaseCard] = []
+	for dead_unit in dead_units:
+		if is_instance_valid(dead_unit):
+			valid_dead_units.append(dead_unit)
+	if not valid_dead_units.is_empty():
+		var last_dead_idx: int = valid_dead_units.size() - 1
+		for batch_idx in range(last_dead_idx):
+			_kill_unit(valid_dead_units[batch_idx])
+		await _kill_unit(valid_dead_units[last_dead_idx])
 	if card_manager.board_state != null:
 		card_manager.board_state.precompute_all_movement_maps()
 
@@ -1242,16 +1329,34 @@ func apply_board_units_sync(units_snapshot: Array) -> void:
 			katakirauwa_popped = katakirauwa_popped or allow_pop
 			await _kill_unit(lead_unit, lead_style, allow_pop)
 
+	var parallel_dissolve_batch: Array[Dictionary] = []
 	for removal_entry in regular_removals:
 		var dead_unit: BaseCard = removal_entry["unit"]
 		var style_idx: int = int(removal_entry["death_style_idx"])
-		if is_instance_valid(dead_unit):
-			if removal_entry.has("befana_knife_origin"):
-				await CardVFXController.play_befana_knife_slash_vfx(dead_unit, removal_entry["befana_knife_origin"])
-			elif bool(removal_entry.get("mastema_rose", false)):
-				await CardVFXController.play_mastema_golden_rose_vfx(dead_unit)
+		if not is_instance_valid(dead_unit):
+			continue
+		if removal_entry.has("befana_knife_origin"):
+			await CardVFXController.play_befana_knife_slash_vfx(dead_unit, removal_entry["befana_knife_origin"])
 			if is_instance_valid(dead_unit):
 				await _kill_unit(dead_unit, style_idx)
+		elif bool(removal_entry.get("mastema_rose", false)):
+			await CardVFXController.play_mastema_golden_rose_vfx(dead_unit)
+			if is_instance_valid(dead_unit):
+				await _kill_unit(dead_unit, style_idx)
+		else:
+			parallel_dissolve_batch.append(removal_entry)
+
+	if not parallel_dissolve_batch.is_empty():
+		var last_removal_idx: int = parallel_dissolve_batch.size() - 1
+		for batch_idx in range(last_removal_idx):
+			var parallel_dead_unit: BaseCard = parallel_dissolve_batch[batch_idx]["unit"]
+			var parallel_style_idx: int = int(parallel_dissolve_batch[batch_idx]["death_style_idx"])
+			if is_instance_valid(parallel_dead_unit):
+				_kill_unit(parallel_dead_unit, parallel_style_idx)
+		var final_dead_unit: BaseCard = parallel_dissolve_batch[last_removal_idx]["unit"]
+		var final_style_idx: int = int(parallel_dissolve_batch[last_removal_idx]["death_style_idx"])
+		if is_instance_valid(final_dead_unit):
+			await _kill_unit(final_dead_unit, final_style_idx)
 
 	pending_befana_caster = null
 	pending_mastema_caster = null

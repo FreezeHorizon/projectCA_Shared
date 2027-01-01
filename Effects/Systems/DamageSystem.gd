@@ -13,7 +13,7 @@ var _redirection_rules: Array = []
 # Optional minimum HP clamp rules: { unit: { "min_hp": int, "source": BaseCard } } (e.g., Indrajit keeps Emperor >= 1)
 var _min_hp_clamps: Dictionary = {}
 
-# Optional continuous dodge aura rules: { source_unit: { "target": BaseCard, "chance": int } } (e.g., Vala 50% Emperor dodge)
+# Optional continuous dodge aura rules: { source_unit: { "target": BaseCard, "chance": int } } (e.g., Vala +50% Emperor dodge, stacks additively)
 var _dodge_auras: Dictionary = {}
 
 
@@ -92,15 +92,15 @@ func clear_dodge_auras_from(source_unit: BaseCard) -> void:
 func get_dodge_aura_chance(target_unit: BaseCard) -> int:
 	if not is_instance_valid(target_unit):
 		return 0
-	var highest_chance := 0
+	var total_chance := 0
 	for source_key in _dodge_auras.keys():
 		if not is_instance_valid(source_key):
 			_dodge_auras.erase(source_key)
 			continue
 		var aura_info: Dictionary = _dodge_auras[source_key]
 		if aura_info.get("target") == target_unit:
-			highest_chance = maxi(highest_chance, int(aura_info.get("chance", 0)))
-	return highest_chance
+			total_chance += int(aura_info.get("chance", 0))
+	return clampi(total_chance, 0, 100)
 
 
 func apply_combat_damage(
@@ -142,6 +142,8 @@ func resolve_damage(
 	damage_event.is_combat = is_combat
 	damage_event.is_reflected = is_reflected
 	damage_event.revealed_from_face_down = revealed_from_face_down
+	if effect_manager != null and effect_manager.has_method("get_current_tick_id"):
+		damage_event.tick_id = int(effect_manager.get_current_tick_id())
 
 	if not is_instance_valid(target) or damage_event.amount <= 0 or target.current_health <= 0:
 		damage_event.prevented = true
@@ -169,6 +171,19 @@ func resolve_damage(
 		if dodge_aura_chance >= 100 or (randi() % 100) < dodge_aura_chance:
 			damage_event.prevented = true
 			damage_event.prevent_reason = "DODGE_AURA"
+			return damage_event
+	if status_system != null and not target.is_face_down and status_system.has_status(target, GameConstants.StatusType.HIGH_ATK_COMBAT_ONLY):
+		var attacker_valid := (
+			is_combat
+			and is_instance_valid(source)
+			and not source.is_face_down
+			and source.current_attack >= target.current_attack
+		)
+		if not attacker_valid:
+			damage_event.prevented = true
+			damage_event.prevent_reason = "HIGH_ATK_COMBAT_ONLY"
+			if not is_combat and effect_manager != null and effect_manager.has_method("notify_split_damage_step"):
+				effect_manager.notify_split_damage_step(target, damage_event)
 			return damage_event
 	if status_system != null:
 		var ignores_shield := is_instance_valid(source) and status_system.has_status(source, GameConstants.StatusType.IGNORE_SACRED_SHIELD)
