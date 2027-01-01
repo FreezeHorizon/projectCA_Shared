@@ -19,8 +19,12 @@ signal room_join_approved(room_info: Dictionary)
 signal room_action_failed(reason: String)
 signal unexpected_server_disconnect(reason: String)
 signal bot_room_config_received(is_bot_room: bool, difficulty: int)
+signal spectator_joined(peer_id: int, spectator_info: Dictionary)
+signal spectator_left(peer_id: int)
+signal spectator_view_mode_changed(peer_id: int, view_mode: int)
 
 const PROFILE_CONFIG_PATH: String = "user://player_profile.cfg"
+const VIRTUAL_BOT_P1_PEER_ID: int = -1
 const VIRTUAL_BOT_PEER_ID: int = -2
 
 var next_available_p_num = 1
@@ -29,11 +33,13 @@ var is_dedicated_server: bool = false
 var is_master_lobby_server: bool = false
 var is_room_worker_server: bool = false
 var is_bot_room_worker: bool = false
+var is_bot_vs_bot_worker: bool = false
 var game_has_started: bool = false
 var suppress_next_disconnect_notice: bool = false
 
 # Offline local vs-Bot match configuration (keeps ENet multiplayer untouched when false)
 var is_local_bot_match: bool = false
+var is_offline_tutorial_match: bool = false
 var is_server_bot_lobby: bool = false
 var server_bot_lobby_code: String = ""
 var local_bot_selected_preset_id: String = "random"
@@ -66,6 +72,9 @@ var last_rtt_msec: int = -1
 
 # --- Properties ---
 var player_name: String = "Player" # Default name
+var has_custom_name: bool = false
+var tutorial_completed: bool = false
+var deck_editor_tutorial_seen: bool = false
 var selected_emperor_id: String = "Emperor of Lost Paradise"
 const DEFAULT_PORT: int = 7777 
 var current_port: int = DEFAULT_PORT
@@ -84,6 +93,10 @@ var connection_status: ConnectionStatus = ConnectionStatus.DISCONNECTED
 # Stores info about connected players {peer_id: {"name": "PlayerName", "is_ready": false, "emperor_id": ..., "deck_valid": true}}
 # For the server, peer_id 1 is itself.
 var players: Dictionary = {}
+# Spectators are tracked separately from players so they never affect ready checks,
+# load barriers, human seat counts, or disconnect/forfeit logic.
+# {peer_id: {"name": String, "view_mode": int, "delay_turns": int, "joined_at_round": int, "last_sent_event_id": int}}
+var spectators: Dictionary = {}
 # Server-only private storage {peer_id: deck_payload_dict}. NEVER broadcast card_ids to opponent!
 var server_player_decks: Dictionary = {}
 # Client-side active deck snapshot sent when joining or changing decks in a room.
@@ -115,7 +128,7 @@ func _ready():
 
 
 func _process(delta: float) -> void:
-	if is_local_bot_match or multiplayer.multiplayer_peer == null or multiplayer.is_server():
+	if is_local_bot_match or is_offline_tutorial_match or multiplayer.multiplayer_peer == null or multiplayer.is_server():
 		keepalive_accum_sec = 0.0
 		return
 	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
@@ -135,6 +148,10 @@ func load_player_profile() -> void:
 	var saved_name := str(config.get_value("profile", "player_name", "")).strip_edges()
 	if not saved_name.is_empty():
 		player_name = saved_name
+	var inferred_custom_name: bool = not saved_name.is_empty() and saved_name != "Player"
+	has_custom_name = bool(config.get_value("onboarding", "has_custom_name", inferred_custom_name))
+	tutorial_completed = bool(config.get_value("onboarding", "tutorial_completed", false))
+	deck_editor_tutorial_seen = bool(config.get_value("onboarding", "deck_editor_tutorial_seen", false))
 	var saved_emperor := str(config.get_value("profile", "selected_emperor_id", "")).strip_edges()
 	if not saved_emperor.is_empty():
 		selected_emperor_id = saved_emperor
@@ -161,10 +178,25 @@ func save_player_profile() -> void:
 	config.load(PROFILE_CONFIG_PATH)
 	config.set_value("profile", "player_name", player_name)
 	config.set_value("profile", "selected_emperor_id", selected_emperor_id)
+	config.set_value("onboarding", "has_custom_name", has_custom_name)
+	config.set_value("onboarding", "tutorial_completed", tutorial_completed)
+	config.set_value("onboarding", "deck_editor_tutorial_seen", deck_editor_tutorial_seen)
 	config.set_value("network", "server_ip", master_server_ip)
 	config.set_value("network", "server_port", master_server_port)
 	config.set_value("network", "use_local_server", use_local_server)
 	config.save(PROFILE_CONFIG_PATH)
+
+
+func mark_tutorial_completed(should_save: bool = true) -> void:
+	tutorial_completed = true
+	if should_save:
+		save_player_profile()
+
+
+func mark_deck_editor_tutorial_seen(should_save: bool = true) -> void:
+	deck_editor_tutorial_seen = true
+	if should_save:
+		save_player_profile()
 
 
 func set_selected_emperor(emperor_id: String) -> void:
@@ -176,6 +208,7 @@ func set_selected_emperor(emperor_id: String) -> void:
 func set_player_name(p_name: String):
 	if not p_name.strip_edges().is_empty():
 		player_name = p_name.strip_edges()
+		has_custom_name = true
 		print("ConnectionManager: Player name set to: ", player_name)
 	else:
 		player_name = "Player" + str(randi_range(100,999))
@@ -399,9 +432,11 @@ func disconnect_from_game(intentional: bool = true):
 	multiplayer.multiplayer_peer = null
 	
 	players.clear()
+	spectators.clear()
 	my_player_number = -1
 	is_server_bot_lobby = false
 	is_bot_room_worker = false
+	is_bot_vs_bot_worker = false
 	server_bot_lobby_code = ""
 	connection_status = ConnectionStatus.DISCONNECTED
 	emit_signal("server_closed") 
@@ -422,12 +457,38 @@ func enter_server_bot_lobby(room_info: Dictionary) -> void:
 
 func configure_bot_room_worker(default_difficulty: int = 0) -> void:
 	is_bot_room_worker = true
+	is_bot_vs_bot_worker = false
 	is_server_bot_lobby = true
 	local_bot_difficulty = clampi(default_difficulty, 0, 3)
 	local_bot_selected_preset_id = "random"
 	next_available_p_num = 1
 	players[VIRTUAL_BOT_PEER_ID] = {
 		"name": "Mystery Bot",
+		"is_ready": true,
+		"player_num": 2,
+		"emperor_id": "Emperor of Lost Paradise",
+		"is_bot": true,
+		"deck_valid": true,
+	}
+
+
+func configure_bot_vs_bot_worker(default_difficulty: int = 3) -> void:
+	is_bot_room_worker = false
+	is_bot_vs_bot_worker = true
+	is_server_bot_lobby = true
+	local_bot_difficulty = clampi(default_difficulty, 0, 3)
+	local_bot_selected_preset_id = "random"
+	next_available_p_num = 3
+	players[VIRTUAL_BOT_P1_PEER_ID] = {
+		"name": "Arena Bot P1",
+		"is_ready": true,
+		"player_num": 1,
+		"emperor_id": "Emperor of Lost Paradise",
+		"is_bot": true,
+		"deck_valid": true,
+	}
+	players[VIRTUAL_BOT_PEER_ID] = {
+		"name": "Arena Bot P2",
 		"is_ready": true,
 		"player_num": 2,
 		"emperor_id": "Emperor of Lost Paradise",
@@ -444,11 +505,69 @@ func get_human_player_count() -> int:
 	return human_count
 
 
-func set_virtual_bot_match_identity(public_display_name: String, emperor_id: String) -> void:
-	if not players.has(VIRTUAL_BOT_PEER_ID):
+func get_spectator_count() -> int:
+	return spectators.size()
+
+
+func is_peer_spectator(peer_id: int) -> bool:
+	return spectators.has(peer_id)
+
+
+func get_default_spectator_delay_turns() -> int:
+	if is_bot_vs_bot_worker or is_bot_room_worker:
+		return 0 # Real-Time for bot showcase / PvE
+	return 3 # Delayed (3 turns) default for public PvP
+
+
+func register_spectator(
+	peer_id: int,
+	display_name: String = "",
+	view_mode: int = 3,
+	delay_turns: int = -1
+) -> Dictionary:
+	var resolved_name: String = display_name.strip_edges()
+	if resolved_name.is_empty():
+		resolved_name = "Spectator_%d" % peer_id
+	var resolved_delay: int = delay_turns if delay_turns >= 0 else get_default_spectator_delay_turns()
+	var spectator_info: Dictionary = {
+		"name": resolved_name,
+		"view_mode": view_mode,
+		"delay_turns": resolved_delay,
+		"joined_at_round": 0,
+		"last_sent_event_id": 0,
+	}
+	spectators[peer_id] = spectator_info
+	emit_signal("spectator_joined", peer_id, spectator_info)
+	return spectator_info
+
+
+func unregister_spectator(peer_id: int) -> void:
+	if not spectators.has(peer_id):
 		return
-	players[VIRTUAL_BOT_PEER_ID]["name"] = public_display_name
-	players[VIRTUAL_BOT_PEER_ID]["emperor_id"] = emperor_id
+	spectators.erase(peer_id)
+	emit_signal("spectator_left", peer_id)
+
+
+func set_spectator_view_mode(peer_id: int, view_mode: int) -> bool:
+	if not spectators.has(peer_id):
+		return false
+	var spectator_info: Dictionary = spectators[peer_id] as Dictionary
+	spectator_info["view_mode"] = view_mode
+	spectators[peer_id] = spectator_info
+	emit_signal("spectator_view_mode_changed", peer_id, view_mode)
+	return true
+
+
+func set_virtual_bot_match_identity(public_display_name: String, emperor_id: String) -> void:
+	set_virtual_bot_match_identity_for_player(2, public_display_name, emperor_id)
+
+
+func set_virtual_bot_match_identity_for_player(player_num: int, public_display_name: String, emperor_id: String) -> void:
+	var virtual_peer_id: int = VIRTUAL_BOT_P1_PEER_ID if player_num == 1 else VIRTUAL_BOT_PEER_ID
+	if not players.has(virtual_peer_id):
+		return
+	players[virtual_peer_id]["name"] = public_display_name
+	players[virtual_peer_id]["emperor_id"] = emperor_id
 	if multiplayer.is_server() and multiplayer.multiplayer_peer != null:
 		rpc("client_receive_initial_lobby_state", players)
 
@@ -617,6 +736,39 @@ func clear_local_bot_match() -> void:
 	if net_iface != null and net_iface.has_method("stop_local_bot_host"):
 		net_iface.stop_local_bot_host()
 
+
+func prepare_offline_tutorial_match() -> void:
+	disconnect_from_game(true)
+	clear_local_bot_match()
+	is_offline_tutorial_match = true
+	game_has_started = true
+	my_player_number = 1
+	current_room_code = "TUTORIAL"
+	current_room_name = "Interactive Tutorial"
+	var local_peer_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var dummy_peer_id := 2 if local_peer_id != 2 else 999
+	players.clear()
+	players[local_peer_id] = {
+		"name": player_name if not player_name.is_empty() else "Player",
+		"is_ready": true,
+		"player_num": 1,
+		"emperor_id": "Emperor of Lost Paradise",
+	}
+	players[dummy_peer_id] = {
+		"name": "Academy Sparring Partner",
+		"is_ready": true,
+		"player_num": 2,
+		"emperor_id": "VedaEmperor1",
+	}
+
+
+func clear_offline_tutorial_match() -> void:
+	is_offline_tutorial_match = false
+	game_has_started = false
+	var net_iface := get_node_or_null("/root/NetworkInterface")
+	if net_iface != null and net_iface.has_method("clear_offline_tutorial_host"):
+		net_iface.clear_offline_tutorial_host()
+
 @rpc("authority", "call_remote", "reliable")
 func assign_player_number(p_num: int):
 	my_player_number = p_num
@@ -635,9 +787,21 @@ func _on_mp_api_peer_connected(id: int):
 				master_room_request_handler.call("list", id, {})
 			return
 		if is_dedicated_server and id == 1: return
+		if is_bot_vs_bot_worker:
+			register_spectator(id, "Spectator_" + str(id), 3, 0)
+			assign_player_number.rpc_id(id, 0)
+			print("ConnectionManager: Peer %d joined Bot vs Bot Arena as spectator." % id)
+			return
+		if game_has_started and not players.has(id):
+			register_spectator(id, "Spectator_" + str(id), 3, get_default_spectator_delay_turns())
+			assign_player_number.rpc_id(id, 0)
+			print("ConnectionManager: Late-joining peer %d attached as spectator." % id)
+			return
 		if is_bot_room_worker:
 			if get_human_player_count() >= 1:
-				print("ConnectionManager: Bot room already occupied by a human player; ignoring extra peer ", id)
+				register_spectator(id, "Spectator_" + str(id), 3, 0)
+				assign_player_number.rpc_id(id, 0)
+				print("ConnectionManager: Bot room already occupied; peer %d joined as spectator." % id)
 				return
 			players[id] = {
 				"name": "Player_" + str(id),
@@ -682,6 +846,10 @@ func _on_mp_api_peer_disconnected(id: int):
 	if multiplayer.is_server():
 		if is_master_lobby_server:
 			emit_signal("peer_disconnected_from_server", id)
+			return
+		if spectators.has(id):
+			unregister_spectator(id)
+			print("ConnectionManager: Spectator peer %d disconnected (no match impact)." % id)
 			return
 		if players.has(id):
 			var disconnected_player_name = players[id].name

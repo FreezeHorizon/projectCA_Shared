@@ -17,12 +17,29 @@ signal board_units_synced(units_snapshot: Array)
 signal effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool)
 signal game_over(winner_id: int)
 signal game_over_with_reason(winner_id: int, reason: String)
+signal match_event_received(event_payload: Dictionary)
+signal spectate_snapshot_received(bundle: Dictionary)
+signal spectate_history_received(history_events: Array, view_mode: int, joined_at_round: int)
 
 var local_match_host: Node = null
+var offline_tutorial_host: Node = null
+var last_effect_damage_tick_id: int = 0
 
 
 func is_local_bot_mode_active() -> bool:
 	return ConnectionManager.is_local_bot_match and is_instance_valid(local_match_host)
+
+
+func is_offline_tutorial_mode_active() -> bool:
+	return ConnectionManager.is_offline_tutorial_match and is_instance_valid(offline_tutorial_host)
+
+
+func set_offline_tutorial_host(host: Node) -> void:
+	offline_tutorial_host = host
+
+
+func clear_offline_tutorial_host() -> void:
+	offline_tutorial_host = null
 
 
 func start_local_bot_host(p1_deck: DeckData, preset_id: String, difficulty: int = 1) -> void:
@@ -76,6 +93,9 @@ func setup_server_connections(bm_node: Node):
 	if battle_manager.has_signal("effect_damage_step"):
 		if not battle_manager.effect_damage_step.is_connected(on_server_effect_damage_step):
 			battle_manager.effect_damage_step.connect(on_server_effect_damage_step)
+	if battle_manager.has_signal("effect_damage_step_tick"):
+		if not battle_manager.effect_damage_step_tick.is_connected(on_server_effect_damage_step_tick):
+			battle_manager.effect_damage_step_tick.connect(on_server_effect_damage_step_tick)
 	if battle_manager.has_signal("spell_cast"):
 		if not battle_manager.spell_cast.is_connected(on_server_spell_cast):
 			battle_manager.spell_cast.connect(on_server_spell_cast)
@@ -98,6 +118,10 @@ func _on_server_unit_placed(card: BaseCard):
 		data_to_send = card.get_current_card_data_dict()
 		data_to_send["atlasPath"] = card.atlas_path_info
 		data_to_send["atlasRegion"] = card.atlas_region_info
+		if card.has_meta("battlecry_target_name"):
+			var battlecry_target_name: String = str(card.get_meta("battlecry_target_name"))
+			if not battlecry_target_name.is_empty():
+				data_to_send["battlecry_target_name"] = battlecry_target_name
 	else:
 		data_to_send = { "type": card.card_type_enum, "is_face_down": true }
 
@@ -144,6 +168,10 @@ func _on_server_unit_flipped(card: BaseCard):
 		data_to_send = card.get_current_card_data_dict()
 		data_to_send["atlasPath"] = card.atlas_path_info
 		data_to_send["atlasRegion"] = card.atlas_region_info
+		if card.has_meta("battlecry_target_name"):
+			var battlecry_target_name: String = str(card.get_meta("battlecry_target_name"))
+			if not battlecry_target_name.is_empty():
+				data_to_send["battlecry_target_name"] = battlecry_target_name
 	
 	client_handle_flip.rpc(card.name, card.is_face_down, data_to_send)
 
@@ -158,6 +186,12 @@ func on_server_effect_damage_step(target_name: String, damage_amount: int, new_h
 	client_handle_effect_damage_step.rpc(target_name, damage_amount, new_hp, is_dead, shield_popped)
 	if not ConnectionManager.is_dedicated_server:
 		client_handle_effect_damage_step(target_name, damage_amount, new_hp, is_dead, shield_popped)
+
+
+func on_server_effect_damage_step_tick(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool, tick_id: int) -> void:
+	client_handle_effect_damage_step_with_tick.rpc(target_name, damage_amount, new_hp, is_dead, shield_popped, tick_id)
+	if not ConnectionManager.is_dedicated_server:
+		client_handle_effect_damage_step_with_tick(target_name, damage_amount, new_hp, is_dead, shield_popped, tick_id)
 
 
 func on_server_spell_cast(caster_id: int, card_node: BaseCard, target_card_names: Array = []) -> void:
@@ -184,6 +218,9 @@ func client_handle_game_over(winner_id: int, reason: String = ""):
 
 
 func request_forfeit() -> void:
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_forfeit_request()
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_forfeit_request(1)
 		return
@@ -269,6 +306,15 @@ func client_sync_board_units(units_snapshot: Array) -> void:
 func client_handle_effect_damage_step(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool) -> void:
 	if OS.has_feature("server"):
 		return
+	last_effect_damage_tick_id = 0
+	emit_signal("effect_damage_step", target_name, damage_amount, new_hp, is_dead, shield_popped)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_handle_effect_damage_step_with_tick(target_name: String, damage_amount: int, new_hp: int, is_dead: bool, shield_popped: bool, tick_id: int) -> void:
+	if OS.has_feature("server"):
+		return
+	last_effect_damage_tick_id = tick_id
 	emit_signal("effect_damage_step", target_name, damage_amount, new_hp, is_dead, shield_popped)
 
 
@@ -280,6 +326,9 @@ func client_handle_spell_cast(caster_id: int, card_name: String, card_data: Dict
 	emit_signal("spell_cast", caster_id, card_name, card_data, target_card_names)
 
 func request_initial_hand_state():
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_initial_hand_request()
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_initial_hand_request()
 		return
@@ -287,12 +336,18 @@ func request_initial_hand_state():
 	server_process_hand_request.rpc_id(1)
 
 func request_end_turn():
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_end_turn_request()
+		return
 	if is_local_bot_mode_active():
 		local_match_host.execute_end_turn(1)
 		return
 	server_process_end_turn.rpc_id(1)
 
 func request_extra_draw():
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_extra_draw_request()
+		return
 	if is_local_bot_mode_active():
 		local_match_host.execute_extra_draw(1)
 		return
@@ -300,12 +355,18 @@ func request_extra_draw():
 
 
 func request_placement_validate(card_db_key: String, slot_name: StringName):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_placement_validation_request(card_db_key, slot_name)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_placement_validation_request(1, card_db_key, slot_name)
 		return
 	server_validate_placement.rpc_id(1, card_db_key, slot_name)
 
 func request_play_card(card_db_key: String, slot_name: StringName, is_face_down: bool, target_card_names: Array = []):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_play_card_request(card_db_key, slot_name, is_face_down, target_card_names)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_play_card_request(1, card_db_key, slot_name, is_face_down, target_card_names)
 		return
@@ -314,12 +375,18 @@ func request_play_card(card_db_key: String, slot_name: StringName, is_face_down:
 
 
 func request_cast_spell(card_name: String, target_card_names: Array = []) -> void:
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_cast_spell_request(card_name, target_card_names)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_cast_spell_request(1, card_name, target_card_names)
 		return
 	server_process_cast_spell.rpc_id(1, card_name, target_card_names)
 
 func request_attack(attacker_key: String, defender_key: String):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_attack_request(attacker_key, defender_key)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_attack_request(1, attacker_key, defender_key)
 		return
@@ -327,6 +394,9 @@ func request_attack(attacker_key: String, defender_key: String):
 
 @warning_ignore("unused_parameter")
 func request_mulligan_confirm(kept_cards: Array, returned_keys: Array):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_mulligan_confirm(kept_cards, returned_keys)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.execute_mulligan_resolution(1, returned_keys)
 		return
@@ -334,6 +404,9 @@ func request_mulligan_confirm(kept_cards: Array, returned_keys: Array):
 	server_process_mulligan.rpc_id(1, returned_keys)
 
 func request_flip_card(card_name: String, target_card_names: Array = []):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_flip_request(card_name, target_card_names)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_flip_request(1, card_name, target_card_names)
 		return
@@ -341,12 +414,18 @@ func request_flip_card(card_name: String, target_card_names: Array = []):
 
 
 func request_emperor_skill(target_card_names: Array = []) -> void:
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_emperor_skill_request(target_card_names)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_emperor_skill_request(1, target_card_names)
 		return
 	server_process_emperor_skill.rpc_id(1, target_card_names)
 
 func request_move_card(card_name: String, target_slot_name: StringName):
+	if is_offline_tutorial_mode_active():
+		offline_tutorial_host.handle_move_request(card_name, target_slot_name)
+		return
 	if is_local_bot_mode_active():
 		local_match_host.handle_move_request(1, card_name, target_slot_name)
 		return
@@ -493,3 +572,63 @@ func broadcast_game_start():
 
 func broadcast_game_over(winner_id: int, reason: String = ""):
 	client_handle_game_over.rpc(winner_id, reason)
+
+
+# --- UNIFIED EVENT STREAM & LIVE SPECTATING RPCs ---
+
+func send_match_event_to_peer(peer_id: int, redacted_event: Dictionary) -> void:
+	if peer_id <= 0 or redacted_event.is_empty():
+		return
+	if multiplayer.is_server() and multiplayer.multiplayer_peer != null:
+		client_receive_match_event.rpc_id(peer_id, redacted_event)
+
+
+func send_spectate_bundle_to_peer(peer_id: int, bundle: Dictionary) -> void:
+	if peer_id <= 0 or bundle.is_empty():
+		return
+	if multiplayer.is_server() and multiplayer.multiplayer_peer != null:
+		client_receive_spectate_snapshot.rpc_id(peer_id, bundle)
+		var history_events: Array = bundle.get("history", []) if bundle.get("history", null) is Array else []
+		var view_mode: int = int(bundle.get("view_mode", 3))
+		var joined_round: int = int(bundle.get("joined_at_round", 0))
+		client_receive_spectate_history.rpc_id(peer_id, history_events, view_mode, joined_round)
+
+
+func request_spectate_view_change(requested_view_mode: int) -> void:
+	if multiplayer.multiplayer_peer == null or multiplayer.is_server():
+		return
+	rpc_id(1, "server_request_spectate_view_change", requested_view_mode)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_match_event(event_payload: Dictionary) -> void:
+	if OS.has_feature("server"):
+		return
+	emit_signal("match_event_received", event_payload)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_spectate_snapshot(bundle: Dictionary) -> void:
+	if OS.has_feature("server"):
+		return
+	emit_signal("spectate_snapshot_received", bundle)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_receive_spectate_history(history_events: Array, view_mode: int, joined_at_round: int) -> void:
+	if OS.has_feature("server"):
+		return
+	emit_signal("spectate_history_received", history_events, view_mode, joined_at_round)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_spectate_view_change(requested_view_mode: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if not ConnectionManager.is_peer_spectator(sender_id):
+		return
+	if battle_manager != null and battle_manager.has_method("handle_spectator_view_change_request"):
+		battle_manager.handle_spectator_view_change_request(sender_id, requested_view_mode)
+	else:
+		ConnectionManager.set_spectator_view_mode(sender_id, requested_view_mode)
