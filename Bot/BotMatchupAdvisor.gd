@@ -24,6 +24,7 @@ const THREAT_FATIGUE_GRIND: int = 1 << 3
 const THREAT_VEDA_WEAPONS: int = 1 << 4
 const THREAT_TRAP_DEFENDERS: int = 1 << 5
 const THREAT_TOKEN_SWARM: int = 1 << 6
+const THREAT_REPEATABLE_LOOP: int = 1 << 7
 
 
 static func get_neutral_profile(my_archetype: String = "control") -> Dictionary:
@@ -51,6 +52,8 @@ static func get_neutral_profile(my_archetype: String = "control") -> Dictionary:
 		"trap_defender_caution": false,
 		"veda_weapon_caution": false,
 		"token_swarm_caution": false,
+		"loop_denial_caution": false,
+		"loop_denial_mult": 1.0,
 	}
 
 
@@ -83,6 +86,8 @@ static func compute_matchup_profile(
 	var weapon_signals: int = 0
 	var trap_signals: int = 0
 	var swarm_signals: int = 1 if enemy_is_swarm_emp else 0
+	var loop_signals: int = 0
+	var strong_loop_seen: bool = false
 	var has_aoe_clear_seen: bool = false
 	var has_deck_shuffle_seen: bool = false
 
@@ -106,6 +111,11 @@ static func compute_matchup_profile(
 			trap_signals += 1
 		if BotCardTaggerScript.is_token_swarm_signal(card_key):
 			swarm_signals += 1
+		if card_key in ["Ereshkigal", "Hallucination", "Erzulie Dantor", "Dera Buranka"]:
+			loop_signals += 2
+			strong_loop_seen = true
+		elif card_key == "Vodnik":
+			loop_signals += 1
 		if (card_tags & BotCardTaggerScript.TAG_AOE_CLEAR) != 0:
 			has_aoe_clear_seen = true
 		if (card_tags & BotCardTaggerScript.TAG_DECK_SHUFFLE) != 0:
@@ -150,6 +160,8 @@ static func compute_matchup_profile(
 		threat_flags |= THREAT_TRAP_DEFENDERS
 	if swarm_signals >= 3:
 		threat_flags |= THREAT_TOKEN_SWARM
+	if loop_signals >= 2 or (loop_signals >= 1 and control_signals >= 2):
+		threat_flags |= THREAT_REPEATABLE_LOOP
 
 	var enemy_looks_aggro: bool = (
 		inferred_enemy_archetype in ["aggro_tempo", "aggro_swarm"]
@@ -195,6 +207,9 @@ static func compute_matchup_profile(
 	profile["trap_defender_caution"] = (threat_flags & THREAT_TRAP_DEFENDERS) != 0
 	profile["veda_weapon_caution"] = (threat_flags & THREAT_VEDA_WEAPONS) != 0
 	profile["token_swarm_caution"] = (threat_flags & THREAT_TOKEN_SWARM) != 0
+	profile["loop_denial_caution"] = (threat_flags & THREAT_REPEATABLE_LOOP) != 0
+	if (threat_flags & THREAT_REPEATABLE_LOOP) != 0:
+		profile["loop_denial_mult"] = 1.45 if strong_loop_seen else 1.25
 
 	match role:
 		MatchupRole.AGGRESSOR:
@@ -250,6 +265,8 @@ static func compute_matchup_profile(
 	if (threat_flags & THREAT_ROBE_OTK) != 0:
 		profile["emperor_hp_mult"] = maxf(float(profile["emperor_hp_mult"]), 1.15)
 		profile["enemy_face_mult"] = maxf(float(profile["enemy_face_mult"]), 1.15)
+	if (threat_flags & THREAT_REPEATABLE_LOOP) != 0:
+		profile["disruption_urgency_mult"] = maxf(float(profile["disruption_urgency_mult"]), 1.30)
 
 	return profile
 

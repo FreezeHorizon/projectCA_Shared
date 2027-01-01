@@ -1080,6 +1080,10 @@ func handle_flip_request(player_id: int, card_name: String, target_card_names: A
 	var first_flip_this_turn := not card_node.has_flipped_up_this_turn
 	card_node.has_flipped_up_this_turn = true
 	card_node.use_action(BaseCard.ActionType.FLIP, GameConstantsScript.TriggerSource.PLAYER_CHOICE)
+	# Emit unit_flipped BEFORE resolving reactive/Battlecry effects so clients animate:
+	# (1) flip-up complete -> (2) on-flip-up reactive effects -> (3) Battlecry / On-Faceup VFX & procs.
+	card_node.is_face_down = false
+	emit_unit_flipped_to_client(card_node)
 	effect_manager.resolve_card_entry_or_flip(card_node, false, GameConstantsScript.TriggerSource.PLAYER_CHOICE, primary_target, false, resolved_targets)
 	if is_instance_valid(card_node):
 		if card_node.performed_action_type != BaseCard.ActionType.ATTACK:
@@ -1090,7 +1094,6 @@ func handle_flip_request(player_id: int, card_name: String, target_card_names: A
 						card_node.attacks_remaining = maxi(1, card_node.base_attacks_per_turn)
 		if not card_node.card_flipped.is_connected(on_any_card_flipped):
 			card_node.card_flipped.connect(on_any_card_flipped)
-		emit_unit_flipped_to_client(card_node)
 
 	cleanup_lethal_board_units()
 	broadcast_game_state()

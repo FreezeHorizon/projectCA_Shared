@@ -37,6 +37,8 @@ const STATUS_IGNORE_TAUNT: int = GameConstantsScript.StatusType.IGNORE_TAUNT
 const STATUS_IGNORE_SHIELD: int = GameConstantsScript.StatusType.IGNORE_SACRED_SHIELD
 const STATUS_IGNORE_INVIS: int = GameConstantsScript.StatusType.IGNORE_INVISIBILITY
 const STATUS_REFLECT: int = GameConstantsScript.StatusType.REFLECT_DAMAGE
+const STATUS_DESTROY_IMMUNE: int = GameConstantsScript.StatusType.DESTROY_IMMUNE
+const STATUS_HIGH_ATK_COMBAT_ONLY: int = GameConstantsScript.StatusType.HIGH_ATK_COMBAT_ONLY
 
 const CURSE_MASK: int = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4)
 const DEBUFF_MASK: int = CURSE_MASK | (1 << 14) | (1 << 18) | (1 << 19) | (1 << 20)
@@ -223,7 +225,7 @@ static func status_bit(status_type: int) -> int:
 
 static func build_status_mask_from_card(unit: BaseCard, status_system: StatusSystem) -> int:
 	var mask: int = 0
-	for status_id in range(1, 26):
+	for status_id in range(1, 30):
 		if status_system.has_status(unit, status_id as GameConstantsScript.StatusType):
 			mask |= (1 << status_id)
 	return mask
@@ -237,6 +239,32 @@ static func build_innate_status_mask(card_data: CardData) -> int:
 			if status_int > 0 and status_int < 30:
 				mask |= (1 << status_int)
 	return mask
+
+
+static func is_unit_immune_to_damage(target: SimUnit, source: SimUnit, is_combat: bool) -> bool:
+	if target == null:
+		return false
+	if target.has_status_bit(STATUS_DMG_IMMUNE):
+		return true
+	if not target.is_face_down and target.has_status_bit(STATUS_HIGH_ATK_COMBAT_ONLY):
+		var valid_high_atk_attacker: bool = (
+			is_combat
+			and source != null
+			and not source.is_face_down
+			and source.current_attack >= target.current_attack
+		)
+		return not valid_high_atk_attacker
+	# Legacy control Shiva rule (on_before_damaged combat-only ATK < self.atk filter)
+	if not target.is_face_down and target.card_key == "Shiva" and is_combat and source != null and not source.is_face_down:
+		if source.current_attack < target.current_attack:
+			return true
+	return false
+
+
+static func is_unit_immune_to_destroy(target: SimUnit) -> bool:
+	if target == null:
+		return false
+	return not target.is_face_down and target.has_status_bit(STATUS_DESTROY_IMMUNE)
 
 
 static func make_player_state_dict(
@@ -266,6 +294,7 @@ static func make_player_state_dict(
 		"curse_queue_order": order_packed,
 		"curse_queue_index": int(queue_snapshot.get("index", 0)),
 		"yokotsu_bonus": 0,
+		"next_spell_cost_reduction": 0,
 	}
 
 
@@ -995,11 +1024,15 @@ func equip_artifact_on_unit(unit_index: int, artifact_name: String, bonus_atk: i
 	if not unit.alive:
 		return
 	var prev_bonus_attacks: int = maxi(0, unit.artifact_bonus_attacks)
+	var is_same_artifact: bool = (unit.artifact_name == artifact_name and not artifact_name.is_empty())
 	unit.artifact_name = artifact_name
 	unit.artifact_attack = bonus_atk
 	unit.artifact_health = bonus_hp
-	unit.artifact_bonus_attacks = maxi(0, bonus_attacks)
-	unit.artifact_turns = 3
+	if artifact_name == "Tengu Feathers":
+		unit.artifact_bonus_attacks = maxi(1, bonus_attacks)
+	else:
+		unit.artifact_bonus_attacks = maxi(0, bonus_attacks)
+	unit.artifact_turns = mini(6, maxi(0, unit.artifact_turns) + 3) if is_same_artifact else 3
 	if artifact_name == "Jade Sphere":
 		unit.add_status_bit(STATUS_IGNORE_RETAL, false)
 	elif artifact_name == "Mystical Bell" or artifact_name == "Kaumodaki" or artifact_name == "Insane Contract":
@@ -1031,11 +1064,8 @@ func apply_damage_to_unit(
 	if not target.alive or target.current_health <= 0:
 		return result
 
-	if not target.is_face_down and target.card_key == "Shiva" and is_combat and source_index >= 0 and source_index < units.size():
-		if units[source_index].current_attack < target.current_attack:
-			return result
-
-	if target.has_status_bit(STATUS_DMG_IMMUNE):
+	var source_unit: SimUnit = units[source_index] if (source_index >= 0 and source_index < units.size()) else null
+	if is_unit_immune_to_damage(target, source_unit, is_combat):
 		return result
 
 	# Preta redirects damage taken by allied Emperor to itself
@@ -1087,6 +1117,14 @@ func apply_damage_to_unit(
 	if target.current_health <= 0:
 		result["died"] = true
 		destroy_unit(target_index, true)
+		if source_index >= 0 and source_index < units.size() and source_index != target_index:
+			var tear_src: SimUnit = units[source_index]
+			if tear_src.alive and not tear_src.is_face_down and not tear_src.is_emperor and tear_src.card_type == int(GameConstantsScript.CardType.HERO) and tear_src.artifact_name == "Tear":
+				var tear_enemy_emp: int = get_emperor_unit_index(get_enemy_id(tear_src.owner_id))
+				if tear_enemy_emp >= 0 and effect_chain_depth < 12:
+					effect_chain_depth += 1
+					apply_damage_to_unit(tear_enemy_emp, 2, source_index, false, false)
+					effect_chain_depth -= 1
 		return result
 
 	if total_hit > 0:
@@ -1123,11 +1161,13 @@ func apply_damage_to_unit(
 	return result
 
 
-func destroy_unit(target_index: int, trigger_deathrattles: bool = true) -> void:
+func destroy_unit(target_index: int, trigger_deathrattles: bool = true, is_effect_destroy: bool = false) -> void:
 	if target_index < 0 or target_index >= units.size():
 		return
 	var target: SimUnit = units[target_index]
 	if not target.alive:
+		return
+	if is_effect_destroy and is_unit_immune_to_destroy(target):
 		return
 	target.alive = false
 	target.current_health = 0
@@ -1323,6 +1363,12 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 				ally.slot_index = src_slot
 				unit.can_move = false
 				ally.can_move = false
+			if unit.alive and not unit.is_face_down and unit.card_key == "Cain":
+				var cain_enemy_id: int = get_enemy_id(acting_player_id)
+				for c_idx in range(units.size()):
+					var c_u: SimUnit = units[c_idx]
+					if c_u.alive and c_u.current_health > 0 and c_u.owner_id == cain_enemy_id and not c_u.is_face_down:
+						apply_damage_to_unit(c_idx, 1, unit_idx, false, false)
 			return true
 
 		"flip":
@@ -1517,9 +1563,13 @@ func apply_action(action: Dictionary, acting_player_id: int) -> bool:
 			if card_idx < 0:
 				return false
 			var card: SimHandCard = hand_cards[card_idx]
-			if int(p_dict["current_ap"]) < card.effective_cost:
+			var spell_discount: int = int(p_dict.get("next_spell_cost_reduction", 0))
+			var net_spell_cost: int = maxi(0, card.effective_cost - spell_discount)
+			if int(p_dict["current_ap"]) < net_spell_cost:
 				return false
-			p_dict["current_ap"] = int(p_dict["current_ap"]) - card.effective_cost
+			p_dict["current_ap"] = int(p_dict["current_ap"]) - net_spell_cost
+			if spell_discount > 0:
+				p_dict["next_spell_cost_reduction"] = 0
 			p_dict["hand_count"] = maxi(0, int(p_dict["hand_count"]) - 1)
 			card.used = true
 			var target_names: Array = action.get("target_card_names", [])
@@ -1592,7 +1642,7 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 
 	# Onihitokuchi: after taking combat damage from an attacking Hero, destroy the attacking Hero!
 	if not def_was_face_down and def_key_before == "Onihitokuchi" and atk_damage > 0 and attacker.alive and not attacker.is_emperor and attacker.card_type == int(GameConstantsScript.CardType.HERO):
-		destroy_unit(atk_idx, true)
+		destroy_unit(atk_idx, true, true)
 
 	if cleave_hit and def_slot_before >= 0:
 		var neighbors: PackedInt32Array = get_orthogonal_neighbors(def_slot_before)
@@ -1614,6 +1664,12 @@ func apply_combat_attack(atk_idx: int, def_idx: int, acting_player_id: int) -> b
 				lilith_owner_dict["deck_count"] = maxi(0, int(lilith_owner_dict["deck_count"]) - 1)
 				lilith_owner_dict["hand_count"] = int(lilith_owner_dict["hand_count"]) + 1
 				lilith_owner_dict["virtual_cards_drawn"] = int(lilith_owner_dict["virtual_cards_drawn"]) + 1
+		if not attacker.is_face_down and not attacker.has_status_bit(STATUS_SILENCED) and attacker.card_key == "Cherufe" and not defender.alive and defender.card_type == int(GameConstantsScript.CardType.HERO):
+			var cherufe_owner_dict: Dictionary = player_states[attacker.owner_id - 1]
+			if int(cherufe_owner_dict["deck_count"]) > 0:
+				cherufe_owner_dict["deck_count"] = maxi(0, int(cherufe_owner_dict["deck_count"]) - 1)
+				cherufe_owner_dict["hand_count"] = int(cherufe_owner_dict["hand_count"]) + 1
+				cherufe_owner_dict["virtual_cards_drawn"] = int(cherufe_owner_dict["virtual_cards_drawn"]) + 1
 		attacker.attacks_remaining = maxi(0, attacker.attacks_remaining - 1)
 		if attacker.attacks_remaining > 0:
 			attacker.can_move = false
@@ -1678,7 +1734,7 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 				if unit.alive and unit.current_health > 0 and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO) and not unit.has_any_debuff():
 					victims.append(idx)
 			for victim_idx in victims:
-				destroy_unit(victim_idx, true)
+				destroy_unit(victim_idx, true, true)
 		"Mutating Poison":
 			if target_idx >= 0:
 				transform_unit_to_frog(target_idx)
@@ -1703,11 +1759,34 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 					# Net +5 self-heal next turn (delayed) when surviving the initial 5 dmg!
 					bonus_value_accum += 6.5
 		"Vicious Wish":
-			var draw_amt: int = mini(2, int(p_dict["deck_count"]))
-			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - draw_amt)
-			p_dict["hand_count"] = int(p_dict["hand_count"]) + draw_amt
-			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + draw_amt
-			bonus_value_accum += 2.0
+			var hand_space_vw: int = maxi(0, 10 - int(p_dict["hand_count"]))
+			var created_vw: int = mini(3, hand_space_vw)
+			p_dict["hand_count"] = int(p_dict["hand_count"]) + created_vw
+			bonus_value_accum += float(created_vw) * 3.8
+		"Hallucination":
+			if target_idx >= 0:
+				var hal_target: SimUnit = units[target_idx]
+				if hal_target.alive and not hal_target.is_face_down and hal_target.card_type == int(GameConstantsScript.CardType.HERO) and hal_target.has_any_curse():
+					if int(p_dict["hand_count"]) < 10:
+						p_dict["hand_count"] = int(p_dict["hand_count"]) + 1
+					var hal_val: float = clampf(float(hal_target.base_cost) * 1.15 + 1.5, 2.5, 7.5)
+					if BotCardTaggerScript.is_hallucination_priority_copy_target(hal_target.card_key):
+						hal_val += 3.5
+					bonus_value_accum += hal_val
+		"Double-Edged Sword":
+			if target_idx >= 0:
+				var des_target: SimUnit = units[target_idx]
+				if des_target.alive and not des_target.is_face_down and des_target.card_type == int(GameConstantsScript.CardType.HERO):
+					var des_owner: int = des_target.owner_id
+					var des_discount: int = maxi(0, des_target.base_cost)
+					var des_owner_dict: Dictionary = player_states[des_owner - 1]
+					des_owner_dict["next_spell_cost_reduction"] = maxi(int(des_owner_dict.get("next_spell_cost_reduction", 0)), des_discount)
+					destroy_unit(target_idx, true, true)
+					if des_owner == owner_id:
+						bonus_value_accum += float(mini(6, des_discount)) * 0.65
+					else:
+						var opp_hand_penalty: float = 0.45 if int(des_owner_dict["hand_count"]) > 0 else 0.15
+						bonus_value_accum -= float(mini(6, des_discount)) * opp_hand_penalty
 		"Asceticism":
 			var injured_count: int = 0
 			for unit in units:
@@ -1796,20 +1875,20 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 					apply_damage_to_unit(target_idx, hp_dmg, -1, false, true)
 		"Grim Reaper":
 			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
-				destroy_unit(target_idx, true)
+				destroy_unit(target_idx, true, true)
 		"Mad Nightmare":
 			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
 				if units[target_idx].has_any_curse():
-					destroy_unit(target_idx, true)
+					destroy_unit(target_idx, true, true)
 				else:
 					apply_damage_to_unit(target_idx, 4, -1, false, true)
 		"Moksha":
 			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down and units[target_idx].current_health < units[target_idx].max_health:
-				destroy_unit(target_idx, true)
+				destroy_unit(target_idx, true, true)
 		"Wrath of God":
 			if target_idx >= 0 and my_emp_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
 				if units[target_idx].current_attack <= units[my_emp_idx].current_attack:
-					destroy_unit(target_idx, true)
+					destroy_unit(target_idx, true, true)
 		"Spirit Liberation":
 			if target_idx >= 0 and units[target_idx].alive:
 				units[target_idx].current_attack += 3
@@ -1819,6 +1898,102 @@ func apply_spell_effect(card_key: String, owner_id: int, target_names: Array, fa
 			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - gospel_draw)
 			p_dict["hand_count"] = int(p_dict["hand_count"]) + gospel_draw
 			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + gospel_draw
+		"Purge":
+			var purge_targets: Array[int] = []
+			for p_idx in range(units.size()):
+				var p_u: SimUnit = units[p_idx]
+				if p_u.alive and p_u.current_health > 0 and p_u.owner_id == enemy_id and not p_u.is_face_down and p_u.card_type == int(GameConstantsScript.CardType.HERO):
+					purge_targets.append(p_idx)
+			if not purge_targets.is_empty():
+				var purge_damaged: Array[int] = []
+				var purge_hits: int = 5
+				var p_cursor: int = 0
+				while purge_hits > 0 and not purge_targets.is_empty():
+					p_cursor = p_cursor % purge_targets.size()
+					var pt_idx: int = purge_targets[p_cursor]
+					var pt_res: Dictionary = apply_damage_to_unit(pt_idx, 1, -1, false, true)
+					if not purge_damaged.has(pt_idx):
+						purge_damaged.append(pt_idx)
+					if bool(pt_res.get("died", false)) or not units[pt_idx].alive:
+						purge_targets.remove_at(p_cursor)
+					else:
+						p_cursor += 1
+					purge_hits -= 1
+				for pd_idx in purge_damaged:
+					if pd_idx >= 0 and pd_idx < units.size() and units[pd_idx].alive and not units[pd_idx].is_face_down:
+						var purge_curse: int = peek_curse_queue(owner_id)
+						apply_status_to_unit(pd_idx, purge_curse, false)
+						advance_curse_queue(owner_id, 1)
+		"Iron Body":
+			var taunt_granted: int = 0
+			for ib_u in units:
+				if ib_u.alive and ib_u.current_health > 0 and ib_u.owner_id == owner_id and not ib_u.is_face_down and ib_u.card_type == int(GameConstantsScript.CardType.HERO):
+					if not ib_u.has_status_bit(STATUS_TAUNT):
+						ib_u.add_status_bit(STATUS_TAUNT, false)
+						taunt_granted += 1
+			bonus_value_accum += float(taunt_granted) * 1.4
+		"Smelting Oven":
+			var oven_draw: int = mini(2, int(p_dict["deck_count"]))
+			p_dict["deck_count"] = maxi(0, int(p_dict["deck_count"]) - oven_draw)
+			p_dict["hand_count"] = mini(10, int(p_dict["hand_count"]) + oven_draw)
+			p_dict["virtual_cards_drawn"] = int(p_dict["virtual_cards_drawn"]) + oven_draw
+			bonus_value_accum += float(oven_draw) * 1.8
+		"Summoned Wrath":
+			var yk_bonus_sw: int = int(p_dict.get("yokotsu_bonus", 0))
+			var sw_spawned: int = 0
+			for s_idx in range(slot_occupant.size()):
+				if sw_spawned >= 4:
+					break
+				if slot_occupant[s_idx] == -1:
+					spawn_synthetic_unit("Yo Kotsu", owner_id, s_idx, 1 + yk_bonus_sw, 1 + yk_bonus_sw, 0, false, int(GameConstantsScript.CardType.HERO), 1, 1, 1)
+					sw_spawned += 1
+		"Psychic Bind":
+			for pb_slot in range(slot_occupant.size()):
+				if slot_occupant[pb_slot] == -1:
+					spawn_synthetic_unit("Katakirauwa", owner_id, pb_slot, 0, 1, status_bit(STATUS_CANNOT_MOVE), false, int(GameConstantsScript.CardType.HERO), 1, 0, 1)
+		"Ghost Curse":
+			var gc_allies: int = 0
+			for gc_u in units:
+				if gc_u.alive and gc_u.owner_id == owner_id and not gc_u.is_emperor and not gc_u.is_face_down and gc_u.card_type == int(GameConstantsScript.CardType.HERO):
+					gc_allies += 1
+			bonus_value_accum += float(gc_allies) * 2.2
+		"Trinity of Souls":
+			var tos_victim: int = -1
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor and not units[target_idx].is_face_down and not is_unit_immune_to_destroy(units[target_idx]):
+				tos_victim = target_idx
+			else:
+				var tos_best: int = -1
+				for t_idx in range(units.size()):
+					var t_u: SimUnit = units[t_idx]
+					if t_u.alive and t_u.current_health > 0 and t_u.owner_id == enemy_id and not t_u.is_emperor and not t_u.is_face_down and t_u.card_type == int(GameConstantsScript.CardType.HERO) and not is_unit_immune_to_destroy(t_u):
+						var t_score: int = t_u.current_attack * 2 + t_u.current_health + t_u.base_cost * 2
+						if t_score > tos_best:
+							tos_best = t_score
+							tos_victim = t_idx
+			if tos_victim >= 0:
+				destroy_unit(tos_victim, true, true)
+		"Murder Ritual":
+			var mr_victims: Array[int] = []
+			var mr_slot: int = -1
+			for mr_idx in range(units.size()):
+				var mr_u: SimUnit = units[mr_idx]
+				if mr_u.alive and mr_u.owner_id == owner_id and not mr_u.is_emperor and mr_u.card_type == int(GameConstantsScript.CardType.HERO):
+					if mr_slot < 0 and mr_u.slot_index >= 0:
+						mr_slot = mr_u.slot_index
+					mr_victims.append(mr_idx)
+			var mr_count: int = mr_victims.size()
+			for mv_idx in mr_victims:
+				destroy_unit(mv_idx, true, true)
+			if mr_count > 0:
+				var spawn_slot_mr: int = mr_slot if (mr_slot >= 0 and slot_occupant[mr_slot] == -1) else -1
+				if spawn_slot_mr < 0:
+					for fs in range(slot_occupant.size()):
+						if slot_occupant[fs] == -1:
+							spawn_slot_mr = fs
+							break
+				if spawn_slot_mr >= 0:
+					var mr_stat: int = mr_count * 2
+					spawn_synthetic_unit("Tamamo-no-Mae", owner_id, spawn_slot_mr, mr_stat, mr_stat, 0, false, int(GameConstantsScript.CardType.HERO), 6, 1, 1)
 		_:
 			apply_generic_tagged_spell_effect(card_key, owner_id, enemy_id, target_idx, my_emp_idx, fallback_bonus)
 
@@ -1887,13 +2062,13 @@ func apply_generic_tagged_spell_effect(
 
 	# 3. Hard removal (targeted or random enemy hero like Trinity of Souls)
 	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
-		if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor:
-			destroy_unit(target_idx, true)
+		if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not is_unit_immune_to_destroy(units[target_idx]):
+			destroy_unit(target_idx, true, true)
 			handled = true
 		elif str(profile.get("target_scope", "none")) == "random":
 			var best_enemy_idx: int = find_highest_cost_enemy_hero_index(enemy_id)
-			if best_enemy_idx >= 0:
-				destroy_unit(best_enemy_idx, true)
+			if best_enemy_idx >= 0 and not is_unit_immune_to_destroy(units[best_enemy_idx]):
+				destroy_unit(best_enemy_idx, true, true)
 				handled = true
 
 	# 4. Damage removal (single target, dynamic ally-count, or AoE)
@@ -2062,7 +2237,7 @@ func apply_unit_enter_or_flip_effect(
 					elif cand.base_cost == highest_cost:
 						top_indices.append(idx)
 			for victim_idx in top_indices:
-				destroy_unit(victim_idx, true)
+				destroy_unit(victim_idx, true, true)
 		"Kuvalayapida":
 			var neighbors: PackedInt32Array = get_orthogonal_neighbors(unit.slot_index)
 			for n_slot in neighbors:
@@ -2208,7 +2383,7 @@ func apply_unit_enter_or_flip_effect(
 				grendel_victim_idx = fallback_ally_idx if fallback_ally_idx >= 0 else fallback_enemy_idx
 			if grendel_victim_idx >= 0 and units[grendel_victim_idx].alive and not units[grendel_victim_idx].is_emperor and not units[grendel_victim_idx].is_face_down:
 				var self_damage: int = 1 + units[grendel_victim_idx].base_cost
-				destroy_unit(grendel_victim_idx, true)
+				destroy_unit(grendel_victim_idx, true, true)
 				if my_emp_idx >= 0:
 					apply_damage_to_unit(my_emp_idx, self_damage, unit_idx, false, false)
 		"Legba":
@@ -2353,6 +2528,150 @@ func apply_unit_enter_or_flip_effect(
 					if dg_u.alive and not dg_u.is_face_down and dg_u.has_any_curse():
 						cursed_total += 1
 				apply_damage_to_unit(target_idx, 1 + cursed_total, unit_idx, false, false)
+		"Erzulie Dantor":
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				var ed_src: SimUnit = units[target_idx]
+				unit.card_key = ed_src.card_key
+				unit.base_cost = ed_src.base_cost
+				unit.current_attack = 1
+				unit.base_attack = 1
+				unit.current_health = 1
+				unit.max_health = 1
+				unit.base_health = 1
+				var ed_val: float = clampf(float(ed_src.base_cost) * 1.1, 2.0, 7.5)
+				if BotCardTaggerScript.is_hallucination_priority_copy_target(ed_src.card_key):
+					ed_val += 4.0
+				bonus_value_accum += ed_val
+		"Mastema":
+			var mast_victim: int = -1
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor and not units[target_idx].is_face_down and units[target_idx].current_attack <= 2 and not is_unit_immune_to_destroy(units[target_idx]):
+				mast_victim = target_idx
+			else:
+				var mast_best_score: int = -1
+				for m_idx in range(units.size()):
+					var m_u: SimUnit = units[m_idx]
+					if m_u.alive and m_u.current_health > 0 and m_u.owner_id == enemy_id and not m_u.is_emperor and not m_u.is_face_down and m_u.card_type == int(GameConstantsScript.CardType.HERO) and m_u.current_attack <= 2 and not is_unit_immune_to_destroy(m_u):
+						var m_score: int = m_u.current_health * 2 + m_u.base_cost * 3
+						if m_score > mast_best_score:
+							mast_best_score = m_score
+							mast_victim = m_idx
+			if mast_victim >= 0:
+				destroy_unit(mast_victim, true, true)
+		"Buruke":
+			var bur_victim: int = -1
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor and not units[target_idx].is_face_down and units[target_idx].current_attack >= 6 and not is_unit_immune_to_destroy(units[target_idx]):
+				bur_victim = target_idx
+			else:
+				for b_idx in range(units.size()):
+					var b_u: SimUnit = units[b_idx]
+					if b_u.alive and b_u.current_health > 0 and b_u.owner_id == enemy_id and not b_u.is_emperor and not b_u.is_face_down and b_u.card_type == int(GameConstantsScript.CardType.HERO) and b_u.current_attack >= 6 and not is_unit_immune_to_destroy(b_u):
+						bur_victim = b_idx
+						break
+			if bur_victim >= 0:
+				destroy_unit(bur_victim, true, true)
+		"Dasa":
+			for ds_idx in range(units.size()):
+				if ds_idx == unit_idx:
+					continue
+				var ds_u: SimUnit = units[ds_idx]
+				if ds_u.alive and ds_u.current_health > 0 and not ds_u.is_face_down and ds_u.card_type == int(GameConstantsScript.CardType.HERO):
+					apply_damage_to_unit(ds_idx, 1, unit_idx, false, false)
+		"Ganesa":
+			var gan_idx: int = -1
+			if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == owner_id and not units[target_idx].is_emperor and not units[target_idx].is_face_down:
+				gan_idx = target_idx
+			else:
+				var gan_best_hp: int = 0
+				for g_idx in range(units.size()):
+					if g_idx == unit_idx:
+						continue
+					var g_u: SimUnit = units[g_idx]
+					if g_u.alive and g_u.owner_id == owner_id and not g_u.is_emperor and not g_u.is_face_down and g_u.card_type == int(GameConstantsScript.CardType.HERO) and g_u.current_health > gan_best_hp:
+						gan_best_hp = g_u.current_health
+						gan_idx = g_idx
+			if gan_idx >= 0:
+				apply_damage_to_unit(gan_idx, 1, unit_idx, false, false)
+		"Asmodeus":
+			var asm_enemy: int = -1
+			var asm_ally: int = -1
+			for a_idx in range(units.size()):
+				if a_idx == unit_idx:
+					continue
+				var a_u: SimUnit = units[a_idx]
+				if a_u.alive and a_u.current_health > 0 and not a_u.is_face_down and a_u.card_type == int(GameConstantsScript.CardType.HERO):
+					if a_u.owner_id == enemy_id and asm_enemy < 0:
+						asm_enemy = a_idx
+					elif a_u.owner_id == owner_id and asm_ally < 0:
+						asm_ally = a_idx
+			if asm_enemy >= 0:
+				apply_status_to_unit(asm_enemy, peek_curse_queue(owner_id), false)
+				advance_curse_queue(owner_id, 1)
+			if asm_ally >= 0:
+				apply_status_to_unit(asm_ally, peek_curse_queue(owner_id), false)
+				advance_curse_queue(owner_id, 1)
+		"Moloch":
+			if not unit.has_status_bit(STATUS_SHIELD):
+				unit.add_status_bit(STATUS_SHIELD, false)
+			bonus_value_accum += 2.0
+		"Adrammelech":
+			var converted: int = 0
+			for ad_u in units:
+				if ad_u.alive and ad_u.owner_id == owner_id and not ad_u.is_face_down and ad_u.has_any_curse():
+					if ad_u.has_status_bit(STATUS_BLIND):
+						ad_u.add_status_bit(STATUS_SHIELD, false)
+					if ad_u.has_status_bit(STATUS_GROUNDED):
+						ad_u.add_status_bit(STATUS_INVIS, false)
+					ad_u.status_mask &= ~CURSE_MASK
+					ad_u.current_attack += 1
+					ad_u.current_health += 1
+					ad_u.max_health += 1
+					converted += 1
+			bonus_value_accum += float(converted) * 2.5
+		"Orphidon":
+			var opp_hand_oph: int = int(player_states[enemy_id - 1]["hand_count"])
+			if opp_hand_oph > 0:
+				bonus_value_accum += minf(6.0, 2.0 + float(opp_hand_oph) * 0.85)
+		"Bali":
+			var protected_small: int = 0
+			for ba_u in units:
+				if ba_u.alive and ba_u.owner_id == owner_id and not ba_u.is_emperor and not ba_u.is_face_down and ba_u.card_type == int(GameConstantsScript.CardType.HERO) and ba_u.base_cost <= 3:
+					protected_small += 1
+			if my_emp_idx >= 0 and units[my_emp_idx].current_health >= 10:
+				bonus_value_accum += 1.5 + float(protected_small) * 1.1
+		"Vala":
+			if my_emp_idx >= 0:
+				var emp_hp_v: int = units[my_emp_idx].current_health
+				bonus_value_accum += 4.0 if emp_hp_v <= 14 else 2.2
+		"Oitekebori":
+			var oi_p: Dictionary = player_states[owner_id - 1]
+			var oi_add: int = mini(2, maxi(0, 10 - int(oi_p["hand_count"])))
+			oi_p["hand_count"] = int(oi_p["hand_count"]) + oi_add
+			bonus_value_accum += float(oi_add) * 1.6
+		"Ceremony Ploy":
+			var cp_enemies: int = 0
+			for cp_u in units:
+				if cp_u.alive and cp_u.owner_id == enemy_id and not cp_u.is_face_down:
+					cp_enemies += 1
+			bonus_value_accum += 2.5 + float(cp_enemies) * 0.8
+		"Kurozuka":
+			var has_dr_target: bool = false
+			for kz_idx in range(units.size()):
+				if kz_idx == unit_idx:
+					continue
+				var kz_u: SimUnit = units[kz_idx]
+				if kz_u.alive and not kz_u.is_emperor and not kz_u.is_face_down and kz_u.card_type == int(GameConstantsScript.CardType.HERO):
+					has_dr_target = true
+					break
+			if has_dr_target:
+				bonus_value_accum += 2.5
+		"Ispusteke":
+			var tear_target_idx: int = -1
+			if target_idx >= 0 and units[target_idx].alive and not units[target_idx].is_emperor and not units[target_idx].is_face_down and units[target_idx].card_type == int(GameConstantsScript.CardType.HERO):
+				tear_target_idx = target_idx
+			else:
+				tear_target_idx = unit_idx
+			if tear_target_idx >= 0 and units[tear_target_idx].alive and not units[tear_target_idx].is_emperor and units[tear_target_idx].card_type == int(GameConstantsScript.CardType.HERO):
+				equip_artifact_on_unit(tear_target_idx, "Tear", 0, 0, 0, 0)
 		_:
 			apply_generic_tagged_battlecry_effect(unit_idx, owner_id, enemy_id, target_idx, my_emp_idx, enemy_emp_idx, fallback_bonus)
 
@@ -2443,8 +2762,8 @@ func apply_generic_tagged_battlecry_effect(
 
 	# Hard removal battlecry
 	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0 and not bool(profile.get("is_transform_ally", false)):
-		if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor:
-			destroy_unit(target_idx, true)
+		if target_idx >= 0 and units[target_idx].alive and units[target_idx].owner_id == enemy_id and not units[target_idx].is_emperor and not is_unit_immune_to_destroy(units[target_idx]):
+			destroy_unit(target_idx, true, true)
 			handled = true
 
 	# Heal battlecry
@@ -2602,6 +2921,37 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 				if ka_occ >= 0 and units[ka_occ].alive and units[ka_occ].owner_id != ending_player_id and not units[ka_occ].is_face_down:
 					apply_damage_to_unit(ka_occ, 3, idx, false, false)
 					break
+		elif unit.card_key == "Etemmu" and unit.slot_index >= 0:
+			var etemmu_target_idx: int = -1
+			var etemmu_target_hp: int = -1
+			for e_idx in range(units.size()):
+				var eu: SimUnit = units[e_idx]
+				if eu.alive and eu.current_health > 0 and eu.owner_id != ending_player_id and not eu.is_face_down and eu.slot_index >= 0:
+					if eu.current_health > etemmu_target_hp:
+						etemmu_target_hp = eu.current_health
+						etemmu_target_idx = e_idx
+			if etemmu_target_idx >= 0:
+				var etemmu_dist: int = compute_grid_distance(unit.slot_index, units[etemmu_target_idx].slot_index)
+				var etemmu_dmg: int = clampi(etemmu_dist, 1, 2)
+				apply_damage_to_unit(etemmu_target_idx, etemmu_dmg, idx, false, false)
+		elif unit.card_key == "Barren Bones" and unit.slot_index >= 0:
+			var bb_bonus: int = int(player_states[ending_player_id - 1].get("yokotsu_bonus", 0))
+			for bb_slot in get_orthogonal_neighbors(unit.slot_index):
+				if slot_occupant[bb_slot] == -1:
+					spawn_synthetic_unit("Yo Kotsu", ending_player_id, bb_slot, 1 + bb_bonus, 1 + bb_bonus, 0, false, int(GameConstantsScript.CardType.HERO), 1, 1, 1)
+					break
+		elif unit.card_key == "Hone Onna":
+			var ho_p: Dictionary = player_states[ending_player_id - 1]
+			if int(ho_p["hand_count"]) < 10:
+				ho_p["hand_count"] = int(ho_p["hand_count"]) + 1
+				bonus_value_accum += 1.6
+		elif unit.card_key == "Katakirauwa" and unit.slot_index >= 0:
+			var kk_slot: int = unit.slot_index
+			destroy_unit(idx, true)
+			for kk_n in get_orthogonal_neighbors(kk_slot):
+				var kk_occ: int = slot_occupant[kk_n]
+				if kk_occ >= 0 and units[kk_occ].alive and units[kk_occ].owner_id != ending_player_id and not units[kk_occ].is_face_down:
+					apply_damage_to_unit(kk_occ, 1, -1, false, false)
 
 	# Reset per-turn tracking counters on turn end
 	faceup_heroes_played_this_turn = 0
@@ -2622,6 +2972,14 @@ func advance_to_opponent_turn(ending_player_id: int) -> void:
 				unit.artifact_name = ""
 				unit.artifact_attack = 0
 				unit.artifact_health = 0
+				unit.artifact_turns = 0
+			elif unit.artifact_name != "" and unit.artifact_turns > 0:
+				unit.artifact_turns -= 1
+				if unit.artifact_turns <= 0:
+					unit.artifact_name = ""
+					unit.artifact_attack = 0
+					unit.artifact_health = 0
+					unit.artifact_bonus_attacks = 0
 			if unit.temp_status_mask != 0:
 				unit.status_mask &= ~unit.temp_status_mask
 				unit.temp_status_mask = 0

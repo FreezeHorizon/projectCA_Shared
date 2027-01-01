@@ -295,7 +295,7 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 		if card.is_emperor_card:
 			continue
 		if is_aggro:
-			if card_id in ["Heart Devourer", "Moksha", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse", "Summoned Wrath"]:
+			if card_id in ["Heart Devourer", "Moksha", "Calamity", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse", "Summoned Wrath"]:
 				returned_names.append(card.name)
 				continue
 			if cost >= 4:
@@ -325,7 +325,7 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 				kept_mid_cost_count += 1
 			continue
 		# 0-2 AP proactive cards are kept (except situational reactions & combo-dependent spells handled above).
-		if card_id in ["Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse"]:
+		if card_id in ["Calamity", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse"]:
 			returned_names.append(card.name)
 
 	return returned_names
@@ -1096,21 +1096,62 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id and not known_fd_id.is_empty():
 			if known_fd_id == "Ereshkigal":
 				return 42.0
+			if known_fd_id in ["Vodnik", "Erzulie Dantor", "Dera Buranka"]:
+				return 22.0
 			var known_fd_threat: float = BotCardTaggerScript.get_threat_bonus(known_fd_id)
 			if known_fd_threat > 0.0:
 				return 5.5 + known_fd_threat * 0.9
 		return 5.5
 	var status_sys: StatusSystem = match_host.effect_manager.status_system
-	var value: float = float(unit.current_attack) * 1.6 + float(unit.current_health) * 1.15
+	var cannot_atk_live: bool = status_sys.has_status(unit, GameConstantsScript.StatusType.CANNOT_ATTACK)
+	var has_taunt_live: bool = status_sys.has_status(unit, GameConstantsScript.StatusType.TAUNT)
+	var atk_weight_live: float = (1.0 if has_taunt_live else 0.65) if cannot_atk_live else 1.6
+	var hp_weight_live: float = (1.35 if has_taunt_live else 1.25) if cannot_atk_live else 1.15
+	var value: float = float(unit.current_attack) * atk_weight_live + float(unit.current_health) * hp_weight_live
 	if unit.is_emperor_card:
 		value += 28.0
 	var card_id: String = unit.get_database_key()
 	var eng_threat_bonus: float = BotCardTaggerScript.get_threat_bonus(card_id)
 	if eng_threat_bonus > 0.0:
 		value += eng_threat_bonus
+	if not status_sys.has_status(unit, GameConstantsScript.StatusType.SILENCED):
+		if card_id == "Etemmu":
+			value += 4.0
+		elif card_id == "Cherufe":
+			value += 3.0
+		elif card_id == "Citipati":
+			var cit_owner: Player = match_host.get_player_by_id(unit.get_owner_player_id())
+			var cit_deck_size: int = cit_owner.deck_cards.size() if cit_owner != null else 10
+			if cit_deck_size <= 5:
+				value -= 4.0
+			else:
+				var set_cards_count: int = 0
+				for slot_cit in get_all_board_slots(match_host):
+					if slot_cit.is_occupied and is_instance_valid(slot_cit.card_in_slot) and slot_cit.card_in_slot.is_face_down:
+						set_cards_count += 1
+				value += 2.0 + float(mini(3, set_cards_count)) * 2.0
 	if card_id == "Ereshkigal" and active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
 		# Ereshkigal kill-on-sight even after Battlecry resolves so opponent cannot Vodnik/Hallucination-loop her!
-		value += 14.0 + float(unit.current_health) * 1.4
+		var eresh_loop_mult: float = 1.15 if bool(current_matchup_profile.get("loop_denial_caution", false)) else 1.0
+		value += (14.0 + float(unit.current_health) * 1.4) * eresh_loop_mult
+	elif active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id and not status_sys.has_status(unit, GameConstantsScript.StatusType.SILENCED):
+		var loop_caution_live: bool = bool(current_matchup_profile.get("loop_denial_caution", false))
+		var loop_mult_live: float = float(current_matchup_profile.get("loop_denial_mult", 1.0))
+		if card_id == "Dera Buranka":
+			value += 12.0 * loop_mult_live
+		elif card_id == "Vodnik":
+			value += (6.0 * loop_mult_live) if loop_caution_live else 3.0
+		elif card_id == "Erzulie Dantor":
+			value += 8.0 * loop_mult_live
+		if loop_caution_live and BotCardTaggerScript.is_hallucination_priority_copy_target(card_id):
+			var has_any_curse: bool = (
+				status_sys.has_status(unit, GameConstantsScript.StatusType.BLINDNESS)
+				or status_sys.has_status(unit, GameConstantsScript.StatusType.GROUNDED)
+				or status_sys.has_status(unit, GameConstantsScript.StatusType.PARALYZED)
+				or status_sys.has_status(unit, GameConstantsScript.StatusType.SLUMBER)
+			)
+			if has_any_curse:
+				value += 6.5
 	if bool(current_matchup_profile.get("robe_otk_caution", false)) and card_id in ["Alaksmi", "Kubera"]:
 		if active_decision_bot_id > 0 and unit.get_owner_player_id() != active_decision_bot_id:
 			value += 6.0
@@ -1131,12 +1172,45 @@ func evaluate_unit_value(match_host: Node, unit: BaseCard) -> float:
 	return value
 
 
+func is_immune_to_damage(match_host: Node, target: BaseCard, source: BaseCard, is_combat: bool) -> bool:
+	if not is_instance_valid(target):
+		return false
+	var status_sys: StatusSystem = match_host.effect_manager.status_system if (match_host != null and match_host.effect_manager != null) else null
+	if status_sys != null:
+		if status_sys.has_status(target, GameConstantsScript.StatusType.DAMAGE_IMMUNITY):
+			return true
+		if not target.is_face_down and status_sys.has_status(target, GameConstantsScript.StatusType.HIGH_ATK_COMBAT_ONLY):
+			var valid_high_atk_attacker: bool = (
+				is_combat
+				and is_instance_valid(source)
+				and not source.is_face_down
+				and source.current_attack >= target.current_attack
+			)
+			return not valid_high_atk_attacker
+	if not target.is_face_down and target.get_database_key() == "Shiva" and is_combat and is_instance_valid(source) and not source.is_face_down:
+		return source.current_attack < target.current_attack
+	return false
+
+
+func is_immune_to_destroy(match_host: Node, target: BaseCard) -> bool:
+	if not is_instance_valid(target) or target.is_face_down:
+		return false
+	var status_sys: StatusSystem = match_host.effect_manager.status_system if (match_host != null and match_host.effect_manager != null) else null
+	if status_sys == null:
+		return false
+	return status_sys.has_status(target, GameConstantsScript.StatusType.DESTROY_IMMUNE)
+
+
 func can_damage_shiva(attacker: BaseCard, defender: BaseCard) -> bool:
 	if not is_instance_valid(defender) or defender.is_face_down:
 		return true
-	if defender.get_database_key() != "Shiva":
+	var has_high_atk_filter: bool = (
+		defender.card_data != null
+		and defender.card_data.innate_statuses.has(GameConstantsScript.StatusType.HIGH_ATK_COMBAT_ONLY)
+	)
+	if not has_high_atk_filter and defender.get_database_key() != "Shiva":
 		return true
-	return attacker.current_attack >= defender.current_attack
+	return is_instance_valid(attacker) and not attacker.is_face_down and attacker.current_attack >= defender.current_attack
 
 
 func calculate_grid_distance(slot_a: Node2D, slot_b: Node2D) -> int:
@@ -1244,8 +1318,10 @@ func is_emperor_attack_profitable_with_bonus(
 		if status_sys.has_status(enemy, GameConstantsScript.StatusType.SACRED_SHIELD) and projected_attack_bonus >= 3:
 			return false
 		return true
-	# Never swing Emperor into Shiva if projected ATK still fails Shiva's threshold
-	if not enemy.is_face_down and enemy.get_database_key() == "Shiva" and projected_atk < enemy.current_attack:
+	# Never swing Emperor into a damage-immune or HIGH_ATK_COMBAT_ONLY / Shiva target if projected ATK still fails threshold
+	if status_sys.has_status(enemy, GameConstantsScript.StatusType.DAMAGE_IMMUNITY):
+		return false
+	if not enemy.is_face_down and (status_sys.has_status(enemy, GameConstantsScript.StatusType.HIGH_ATK_COMBAT_ONLY) or enemy.get_database_key() == "Shiva") and projected_atk < enemy.current_attack:
 		return false
 	var ignores_retal: bool = status_sys.has_status(my_emperor, GameConstantsScript.StatusType.IGNORE_RETALIATION) or status_sys.has_status(my_emperor, GameConstantsScript.StatusType.SACRED_SHIELD) or get_unit_artifact_name(match_host, my_emperor) == "Jade Sphere"
 	var retal_dmg: int = 0
@@ -2314,8 +2390,8 @@ func score_attack_pair(
 	var attacker_has_shield: bool = status_sys.has_status(attacker, GameConstantsScript.StatusType.SACRED_SHIELD)
 	var attacker_artifact: String = get_unit_artifact_name(match_host, attacker)
 
-	# Hard hazard check: NEVER attack Shiva with ATK < Shiva's ATK!
-	if not can_damage_shiva(attacker, defender):
+	# Hard hazard check: NEVER attack a damage-immune or HIGH_ATK_COMBAT_ONLY / Shiva target with insufficient ATK!
+	if is_immune_to_damage(match_host, defender, attacker, true):
 		return -80.0
 
 	# Lethal override on Enemy Emperor!
@@ -2405,7 +2481,7 @@ func score_attack_pair(
 				if defender_dies:
 					score += 2000.0
 		else:
-			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_id) or known_def_id == "Ereshkigal"
+			var is_priority_blocker: bool = status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) or BotCardTaggerScript.is_high_threat_engine(def_id) or BotCardTaggerScript.is_loop_or_lock_engine(def_id) or known_def_id in ["Ereshkigal", "Vodnik", "Erzulie Dantor", "Dera Buranka"]
 			# Don't suicide 1 ATK non-Alaksmi units into healthy Taunt walls for zero value!
 			if status_sys.has_status(defender, GameConstantsScript.StatusType.TAUNT) and atk_damage <= 1 and attacker.get_database_key() != "Alaksmi" and defender.current_health > 1 and not has_board_lethal:
 				return -20.0
@@ -2427,6 +2503,8 @@ func score_attack_pair(
 				if known_def_id == "Ereshkigal":
 					# Combat-reveal flips Ereshkigal face-up WITHOUT triggering her Battlecry, breaking the Vodnik loop!
 					score += 36.0
+				elif known_def_id in ["Vodnik", "Erzulie Dantor", "Dera Buranka"]:
+					score += 18.0
 				elif not known_def_id.is_empty() and BotCardTaggerScript.is_high_threat_engine(known_def_id):
 					score += 10.0
 				var high_set_atk: Dictionary = evaluate_isolated_high_cost_set_threat_live(match_host, attacker.get_owner_player_id(), defender)
@@ -2783,7 +2861,7 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 							net_value += 5.0
 					net_value -= float(dmg) * 0.65
 			if newly_injured_allies > 0 and has_injured_payoff_in_hand(bot_player):
-				net_value += float(newly_injured_allies) * 3.8
+				net_value += float(newly_injured_allies) * 6.5 + 8.0
 			return {"score": net_value - 1.5, "targets": []}
 
 		"Moksha", "Grim Reaper", "Wrath of God", "Mutating Poison":
@@ -2958,10 +3036,60 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 				return {"score": -10.0, "targets": []}
 			return {"score": float(mini(best_atk, my_emperor.max_health - my_emperor.current_health)) * 3.0, "targets": [best_target.name]}
 
-		"Vicious Wish":
-			if bot_player.hand_cards.size() >= 8:
+		"Double-Edged Sword":
+			var best_des_target: BaseCard = null
+			var best_des_score: float = -10.0
+			var has_big_spell_hand: bool = false
+			for hc in bot_player.hand_cards:
+				if hc != spell_card and hc.card_type_enum == GameConstantsScript.CardType.SPELL and hc.current_cost >= 4:
+					has_big_spell_hand = true
+					break
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if not is_instance_valid(u) or u.is_emperor_card or u.is_face_down or u.card_type_enum != GameConstantsScript.CardType.HERO:
+					continue
+				var s: float = -10.0
+				if u.get_owner_player_id() == enemy_id:
+					s = evaluate_unit_value(match_host, u) * 1.45 + 6.0 - float(mini(6, u.base_cost)) * 0.45
+					if status_sys.has_status(u, GameConstantsScript.StatusType.TAUNT):
+						s += 7.0
+				elif has_big_spell_hand and u.base_cost >= 3:
+					s = float(mini(6, u.base_cost)) * 2.2 - evaluate_unit_value(match_host, u) * 0.85
+					if status_sys.has_negative_status(u):
+						s += 5.0
+				if s > best_des_score:
+					best_des_score = s
+					best_des_target = u
+			if best_des_target == null:
 				return {"score": -10.0, "targets": []}
-			return {"score": 14.0, "targets": []}
+			return {"score": best_des_score, "targets": [best_des_target.name]}
+
+		"Hallucination":
+			if bot_player.hand_cards.size() >= 9:
+				return {"score": -10.0, "targets": []}
+			var best_hal_target: BaseCard = null
+			var best_hal_score: float = -10.0
+			for cand in valid_candidates:
+				var u := cand as BaseCard
+				if not is_instance_valid(u) or u.is_emperor_card or u.is_face_down or u.card_type_enum != GameConstantsScript.CardType.HERO:
+					continue
+				var s: float = clampf(float(u.base_cost) * 1.8 + 4.0, 5.0, 18.0)
+				if BotCardTaggerScript.is_hallucination_priority_copy_target(u.get_database_key()):
+					s += 8.0
+				if s > best_hal_score:
+					best_hal_score = s
+					best_hal_target = u
+			if best_hal_target == null:
+				return {"score": -10.0, "targets": []}
+			return {"score": best_hal_score, "targets": [best_hal_target.name]}
+
+		"Vicious Wish":
+			if bot_player.hand_cards.size() >= 9:
+				return {"score": -10.0, "targets": []}
+			if bot_player.hand_cards.size() == 8:
+				return {"score": 9.0, "targets": []}
+			var vw_space_live: int = mini(3, maxi(0, 10 - bot_player.hand_cards.size()))
+			return {"score": 18.0 + float(vw_space_live) * 2.5, "targets": []}
 
 		_:
 			return evaluate_generic_tagged_spell(match_host, bot_player_id, spell_card, mode, valid_candidates)
@@ -3066,6 +3194,8 @@ func evaluate_generic_tagged_spell(
 				continue
 			var s: float = -10.0
 			if is_hard_rem:
+				if is_immune_to_destroy(match_host, unit):
+					continue
 				var u_val: float = evaluate_unit_value(match_host, unit)
 				s = u_val * 1.5 + 5.0
 				if u_val < 5.0:
@@ -3144,13 +3274,17 @@ func evaluate_generic_tagged_spell(
 		return {"score": float(ally_fu_heroes.size()) * 5.0, "targets": []}
 
 	if (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0:
-		if enemy_heroes.is_empty():
+		var destroyable_enemies: Array[BaseCard] = []
+		for e_hero in enemy_heroes:
+			if not is_immune_to_destroy(match_host, e_hero):
+				destroyable_enemies.append(e_hero)
+		if destroyable_enemies.is_empty():
 			return {"score": -12.0, "targets": []}
 		var avg_val: float = 0.0
-		for e_hero in enemy_heroes:
+		for e_hero in destroyable_enemies:
 			avg_val += evaluate_unit_value(match_host, e_hero)
-		avg_val /= float(enemy_heroes.size())
-		return {"score": avg_val * 1.45 + (5.0 if enemy_heroes.size() == 1 else 2.0), "targets": []}
+		avg_val /= float(destroyable_enemies.size())
+		return {"score": avg_val * 1.45 + (5.0 if destroyable_enemies.size() == 1 else 2.0), "targets": []}
 
 	if (tags & BotCardTaggerScript.TAG_DRAW) != 0:
 		if bot_player == null or bot_player.hand_cards.size() >= 9 or bot_player.deck_cards.is_empty():
@@ -3170,6 +3304,8 @@ func score_spell_damage_target(match_host: Node, target: BaseCard, damage_amount
 	if not is_instance_valid(target) or target.current_health <= 0:
 		return -10.0
 	var status_sys: StatusSystem = match_host.effect_manager.status_system
+	if is_immune_to_damage(match_host, target, null, false):
+		return -25.0
 	var target_value: float = evaluate_unit_value(match_host, target)
 	if status_sys.has_status(target, GameConstantsScript.StatusType.SACRED_SHIELD):
 		return 5.0 + target_value * 0.25 if damage_amount <= 2 else 2.0
@@ -3312,6 +3448,30 @@ func should_bait_for_blood_offering(match_host: Node, bot_player_id: int) -> boo
 func has_injured_payoff_in_hand(bot_player: Player) -> bool:
 	for card in bot_player.hand_cards:
 		if is_instance_valid(card) and card.get_database_key() in ["Aghora", "Andhaka", "Raka", "Ahi", "Asceticism", "Moksha", "Piety Test"]:
+			return true
+	return false
+
+
+func has_injured_enabler_affordable_in_hand(match_host: Node, bot_player_id: int, bot_player: Player, reserved_card_cost: int) -> bool:
+	if bot_player == null:
+		return false
+	var my_units := get_board_units(match_host, bot_player_id)
+	var has_safe_full_hp_ally: bool = false
+	for ally in my_units:
+		if not ally.is_emperor_card and not ally.is_face_down and ally.card_type_enum == GameConstantsScript.CardType.HERO:
+			if ally.current_health == ally.max_health and ally.current_health > 1:
+				has_safe_full_hp_ally = true
+				break
+	if not has_safe_full_hp_ally:
+		return false
+	for card in bot_player.hand_cards:
+		if not is_instance_valid(card) or card.is_emperor_card:
+			continue
+		var enabler_key: String = card.get_database_key()
+		if enabler_key not in ["Ganesa", "Dasa", "Scorch"]:
+			continue
+		var enabler_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, card.card_data, card.current_cost)
+		if enabler_cost + reserved_card_cost <= bot_player.current_ap:
 			return true
 	return false
 
@@ -3519,7 +3679,9 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 				var hits_face_now: bool = false
 				for enemy in enemy_units:
 					if match_host.action_validator.validate_attack(bot_player, ally, enemy) or can_unit_attack_target_after_move(match_host, bot_player_id, ally, enemy) != &"":
-						if not enemy.is_face_down and enemy.get_database_key() == "Shiva" and (get_effective_attack_damage(match_host, ally) + new_atk) < enemy.current_attack:
+						if status_sys.has_status(enemy, GameConstantsScript.StatusType.DAMAGE_IMMUNITY):
+							continue
+						if not enemy.is_face_down and (status_sys.has_status(enemy, GameConstantsScript.StatusType.HIGH_ATK_COMBAT_ONLY) or enemy.get_database_key() == "Shiva") and (get_effective_attack_damage(match_host, ally) + new_atk) < enemy.current_attack:
 							continue
 						can_hit_now = true
 						if enemy.is_emperor_card and not is_emperor_protected_from_lethal(match_host, enemy_id):
@@ -3571,6 +3733,9 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 							var emp_reach := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, new_atk))
 							if bool(emp_reach["can_reach"]):
 								cand_score += 34.0
+							elif ally.current_attack <= 0 and bot_player.current_ap >= 3:
+								# Proactively arm a 0-ATK Veda Emperor when AP >= 3 so it stops wasting turns unarmed.
+								cand_score += 22.0
 
 			if cand_score > 0.25:
 				var ally_key: String = str(ally.name)
@@ -3922,6 +4087,7 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 		"Ganesa":
 			if valid_candidates.is_empty():
 				return {"bonus": 0.0, "targets": [], "hold_face_up": false}
+			var bot_player_gan: Player = match_host.get_player_by_id(bot_player_id)
 			var best_ally: BaseCard = null
 			var best_s: float = -10.0
 			for cand in valid_candidates:
@@ -3937,11 +4103,19 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 					best_s = s
 					best_ally = ally
 			if best_ally != null:
-				return {"bonus": 6.5, "targets": [best_ally.name], "hold_face_up": false}
+				var gan_bonus: float = 6.5
+				if best_ally.current_health == best_ally.max_health:
+					if best_ally.get_database_key() in ["Alambusa", "Hariti", "Nivatakavaca"]:
+						gan_bonus += 10.0
+					if bot_player_gan != null and has_injured_payoff_in_hand(bot_player_gan):
+						gan_bonus += 14.0
+				return {"bonus": gan_bonus, "targets": [best_ally.name], "hold_face_up": false}
 			return {"bonus": -2.0, "targets": [valid_candidates[0].name], "hold_face_up": false}
 
 		"Dasa":
+			var bot_player_dasa: Player = match_host.get_player_by_id(bot_player_id)
 			var net: float = 0.0
+			var newly_injured_dasa: int = 0
 			for e in enemy_units:
 				if not e.is_face_down and e.card_type_enum == GameConstantsScript.CardType.HERO:
 					net += 6.5 if e.current_health == 1 else 2.2
@@ -3949,8 +4123,13 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 				if not a.is_face_down and a.card_type_enum == GameConstantsScript.CardType.HERO:
 					if a.current_health == 1 and not status_sys.has_status(a, GameConstantsScript.StatusType.SACRED_SHIELD):
 						net -= evaluate_unit_value(match_host, a) * 1.1
-					elif a.get_database_key() in ["Alambusa", "Hariti", "Nivatakavaca"] and a.current_health == a.max_health:
-						net += 5.5
+					else:
+						if a.current_health == a.max_health:
+							newly_injured_dasa += 1
+						if a.get_database_key() in ["Alambusa", "Hariti", "Nivatakavaca"] and a.current_health == a.max_health:
+							net += 5.5
+			if newly_injured_dasa > 0 and bot_player_dasa != null and has_injured_payoff_in_hand(bot_player_dasa):
+				net += float(newly_injured_dasa) * 7.5 + 8.0
 			return {"bonus": net, "targets": [], "hold_face_up": false}
 
 		"Beelzebub":
@@ -3987,6 +4166,9 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			return {"bonus": -3.0, "targets": [], "hold_face_up": false}
 
 		"Raka":
+			var bot_player_rk: Player = match_host.get_player_by_id(bot_player_id)
+			var rk_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_card.card_data, hand_card.current_cost)
+			var rk_order_penalty: float = -22.0 if has_injured_enabler_affordable_in_hand(match_host, bot_player_id, bot_player_rk, rk_cost) else 0.0
 			var injured := count_injured_allied_heroes(match_host, bot_player_id)
 			var dmg := 1 + injured
 			var best_enemy: BaseCard = null
@@ -3999,8 +4181,8 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 						best_s = s
 						best_enemy = e
 			if best_enemy != null:
-				return {"bonus": best_s * 0.8 + float(injured) * 2.5, "targets": [best_enemy.name], "hold_face_up": false}
-			return {"bonus": -2.0, "targets": [], "hold_face_up": false}
+				return {"bonus": best_s * 0.8 + float(injured) * 2.5 + rk_order_penalty, "targets": [best_enemy.name], "hold_face_up": false}
+			return {"bonus": -2.0 + rk_order_penalty, "targets": [], "hold_face_up": false}
 
 		"Bunny Mastema":
 			var best_target: BaseCard = null
@@ -4049,8 +4231,24 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			return {"bonus": (10.0 + float(cursed_allies) * 6.0) if (has_demon and cursed_allies > 0) else 0.0, "targets": [], "hold_face_up": false}
 
 		"Aghora", "Andhaka":
+			var bot_player_ag: Player = match_host.get_player_by_id(bot_player_id)
+			var ag_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_card.card_data, hand_card.current_cost)
+			var ag_order_penalty: float = -22.0 if has_injured_enabler_affordable_in_hand(match_host, bot_player_id, bot_player_ag, ag_cost) else 0.0
 			var injured := count_injured_allied_heroes(match_host, bot_player_id)
-			return {"bonus": float(injured) * 5.5, "targets": [], "hold_face_up": false}
+			return {"bonus": float(injured) * 5.5 + ag_order_penalty, "targets": [], "hold_face_up": false}
+
+		"Hariti":
+			var bot_player_har: Player = match_host.get_player_by_id(bot_player_id)
+			var har_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_card.card_data, hand_card.current_cost)
+			var har_combo_bonus: float = 0.0
+			if bot_player_har != null:
+				for h_card in bot_player_har.hand_cards:
+					if is_instance_valid(h_card) and h_card.get_database_key() in ["Ganesa", "Dasa", "Scorch"]:
+						var en_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, h_card.card_data, h_card.current_cost)
+						if har_cost + en_cost <= bot_player_har.current_ap:
+							har_combo_bonus = 12.0
+							break
+			return {"bonus": har_combo_bonus, "targets": [], "hold_face_up": false}
 
 		"Ahi":
 			var injured := count_injured_allied_heroes(match_host, bot_player_id)
@@ -4944,19 +5142,24 @@ func evaluate_generic_tagged_battlecry(
 		var best_enemy: BaseCard = null
 		var best_val: float = -1.0
 		var dmg_val: int = int(profile.get("damage_amount", 0))
+		var is_hard_rem_bc: bool = (tags & BotCardTaggerScript.TAG_HARD_REMOVAL) != 0
+		var is_dmg_bc: bool = dmg_val > 0 or (tags & BotCardTaggerScript.TAG_DAMAGE_REMOVAL) != 0
 		for cand in valid_candidates:
 			var u := cand as BaseCard
 			if is_instance_valid(u) and u.get_owner_player_id() == enemy_id:
+				if is_hard_rem_bc and is_immune_to_destroy(match_host, u):
+					continue
+				if is_dmg_bc and not is_hard_rem_bc and is_immune_to_damage(match_host, u, null, false):
+					continue
 				var v: float = score_spell_damage_target(match_host, u, dmg_val) if dmg_val > 0 else evaluate_unit_value(match_host, u)
 				if v > best_val:
 					best_val = v
 					best_enemy = u
 		if best_enemy != null:
 			return {"bonus": maxf(4.0, best_val * 0.75), "targets": [best_enemy.name], "hold_face_up": false}
-		# Self-target guard: never fall back to damaging/removing a healthy ally (e.g. Kunda) without injured/deathrattle payoff!
-		var is_harmful_bc: bool = dmg_val > 0 or ((tags & (BotCardTaggerScript.TAG_DAMAGE_REMOVAL | BotCardTaggerScript.TAG_HARD_REMOVAL)) != 0)
-		var fallback_unit := valid_candidates[0] as BaseCard
-		if is_harmful_bc and is_instance_valid(fallback_unit) and fallback_unit.get_owner_player_id() == bot_player_id:
+		# Self-target / immunity guard: never fall back to damaging/removing a healthy ally or an immune enemy!
+		var is_harmful_bc: bool = is_dmg_bc or is_hard_rem_bc
+		if is_harmful_bc:
 			return {"bonus": -12.0, "targets": [], "hold_face_up": true}
 		return {"bonus": 1.0, "targets": [valid_candidates[0].name], "hold_face_up": false}
 
@@ -5137,7 +5340,7 @@ func estimate_best_post_flip_attack_score(match_host: Node, bot_player_id: int, 
 			continue
 		if not status_sys.is_attack_targetable(enemy, unit):
 			continue
-		if not can_damage_shiva(unit, enemy):
+		if is_immune_to_damage(match_host, enemy, unit, true):
 			continue
 		var dist: int = calculate_grid_distance(unit.card_is_in_slot, enemy.card_is_in_slot)
 		if dist > max_reach:

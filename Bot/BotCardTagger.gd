@@ -655,6 +655,16 @@ static func is_proactive_disruptor(card_id: String) -> bool:
 	return (tags & TAG_DISRUPTION) != 0 and (tags & TAG_BATTLECRY) == 0
 
 
+static func is_loop_or_lock_engine(card_id: String) -> bool:
+	return card_id in ["Ereshkigal", "Vodnik", "Erzulie Dantor", "Dera Buranka", "Hallucination"]
+
+
+static func is_hallucination_priority_copy_target(card_id: String) -> bool:
+	if card_id in ["Ereshkigal", "Vodnik", "Erzulie Dantor", "Dera Buranka", "Nintu", "Puadotaci", "Elel", "Satan", "Shiva", "Lucifer", "Lamastu", "Heros", "Befana", "Tawiskala"]:
+		return true
+	return is_non_battlecry_boss(card_id) or is_reusable_battlecry_ally(card_id)
+
+
 static func is_non_aesma_aggro_signal(card_id: String) -> bool:
 	if card_id == "Aesma":
 		return false

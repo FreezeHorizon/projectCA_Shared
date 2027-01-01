@@ -327,6 +327,10 @@ func make_empty_stats_bucket() -> Dictionary:
 		"unspent_ap_turns_t2_10": 0,
 		"otk_combo_triggers": 0,
 		"walked_into_free_death": 0,
+		"walked_into_free_death_per_match": 0.0,
+		"hero_deaths": 0,
+		"unacted_deaths": 0,
+		"unacted_deaths_pct": 0.0,
 		"move_then_attack_count": 0,
 		"emperor_skill_uses": 0,
 		"blood_offering_casts": 0,
@@ -371,6 +375,12 @@ func merge_match_into_bucket(bucket: Dictionary, opp_id: String, match_res: Dict
 	bucket["unspent_ap_turns_t2_10"] = int(bucket["unspent_ap_turns_t2_10"]) + int(diag.get("unspent_ap_turns_t2_10", 0))
 	bucket["otk_combo_triggers"] = int(bucket["otk_combo_triggers"]) + int(diag.get("otk_combo_triggers", 0))
 	bucket["walked_into_free_death"] = int(bucket["walked_into_free_death"]) + int(diag.get("walked_into_free_death", 0))
+	bucket["hero_deaths"] = int(bucket["hero_deaths"]) + int(diag.get("hero_deaths", 0))
+	bucket["unacted_deaths"] = int(bucket["unacted_deaths"]) + int(diag.get("unacted_deaths", 0))
+	var total_games_metric: int = maxi(1, int(bucket["games"]))
+	bucket["walked_into_free_death_per_match"] = snappedf(float(bucket["walked_into_free_death"]) / float(total_games_metric), 0.001)
+	var total_hero_deaths_metric: int = int(bucket["hero_deaths"])
+	bucket["unacted_deaths_pct"] = snappedf(100.0 * float(bucket["unacted_deaths"]) / float(total_hero_deaths_metric), 0.1) if total_hero_deaths_metric > 0 else 0.0
 	bucket["move_then_attack_count"] = int(bucket["move_then_attack_count"]) + int(diag.get("move_then_attack_count", 0))
 	bucket["emperor_skill_uses"] = int(bucket["emperor_skill_uses"]) + int(diag.get("emperor_skill_uses", 0))
 	bucket["blood_offering_casts"] = int(bucket["blood_offering_casts"]) + int(diag.get("blood_offering_casts", 0))
@@ -746,6 +756,8 @@ func make_empty_diag() -> Dictionary:
 		"unspent_ap_turns_t2_10": 0,
 		"otk_combo_triggers": 0,
 		"walked_into_free_death": 0,
+		"hero_deaths": 0,
+		"unacted_deaths": 0,
 		"move_then_attack_count": 0,
 		"emperor_skill_uses": 0,
 		"blood_offering_casts": 0,
@@ -814,6 +826,8 @@ func simulate_match(
 
 	var turns_played: int = 0
 	var risky_moves_pending: Dictionary = {1: [], 2: []}
+	var hero_alive_pending: Dictionary = {1: [], 2: []}
+	var unacted_heroes_pending: Dictionary = {1: {}, 2: {}}
 
 	while int(host.get("current_game_phase")) != 4 and turns_played < MAX_TURNS_PER_MATCH:
 		var active_id: int = int(host.get("current_player_id"))
@@ -924,6 +938,39 @@ func simulate_match(
 					enemy_diag["walked_into_free_death"] = int(enemy_diag["walked_into_free_death"]) + 1
 			risky_moves_pending[enemy_id] = []
 
+		# Standardize unacted_deaths%: check opponent heroes that died during this turn
+		var enemy_heroes_prev: Array = hero_alive_pending[enemy_id]
+		if not enemy_heroes_prev.is_empty():
+			var enemy_diag_u: Dictionary = p1_diag if enemy_id == 1 else p2_diag
+			var enemy_unacted_map: Dictionary = unacted_heroes_pending[enemy_id]
+			for h_name in enemy_heroes_prev:
+				var h_node := cm.get_node_or_null(str(h_name)) as BaseCard
+				if not is_instance_valid(h_node) or not is_instance_valid(h_node.card_is_in_slot) or h_node.current_health <= 0:
+					enemy_diag_u["hero_deaths"] = int(enemy_diag_u["hero_deaths"]) + 1
+					if enemy_unacted_map.has(str(h_name)):
+						enemy_diag_u["unacted_deaths"] = int(enemy_diag_u["unacted_deaths"]) + 1
+			hero_alive_pending[enemy_id] = []
+			unacted_heroes_pending[enemy_id] = {}
+
+		# Snapshot active player's surviving face-up heroes at end of turn for next-turn death tracking
+		var active_hero_names: Array = []
+		var active_unacted_map: Dictionary = {}
+		var ss_end: StatusSystem = host.effect_manager.status_system
+		for slot_end in host.game_board.board_slots:
+			if not is_instance_valid(slot_end) or not slot_end.is_occupied:
+				continue
+			var card_end: BaseCard = slot_end.card_in_slot
+			if not is_instance_valid(card_end) or card_end.get_owner_player_id() != active_id:
+				continue
+			if card_end.is_emperor_card or card_end.card_type_enum != GameConstants.CardType.HERO or card_end.is_face_down:
+				continue
+			var end_name: String = str(card_end.name)
+			active_hero_names.append(end_name)
+			if card_end.can_perform_action(BaseCard.ActionType.ATTACK) and ss_end.can_unit_attack(card_end):
+				active_unacted_map[end_name] = true
+		hero_alive_pending[active_id] = active_hero_names
+		unacted_heroes_pending[active_id] = active_unacted_map
+
 		var enemy_emp_hp_after: int = get_emperor_hp_safe(host, enemy_id)
 		if enemy_emp_hp_after < enemy_emp_hp_before:
 			active_diag["face_damage_dealt"] = int(active_diag["face_damage_dealt"]) + (enemy_emp_hp_before - enemy_emp_hp_after)
@@ -1013,6 +1060,8 @@ func run_onmyodo_validate_mode(
 		var tier_win_turns: int = 0
 		var tier_total_turns: int = 0
 		var tier_free_deaths: int = 0
+		var tier_hero_deaths: int = 0
+		var tier_unacted_deaths: int = 0
 
 		for raw_onm_id in tier_spec["onmyodo_ids"]:
 			var onm_id: String = str(raw_onm_id)
@@ -1030,6 +1079,8 @@ func run_onmyodo_validate_mode(
 			var total_turns: int = 0
 			var total_emp_skills: int = 0
 			var total_free_deaths: int = 0
+			var total_hero_deaths: int = 0
+			var total_unacted_deaths: int = 0
 			var by_opponent: Dictionary = {}
 
 			for raw_opp_id in tier_spec["opponent_ids"]:
@@ -1058,6 +1109,8 @@ func run_onmyodo_validate_mode(
 					total_turns += t1
 					total_emp_skills += int((m1["p1_diag"] as Dictionary).get("emperor_skill_uses", 0))
 					total_free_deaths += int((m1["p1_diag"] as Dictionary).get("walked_into_free_death", 0))
+					total_hero_deaths += int((m1["p1_diag"] as Dictionary).get("hero_deaths", 0))
+					total_unacted_deaths += int((m1["p1_diag"] as Dictionary).get("unacted_deaths", 0))
 					if int(m1["winner"]) == 1:
 						wins += 1
 						opp_w += 1
@@ -1078,6 +1131,8 @@ func run_onmyodo_validate_mode(
 					total_turns += t2
 					total_emp_skills += int((m2["p2_diag"] as Dictionary).get("emperor_skill_uses", 0))
 					total_free_deaths += int((m2["p2_diag"] as Dictionary).get("walked_into_free_death", 0))
+					total_hero_deaths += int((m2["p2_diag"] as Dictionary).get("hero_deaths", 0))
+					total_unacted_deaths += int((m2["p2_diag"] as Dictionary).get("unacted_deaths", 0))
 					if int(m2["winner"]) == 2:
 						wins += 1
 						opp_w += 1
@@ -1113,6 +1168,10 @@ func run_onmyodo_validate_mode(
 			tier_win_turns += win_turns
 			tier_total_turns += total_turns
 			tier_free_deaths += total_free_deaths
+			tier_hero_deaths += total_hero_deaths
+			tier_unacted_deaths += total_unacted_deaths
+			var fd_per_match: float = float(total_free_deaths) / float(maxi(1, games))
+			var unacted_pct: float = (100.0 * float(total_unacted_deaths) / float(total_hero_deaths)) if total_hero_deaths > 0 else 0.0
 
 			var opp_parts: Array[String] = []
 			for raw_opp_id in tier_spec["opponent_ids"]:
@@ -1121,8 +1180,8 @@ func run_onmyodo_validate_mode(
 				opp_parts.append("%s:%d-%d-%d" % [oid, int(ob.get("wins", 0)), int(ob.get("losses", 0)), int(ob.get("draws", 0))])
 
 			if total_workers == 1:
-				print("[ONMYODO VALIDATE][%s] %s (%s): W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | avg_turns=%.1f | avg_emp_skills=%.1f | free_deaths=%d" % [
-					tier_name.to_upper(), onm_id, onm_arch, wins, losses, draws, wr_pct, avg_lethal_turn, avg_turns, avg_skills, total_free_deaths
+				print("[ONMYODO VALIDATE][%s] %s (%s): W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | avg_turns=%.1f | avg_emp_skills=%.1f | free_deaths=%.3f/m (%d) | unacted_deaths=%.1f%% (%d/%d)" % [
+					tier_name.to_upper(), onm_id, onm_arch, wins, losses, draws, wr_pct, avg_lethal_turn, avg_turns, avg_skills, fd_per_match, total_free_deaths, unacted_pct, total_unacted_deaths, total_hero_deaths
 				])
 				print("    vs: %s" % ", ".join(opp_parts))
 
@@ -1140,12 +1199,19 @@ func run_onmyodo_validate_mode(
 				"avg_turns": snappedf(avg_turns, 0.1),
 				"avg_emp_skills": snappedf(avg_skills, 0.1),
 				"free_deaths": total_free_deaths,
+				"walked_into_free_death": total_free_deaths,
+				"walked_into_free_death_per_match": snappedf(fd_per_match, 0.001),
+				"hero_deaths": total_hero_deaths,
+				"unacted_deaths": total_unacted_deaths,
+				"unacted_deaths_pct": snappedf(unacted_pct, 0.1),
 				"by_opponent": by_opponent,
 			})
 
 		var tier_games: int = tier_wins + tier_losses + tier_draws
 		var tier_wr: float = 100.0 * (float(tier_wins) + 0.5 * float(tier_draws)) / float(maxi(1, tier_games))
 		var tier_avg_lethal: float = (float(tier_win_turns) / float(tier_wins)) if tier_wins > 0 else 0.0
+		var tier_fd_per_match: float = float(tier_free_deaths) / float(maxi(1, tier_games))
+		var tier_unacted_pct: float = (100.0 * float(tier_unacted_deaths) / float(tier_hero_deaths)) if tier_hero_deaths > 0 else 0.0
 		tier_summaries[tier_name] = {
 			"wins": tier_wins,
 			"losses": tier_losses,
@@ -1155,10 +1221,15 @@ func run_onmyodo_validate_mode(
 			"avg_lethal_turn": snappedf(tier_avg_lethal, 0.1),
 			"wr_pct": snappedf(tier_wr, 0.1),
 			"free_deaths": tier_free_deaths,
+			"walked_into_free_death": tier_free_deaths,
+			"walked_into_free_death_per_match": snappedf(tier_fd_per_match, 0.001),
+			"hero_deaths": tier_hero_deaths,
+			"unacted_deaths": tier_unacted_deaths,
+			"unacted_deaths_pct": snappedf(tier_unacted_pct, 0.1),
 		}
 		if total_workers == 1:
-			print("[ONMYODO TIER TOTAL][%s]: W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | free_deaths=%d" % [
-				tier_name.to_upper(), tier_wins, tier_losses, tier_draws, tier_wr, tier_avg_lethal, tier_free_deaths
+			print("[ONMYODO TIER TOTAL][%s]: W=%d L=%d D=%d (%.1f%%) | avg_lethal=%.1f | free_deaths=%.3f/m (%d) | unacted_deaths=%.1f%% (%d/%d)" % [
+				tier_name.to_upper(), tier_wins, tier_losses, tier_draws, tier_wr, tier_avg_lethal, tier_fd_per_match, tier_free_deaths, tier_unacted_pct, tier_unacted_deaths, tier_hero_deaths
 			])
 
 	if capture_replays and not replay_candidates.is_empty():

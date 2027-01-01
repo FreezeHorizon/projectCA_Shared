@@ -156,3 +156,14 @@ Audited all 9 tabs of the original game wiki (`BasicRule`, `LP`, `AG`, `VD`, `OM
 - **Denial Lock Counterplay (`Dera Buranka` / `Agas`):** Consider mutual cancellation or mutual self-destruct when a second copy of the same denial lock enters the board.
 - **Curse Duration Extension Niche:** Dedicated LP card (or `Mammon` rework) extending Curse duration to 2 turns / carrying active Curses into the next turn.
 - **Taunt Scaling Watch-list (`Iron Body` 0 AP + `Legba` / `Best Defense`):** Monitor once Onmyodo and Ars Goetia speed up Turns 1–3.
+- **Vala Additive Dodge Stacking (`Vala.tres`, `DamageSystem.gd`):** Updated `get_dodge_aura_chance()` so multiple active face-up `Vala` units stack additively (clamped at `100%`, so 2 Valas = 100% dodge on allied Emperor against all damage sources including combat, pings, spells, AoE, and self-damage). Card text updated to `"Your emperor gains a 50% chance to dodge damage. This effect stacks."`
+- **Shiva Buff Variants Proposal (A vs B — Not Live Yet):** Keep live `Shiva.tres` unchanged until `[BOT]` benchmarks Control vs Version A vs Version B sequentially using `Shared/Effects/Variants/ShivaVariants.gd`:
+  - **Control (Live):** `on_before_damaged` negates combat attacks from face-up units with `ATK < self.atk` (pings, spells, AoEs, and instant-destroy still hit).
+  - **Version A (Damage-Only):** Uses generic `StatusType.HIGH_ATK_COMBAT_ONLY` — only combat attacks from face-up units with `ATK >= self.atk` can deal damage (blocks pings, spells, AoEs, face-down attacks, and weak `< ATK` attacks). Instant-destroy effects still remove it.
+  - **Version B (Damage + Destroy Immunity):** Uses generic `StatusType.HIGH_ATK_COMBAT_ONLY` + `StatusType.DESTROY_IMMUNE` — same combat-only `ATK >= self.atk` damage filter, plus blocks non-combat instant-destroy / removal effects (`DestroyAction`). Both statuses are generic/composable for future cards and stripped by Silence / flip-down.
+
+### Bot AI Overnight Benchmark Throughput Baseline (Sprint 14, 2026-12-31)
+- **Measured Expert `4.0` throughput (4 headless Godot workers, 8-core / 7.8 GB host):** `~0.38–0.40 matches/sec` combined (`~0.09–0.10 m/s` per worker, `~1,400 games/hr`, `~110–175 MB RAM/worker`, zero leaks).
+- **6-hour overnight capacity:** **`~8,000–8,400` Expert `4.0` matches** (do not under-size future runs to 4.5k).
+- **Recommended next overnight sizing:** `36g/candidate` open-pool evolution (`4–5` gens, `6` children/gen), `48–60g/side` dual-round confirmation gate, and `96–120g/deck` 18-deck Expert gauntlet calibration.
+- **Sprint 14 bot parity gaps spotted:** `Double-Edged Sword`, `Cherufe`, `Simbacher`, and `Etemmu` have no dedicated `BotAI.gd` / `BotSimState.gd` handling yet (generic `BotCardTagger` fallback only); `Citipati` is sim-only.

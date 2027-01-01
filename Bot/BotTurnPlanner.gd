@@ -1269,7 +1269,7 @@ func generate_sim_actions_raw(
 			if not sim_state.can_unit_attack_target(atk_idx, def_idx):
 				continue
 			var defender: BotSimStateScript.SimUnit = sim_state.units[def_idx]
-			if not defender.is_face_down and defender.card_key == "Shiva" and attacker.current_attack < defender.current_attack:
+			if not defender.is_face_down and BotSimStateScript.is_unit_immune_to_damage(defender, attacker, true):
 				continue
 			# Never suicide into Kala's pre-combat on_attacked reflect for 0 damage!
 			if not defender.is_face_down and defender.card_key == "Kala" and not attacker.has_status_bit(BotSimStateScript.STATUS_SHIELD) and attacker.current_health <= defender.current_health:
@@ -1667,6 +1667,8 @@ func generate_sim_spell_actions(
 		var base_dmg: int = int(SINGLE_TARGET_DAMAGE_SPELLS.get(key, 0))
 		if key == "Calamity" and my_emp_idx >= 0:
 			base_dmg = maxi(0, sim_state.units[my_emp_idx].max_health - sim_state.units[my_emp_idx].current_health)
+			if base_dmg <= 1:
+				return
 		var enemy_emp_idx_sp: int = sim_state.get_emperor_unit_index(sim_state.get_enemy_id(acting_player_id))
 		var enemy_emp_slot_sp: int = sim_state.units[enemy_emp_idx_sp].slot_index if enemy_emp_idx_sp >= 0 else -1
 		var enemy_emp_hp_sp: int = sim_state.units[enemy_emp_idx_sp].current_health if enemy_emp_idx_sp >= 0 else 20
@@ -1765,6 +1767,94 @@ func generate_sim_spell_actions(
 			})
 		return
 
+	if key == "Double-Edged Sword":
+		var des_candidates: Array[Dictionary] = []
+		var has_big_followup_spell: bool = false
+		for other_hc in sim_state.hand_cards:
+			if not other_hc.used and other_hc.node_name != hand_card.node_name and other_hc.card_type == int(GameConstantsScript.CardType.SPELL) and other_hc.effective_cost >= 4:
+				has_big_followup_spell = true
+				break
+		for e_idx in enemy_indices:
+			var enemy_des: BotSimStateScript.SimUnit = sim_state.units[e_idx]
+			if not enemy_des.alive or enemy_des.is_emperor or enemy_des.is_face_down or enemy_des.card_type != int(GameConstantsScript.CardType.HERO):
+				continue
+			var des_score: float = estimate_sim_unit_value(enemy_des, true) * 1.45 + 6.0 - float(mini(6, enemy_des.base_cost)) * 0.45
+			if enemy_des.has_status_bit(BotSimStateScript.STATUS_TAUNT):
+				des_score += 7.0
+			des_candidates.append({"idx": e_idx, "val": des_score})
+		des_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["val"]) > float(b["val"])
+		)
+		for pick_idx in range(mini(2, des_candidates.size())):
+			var des_tgt: BotSimStateScript.SimUnit = sim_state.units[int(des_candidates[pick_idx]["idx"])]
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [des_tgt.node_name],
+				"pre_score": float(des_candidates[pick_idx]["val"]),
+				"score": float(des_candidates[pick_idx]["val"]),
+				"reason": "Cast Double-Edged Sword on %s" % des_tgt.card_key,
+			})
+		if has_big_followup_spell:
+			var best_ally_sac: int = -1
+			var best_ally_sac_score: float = 0.0
+			for a_idx in ally_indices:
+				var ally_des: BotSimStateScript.SimUnit = sim_state.units[a_idx]
+				if not ally_des.alive or ally_des.is_emperor or ally_des.is_face_down or ally_des.card_type != int(GameConstantsScript.CardType.HERO):
+					continue
+				if ally_des.base_cost < 3:
+					continue
+				var sac_delta: float = float(mini(6, ally_des.base_cost)) * 2.2 - estimate_sim_unit_value(ally_des, false) * 0.85
+				if ally_des.has_any_curse():
+					sac_delta += 5.0
+				if sac_delta > best_ally_sac_score:
+					best_ally_sac_score = sac_delta
+					best_ally_sac = a_idx
+			if best_ally_sac >= 0:
+				var sac_tgt: BotSimStateScript.SimUnit = sim_state.units[best_ally_sac]
+				results.append({
+					"type": "cast_spell",
+					"card_name": hand_card.node_name,
+					"card_key": key,
+					"target_card_names": [sac_tgt.node_name],
+					"pre_score": best_ally_sac_score,
+					"score": best_ally_sac_score,
+					"reason": "Discount-sacrifice %s with Double-Edged Sword" % sac_tgt.card_key,
+				})
+		return
+
+	if key == "Hallucination":
+		var my_hand_hal: int = int(sim_state.get_player_dict(acting_player_id)["hand_count"])
+		if my_hand_hal >= 9:
+			return
+		var hal_candidates: Array[Dictionary] = []
+		for u_idx in range(sim_state.units.size()):
+			var hal_u: BotSimStateScript.SimUnit = sim_state.units[u_idx]
+			if not hal_u.alive or hal_u.is_emperor or hal_u.is_face_down or hal_u.card_type != int(GameConstantsScript.CardType.HERO):
+				continue
+			if not hal_u.has_any_curse():
+				continue
+			var hal_s: float = clampf(float(hal_u.base_cost) * 1.8 + 4.0, 5.0, 18.0)
+			if BotCardTaggerScript.is_hallucination_priority_copy_target(hal_u.card_key):
+				hal_s += 8.0
+			hal_candidates.append({"idx": u_idx, "val": hal_s})
+		hal_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["val"]) > float(b["val"])
+		)
+		for pick_idx in range(mini(2, hal_candidates.size())):
+			var hal_tgt: BotSimStateScript.SimUnit = sim_state.units[int(hal_candidates[pick_idx]["idx"])]
+			results.append({
+				"type": "cast_spell",
+				"card_name": hand_card.node_name,
+				"card_key": key,
+				"target_card_names": [hal_tgt.node_name],
+				"pre_score": float(hal_candidates[pick_idx]["val"]),
+				"score": float(hal_candidates[pick_idx]["val"]),
+				"reason": "Copy cursed %s with Hallucination" % hal_tgt.card_key,
+			})
+		return
+
 	if key in ["Blood Offering", "Heart Devourer", "Gospel", "Vicious Wish", "Smelting Oven", "Asceticism", "Iron Body", "Scorch", "Evil Fury", "Soul Freeze", "Evil Murmur", "Cursed Mirror", "Shadow Contract", "Pipedream Reverb"]:
 		var pre_val: float = 12.0
 		if key == "Blood Offering":
@@ -1807,7 +1897,9 @@ func generate_sim_spell_actions(
 						var en: BotSimStateScript.SimUnit = sim_state.units[e_idx]
 						if not en.alive or sim_state.compute_grid_distance(rs_slot, en.slot_index) > my_e.attack_range:
 							continue
-						if not en.is_face_down and en.card_key == "Shiva" and (sim_state.get_effective_attack_damage(my_e) + 4) < en.current_attack:
+						if not en.is_face_down and en.has_status_bit(BotSimStateScript.STATUS_DMG_IMMUNE):
+							continue
+						if not en.is_face_down and (en.has_status_bit(BotSimStateScript.STATUS_HIGH_ATK_COMBAT_ONLY) or en.card_key == "Shiva") and (sim_state.get_effective_attack_damage(my_e) + 4) < en.current_attack:
 							continue
 						if not en.is_emperor and not en.is_face_down:
 							var retal_hd: int = 0 if (my_e.has_status_bit(BotSimStateScript.STATUS_IGNORE_RETAL) or my_e.artifact_name == "Jade Sphere" or my_e.has_status_bit(BotSimStateScript.STATUS_SHIELD)) else en.current_attack
@@ -1819,8 +1911,17 @@ func generate_sim_spell_actions(
 						break
 				if emp_can_hit_any:
 					pre_val = 22.0
-		elif key == "Gospel" or key == "Vicious Wish":
+		elif key == "Gospel":
 			pre_val = 11.0
+		elif key == "Vicious Wish":
+			var vw_hand: int = int(sim_state.get_player_dict(acting_player_id)["hand_count"])
+			var vw_space: int = mini(3, maxi(0, 10 - vw_hand))
+			if vw_space <= 0 or vw_hand >= 9:
+				pre_val = -10.0
+			elif vw_hand == 8:
+				pre_val = 9.0
+			else:
+				pre_val = 18.0 + float(vw_space) * 2.0
 		if pre_val > 0.0:
 			results.append({
 				"type": "cast_spell",
@@ -3005,7 +3106,7 @@ func simulate_opponent_greedy_reply(
 					if not reply_state.can_unit_attack_target(idx, def_idx):
 						continue
 					var defender: BotSimStateScript.SimUnit = reply_state.units[def_idx]
-					if not defender.is_face_down and defender.card_key == "Shiva" and attacker.current_attack < defender.current_attack:
+					if not defender.is_face_down and BotSimStateScript.is_unit_immune_to_damage(defender, attacker, true):
 						continue
 					var s: float = score_opponent_reply_attack(attacker, defender, atk_dmg)
 					if s > best_score:
@@ -3172,15 +3273,15 @@ func simulate_public_info_hand_reply(
 		var dist_top: int = reply_state.compute_grid_distance(top_unit.slot_index, opp_emp.slot_index)
 		var deserves_removal: bool = top_threat_val >= 11.0 or top_unit.current_attack >= 4 or (dist_top <= 1 and top_unit.current_attack >= 3)
 		if deserves_removal:
-			if opp_ap >= 5 and (opp_is_control_or_otk or opp_emp_id == "Emperor of Lost Paradise" or top_threat_val >= 14.0):
+			if opp_ap >= 5 and (opp_is_control_or_otk or opp_emp_id == "Emperor of Lost Paradise" or top_threat_val >= 14.0) and not BotSimStateScript.is_unit_immune_to_destroy(top_unit):
 				opp_player["current_ap"] = maxi(0, opp_ap - 5)
 				opp_player["hand_count"] = maxi(0, opp_hand - 1)
 				if top_unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
 					top_unit.clear_status_bit(BotSimStateScript.STATUS_SHIELD)
 				else:
-					reply_state.destroy_unit(top_threat_idx, true)
+					reply_state.destroy_unit(top_threat_idx, true, true)
 				return "hard_removal"
-			elif not reply_state.is_spell_casting_locked():
+			elif not reply_state.is_spell_casting_locked() and not BotSimStateScript.is_unit_immune_to_damage(top_unit, null, false):
 				opp_player["current_ap"] = maxi(0, opp_ap - 3)
 				opp_player["hand_count"] = maxi(0, opp_hand - 1)
 				reply_state.apply_damage_to_unit(top_threat_idx, 3, -1, false, true)
@@ -3220,6 +3321,8 @@ func is_slot_taunt_blocked(sim_state: BotSimStateScript, attacker: BotSimStateSc
 
 
 func score_opponent_reply_attack(attacker: BotSimStateScript.SimUnit, defender: BotSimStateScript.SimUnit, atk_dmg: int) -> float:
+	if BotSimStateScript.is_unit_immune_to_damage(defender, attacker, true):
+		return -100.0
 	var def_shield: bool = (not defender.is_face_down) and defender.has_status_bit(BotSimStateScript.STATUS_SHIELD) and (not attacker.has_status_bit(BotSimStateScript.STATUS_IGNORE_SHIELD))
 	if defender.is_emperor:
 		if not def_shield and atk_dmg >= defender.current_health:
@@ -3469,6 +3572,9 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 			if unit.observed_known_card_key == "Ereshkigal":
 				# Remembered face-down Ereshkigal is 1 AP away from doubling enemy Emperor HP — top kill/flip-on-sight priority!
 				return 42.0
+			if unit.observed_known_card_key in ["Vodnik", "Erzulie Dantor", "Dera Buranka"]:
+				# Known face-down repeatable-loop / spell-lock engine: prioritize combat-reveal or removal!
+				return 22.0
 			var known_fd_eng: float = BotCardTaggerScript.get_threat_bonus(unit.observed_known_card_key)
 			if known_fd_eng > 0.0:
 				return 5.8 + known_fd_eng * 0.95
@@ -3478,13 +3584,36 @@ func estimate_sim_unit_value(unit: BotSimStateScript.SimUnit, is_enemy_perspecti
 		return 5.8
 	# Strip temporary 1-turn attack bonuses so unspent Heart Devourer / Sinhika / Insane Contract NEVER inflate static board value!
 	var permanent_atk: int = maxi(0, unit.current_attack - unit.temp_attack_bonus)
-	var val: float = float(permanent_atk) * 1.6 + float(unit.current_health) * 1.15
+	var cannot_atk_sim: bool = unit.has_status_bit(BotSimStateScript.STATUS_CANNOT_ATTACK)
+	var atk_weight: float = (1.0 if unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) else 0.65) if cannot_atk_sim else 1.6
+	var hp_weight: float = (1.35 if unit.has_status_bit(BotSimStateScript.STATUS_TAUNT) else 1.25) if cannot_atk_sim else 1.15
+	var val: float = float(permanent_atk) * atk_weight + float(unit.current_health) * hp_weight
 	var eng_bonus: float = BotCardTaggerScript.get_threat_bonus(unit.card_key)
 	if eng_bonus > 0.0:
 		val += eng_bonus * (1.15 if is_enemy_perspective else 1.0)
+	if not unit.has_status_bit(BotSimStateScript.STATUS_SILENCED):
+		if unit.card_key == "Etemmu":
+			val += 4.0
+		elif unit.card_key == "Cherufe":
+			val += 3.0
+		elif unit.card_key == "Citipati":
+			val += 3.5
 	if is_enemy_perspective and unit.card_key == "Ereshkigal":
 		# Ereshkigal kill-on-sight even after Battlecry resolves so opponent cannot Vodnik/Hallucination-loop her!
-		val += 14.0 + float(unit.current_health) * 1.4
+		var eresh_loop_mult: float = 1.15 if bool(active_matchup_profile.get("loop_denial_caution", false)) else 1.0
+		val += (14.0 + float(unit.current_health) * 1.4) * eresh_loop_mult
+	elif is_enemy_perspective and not unit.has_status_bit(BotSimStateScript.STATUS_SILENCED):
+		var loop_caution_ev: bool = bool(active_matchup_profile.get("loop_denial_caution", false))
+		var loop_mult_ev: float = float(active_matchup_profile.get("loop_denial_mult", 1.0))
+		if unit.card_key == "Dera Buranka":
+			val += 12.0 * loop_mult_ev
+		elif unit.card_key == "Vodnik":
+			val += (6.0 * loop_mult_ev) if loop_caution_ev else 3.0
+		elif unit.card_key == "Erzulie Dantor":
+			val += 8.0 * loop_mult_ev
+		if loop_caution_ev and unit.has_any_debuff() and BotCardTaggerScript.is_hallucination_priority_copy_target(unit.card_key):
+			# Cursed high-value enemy Hero is a live Hallucination copy target!
+			val += 6.5
 	if is_enemy_perspective and bool(active_matchup_profile.get("robe_otk_caution", false)) and unit.card_key in ["Alaksmi", "Kubera"]:
 		val += 6.5
 	if unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
@@ -3778,6 +3907,8 @@ func evaluate_state_static(
 	var enemy_next_ap_ev: int = mini(BotSimStateScript.OVERALL_MAX_AP, int(enemy_p["max_ap"]) + 1)
 	var enemy_emp_id_ev: String = str(enemy_p["emperor_id"])
 	var unspent_cards: int = 0
+	var live_unspent_cards: int = 0
+	var dead_hand_cards: int = 0
 	var reserve_eligible_cards: int = 0
 	var own_playable_spells_ev: int = 0
 	var idle_affordable_disruptors: int = 0
@@ -3785,6 +3916,21 @@ func evaluate_state_static(
 	var holding_bo_eval: bool = false
 	var robe_combo_pkg_ev: bool = has_robe_combo_package(sim_state, bot_player_id, archetype)
 	var otk_pieces: Dictionary = {}
+	var board_spell_locked: bool = false
+	var enemy_has_dera_buranka: bool = false
+	var enemy_loop_enablers: int = 0
+	var enemy_loop_payoffs: int = 0
+	for unit in sim_state.units:
+		if unit.alive and unit.current_health > 0 and not unit.is_face_down and not unit.has_status_bit(BotSimStateScript.STATUS_SILENCED):
+			if unit.card_key == "Dera Buranka":
+				board_spell_locked = true
+				if unit.owner_id == enemy_id:
+					enemy_has_dera_buranka = true
+			if unit.owner_id == enemy_id:
+				if unit.card_key in ["Vodnik", "Erzulie Dantor"]:
+					enemy_loop_enablers += 1
+				if unit.card_key == "Ereshkigal" or BotCardTaggerScript.is_reusable_battlecry_ally(unit.card_key):
+					enemy_loop_payoffs += 1
 	for hand_card in sim_state.hand_cards:
 		if not hand_card.used:
 			if hand_card.card_type == int(GameConstantsScript.CardType.SPELL) and hand_card.effective_cost <= int(my_p["max_ap"]) + 1:
@@ -3793,11 +3939,16 @@ func evaluate_state_static(
 	for hand_card in sim_state.hand_cards:
 		if not hand_card.used:
 			unspent_cards += 1
+			var is_dead_card: bool = is_dead_situational_hand_card(sim_state, bot_player_id, hand_card, my_emp_idx, board_spell_locked)
+			if is_dead_card:
+				dead_hand_cards += 1
+			else:
+				live_unspent_cards += 1
 			var is_proactive_disrupt: bool = BotCardTaggerScript.is_proactive_disruptor(hand_card.card_key)
 			if is_proactive_disrupt and disruptor_window_open:
 				if hand_card.effective_cost <= int(my_p["current_ap"]):
 					idle_affordable_disruptors += 1
-			else:
+			elif not is_dead_card:
 				reserve_eligible_cards += 1
 			if hand_card.card_key == "Belief Crystal" or hand_card.card_key == "BeliefCrystal":
 				crystal_held = true
@@ -3805,6 +3956,13 @@ func evaluate_state_static(
 				holding_bo_eval = true
 			if robe_combo_pkg_ev and hand_card.card_key in ["Prickly Robe", "Alaksmi", "Kubera", "Daitya"]:
 				otk_pieces[hand_card.card_key] = true
+
+	# Enemy Dera Buranka locking our own spells in hand: urgent removal priority!
+	if enemy_has_dera_buranka and own_playable_spells_ev > 0:
+		score -= 8.0 + float(mini(own_playable_spells_ev, 4)) * 4.5
+	# Enemy active repeatable-loop pair on board (e.g. Vodnik/Erzulie + Ereshkigal/reusable Battlecry)
+	if enemy_loop_enablers > 0 and enemy_loop_payoffs > 0:
+		score -= 9.0
 
 	# Ongoing aura value for active proactive disruptors (Dera Buranka / Agas) on board
 	if enemy_hand_ev >= 2 and enemy_next_ap_ev >= 4:
@@ -3832,7 +3990,12 @@ func evaluate_state_static(
 	var card_adv_mult: float = float(active_matchup_profile.get("card_advantage_mult", 1.0))
 	var deck_floor_eval: int = int(active_matchup_profile.get("extra_draw_deck_floor", 6))
 	var hand_val: float = (1.8 if is_aggro else 2.6) * card_adv_mult
-	score += float(unspent_cards) * hand_val
+	score += float(live_unspent_cards) * hand_val + float(dead_hand_cards) * hand_val * 0.30
+	# Dead-card AP-float discipline: discourage floating high AP while holding dead situational cards (e.g. full-HP Calamity)
+	# when Extra Draw or other live cards could have been spent instead.
+	var remaining_ap_ev: int = int(my_p["current_ap"])
+	if dead_hand_cards > 0 and remaining_ap_ev >= 3 and (int(my_p["deck_count"]) > deck_floor_eval or live_unspent_cards > 0):
+		score -= minf(6.0, float(remaining_ap_ev - 2) * 0.95)
 	# Gentle non-linear hand reserve bonus so Control/Fortress/OTK avoid emptying hand to 0
 	# when they ALREADY have board presence in mid/late-game (never blocks 1-card plays on an empty board
 	# and NEVER hoards proactive disruptors like Dera Buranka as the "last card in hand"!).
@@ -3878,3 +4041,33 @@ func evaluate_state_static(
 	score += sim_state.bonus_value_accum
 
 	return score
+
+
+func is_dead_situational_hand_card(
+	sim_state: BotSimStateScript,
+	bot_player_id: int,
+	hand_card: BotSimStateScript.SimHandCard,
+	my_emp_idx: int,
+	board_spell_locked: bool
+) -> bool:
+	if board_spell_locked and hand_card.card_type == int(GameConstantsScript.CardType.SPELL):
+		return true
+	if hand_card.card_key == "Calamity":
+		if my_emp_idx < 0:
+			return true
+		var my_emp: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+		var missing_hp: int = maxi(0, my_emp.max_health - my_emp.current_health)
+		if missing_hp <= 1:
+			return true
+		if missing_hp <= 2:
+			var enemy_id: int = sim_state.get_enemy_id(bot_player_id)
+			var has_killable_enemy: bool = false
+			for unit in sim_state.units:
+				if unit.alive and unit.owner_id == enemy_id and not unit.is_emperor and not unit.is_face_down:
+					if not unit.has_status_bit(BotSimStateScript.STATUS_INVIS) and not unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE):
+						if unit.current_health <= missing_hp and not unit.has_status_bit(BotSimStateScript.STATUS_SHIELD):
+							has_killable_enemy = true
+							break
+			if not has_killable_enemy:
+				return true
+	return false
