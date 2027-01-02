@@ -307,11 +307,20 @@ static func clear_all_card_vfx(card: BaseCard) -> void:
 	card.modulate = Color.WHITE
 
 
+static func refresh_card_vfx(card: BaseCard) -> void:
+	if not is_visual_runtime() or not is_instance_valid(card):
+		return
+	var cached_statuses: Variant = card.get_meta("vfx_last_status_ids", [])
+	sync_card_vfx(card, cached_statuses if cached_statuses is Array else [])
+
+
 ## Synchronizes ALL active status, keyword, and aura overlays on a board card.
 ## Multiple statuses overlay cleanly without clobbering each other!
 static func sync_card_vfx(card: BaseCard, active_status_ids: Array) -> void:
 	if not is_visual_runtime() or not is_instance_valid(card):
 		return
+	card.set_meta("vfx_last_status_ids", active_status_ids.duplicate())
+	var use_low_vfx: bool = is_low_vfx_enabled()
 	var on_board_face_up: bool = is_instance_valid(card.card_is_in_slot) and not card.is_face_down
 
 	# Hand AP cost-increase rising chevrons (works even in hand!).
@@ -322,7 +331,7 @@ static func sync_card_vfx(card: BaseCard, active_status_ids: Array) -> void:
 		if is_sealed_set_card:
 			var set_behind := ensure_vfx_layer(card, "CardVFXBehind", true)
 			var set_over := ensure_vfx_layer(card, "CardVFXOver", false)
-			sync_sdf_aura_layer(set_behind, "SealedAura", true, SHADER_GENERIC_AURA, Color(0.95, 0.36, 0.42, 1.0), Vector2(44.0, 44.0))
+			sync_sdf_aura_layer(set_behind, "SealedAura", not use_low_vfx, SHADER_GENERIC_AURA, Color(0.95, 0.36, 0.42, 1.0), Vector2(44.0, 44.0))
 			sync_sealed_diamond_layer(card, set_over, true)
 			return
 		clear_all_card_vfx(card)
@@ -458,9 +467,19 @@ static func sync_ap_cost_up_overlay(card: BaseCard) -> void:
 	ap_node.add_child(arrows)
 
 
+static func is_low_vfx_enabled() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var graphics_node := tree.root.get_node_or_null("GraphicsSettings")
+		if graphics_node != null and graphics_node.has_method("is_low_vfx_enabled"):
+			return bool(graphics_node.call("is_low_vfx_enabled"))
+	return false
+
+
 static func sync_sdf_aura_layer(behind: Node2D, node_name: String, active: bool, shader_path: String, color: Color, pad: Vector2, outer_expand: Vector2 = Vector2.ZERO, corner_radius_override: float = -1.0) -> void:
+	var effective_active: bool = active and not is_low_vfx_enabled()
 	var existing := behind.get_node_or_null(node_name)
-	if not active:
+	if not effective_active:
 		if is_instance_valid(existing):
 			existing.queue_free()
 		return
@@ -541,8 +560,9 @@ static func sync_inner_card_flow(card: BaseCard, node_name: String, active: bool
 	var card_img := card.get_node_or_null("CardImage")
 	if not is_instance_valid(card_img):
 		return
+	var effective_active: bool = active and not is_low_vfx_enabled()
 	var existing := card_img.get_node_or_null(node_name)
-	if not active:
+	if not effective_active:
 		if is_instance_valid(existing):
 			existing.queue_free()
 		return
@@ -602,30 +622,38 @@ static func sync_taunt_layer(behind: Node2D, active: bool) -> void:
 
 
 static func sync_blindness_layer(over: Node2D, active: bool) -> void:
+	var use_low_vfx: bool = is_low_vfx_enabled()
 	var existing := over.get_node_or_null("BlindnessRoot")
 	if not active:
 		if is_instance_valid(existing):
 			existing.queue_free()
 		return
 	if is_instance_valid(existing):
+		var existing_smoke := existing.get_node_or_null("BlindnessSmokeRect") as CanvasItem
+		if is_instance_valid(existing_smoke):
+			existing_smoke.visible = not use_low_vfx
 		return
 	var shader := load_shader_safe(SHADER_BLINDNESS_SMOKE)
 	var eye_tex := load_texture_safe(TEX_BLINDNESS_EYE)
-	if shader == null or eye_tex == null:
+	if eye_tex == null:
 		return
 	var root := Node2D.new()
 	root.name = "BlindnessRoot"
 	over.add_child(root)
 
-	var smoke := ColorRect.new()
-	smoke.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	smoke.size = CARD_LOCAL_SIZE + Vector2(92.0, 92.0)
-	smoke.position = -smoke.size * 0.5
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("veil_alpha", 0.0)
-	smoke.material = mat
-	root.add_child(smoke)
+	var smoke: ColorRect = null
+	var mat: ShaderMaterial = null
+	if not use_low_vfx and shader != null:
+		smoke = ColorRect.new()
+		smoke.name = "BlindnessSmokeRect"
+		smoke.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		smoke.size = CARD_LOCAL_SIZE + Vector2(92.0, 92.0)
+		smoke.position = -smoke.size * 0.5
+		mat = ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("veil_alpha", 0.0)
+		smoke.material = mat
+		root.add_child(smoke)
 
 	var eye := Sprite2D.new()
 	eye.texture = eye_tex
@@ -635,21 +663,26 @@ static func sync_blindness_layer(over: Node2D, active: bool) -> void:
 	root.add_child(eye)
 
 	var tw := root.create_tween()
-	tw.tween_method(func(v: float) -> void:
-		if is_instance_valid(smoke):
-			mat.set_shader_parameter("veil_alpha", v)
-	, 0.0, 0.94, 0.48)
+	if is_instance_valid(smoke) and mat != null:
+		tw.tween_method(func(v: float) -> void:
+			if is_instance_valid(smoke):
+				mat.set_shader_parameter("veil_alpha", v)
+		, 0.0, 0.94, 0.48)
 	tw.parallel().tween_property(eye, "modulate:a", 0.98, 0.24).set_delay(0.14)
 	tw.parallel().tween_property(eye, "scale", Vector2(0.46, 0.46), 0.30).set_delay(0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 static func sync_grounded_layer(card: BaseCard, over: Node2D, active: bool) -> void:
+	var use_low_vfx: bool = is_low_vfx_enabled()
 	var existing := over.get_node_or_null("GroundedStakeRoot")
 	if not active:
 		if is_instance_valid(existing):
 			existing.queue_free()
 		return
 	if is_instance_valid(existing):
+		var existing_wisps := existing.get_node_or_null("GroundedWispsRect") as CanvasItem
+		if is_instance_valid(existing_wisps):
+			existing_wisps.visible = not use_low_vfx
 		return
 	var tex_full := load_texture_safe(TEX_GROUNDED_FULL)
 	var tex_smear := load_texture_safe(TEX_GROUNDED_SMEAR)
@@ -691,8 +724,9 @@ static func sync_grounded_layer(card: BaseCard, over: Node2D, active: bool) -> v
 			live_stake.scale = Vector2(0.56, 0.56)
 			live_stake.position = Vector2(0.0, -38.0)
 		var live_root := stake_root_ref.get_ref() as Node2D
-		if is_instance_valid(live_root) and wisps_shader != null:
+		if is_instance_valid(live_root) and wisps_shader != null and not is_low_vfx_enabled():
 			var wisps := ColorRect.new()
+			wisps.name = "GroundedWispsRect"
 			wisps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			wisps.size = Vector2(290.0, 200.0)
 			wisps.position = Vector2(-145.0, -112.0)
@@ -852,8 +886,9 @@ static func sync_sacred_shield_layer(over: Node2D, active: bool) -> void:
 
 
 static func sync_stealth_mist_layer(over: Node2D, active: bool) -> void:
+	var effective_active: bool = active and not is_low_vfx_enabled()
 	var existing := over.get_node_or_null("StealthMistOverlay")
-	if not active:
+	if not effective_active:
 		if is_instance_valid(existing):
 			existing.queue_free()
 		return
@@ -2649,28 +2684,43 @@ static func play_soul_freeze_vfx(host_parent: Node, board_rect: Rect2, hero_posi
 	if not is_visual_runtime() or not is_instance_valid(host_parent):
 		return
 
+	var use_low_vfx: bool = is_low_vfx_enabled()
 	play_sfx_preset(host_parent, "util_battlecry")
 
-	# 1. Original full-board blizzard shader (icy starburst -> drifting blizzard & snowflakes -> crisp frost flash)
-	var freeze_shader := load_shader_safe(SHADER_SOUL_FREEZE)
-	if freeze_shader != null:
-		var pad := Vector2(120.0, 120.0)
-		var rect := ColorRect.new()
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rect.size = board_rect.size + pad * 2.0
-		rect.z_index = 32
-		var mat := ShaderMaterial.new()
-		mat.shader = freeze_shader
-		mat.set_shader_parameter("progress", 0.0)
-		rect.material = mat
-		host_parent.add_child(rect)
-		rect.global_position = board_rect.position - pad
-		var tw := rect.create_tween()
-		tw.tween_method(func(val: float) -> void:
-			if is_instance_valid(rect):
-				mat.set_shader_parameter("progress", val)
-		, 0.0, 1.0, 1.15)
-		tw.tween_callback(rect.queue_free)
+	# 1. Full-board blizzard shader (Normal) or lightweight icy translucent flash (Low VFX)
+	if use_low_vfx:
+		var simple_rect := ColorRect.new()
+		simple_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		simple_rect.size = board_rect.size
+		simple_rect.z_index = 32
+		simple_rect.color = Color(0.55, 0.85, 1.0, 0.0)
+		host_parent.add_child(simple_rect)
+		simple_rect.global_position = board_rect.position
+		var stw := simple_rect.create_tween()
+		stw.tween_property(simple_rect, "color:a", 0.24, 0.22).set_ease(Tween.EASE_OUT)
+		stw.tween_interval(0.55)
+		stw.tween_property(simple_rect, "color:a", 0.0, 0.34).set_ease(Tween.EASE_IN)
+		stw.tween_callback(simple_rect.queue_free)
+	else:
+		var freeze_shader := load_shader_safe(SHADER_SOUL_FREEZE)
+		if freeze_shader != null:
+			var pad := Vector2(120.0, 120.0)
+			var rect := ColorRect.new()
+			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rect.size = board_rect.size + pad * 2.0
+			rect.z_index = 32
+			var mat := ShaderMaterial.new()
+			mat.shader = freeze_shader
+			mat.set_shader_parameter("progress", 0.0)
+			rect.material = mat
+			host_parent.add_child(rect)
+			rect.global_position = board_rect.position - pad
+			var tw := rect.create_tween()
+			tw.tween_method(func(val: float) -> void:
+				if is_instance_valid(rect):
+					mat.set_shader_parameter("progress", val)
+			, 0.0, 1.0, 1.15)
+			tw.tween_callback(rect.queue_free)
 
 	# 2. Official per-hero ice encasement (frost frame + crystal ice block) -> 2x2 blue ice shard shatter!
 	var frame_tex := load_texture_safe(TEX_SF_CARD_FRAME)
@@ -2729,7 +2779,8 @@ static func play_soul_freeze_vfx(host_parent: Node, board_rect: Rect2, hero_posi
 				Vector2(-62.0, 56.0),
 				Vector2(66.0, 62.0),
 			]
-			for si in range(4):
+			var shard_count: int = 2 if use_low_vfx else 4
+			for si in range(shard_count):
 				var sat := AtlasTexture.new()
 				sat.atlas = shards_tex
 				sat.region = Rect2(float(si % 2) * sw, float(si / 2) * sh, sw, sh)
@@ -2760,30 +2811,41 @@ static func play_soul_freeze_vfx(host_parent: Node, board_rect: Rect2, hero_posi
 static func play_blood_offering_vfx(host_parent: Node, board_rect: Rect2, hero_positions: Array = []) -> void:
 	if not is_visual_runtime() or not is_instance_valid(host_parent):
 		return
-	var blood_shader := load_shader_safe(SHADER_BLOOD_OFFERING)
-	if blood_shader == null:
+	var use_low_vfx: bool = is_low_vfx_enabled()
+	var blood_shader := null if use_low_vfx else load_shader_safe(SHADER_BLOOD_OFFERING)
+	if not use_low_vfx and blood_shader == null:
 		return
 
 	play_sfx_preset(host_parent, "util_ping_red")
-	var pad := Vector2(130.0, 130.0)
+	var pad := Vector2(0.0, 0.0) if use_low_vfx else Vector2(130.0, 130.0)
 	var rect := ColorRect.new()
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.size = board_rect.size + pad * 2.0
 	rect.z_index = 32
-	var mat := ShaderMaterial.new()
-	mat.shader = blood_shader
-	mat.set_shader_parameter("progress", 0.0)
-	rect.material = mat
-	host_parent.add_child(rect)
 	var base_rect_pos: Vector2 = board_rect.position - pad
-	rect.global_position = base_rect_pos
+	if use_low_vfx:
+		rect.color = Color(0.68, 0.05, 0.04, 0.0)
+		host_parent.add_child(rect)
+		rect.global_position = base_rect_pos
+		var low_tw := rect.create_tween()
+		low_tw.tween_property(rect, "color:a", 0.36, 0.27).set_ease(Tween.EASE_IN)
+		low_tw.tween_interval(1.10)
+		low_tw.tween_property(rect, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+		low_tw.tween_callback(rect.queue_free)
+	else:
+		var mat := ShaderMaterial.new()
+		mat.shader = blood_shader
+		mat.set_shader_parameter("progress", 0.0)
+		rect.material = mat
+		host_parent.add_child(rect)
+		rect.global_position = base_rect_pos
 
-	var tw := rect.create_tween()
-	tw.tween_method(func(val: float) -> void:
-		if is_instance_valid(rect):
-			mat.set_shader_parameter("progress", val)
-	, 0.0, 1.0, 1.86)
-	tw.tween_callback(rect.queue_free)
+		var tw := rect.create_tween()
+		tw.tween_method(func(val: float) -> void:
+			if is_instance_valid(rect):
+				mat.set_shader_parameter("progress", val)
+		, 0.0, 1.0, 1.86)
+		tw.tween_callback(rect.queue_free)
 
 	# Violent slam impact right at ~0.27s (progress ~0.145): heavy slam SFX + punchy board shake + blood-crimson hero flares!
 	await host_parent.get_tree().create_timer(0.27).timeout
@@ -2832,7 +2894,8 @@ static func play_blood_offering_vfx(host_parent: Node, board_rect: Rect2, hero_p
 static func play_ereshkigal_hourglass_vfx(host_parent: Node, board_rect: Rect2) -> void:
 	if not is_visual_runtime() or not is_instance_valid(host_parent):
 		return
-	var time_shader := load_shader_safe(SHADER_ERESHKIGAL_HOURGLASS)
+	var use_low_vfx: bool = is_low_vfx_enabled()
+	var time_shader := null if use_low_vfx else load_shader_safe(SHADER_ERESHKIGAL_HOURGLASS)
 	var hg_tex := load_texture_safe(TEX_ERESHKIGAL_HOURGLASS)
 	if time_shader == null and hg_tex == null:
 		return
@@ -2842,8 +2905,21 @@ static func play_ereshkigal_hourglass_vfx(host_parent: Node, board_rect: Rect2) 
 	var pad := Vector2(110.0, 110.0)
 	var board_center: Vector2 = board_rect.get_center()
 
-	# 1. Golden sunset sky, clockwork dial, pouring luminous sand torrent & diagonal flash climax
-	if time_shader != null:
+	# 1. Golden sunset sky, clockwork dial, pouring sand & flash (Normal) or lightweight golden veil (Low VFX)
+	if use_low_vfx:
+		var simple_rect := ColorRect.new()
+		simple_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		simple_rect.size = board_rect.size
+		simple_rect.z_index = 34
+		simple_rect.color = Color(0.88, 0.66, 0.30, 0.0)
+		host_parent.add_child(simple_rect)
+		simple_rect.global_position = board_rect.position
+		var low_tw := simple_rect.create_tween()
+		low_tw.tween_property(simple_rect, "color:a", 0.30, 0.35).set_ease(Tween.EASE_OUT)
+		low_tw.tween_interval(1.30)
+		low_tw.tween_property(simple_rect, "color:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+		low_tw.tween_callback(simple_rect.queue_free)
+	elif time_shader != null:
 		var rect := ColorRect.new()
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rect.size = board_rect.size + pad * 2.0
@@ -2917,7 +2993,8 @@ static func play_ereshkigal_hourglass_vfx(host_parent: Node, board_rect: Rect2) 
 	# 3. Spiraling golden bokeh orbs orbiting the hourglass
 	var orb_shader := load_shader_safe(SHADER_EMPEROR_FLARE)
 	if orb_shader != null:
-		for oi in range(7):
+		var orb_count: int = 3 if use_low_vfx else 7
+		for oi in range(orb_count):
 			var orb := ColorRect.new()
 			orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var osz: float = randf_range(36.0, 68.0)
@@ -2931,7 +3008,7 @@ static func play_ereshkigal_hourglass_vfx(host_parent: Node, board_rect: Rect2) 
 			omat.set_shader_parameter("progress", 0.35)
 			orb.material = omat
 			host_parent.add_child(orb)
-			var base_ang: float = float(oi) * (TAU / 7.0)
+			var base_ang: float = float(oi) * (TAU / float(orb_count))
 			var rad_start: float = randf_range(55.0, 125.0)
 			var rad_end: float = rad_start + randf_range(40.0, 95.0)
 			var otw := orb.create_tween()

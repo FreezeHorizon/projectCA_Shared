@@ -484,14 +484,27 @@ func plan_turn(
 		reply_state.advance_to_opponent_turn(bot_player_id)
 		var opp_found_lethal: bool = simulate_opponent_greedy_reply(reply_state, enemy_player_id, lookahead_plies >= 3.0)
 		var post_eval: float = evaluate_state_static(reply_state, bot_player_id, archetype, policy)
-		if opp_found_lethal or reply_state.get_emperor_hp(bot_player_id) <= 0:
+		var is_doomed_reply: bool = opp_found_lethal or reply_state.get_emperor_hp(bot_player_id) <= 0
+		if is_doomed_reply:
 			var enemy_hp_left: int = maxi(0, reply_state.get_emperor_hp(enemy_player_id))
 			if is_aggro_archetype(archetype):
 				# Still rank maximizing face damage / pressure highest even if opponent has visible lethal!
 				post_eval = -50000.0 - float(enemy_hp_left) * 50.0 + float(pre_eval) * 0.1
 			else:
-				post_eval = -50000.0 - float(enemy_hp_left) * 5.0
-		var hidden_risk: float = compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy, pre_state.faceup_heroes_played_this_turn, terminal_node["actions"])
+				# Non-aggro doomed-turn fightback: reward reducing lethal excess (clearing enemy attackers,
+				# raising Emperor effective HP/armor) and preserving board strength (+pre_eval * 0.15)
+				# so the bot fights instead of surrendering with 0 actions!
+				var pre_my_emp_idx: int = pre_state.get_emperor_unit_index(bot_player_id)
+				var pre_my_eff_hp: int = pre_state.get_emperor_hp(bot_player_id)
+				if pre_my_emp_idx >= 0:
+					pre_my_eff_hp += maxi(0, pre_state.units[pre_my_emp_idx].artifact_health)
+				var pre_enemy_atk: int = 0
+				for pre_u in pre_state.units:
+					if pre_u.alive and pre_u.owner_id == enemy_player_id and not pre_u.is_face_down:
+						pre_enemy_atk += maxi(0, pre_state.get_effective_attack_damage(pre_u))
+				var lethal_excess: int = maxi(0, pre_enemy_atk - pre_my_eff_hp)
+				post_eval = -50000.0 - float(enemy_hp_left) * 5.0 - float(lethal_excess) * 18.0 + float(pre_my_eff_hp) * 6.0 + float(pre_eval) * 0.15
+		var hidden_risk: float = 0.0 if is_doomed_reply else compute_hidden_hand_risk_penalty(reply_state, bot_player_id, enemy_player_id, archetype, policy, pre_state.faceup_heroes_played_this_turn, terminal_node["actions"])
 		# Penalize ending the turn with unspent temporary 1-turn ATK buffs (Heart Devourer / Sinhika / Insane Contract)!
 		var wasted_temp_buff_penalty: float = 0.0
 		for pre_u in pre_state.units:
@@ -4033,11 +4046,15 @@ func evaluate_state_static(
 	for cursed_name in sim_state.cursed_by_skill_this_turn:
 		var cursed_alive_idx: int = sim_state.find_living_unit_index_by_name(cursed_name)
 		if cursed_alive_idx < 0 or sim_state.units[cursed_alive_idx].card_key == "Frog":
-			score -= 18.0
+			score -= 26.0
 
-	# Leaking AP in mid/late-game is completely fine for non-Aggro archetypes; never waste actions just to spend AP!
-	var ap_leak_penalty: float = 0.25 if is_aggro else (0.03 if sim_state.game_round < 6 else 0.0)
-	score -= float(int(my_p["current_ap"])) * ap_leak_penalty
+	# Gentle AP-float discipline: Aggro spends aggressively; non-Aggro avoids unnecessary 4+ AP floats
+	# when live playable cards or safe unused Extra Draw are available, without ever forcing wasted removal/curses.
+	var ap_leak_penalty: float = 0.25 if is_aggro else (0.05 if sim_state.game_round < 6 else 0.03)
+	score -= float(remaining_ap_ev) * ap_leak_penalty
+	var can_safe_extra_draw: bool = (not bool(my_p.get("extra_draw_used", false))) and int(my_p["deck_count"]) > deck_floor_eval and remaining_ap_ev >= int(my_p.get("extra_draw_cost", 2))
+	if not is_aggro and remaining_ap_ev >= 4 and (live_unspent_cards > 0 or can_safe_extra_draw):
+		score -= minf(1.2, float(remaining_ap_ev - 3) * 0.18)
 	score += sim_state.bonus_value_accum
 
 	return score
@@ -4052,6 +4069,28 @@ func is_dead_situational_hand_card(
 ) -> bool:
 	if board_spell_locked and hand_card.card_type == int(GameConstantsScript.CardType.SPELL):
 		return true
+	if hand_card.card_type == int(GameConstantsScript.CardType.ARTIFACT) and my_emp_idx >= 0:
+		var my_emp_art: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+		if hand_card.card_key == my_emp_art.artifact_name and hand_card.card_key in ["Jade Sphere", "Prickly Robe", "Vajra", "Kaumodaki", "Mystical Bell"]:
+			if my_emp_art.artifact_turns >= 2 or my_emp_art.artifact_health >= 2:
+				return true
+	if hand_card.card_key == "Pious Prayer":
+		if my_emp_idx < 0:
+			return true
+		var my_emp_pp: BotSimStateScript.SimUnit = sim_state.units[my_emp_idx]
+		if maxi(0, my_emp_pp.max_health - my_emp_pp.current_health) <= 2:
+			return true
+	if hand_card.card_key == "Mutating Poison":
+		var enemy_id_mp: int = sim_state.get_enemy_id(bot_player_id)
+		var has_worthwhile_mp_target: bool = false
+		for unit in sim_state.units:
+			if unit.alive and unit.owner_id == enemy_id_mp and not unit.is_emperor and not unit.is_face_down and unit.card_type == int(GameConstantsScript.CardType.HERO):
+				if not unit.has_status_bit(BotSimStateScript.STATUS_INVIS) and not unit.has_status_bit(BotSimStateScript.STATUS_UNTARGETABLE):
+					if unit.card_key != "Frog" and (unit.current_attack >= 2 or unit.current_health >= 3 or unit.base_cost >= 3):
+						has_worthwhile_mp_target = true
+						break
+		if not has_worthwhile_mp_target:
+			return true
 	if hand_card.card_key == "Calamity":
 		if my_emp_idx < 0:
 			return true

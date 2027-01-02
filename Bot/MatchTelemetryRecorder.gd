@@ -13,6 +13,7 @@ const CHUNK_SIZE_CHARS: int = 8192
 const MAX_PAYLOAD_BYTES: int = 2097152
 const MAX_CHUNKS: int = 256
 const TELEMETRY_QUEUE_DIR: String = "user://telemetry_queue"
+const PUBLIC_EXPORT_SUBDIR: String = "ProjectCA/match_logs"
 const MAX_QUEUED_FLUSH_PER_CONNECT: int = 10
 const KEYFRAME_EVENT_TYPES: Array[String] = ["match_start", "turn_start", "game_over", "abandoned"]
 
@@ -572,7 +573,90 @@ static func queue_telemetry_locally(match_id_value: String, json_text: String) -
 		return ""
 	out_file.store_string(json_text)
 	out_file.close()
+	# Also mirror a permanent Drive-ready copy into the device's public Documents/Downloads folder
+	# (skipped on Web, dedicated server, and headless/silent test runs).
+	mirror_telemetry_to_public_export_dir(match_id_value, json_text)
 	return file_path
+
+
+static func is_public_export_supported() -> bool:
+	if OS.has_feature("web") or OS.has_feature("dedicated_server"):
+		return false
+	if DisplayServer.get_name().to_lower() == "headless":
+		return false
+	if bool(GameConstantsScript.silent_simulation):
+		return false
+	return true
+
+
+static func get_public_export_dir() -> String:
+	if not is_public_export_supported():
+		return ""
+	var docs_dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).strip_edges()
+	if not docs_dir.is_empty():
+		return docs_dir.path_join(PUBLIC_EXPORT_SUBDIR)
+	var downloads_dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS).strip_edges()
+	if not downloads_dir.is_empty():
+		return downloads_dir.path_join(PUBLIC_EXPORT_SUBDIR)
+	return ""
+
+
+static func mirror_telemetry_to_public_export_dir(match_id_value: String, json_text: String, base_dir_override: String = "") -> String:
+	if match_id_value.strip_edges().is_empty() or json_text.is_empty():
+		return ""
+	var target_base: String = base_dir_override.strip_edges()
+	if target_base.is_empty():
+		if not is_public_export_supported():
+			return ""
+		target_base = get_public_export_dir()
+	if target_base.is_empty():
+		return ""
+	var saved_path: String = save_telemetry_json_to_dir(target_base, match_id_value, json_text)
+	if not saved_path.is_empty():
+		return saved_path
+	# Android scoped-storage fallback: if Documents is unwritable, try Downloads/ProjectCA/match_logs
+	if base_dir_override.strip_edges().is_empty():
+		var downloads_dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS).strip_edges()
+		if not downloads_dir.is_empty():
+			var fallback_base: String = downloads_dir.path_join(PUBLIC_EXPORT_SUBDIR)
+			if fallback_base != target_base:
+				return save_telemetry_json_to_dir(fallback_base, match_id_value, json_text)
+	return ""
+
+
+static func has_queued_telemetry() -> bool:
+	var queue_dir_abs: String = ProjectSettings.globalize_path(TELEMETRY_QUEUE_DIR)
+	if not DirAccess.dir_exists_absolute(queue_dir_abs):
+		return false
+	var dir_handle: DirAccess = DirAccess.open(queue_dir_abs)
+	if dir_handle == null:
+		return false
+	dir_handle.list_dir_begin()
+	var file_name: String = dir_handle.get_next()
+	var found: bool = false
+	while not file_name.is_empty():
+		if not dir_handle.current_is_dir() and file_name.ends_with(".json"):
+			found = true
+			break
+		file_name = dir_handle.get_next()
+	dir_handle.list_dir_end()
+	return found
+
+
+static func export_all_queued_telemetry_to_public_dir(base_dir_override: String = "") -> Dictionary:
+	var entries: Array[Dictionary] = load_queued_telemetry_entries()
+	var exported_count: int = 0
+	var resolved_dir: String = base_dir_override.strip_edges() if not base_dir_override.strip_edges().is_empty() else get_public_export_dir()
+	if resolved_dir.is_empty() or entries.is_empty():
+		return {"exported": 0, "dir": resolved_dir}
+	for entry in entries:
+		var q_id: String = str(entry.get("match_id", ""))
+		var q_json: String = str(entry.get("json", ""))
+		if not q_id.is_empty() and not q_json.is_empty():
+			var saved: String = mirror_telemetry_to_public_export_dir(q_id, q_json, base_dir_override)
+			if not saved.is_empty():
+				exported_count += 1
+	return {"exported": exported_count, "dir": resolved_dir}
 
 
 static func remove_queued_telemetry_local(match_id_value: String) -> void:

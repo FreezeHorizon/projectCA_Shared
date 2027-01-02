@@ -283,6 +283,7 @@ func has_robe_combo_package(match_host: Node, bot_player_id: int) -> bool:
 func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 	var returned_names: Array[String] = []
 	var kept_mid_cost_count: int = 0
+	var kept_veda_weapon_count: int = 0
 	var is_aggro: bool = is_aggro_archetype()
 
 	for raw_card in mulligan_cards:
@@ -295,8 +296,14 @@ func choose_mulligan_returns(mulligan_cards: Array) -> Array[String]:
 		if card.is_emperor_card:
 			continue
 		if is_aggro:
-			if card_id in ["Heart Devourer", "Moksha", "Calamity", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse", "Summoned Wrath"]:
+			if card_id in ["Heart Devourer", "Moksha", "Calamity", "Bhuta", "Danava", "Prickly Robe", "Soul Freeze", "Evil Fury", "Best Defense", "Cursed Mirror", "100 Evils", "Spirit Liberation", "Monsters Blood", "Ghost Curse", "Summoned Wrath", "Pious Prayer", "Scorch"]:
 				returned_names.append(card.name)
+				continue
+			if card_id in ["Jade Sphere", "Vajra", "Mystical Bell", "Kaumodaki"]:
+				if kept_veda_weapon_count >= 1:
+					returned_names.append(card.name)
+					continue
+				kept_veda_weapon_count += 1
 				continue
 			if cost >= 4:
 				returned_names.append(card.name)
@@ -2670,7 +2677,20 @@ func evaluate_spell_cast(match_host: Node, bot_player_id: int, spell_card: BaseC
 		"Smelting Oven":
 			if bot_player.hand_cards.size() >= 9:
 				return {"score": -10.0, "targets": []}
-			return {"score": 13.5 if bot_player.hand_cards.size() <= 5 else 7.0, "targets": []}
+			var emp_art_oven: String = get_unit_artifact_name(match_host, my_emperor) if is_instance_valid(my_emperor) else ""
+			var emp_armed_real: bool = not emp_art_oven.is_empty() and emp_art_oven != "Katar"
+			var weapons_in_hand: int = 0
+			for hc_oven in bot_player.hand_cards:
+				if is_instance_valid(hc_oven) and hc_oven.card_type_enum == GameConstantsScript.CardType.ARTIFACT and hc_oven.get_database_key() != "Belief Crystal" and hc_oven.get_database_key() != "BeliefCrystal":
+					weapons_in_hand += 1
+			if emp_armed_real and weapons_in_hand >= 1 and bot_player.hand_cards.size() >= 4:
+				return {"score": -10.0, "targets": []}
+			var oven_score: float = 13.5 if bot_player.hand_cards.size() <= 5 else 7.0
+			if emp_armed_real or weapons_in_hand >= 1:
+				oven_score -= 6.0
+			elif is_instance_valid(my_emperor) and my_emperor.current_attack <= 0:
+				oven_score += 9.0
+			return {"score": oven_score, "targets": []}
 
 		"Cursed Mirror":
 			if not is_instance_valid(my_emperor) or not is_instance_valid(my_emperor.card_is_in_slot):
@@ -3588,11 +3608,26 @@ func collect_emperor_skill_candidates(match_host: Node, bot_player_id: int, cand
 				"reason": "Use Patricia Emperor Skill",
 			})
 	else:
-		# Veda Emperor (Equip 1/0 Katar) — use policy priority so aggro actually equips weapons instead of floating AP!
+		# Veda Emperor (Equip 1/0 Katar) — fallback AP sink when no real Emperor weapon is affordable in hand!
 		var equipped_snapshot: Dictionary = match_host.effect_manager.get_artifact_sync_snapshot(my_emperor)
 		var existing_bonus_atk: int = int(equipped_snapshot.get("artifact_attack", 0))
 		var existing_bonus_hp: int = int(equipped_snapshot.get("artifact_health", 0))
 		if existing_bonus_atk >= 1 or existing_bonus_hp >= 1 or bool(equipped_snapshot.get("has_artifact", false)):
+			return
+		var has_affordable_real_weapon: bool = false
+		var has_affordable_hero_in_hand: bool = false
+		for hc_sk in bot_player.hand_cards:
+			if not is_instance_valid(hc_sk):
+				continue
+			var hc_cost_sk: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hc_sk.card_data, hc_sk.current_cost)
+			if hc_cost_sk > bot_player.current_ap:
+				continue
+			if hc_sk.card_type_enum == GameConstantsScript.CardType.ARTIFACT and hc_sk.get_database_key() in ["Jade Sphere", "Kaumodaki", "Mystical Bell", "Vajra", "Prickly Robe"]:
+				has_affordable_real_weapon = true
+				break
+			if hc_sk.card_type_enum == GameConstantsScript.CardType.HERO:
+				has_affordable_hero_in_hand = true
+		if has_affordable_real_weapon:
 			return
 		var has_good_attack_now: bool = false
 		if my_emperor.current_attack > 0:
@@ -3602,7 +3637,9 @@ func collect_emperor_skill_candidates(match_host: Node, bot_player_id: int, cand
 					break
 		if not has_good_attack_now or (is_aggro_archetype() and bot_player.current_ap >= 2 and existing_bonus_atk == 0):
 			var katar_score: float = get_policy_weight("emperor_skill_priority", 8.5)
-			if is_aggro_archetype() and my_emperor.current_attack == 0 and bot_player.current_ap >= 2:
+			if has_affordable_hero_in_hand and not has_good_attack_now:
+				katar_score = minf(katar_score, 4.5)
+			elif is_aggro_archetype() and my_emperor.current_attack == 0 and bot_player.current_ap >= 2:
 				katar_score = maxf(12.0, katar_score + 4.0)
 			candidates.append({
 				"type": "emperor_skill",
@@ -3712,13 +3749,23 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 					if existing_name != "Prickly Robe" and otk_hold_flag:
 						new_power += 85.0
 
+				# Never churn/overwrite a healthy real Emperor weapon unless it is lethal, OTK combo,
+				# or a strict +2 ATK upgrade that can immediately strike this turn!
+				var existing_healthy_real: bool = not existing_name.is_empty() and existing_name != "Katar" and (existing_turns >= 2 or existing_hp >= 2 or (existing_turns <= 0 and existing_atk >= 1))
+				if existing_healthy_real and not pending_emp_buffs.has(card_id) and not robe_combo_live_now and not otk_steps.has(card_id):
+					if card_id == existing_name or new_atk < existing_atk + 2:
+						continue
+					var upgrade_reach := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, new_atk))
+					if not bool(upgrade_reach["can_reach"]):
+						continue
+
 				# Heavily penalize overwriting a fresh undamaged artifact unless it is a strict attack upgrade, lethal, or OTK combo!
 				var overwrite_penalty: float = 0.0
-				if not existing_name.is_empty() and existing_name != "Katar" and existing_turns >= 2 and not pending_emp_buffs.has(card_id) and not robe_combo_live_now and not otk_steps.has(card_id):
+				if not existing_name.is_empty() and existing_name != "Katar" and (existing_turns >= 2 or existing_hp >= 2) and not pending_emp_buffs.has(card_id) and not robe_combo_live_now and not otk_steps.has(card_id):
 					if card_id != existing_name and new_atk > existing_atk:
-						overwrite_penalty = 4.5
+						overwrite_penalty = 8.0
 					else:
-						overwrite_penalty = 12.0
+						overwrite_penalty = 16.0
 
 				var gain: float = new_power - existing_power - overwrite_penalty
 				if gain >= 2.0 or (card_id == "Prickly Robe" and otk_steps.has("Prickly Robe") and ally.is_emperor_card):
@@ -3732,10 +3779,10 @@ func collect_artifact_candidates(match_host: Node, bot_player_id: int, candidate
 						if not robe_waiting_in_hand:
 							var emp_reach := can_emperor_reach_any_attack_this_turn(match_host, bot_player_id, ally, enemy_units, maxi(1, new_atk))
 							if bool(emp_reach["can_reach"]):
-								cand_score += 34.0
-							elif ally.current_attack <= 0 and bot_player.current_ap >= 3:
-								# Proactively arm a 0-ATK Veda Emperor when AP >= 3 so it stops wasting turns unarmed.
-								cand_score += 22.0
+								cand_score += 38.0
+							elif ally.current_attack <= 0 and bot_player.current_ap >= 2:
+								# Proactively arm a 0-ATK Veda Emperor as soon as 2 AP is available so it stops wasting early turns unarmed.
+								cand_score += 26.0
 
 			if cand_score > 0.25:
 				var ally_key: String = str(ally.name)
@@ -4237,16 +4284,16 @@ func evaluate_unit_battlecry_and_targets(match_host: Node, bot_player_id: int, h
 			var injured := count_injured_allied_heroes(match_host, bot_player_id)
 			return {"bonus": float(injured) * 5.5 + ag_order_penalty, "targets": [], "hold_face_up": false}
 
-		"Hariti":
+		"Hariti", "Alambusa":
 			var bot_player_har: Player = match_host.get_player_by_id(bot_player_id)
 			var har_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, hand_card.card_data, hand_card.current_cost)
-			var har_combo_bonus: float = 0.0
+			var har_combo_bonus: float = 4.5 if card_id == "Alambusa" else 3.0
 			if bot_player_har != null:
 				for h_card in bot_player_har.hand_cards:
 					if is_instance_valid(h_card) and h_card.get_database_key() in ["Ganesa", "Dasa", "Scorch"]:
 						var en_cost: int = match_host.effect_manager.get_effective_card_cost(bot_player_id, h_card.card_data, h_card.current_cost)
 						if har_cost + en_cost <= bot_player_har.current_ap:
-							har_combo_bonus = 12.0
+							har_combo_bonus += 12.0
 							break
 			return {"bonus": har_combo_bonus, "targets": [], "hold_face_up": false}
 

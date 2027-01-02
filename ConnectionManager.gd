@@ -26,6 +26,14 @@ signal spectator_view_mode_changed(peer_id: int, view_mode: int)
 const PROFILE_CONFIG_PATH: String = "user://player_profile.cfg"
 const VIRTUAL_BOT_P1_PEER_ID: int = -1
 const VIRTUAL_BOT_PEER_ID: int = -2
+const ENV_ALLOW_ONMYODO_BOTS: String = "PROJECTCA_ALLOW_ONMYODO_BOTS"
+
+
+static func is_onmyodo_content_allowed() -> bool:
+	var raw_value: String = OS.get_environment(ENV_ALLOW_ONMYODO_BOTS).strip_edges().to_lower()
+	if raw_value.is_empty():
+		return true
+	return raw_value in ["1", "true", "yes", "on"]
 
 var next_available_p_num = 1
 var players_loaded_count: int = 0
@@ -58,6 +66,8 @@ var master_server_ip: String = DEFAULT_MASTER_SERVER_IP
 var master_server_port: int = DEFAULT_MASTER_SERVER_PORT
 var master_server_ws_url: String = DEFAULT_MASTER_WS_URL
 var is_connecting_to_master: bool = false
+var is_silent_telemetry_sync: bool = false
+var silent_sync_pending_ids: Dictionary = {}
 var current_room_code: String = ""
 var current_room_name: String = ""
 var current_room_port: int = DEFAULT_PORT
@@ -311,12 +321,22 @@ func host_master_lobby_server(port: int = DEFAULT_PORT, _max_lobby_clients: int 
 
 
 # --- Connecting to Master Lobby Browser Server ---
-func join_master_server(ip_address: String = "", port: int = -1) -> bool:
+func join_master_server(ip_address: String = "", port: int = -1, silent_sync: bool = false) -> bool:
+	if not silent_sync and is_silent_telemetry_sync:
+		# Promote an in-progress silent Wi-Fi sync seamlessly to an interactive Master Server session.
+		is_silent_telemetry_sync = false
+		silent_sync_pending_ids.clear()
+		if is_connected_to_master_server():
+			rpc_id(1, "server_request_room_list")
+			emit_signal("connection_succeeded", false)
+			return true
+	is_silent_telemetry_sync = silent_sync
 	if not ip_address.strip_edges().is_empty():
 		master_server_ip = ip_address.strip_edges()
 	if port > 0:
 		master_server_port = port
-	save_player_profile()
+	if not silent_sync:
+		save_player_profile()
 	is_connecting_to_master = true
 	current_room_code = ""
 	current_room_name = ""
@@ -326,7 +346,42 @@ func join_master_server(ip_address: String = "", port: int = -1) -> bool:
 		target_endpoint = master_server_ws_url.strip_edges()
 	var ok := join_game(target_endpoint, master_server_port)
 	suppress_next_disconnect_notice = false
+	if not ok and silent_sync:
+		is_silent_telemetry_sync = false
+		is_connecting_to_master = false
 	return ok
+
+
+func start_silent_telemetry_sync() -> bool:
+	if is_dedicated_server or OS.has_feature("dedicated_server") or OS.has_feature("web"):
+		return false
+	if DisplayServer.get_name().to_lower() == "headless":
+		return false
+	if is_local_bot_match or is_offline_tutorial_match or is_silent_telemetry_sync:
+		return false
+	if is_instance_valid(multiplayer.multiplayer_peer) and multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return false
+	var has_bot_q: bool = MatchTelemetryRecorderScript.has_queued_telemetry()
+	var has_log_q: bool = not ClientLogCollectorScript.load_queued_client_log_entries().is_empty()
+	if not has_bot_q and not has_log_q:
+		return false
+	silent_sync_pending_ids.clear()
+	print("ConnectionManager: Starting background Wi-Fi telemetry sync to Master Server...")
+	return join_master_server("", -1, true)
+
+
+func finish_silent_telemetry_sync() -> void:
+	if not is_silent_telemetry_sync:
+		return
+	is_silent_telemetry_sync = false
+	silent_sync_pending_ids.clear()
+	is_connecting_to_master = false
+	suppress_next_disconnect_notice = true
+	if is_instance_valid(multiplayer.multiplayer_peer):
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+	connection_status = ConnectionStatus.DISCONNECTED
+	print("ConnectionManager: Background Wi-Fi telemetry sync finished.")
 
 
 func join_room_server(room_info: Dictionary) -> bool:
@@ -864,6 +919,9 @@ func _on_mp_api_peer_disconnected(id: int):
 
 
 func _on_mp_api_server_disconnected():
+	if is_silent_telemetry_sync:
+		finish_silent_telemetry_sync()
+		return
 	print("ConnectionManager: Disconnected from server (I was a client).")
 	var was_suppressed := suppress_next_disconnect_notice
 	var ms_since_pong: int = (Time.get_ticks_msec() - last_keepalive_pong_msec) if last_keepalive_pong_msec > 0 else -1
@@ -891,6 +949,17 @@ func _on_mp_api_connected_to_server():
 		"is_master": is_connecting_to_master,
 	})
 	if is_connecting_to_master:
+		if is_silent_telemetry_sync:
+			silent_sync_pending_ids.clear()
+			for entry in MatchTelemetryRecorderScript.load_queued_telemetry_entries():
+				var q_id: String = str(entry.get("match_id", ""))
+				if not q_id.is_empty():
+					silent_sync_pending_ids[q_id] = true
+			flush_queued_bot_telemetry()
+			flush_queued_client_logs()
+			if get_tree() != null:
+				get_tree().create_timer(6.0).timeout.connect(finish_silent_telemetry_sync)
+			return
 		rpc_id(1, "server_request_room_list")
 		flush_queued_bot_telemetry()
 		flush_queued_client_logs()
@@ -903,6 +972,15 @@ func _on_mp_api_connected_to_server():
 	emit_signal("connection_succeeded", false) # false for is_server
 
 func _on_mp_api_connection_failed():
+	if is_silent_telemetry_sync:
+		is_silent_telemetry_sync = false
+		silent_sync_pending_ids.clear()
+		is_connecting_to_master = false
+		multiplayer.multiplayer_peer = null
+		get_tree().multiplayer_peer = null
+		connection_status = ConnectionStatus.DISCONNECTED
+		print("ConnectionManager: Background telemetry sync skipped (server unreachable / offline).")
+		return
 	printerr("ConnectionManager: Connection failed!")
 	ClientLogCollectorScript.record_structured_event("network", "ERROR", "WebSocket connection failed", {
 		"ws_url": last_connected_ws_url,
@@ -1005,6 +1083,10 @@ func server_submit_bot_telemetry_chunk(match_id: String, chunk_index: int, total
 func client_ack_bot_telemetry(match_id: String) -> void:
 	MatchTelemetryRecorderScript.remove_queued_telemetry_local(match_id)
 	print("ConnectionManager: Server confirmed bot match telemetry saved [%s]." % match_id)
+	if is_silent_telemetry_sync:
+		silent_sync_pending_ids.erase(match_id)
+		if silent_sync_pending_ids.is_empty() and not MatchTelemetryRecorderScript.has_queued_telemetry():
+			finish_silent_telemetry_sync()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1055,6 +1137,11 @@ func server_set_bot_preset(preset_id: String) -> void:
 	var clean_preset: String = preset_id.strip_edges()
 	if clean_preset.is_empty():
 		clean_preset = "random"
+	if not is_onmyodo_content_allowed():
+		var bot_presets_script := load("res://Shared/Bot/BotPresetDecks.gd") as GDScript
+		if bot_presets_script != null and bool(bot_presets_script.call("is_onmyodo_preset_id", clean_preset)):
+			print("Server: Rejecting Onmyodo bot preset '%s' (PROJECTCA_ALLOW_ONMYODO_BOTS=0); falling back to random." % clean_preset)
+			clean_preset = "random"
 	local_bot_selected_preset_id = clean_preset
 	print("Server: Bot preset set to ", local_bot_selected_preset_id)
 
@@ -1109,6 +1196,9 @@ func server_set_player_emperor(emperor_id: String) -> void:
 	var clean_emperor := emperor_id.strip_edges()
 	if clean_emperor.is_empty():
 		return
+	if not is_onmyodo_content_allowed() and clean_emperor == "Emperor of Onmyodo":
+		print("Server: Peer ", sender_id, " rejected Onmyodo Emperor (PROJECTCA_ALLOW_ONMYODO_BOTS=0).")
+		return
 	players[sender_id]["emperor_id"] = clean_emperor
 	rpc("client_receive_initial_lobby_state", players)
 
@@ -1125,7 +1215,8 @@ func server_set_player_deck(deck_payload: Dictionary) -> void:
 	if deck_data_script == null or deck_validator_script == null:
 		return
 	var parsed_deck: Resource = deck_data_script.call("from_dict", deck_payload)
-	var validation_result: Dictionary = deck_validator_script.call("validate_deck", parsed_deck)
+	var allow_onmyodo: bool = is_onmyodo_content_allowed()
+	var validation_result: Dictionary = deck_validator_script.call("validate_deck", parsed_deck, {}, allow_onmyodo)
 	var is_valid := bool(validation_result.get("valid", false))
 	var emp_id := str(parsed_deck.get("emperor_id")).strip_edges()
 	if emp_id.is_empty():

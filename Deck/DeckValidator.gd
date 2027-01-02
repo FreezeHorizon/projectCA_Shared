@@ -15,7 +15,7 @@ const VALID_EMPEROR_IDS: Array[String] = [
 ]
 
 
-static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dictionary:
+static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}, allow_onmyodo: bool = true) -> Dictionary:
 	var errors: Array[String] = []
 	if deck == null:
 		return {"valid": false, "errors": [LocalizationManagerScript.tr_text("UI_VAL_DECK_NULL", "Deck is null.")]}
@@ -30,6 +30,8 @@ static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dicti
 	if emperor_res.is_token:
 		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_TOKEN_EMPEROR", {"emperor": LocalizationManagerScript.card_name(emperor_res)}, "Token Emperor '%s' cannot be chosen as a deck Emperor." % deck.emperor_id))
 		return {"valid": false, "errors": errors}
+	if not allow_onmyodo and (emperor_res.faction == GameConstantsScript.Faction.ONMYODO or deck.emperor_id == "Emperor of Onmyodo"):
+		errors.append("Onmyodo faction is disabled on this server.")
 
 	if deck.card_ids.size() != REQUIRED_DECK_SIZE:
 		errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_DECK_SIZE", {"required": REQUIRED_DECK_SIZE, "current": deck.card_ids.size()}, "Deck must contain exactly %d cards (currently %d)." % [REQUIRED_DECK_SIZE, deck.card_ids.size()]))
@@ -46,6 +48,9 @@ static func validate_deck(deck: DeckData, card_lookup: Dictionary = {}) -> Dicti
 			continue
 		if card_res.card_type == GameConstantsScript.CardType.EMPEROR:
 			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_EMPEROR_IN_DECK", {"card": loc_card_name}, "Emperor '%s' cannot be placed in the 30-card deck." % card_id))
+			continue
+		if not allow_onmyodo and card_res.faction == GameConstantsScript.Faction.ONMYODO:
+			errors.append("Onmyodo card '%s' is disabled on this server." % card_id)
 			continue
 		if card_res.faction != emperor_res.faction and card_res.faction != GameConstantsScript.Faction.NEUTRAL:
 			errors.append(LocalizationManagerScript.tr_fmt("UI_VAL_WRONG_FACTION", {"card": loc_card_name}, "Card '%s' does not match Emperor faction." % card_id))

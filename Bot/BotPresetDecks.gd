@@ -1567,44 +1567,91 @@ static func get_public_bot_display_name(preset_info: Dictionary) -> String:
 	return LocalizationManagerScript.tr_text("UI_FACTION_LP", "Lost Paradise")
 
 
-static func get_random_pool_ids_for_difficulty(difficulty: int) -> Array[String]:
+const ENV_ALLOW_ONMYODO_BOTS: String = "PROJECTCA_ALLOW_ONMYODO_BOTS"
+const ONMYODO_EMPEROR_ID: String = "Emperor of Onmyodo"
+
+
+static func is_onmyodo_bots_allowed() -> bool:
+	var raw_value: String = OS.get_environment(ENV_ALLOW_ONMYODO_BOTS).strip_edges().to_lower()
+	if raw_value.is_empty():
+		return true
+	return raw_value in ["1", "true", "yes", "on"]
+
+
+static func is_onmyodo_preset(preset: Dictionary) -> bool:
+	if str(preset.get("emperor_id", "")).strip_edges() == ONMYODO_EMPEROR_ID:
+		return true
+	return str(preset.get("preset_id", "")).strip_edges().begins_with("onmyodo_")
+
+
+static func is_onmyodo_preset_id(preset_id: String) -> bool:
+	var clean_id: String = preset_id.strip_edges()
+	if clean_id.begins_with("onmyodo_"):
+		return true
+	for candidate in get_all_presets():
+		if str(candidate.get("preset_id", "")) == clean_id:
+			return is_onmyodo_preset(candidate)
+	return false
+
+
+static func get_random_pool_ids_for_difficulty(difficulty: int, allow_onmyodo: bool = is_onmyodo_bots_allowed()) -> Array[String]:
+	var base_pool: Array[String]
 	match difficulty:
 		0: # BotAI.Difficulty.EASY
-			return EASY_RANDOM_PRESET_IDS
+			base_pool = EASY_RANDOM_PRESET_IDS
 		1: # BotAI.Difficulty.NORMAL
-			return NORMAL_RANDOM_PRESET_IDS
+			base_pool = NORMAL_RANDOM_PRESET_IDS
 		2: # BotAI.Difficulty.INTERMEDIATE
-			return INTERMEDIATE_RANDOM_PRESET_IDS
+			base_pool = INTERMEDIATE_RANDOM_PRESET_IDS
 		_: # BotAI.Difficulty.EXPERT
-			return TOP_WINRATE_RANDOM_PRESET_IDS
+			base_pool = TOP_WINRATE_RANDOM_PRESET_IDS
+	if allow_onmyodo:
+		return base_pool
+	var filtered_pool: Array[String] = []
+	for preset_id in base_pool:
+		if not is_onmyodo_preset_id(preset_id):
+			filtered_pool.append(preset_id)
+	return filtered_pool
 
 
-static func get_preset_for_difficulty(preset_id: String, difficulty: int) -> Dictionary:
+static func get_preset_for_difficulty(preset_id: String, difficulty: int, allow_onmyodo: bool = is_onmyodo_bots_allowed()) -> Dictionary:
 	var all_presets := get_all_presets()
 	if not preset_id.is_empty() and preset_id != PRESET_RANDOM_ID:
-		return get_preset_by_id(preset_id)
-	var pool_ids: Array[String] = get_random_pool_ids_for_difficulty(difficulty)
+		var chosen := get_preset_by_id(preset_id, allow_onmyodo)
+		if allow_onmyodo or not is_onmyodo_preset(chosen):
+			return chosen
+	var pool_ids: Array[String] = get_random_pool_ids_for_difficulty(difficulty, allow_onmyodo)
 	var pool: Array[Dictionary] = []
 	for candidate in all_presets:
 		if pool_ids.has(str(candidate.get("preset_id", ""))):
-			pool.append(candidate)
+			if allow_onmyodo or not is_onmyodo_preset(candidate):
+				pool.append(candidate)
 	if not pool.is_empty():
 		return pool[randi() % pool.size()]
-	return get_preset_by_id(PRESET_RANDOM_ID)
+	return get_preset_by_id(PRESET_RANDOM_ID, allow_onmyodo)
 
 
-static func get_preset_by_id(preset_id: String) -> Dictionary:
+static func get_preset_by_id(preset_id: String, allow_onmyodo: bool = is_onmyodo_bots_allowed()) -> Dictionary:
 	var all_presets := get_all_presets()
 	if preset_id.is_empty() or preset_id == PRESET_RANDOM_ID:
 		var top_pool: Array[Dictionary] = []
 		for candidate in all_presets:
 			if TOP_WINRATE_RANDOM_PRESET_IDS.has(str(candidate.get("preset_id", ""))):
-				top_pool.append(candidate)
+				if allow_onmyodo or not is_onmyodo_preset(candidate):
+					top_pool.append(candidate)
 		if not top_pool.is_empty():
 			return top_pool[randi() % top_pool.size()]
+		var fallback_pool: Array[Dictionary] = []
+		for candidate in all_presets:
+			if allow_onmyodo or not is_onmyodo_preset(candidate):
+				fallback_pool.append(candidate)
+		if not fallback_pool.is_empty():
+			return fallback_pool[randi() % fallback_pool.size()]
 		return all_presets[randi() % all_presets.size()]
 	for preset in all_presets:
 		if str(preset.get("preset_id", "")) == preset_id:
+			if not allow_onmyodo and is_onmyodo_preset(preset):
+				return get_preset_by_id(PRESET_RANDOM_ID, false)
 			return preset
 	return all_presets[0]
 
@@ -2048,6 +2095,40 @@ static func get_offline_explorer_presets() -> Array[Dictionary]:
 				"Sabina",
 				"Sacrificial Heal",
 				"Vetehinen", "Vetehinen",
+			],
+		},
+		{
+			"preset_id": "exp_lp_nightmare_tempo",
+			"display_name": "LP Explorer - Nightmare Tempo (2027-01-01)",
+			"emperor_id": "Emperor of Lost Paradise",
+			"archetype": "midrange_tempo",
+			"summary": "Playtest LP Tempo/Midrange challenger (16-2 vs Live Expert bots on 2027-01-01): Aesma/Irad/Dimme/Erge tempo backed by Vodnik/Nintu/Sappo Feruso/Lamastu sustain, Mad Nightmare x2, Degenerate, Simbacher, Blood Offering x2, Ereshkigal, and Cain.",
+			"curse_queue": [
+				GameConstantsScript.StatusType.BLINDNESS,
+				GameConstantsScript.StatusType.GROUNDED,
+				GameConstantsScript.StatusType.PARALYZED,
+				GameConstantsScript.StatusType.SLUMBER,
+			],
+			"card_ids": [
+				"Aesma", "Aesma",
+				"Befana",
+				"Blood Offering", "Blood Offering",
+				"Cain",
+				"Degenerate",
+				"Dimme", "Dimme",
+				"Ereshkigal",
+				"Erge", "Erge",
+				"Heros", "Heros",
+				"Irad", "Irad",
+				"Jall",
+				"Jarri",
+				"Lamastu", "Lamastu",
+				"Mad Nightmare", "Mad Nightmare",
+				"Matuku",
+				"Nintu", "Nintu",
+				"Sappo Feruso", "Sappo Feruso",
+				"Simbacher",
+				"Vodnik", "Vodnik",
 			],
 		},
 	]

@@ -157,6 +157,7 @@ func run_all_tests() -> void:
 	test_sprint16_starters_and_lp_veda_handlers()
 	test_sprint17_onmyodo_handlers_and_artifact_expiry()
 	test_generic_immunity_recognition()
+	test_sprint18_doomed_turn_dead_cards_and_veda_heuristics()
 	test_full_bot_vs_bot_match_simulation("lp_curse_control", "veda_injured_fury", "LP_Curse_vs_Veda_Fury")
 	test_full_bot_vs_bot_match_simulation("lp_demon_tempo", "veda_iron_fortress", "LP_Demon_vs_Veda_Fortress")
 	test_full_bot_vs_bot_match_simulation("onmyodo_starter", "lp_starter", "Onmyodo_Starter_vs_LP_Starter")
@@ -6107,6 +6108,7 @@ func test_sprint13_fresh_human_challengers_and_open_pool_legal() -> void:
 	var explorers: Array = bot_presets_script.call("get_offline_explorer_presets")
 	var expected_fresh_ids: Array[String] = [
 		"exp_lp_angry_patricia",
+		"exp_lp_nightmare_tempo",
 		"exp_lp_freeze_turbo_control",
 		"exp_lp_hutch_tempo_control",
 		"exp_veda_panta_aggro_bell",
@@ -6126,7 +6128,7 @@ func test_sprint13_fresh_human_challengers_and_open_pool_legal() -> void:
 	for req_id in expected_fresh_ids:
 		if not found_ids.has(req_id):
 			issues.append("missing fresh challenger %s" % req_id)
-	var all_ok: bool = issues.is_empty() and explorers.size() == 13
+	var all_ok: bool = issues.is_empty() and explorers.size() == 14
 	record_result(
 		"test_sprint13_fresh_human_challengers_and_open_pool_legal",
 		all_ok,
@@ -6663,5 +6665,95 @@ func test_generic_immunity_recognition() -> void:
 		"mask=%s dmg_blk=%s dst_blk=%s big_kill=%s ai_dmg=%s ai_dst=%s sp=%.1f tos=%.1f" % [
 			str(mask_ok), str(dmg_block_ok), str(destroy_block_ok), str(big_kill_ok),
 			str(ai_dmg_ok), str(ai_destroy_ok), spell_dmg_score, float(tos_eval.get("score", -12.0))
+		]
+	)
+
+
+func test_sprint18_doomed_turn_dead_cards_and_veda_heuristics() -> void:
+	var sim_script: GDScript = load("res://Shared/Bot/BotSimState.gd") as GDScript
+	var planner_script: GDScript = load("res://Shared/Bot/BotTurnPlanner.gd") as GDScript
+	var policy_script: GDScript = load("res://Shared/Bot/BotPolicyProfiles.gd") as GDScript
+	var planner: RefCounted = planner_script.new()
+	var ctrl_policy: Dictionary = policy_script.call("get_profile", "fortress")
+
+	# 1. P1 Doomed-Turn Zero-Action Surrender fix:
+	# Non-aggro bot facing unavoidable board lethal MUST still fight (clear attackers / arm / deploy) instead of 0-action PASS.
+	var host_doom: Node = create_headless_host("veda_robe_control", "lp_meta_control")
+	host_doom.set("current_game_phase", 3)
+	host_doom.set("current_player_id", 1)
+	host_doom.set("game_round", 12)
+	var p1_doom: Player = host_doom.call("get_player_by_id", 1)
+	p1_doom.max_ap = 10
+	p1_doom.current_ap = 10
+	p1_doom.hand_cards.clear()
+	var p1_emp_doom: BaseCard = place_test_unit_direct(host_doom, "VedaEmperor1", 1, &"B1")
+	p1_emp_doom.current_health = 3
+	place_test_unit_direct(host_doom, "Emperor of Lost Paradise", 2, &"B4")
+	# Place 3 heavy enemy attackers adjacent to P1 Emperor so opponent has overwhelming lethal on reply
+	var e1: BaseCard = place_test_unit_direct(host_doom, "Grendel", 2, &"A1")
+	e1.current_attack = 6
+	e1.current_health = 4
+	var e2: BaseCard = place_test_unit_direct(host_doom, "Satan", 2, &"C1")
+	e2.current_attack = 6
+	e2.current_health = 5
+	var e3: BaseCard = place_test_unit_direct(host_doom, "Lucifer", 2, &"B2")
+	e3.current_attack = 5
+	e3.current_health = 5
+	add_test_card_to_hand(host_doom, "Jade Sphere", 1)
+	add_test_card_to_hand(host_doom, "Asura", 1)
+	var doom_ai: RefCounted = bot_ai_script.new(3, "fortress")
+	var doom_action: Dictionary = doom_ai.call("choose_next_action", host_doom, 1)
+	var doom_fought_ok: bool = str(doom_action.get("type", "end_turn")) != "end_turn"
+	cleanup_host(host_doom)
+
+	# 2. Expanded is_dead_situational_hand_card(): duplicate fresh Jade Sphere, full-HP Pious Prayer, no-target Mutating Poison
+	var host_dead: Node = create_headless_host("veda_robe_control", "lp_meta_control")
+	setup_minimal_board(host_dead, "VedaEmperor1", &"A2", "Emperor of Lost Paradise", &"D3")
+	host_dead.set("game_round", 8)
+	var p1_dead: Player = host_dead.get("player1")
+	p1_dead.max_ap = 8
+	p1_dead.current_ap = 8
+	add_test_card_to_hand(host_dead, "Jade Sphere", 1)
+	add_test_card_to_hand(host_dead, "Pious Prayer", 1)
+	add_test_card_to_hand(host_dead, "Mutating Poison", 1)
+	var sim_dead: RefCounted = sim_script.call("capture_from_match_host", host_dead, 1)
+	var emp_idx_dead: int = int(sim_dead.call("get_emperor_unit_index", 1))
+	sim_dead.get("units")[emp_idx_dead].artifact_name = "Jade Sphere"
+	sim_dead.get("units")[emp_idx_dead].artifact_turns = 3
+	sim_dead.get("units")[emp_idx_dead].artifact_health = 3
+	var dup_jade_dead: bool = false
+	var pp_dead: bool = false
+	var mp_dead: bool = false
+	for hc_sim in sim_dead.get("hand_cards"):
+		var is_d: bool = bool(planner.call("is_dead_situational_hand_card", sim_dead, 1, hc_sim, emp_idx_dead, false))
+		if hc_sim.card_key == "Jade Sphere":
+			dup_jade_dead = is_d
+		elif hc_sim.card_key == "Pious Prayer":
+			pp_dead = is_d
+		elif hc_sim.card_key == "Mutating Poison":
+			mp_dead = is_d
+	var dead_cards_ok: bool = dup_jade_dead and pp_dead and mp_dead
+	cleanup_host(host_dead)
+
+	# 3. Veda Katar suppression when real weapon is affordable in hand
+	var host_veda: Node = create_headless_host("veda_starter", "lp_starter")
+	setup_minimal_board(host_veda, "VedaEmperor1", &"A2", "Emperor of Lost Paradise", &"D3")
+	var p1_veda: Player = host_veda.get("player1")
+	p1_veda.max_ap = 3
+	p1_veda.current_ap = 3
+	add_test_card_to_hand(host_veda, "Jade Sphere", 1)
+	var veda_ai: RefCounted = bot_ai_script.new(0, "aggro_synergy")
+	var skill_cands: Array[Dictionary] = []
+	veda_ai.call("collect_emperor_skill_candidates", host_veda, 1, skill_cands)
+	var katar_suppressed_ok: bool = skill_cands.is_empty()
+	cleanup_host(host_veda)
+
+	var all_ok: bool = doom_fought_ok and dead_cards_ok and katar_suppressed_ok
+	record_result(
+		"test_sprint18_doomed_turn_dead_cards_and_veda_heuristics",
+		all_ok,
+		"doom_fought=%s(act=%s) dead_cards=%s(jade=%s,pp=%s,mp=%s) katar_suppressed=%s" % [
+			str(doom_fought_ok), str(doom_action.get("type", "")), str(dead_cards_ok),
+			str(dup_jade_dead), str(pp_dead), str(mp_dead), str(katar_suppressed_ok)
 		]
 	)
